@@ -272,7 +272,7 @@ that device. It is kept by that browser only and wins over `default_view` / `def
 | `levels` | Floor names: `[{level: 0, name: Downstairs}, {level: 1, name: Upstairs}]` (default: the Home Assistant floor names) |
 | `doorways` | `auto` puts a doorway in every wall between two rooms. By default walls stay closed until you add `doors` or `openings`. (The house built from your areas always gets doorways.) |
 | `areas` | With automatic rooms: only these area ids |
-| `auto_furniture` | Add furniture to every room based on its name |
+| `auto_furniture` | Add furniture to every room based on its name, in English or French (*Cuisine*, *Salle de bain*, *Chambre*…) |
 | `wall_height` | In metres (default 1.35, a cut-away dollhouse height) |
 | `walls` | Your own wall segments `[x1, z1, x2, z2, type]`, where type is `w` (wall), `win` (window) or `rail` (glass railing). By default, walls are drawn around the rooms. |
 | `extra_walls` | Walls that stand on their own, on top of the room walls: `from: [x, z]`, `to: [x, z]`, `type` (`wall`, `half`, `glass` or `fence`; a fence is 1.2 m high unless `height` says otherwise), `height` (m), `bow` (bends the wall into an arc: how many metres its middle moves to one side, negative for the other side), `level`. A plain `[x1, z1, x2, z2]` works too. Doors and openings cut them. |

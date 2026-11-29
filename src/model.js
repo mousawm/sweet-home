@@ -145,14 +145,27 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   toilet: ['Toilet', 'mdi:toilet'], sink: ['Sink', 'mdi:faucet'], shower: ['Shower', 'mdi:shower-head'], bathtub: ['Bathtub', 'mdi:bathtub-outline'],
   washer: ['Washing machine', 'mdi:washing-machine'], towel: ['Towel warmer', 'mdi:radiator'] };
 
+// French room names: each adds the English word it stands for, so the name-based rules below (icon, floor, outdoor,
+// automatic furniture, stairs) and the card editor's match them too. Accents, case and the kind of apostrophe don't matter.
+const ROOM_WORDS = [[/\bsejour|\bpiece de vie/, 'living'], [/\bcuisine/, 'kitchen'], [/\bsalle a manger/, 'dining'],
+  [/\bsalles? de bains?|\bsalles? d'eau/, 'bathroom'], [/\btoilettes?\b/, 'toilet'], [/\bdouches?\b/, 'shower'],
+  [/\bchambres?\b/, 'bedroom'], [/\bchambres? d'amis/, 'guest room'], [/\benfants?\b/, 'kid'], [/\bbebes?\b/, 'nursery'], [/\bsalle de jeux/, 'playroom'],
+  [/\bbureau/, 'office'], [/\ballee\b/, 'driveway'], [/\babri voiture/, 'carport'], [/\bjardin|\bpelouse/, 'garden'], [/\bcour\b/, 'yard'],
+  [/\bterrasse/, 'terrace'], [/\bbalcon/, 'balcony'], [/\bexterieur/, 'outdoor'], [/\bcouloir/, 'corridor'], [/\bentree/, 'entry'], [/\bpalier/, 'landing'],
+  [/\bdegagement/, 'hall'], [/\bescalier/, 'stairs'], [/\bbuanderie|\blingerie|\bcellier/, 'laundry'], [/\bcave\b/, 'cellar'], [/\bsous-sol/, 'basement'],
+  [/\bgrenier|\bdebarras|\brangement/, 'storage']];
+export const roomWords = n => {
+  const s = String(n ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'");
+  return ROOM_WORDS.reduce((w, [re, en]) => (re.test(s) ? `${w} ${en}` : w), s);
+};
 const ROOM_ICONS = [[/stair/, 'mdi:stairs'], [/parking|carport|driveway/, 'mdi:car'], [/living|lounge|family|salon/, 'mdi:sofa'], [/kitchen/, 'mdi:countertop'], [/dining/, 'mdi:table-chair'],
   [/bath|toilet|wc|shower/, 'mdi:shower'], [/master|bedroom|bed room|guest room/, 'mdi:bed'], [/office|study|work/, 'mdi:desk'],
   [/garage/, 'mdi:garage'], [/garden|yard|patio|terrace|balcony|outside|outdoor/, 'mdi:flower'], [/hall|corridor|entry|entrance|landing/, 'mdi:door-open'],
   [/stair/, 'mdi:stairs'], [/laundry|utility/, 'mdi:washing-machine'], [/kid|child|nursery|play/, 'mdi:teddy-bear'], [/basement|cellar|storage/, 'mdi:archive'],
   [/room/, 'mdi:bed']]; // a plain "… room" last: a bathroom, laundry room or storage room has its own icon
-const roomIcon = n => (ROOM_ICONS.find(([re]) => re.test(String(n).toLowerCase())) || [0, 'mdi:home-outline'])[1];
+const roomIcon = n => (ROOM_ICONS.find(([re]) => re.test(roomWords(n))) || [0, 'mdi:home-outline'])[1];
 const roomFloor = n => /bath|toilet|wc|shower|kitchen|laundry/.test(n) ? 'tile' : /bed|kid|nursery/.test(n) ? 'carpet' : /garage|parking|carport|driveway/.test(n) ? 'asphalt' : /garden|yard|patio|terrace|balcony|outside|outdoor/.test(n) ? 'stone' : /living|dining|lounge|office|study/.test(n) ? 'wood' : 'marble';
-const isOutdoor = n => /garden|yard|patio|terrace|balcony|outside|outdoor|driveway|carport|parking/.test(String(n).toLowerCase());
+const isOutdoor = n => /garden|yard|patio|terrace|balcony|outside|outdoor|driveway|carport|parking/.test(roomWords(n));
 
 /* ------------------------------------------------------------------ */
 /* automatic house: one box per HA area, laid out on a grid             */
@@ -193,7 +206,7 @@ export function stairsFor(room) {
 /* automatic furniture for automatic / furniture-less rooms, from the room's name */
 export function autoFurniture(room) {
   const [x1, z1, x2, z2] = room.rects[0], w = x2 - x1, d = z2 - z1, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
-  const n = String(room.name).toLowerCase(), f = [];
+  const n = roomWords(room.name), f = [];
   const R = room.id;
   if (/living|lounge|family|salon/.test(n)) {
     f.push({ type: 'rug', room: R, x: cx, z: cz, w: w * 0.6, d: d * 0.5, color: 0x6b6253 });
@@ -543,7 +556,7 @@ export function buildModel(cfg = {}, hass) {
     const lvl = rc.level != null && rc.level !== '' && !isNaN(Number(rc.level)) ? Number(rc.level) : 0;
     const r = {
       id: roomIdOf(rc, i, R), name, area: rc.area || null, icon: rc.icon || (rc.stairs ? 'mdi:stairs' : roomIcon(name)), level: lvl, ci: auto ? null : i, stairs: rc.stairs ?? null,
-      rects, poly: poly || undefined, floorRects: rc.floor_rects || rc.floorRects || undefined, floor: rc.floor || roomFloor(String(name).toLowerCase()),
+      rects, poly: poly || undefined, floorRects: rc.floor_rects || rc.floorRects || undefined, floor: rc.floor || roomFloor(roomWords(name)),
       outdoor: rc.outdoor ?? isOutdoor(name), anchor: rc.anchor || undefined,
       lights: arr(pick('lights')), temp: pick('temperature', 'temp') || null, hum: pick('humidity', 'hum') || null,
       motion: arr(pick('motion')), doors: arr(pick('doors')), locks: arr(pick('locks')),
@@ -695,7 +708,7 @@ export function buildModel(cfg = {}, hass) {
     if (Array.isArray(r.furniture)) furniture.push(...r.furniture.map((f, i) => ({ ...shiftF({ room: r.id, ...f }), src: r.ci != null ? { room: r.ci, i } : null })));
     else if ((auto || r.auto || house.auto_furniture) && r.furniture !== false) furniture.push(...autoFurniture(r));
     // stairs: rooms marked `stairs`, or named "Stairs" / "Staircase", get a flight of stairs
-    if (r.furniture !== false && r.stairs !== false && (r.stairs || /stair/i.test(r.name)) && !furniture.some(f => f.room === r.id && f.type === 'stairs')) furniture.push(stairsFor(r));
+    if (r.furniture !== false && r.stairs !== false && (r.stairs || /stair/.test(roomWords(r.name))) && !furniture.some(f => f.room === r.id && f.type === 'stairs')) furniture.push(stairsFor(r));
   }
   // a flight going down needs a hole in the floor: the room's floor leaves out the stairwell
   const minus = ([a, b, c, d], [p, q, u, v]) => {

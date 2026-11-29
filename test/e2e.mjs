@@ -1249,6 +1249,7 @@ try {
   check('…a room that is no area can be added on the way, then the areas go on', await p.evaluate(() => editor._config.house.rooms[2].name === 'Store room' && !editor._config.house.rooms[2].area && editor.querySelector('.sh-wiz-name').textContent.startsWith('Living Room')));
   await p.evaluate(() => editor.querySelector('[data-wend]').click());
   check('…Finish any time: the rooms added stay, the other areas are left out', await p.evaluate(() => !editor._wiz && editor._config.house.rooms.length === 3 && !!editor.querySelector('[data-wiz]')));
+  check('…a French name gets the size that suits it too (Salle de bains: 2.5 × 2 m)', await p.evaluate(() => { const W = { list: [], i: 0, custom: 'Salle de bains' }; editor._wizSize.call({ _wiz: W, _hass: editor._hass }); return W.w === 2.5 && W.d === 2; }));
   check('no page errors (room by room)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
