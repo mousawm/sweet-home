@@ -1700,13 +1700,14 @@ try {
       const cfg = async c => { card.setConfig({ ...c0, ...c }); await wait(1300); };
       await cfg({ view_modes: ['climate', 'zigbee'] }); card._setTab('home'); await wait(200);
       out.modes = [...R.querySelectorAll('#modeSeg button')].map(b => b.dataset.mode).join() === 'climate,zigbee' && card._mode === 'climate' && card._three.mode === 'climate' && !R.getElementById('modeSeg').hidden;
-      await cfg({ view_modes: ['presence'] }); out.one = R.getElementById('modeSeg').hidden && getComputedStyle(R.getElementById('modeSeg')).display === 'none' && card._mode === 'presence';
+      await cfg({ view_modes: ['presence'] }); out.one = R.getElementById('modeSeg').hidden && getComputedStyle(R.getElementById('modeSeg')).display === 'none' && card._mode === 'presence' && !R.getElementById('legend').hidden;
       await cfg({ card_order: { system: ['devices', 'zbmap', 'alerts'] } }); card._setTab('system'); await wait(300);
       const ord = id => R.getElementById(id).style.order;
       out.order = [ord('devices'), ord('zbmap'), ord('alerts'), ord('zigbee'), ord('lab')].join() === '0,1,2,4,7';
       const top = id => R.getElementById(id).getBoundingClientRect().top;
       out.shown = top('devices') <= top('alerts') && top('zbmap') < top('alerts');
       await cfg({}); out.reset = R.getElementById('alerts').style.order === '' && card._mode === 'presence'; // the mode picked stays while it is offered
+      await cfg({ view_modes: [] }); out.none = R.getElementById('modeSeg').hidden && getComputedStyle(R.getElementById('legend')).display === 'none';
       card._setTab('system'); await wait(200); card._zbOpen(); await wait(300);
       const sh = R.querySelector('#sheet .sheet'); out.wide = sh.classList.contains('wide') && sh.getBoundingClientRect().width > 800;
       card._closeSheet();

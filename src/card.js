@@ -278,6 +278,7 @@ export class SweetHomeCard extends HTMLElement {
     const MI = { lights: ['mdi:lightbulb-group', 'Lights'], climate: ['mdi:thermometer', 'Climate'], presence: ['mdi:motion-sensor', 'Presence'], zigbee: ['mdi:zigbee', 'Zigbee'] };
     const VM = MODEL.viewModes.filter(m => m !== 'zigbee' || this._zb3d?.());
     if (!VM.includes(this._mode)) this._mode = VM[0] || 'lights';
+    this._noModes = !VM.length; // no mode picked: the view stays as Lights, with no legend
     const modeBar = `<div class="seg" id="modeSeg"${VM.length < 2 ? ' hidden' : ''}>${VM.map(m => `<button data-act="mode" data-mode="${m}"${m === this._mode ? ' class="on"' : ''}>${ic(MI[m][0])}<span>${tr(MI[m][1])}</span></button>`).join('')}</div>`;
     this.shadowRoot.innerHTML = `<style>${CSS}</style>
     ${this._solo ? '<ha-card class="sh-card">' : ''}<div class="app${this._solo ? ' solo' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(this._hass?.locale?.language || 'en')}">
@@ -1145,7 +1146,8 @@ export class SweetHomeCard extends HTMLElement {
     el.classList.remove('on'); try { localStorage.setItem('sweet-home-hint', '1'); } catch (e) { /* storage blocked */ }
   }
   _renderLegend() {
-    const el = this.$('legend');
+    const el = this.$('legend'); if (!el) return;
+    el.hidden = !!this._noModes; if (this._noModes) { el.innerHTML = ''; return; } // no mode picked (Look → Modes on the 3D view): no legend
     if (this._mode === 'climate') el.innerHTML = `<div class="lg-bar"></div><div class="lg-lbl"><span>16°</span><span>22°</span><span>29°</span></div>`;
     else if (this._mode === 'zigbee') { const Z = this._zb3d?.(); el.innerHTML = `<span class="dot green"></span> ${tr('Online')} <span class="dot amber"></span> ${tr('Weak')} <span class="dot rose"></span> ${tr('Offline')}${Z?.missing ? ` · ${esc(tr('{0} without a room', Z.missing))}` : ''}`; }
     else if (this._mode === 'presence') el.innerHTML = `<span class="dot pulse teal"></span> ${tr('occupied')} <span class="dot gray"></span> ${tr('empty')}`;

@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- With no mode ticked in Look → Modes on the 3D view, the “lights on / off” legend no longer shows on the 3D view.
 
 ### Changed
 
