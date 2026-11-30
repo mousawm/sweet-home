@@ -6,6 +6,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+
+### Changed
+
+### Added
+
+## v0.6.69 — 2026-11-30
+
+### Fixed
 - Swiping left / right to change tab now also works on the footer and the empty space under a short tab's cards (e.g. Water & Garden), not only on the cards.
 - With no mode ticked in Look → Modes on the 3D view, the “lights on / off” legend no longer shows on the 3D view.
 
