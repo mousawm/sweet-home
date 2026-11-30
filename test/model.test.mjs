@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
-import { buildModel, roleOf, registry, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig } from '../src/model.js';
+import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig } from '../src/model.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
 const wallBeside = (walls, [x1, z1, x2, z2], lvl = 0) => { const gx = x2 - x1, gz = z2 - z1, gl = Math.hypot(gx, gz); return [0.4, 0.5, 0.6].some(f => { const px = x1 + gx * f, pz = z1 + gz * f; return walls.some(w => { if ((w[5] ?? 0) !== lvl) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz); if (!L || Math.abs(dx * gx + dz * gz) / (L * gl) < 0.5) return false; const t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (pz - w[1]) * dz) / (L * L))); return Math.hypot(w[0] + t * dx - px, w[1] + t * dz - pz) < 0.2; }); }); };
 
@@ -286,6 +286,31 @@ test('smart plugs: outlets, switches with a power sensor or named like a plug / 
 test('room icons: a bathroom or laundry room is not a bedroom', () => {
   const ic = n => buildModel({ house: { rooms: [{ name: n, rects: [[0, 0, 3, 3]] }] } }, hass).rooms[0].icon;
   assert.deepEqual(['Bathroom', 'Laundry room', 'Master bedroom', 'Guest room', 'Storage room'].map(ic), ['mdi:shower', 'mdi:washing-machine', 'mdi:bed', 'mdi:bed', 'mdi:archive']);
+});
+
+test('French room names: the same icon, floor, outdoor and furniture as the English names', () => {
+  const names = ['Séjour', 'Cuisine', 'Salle à manger', 'Salle de bain', 'Chambre parentale', 'Bureau', 'Allée', 'Jardin', 'Terrasse', 'Couloir', 'Escalier', 'Buanderie', 'Cave', 'Extérieur'];
+  const m = buildModel({ house: { auto_furniture: true, rooms: names.map((name, i) => ({ name, rects: [[i * 5, 0, i * 5 + 4, 3.5]] })) } }, hass);
+  const by = Object.fromEntries(names.map((n, i) => [n, m.rooms[i]])), has = (n, type) => m.furniture.some(f => f.room === by[n].id && f.type === type);
+  assert.deepEqual(names.map(n => by[n].icon), ['mdi:sofa', 'mdi:countertop', 'mdi:table-chair', 'mdi:shower', 'mdi:bed', 'mdi:desk', 'mdi:car', 'mdi:flower', 'mdi:flower', 'mdi:door-open', 'mdi:stairs', 'mdi:washing-machine', 'mdi:archive', 'mdi:flower']);
+  assert.deepEqual(names.map(n => by[n].floor), ['wood', 'tile', 'wood', 'tile', 'carpet', 'wood', 'asphalt', 'stone', 'stone', 'marble', 'marble', 'tile', 'marble', 'stone']);
+  assert.deepEqual(names.filter(n => by[n].outdoor), ['Allée', 'Jardin', 'Terrasse', 'Extérieur']);
+  for (const [n, type] of [['Séjour', 'sofa'], ['Cuisine', 'table'], ['Salle à manger', 'chair'], ['Salle de bain', 'toilet'], ['Bureau', 'chair'], ['Allée', 'car'], ['Jardin', 'tree'], ['Terrasse', 'plant'], ['Escalier', 'stairs'], ['Buanderie', 'washer']]) assert.ok(has(n, type), `${n}: ${type}`);
+  assert.equal(m.furniture.find(f => f.room === by['Chambre parentale'].id && f.type === 'bed').width, 1.8, 'a double bed in the master bedroom');
+});
+
+test('French room names: accents, case and apostrophes do not matter; short words only match whole words', () => {
+  const ic = n => buildModel({ house: { rooms: [{ name: n, rects: [[0, 0, 3, 3]] }] } }, hass).rooms[0];
+  assert.deepEqual(['Entree', 'ENTRÉE', 'Salle d\'eau', 'Salle d’eau', 'Chambre d’amis', 'Grenier', 'Débarras'].map(n => ic(n).icon), ['mdi:door-open', 'mdi:door-open', 'mdi:shower', 'mdi:shower', 'mdi:bed', 'mdi:archive', 'mdi:archive']);
+  assert.ok(ic('Cour').outdoor, 'a yard'); assert.ok(!ic('Couloir').outdoor, 'a corridor is no yard');
+  assert.equal(ic('Cavelier').icon, 'mdi:home-outline', 'a name that only starts like a room word');
+  assert.equal(ic('Stairs').floor, 'marble', 'English names unchanged');
+});
+
+test('roomWords: a room name with the English words it stands for, for the name-based rules', () => {
+  assert.match(roomWords('Jardin'), /garden/); assert.match(roomWords('Couloir'), /corridor/); assert.match(roomWords('Salle de bains'), /bath/);
+  assert.match(roomWords('Chambre d’enfant'), /bed/); assert.match(roomWords('Chambre d’enfant'), /kid/);
+  assert.equal(roomWords('Living Room'), 'living room');
 });
 
 test('Plex: found by its integration, library sensors split into shows and movies, plex: false leaves it out', () => {
