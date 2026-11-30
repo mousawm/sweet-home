@@ -14,9 +14,10 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Energy History: tapping a bar now shows that hour's (day's, month's) use in the device list under the chart, sorted by use, with its total and net import / export; “Whole period” goes back.
 
 ### Added
+- Arabic room names: rooms named *غرفة المعيشة*, *المطبخ*, *الحمام*, *غرفة النوم*, *الحديقة*, *الدرج*… get the same icon, floor, outdoor setting and automatic furniture as their English names, with or without short vowels (and أ / ا, ة / ه written either way). The setup guide sizes them the same way too.
 - Energy History: a Custom period. Pick From and To dates, or 7, 30, 90 or 365 days; one day shows hours, up to 92 days shows days, longer shows months.
-- French: the card and its editor are translated. They follow a French Home Assistant, or pick it with `language: fr` (card editor: Look → Language).
-- French room names: rooms named *Cuisine*, *Salle de bain*, *Chambre*, *Jardin*, *Escalier*… get the same icon, floor, outdoor setting and automatic furniture as their English names, with or without accents. The setup guide sizes them the same way too.
+- French: the card and its editor are translated. They follow a French Home Assistant, or pick it with `language: fr` (card editor: Look → Language). Thanks to [@oallain](https://github.com/oallain) for the French translation (#124).
+- French room names: rooms named *Cuisine*, *Salle de bain*, *Chambre*, *Jardin*, *Escalier*… get the same icon, floor, outdoor setting and automatic furniture as their English names, with or without accents. The setup guide sizes them the same way too. Thanks to [@oallain](https://github.com/oallain) (#126).
 
 ## v0.6.68 — 2026-11-28
 
