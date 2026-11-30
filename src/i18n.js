@@ -318,6 +318,10 @@ const AR = {
   'System (restart, updates, reboots, Zigbee scan)': 'النظام (إعادة التشغيل والتحديثات وفحص زيجبي)', 'View only (look, don’t control)': 'للعرض فقط (مشاهدة دون تحكّم)', 'People who only view': 'الأشخاص الذين يشاهدون فقط',
   'They can still control': 'ما يمكنهم التحكم به', 'The PIN pad closes after (seconds without a key)': 'تُغلق لوحة الرمز بعد (ثوانٍ دون ضغط)', 'PIN to unlock everything else (digits; empty: no unlocking)': 'رمز لفتح الباقي (أرقام؛ فارغ: دون فتح)', 'Stays unlocked for (seconds after the last tap)': 'يبقى مفتوحًا لمدة (ثوانٍ بعد آخر لمسة)',
   'View only locks the controls of this card only: those people can still control their devices from the Home Assistant app or another dashboard. The PIN is kept in the dashboard’s settings, which any signed-in user can read, so use it to keep little hands off, not as a password.': 'وضع العرض فقط يقفل أزرار هذه البطاقة وحدها: يظل بإمكان هؤلاء الأشخاص التحكم بأجهزتهم من تطبيق Home Assistant أو من لوحة أخرى. يُحفظ الرمز في إعدادات اللوحة التي يستطيع أي مستخدم مسجّل قراءتها، فاستخدمه لإبعاد الأيدي الصغيرة لا ككلمة مرور.',
+  // energy history: custom period, header, the bar picked
+  Custom: 'مخصص', From: 'من', To: 'إلى', 'This Month': 'هذا الشهر', 'This Year': 'هذا العام', Previous: 'السابق', Next: 'التالي',
+  'Tap a bar to see its use': 'اضغط على عمود لعرض استهلاكه', '{0} kWh used': 'استهلاك {0} ك.و.س', 'net exported {0}': 'صافي التصدير {0}', 'net imported {0}': 'صافي الاستيراد {0}',
+  'Show the whole period': 'عرض الفترة كاملة', 'Whole period': 'الفترة كاملة', 'No device data for this period': 'لا توجد بيانات للأجهزة في هذه الفترة',
 };
 const FR = {
   'Shows and Movies count': 'Nombre de séries et de films', 'All in {0}, unreleased included': 'Tout dans {0}, non sortis compris', 'Only what is in {0}': 'Seulement ce qui est dans {0}', 'In {0} / all in {1}': 'Dans {0} / tout dans {1}', 'Only downloaded movies': 'Seulement les films téléchargés', 'Downloaded / all movies': 'Téléchargés / tous les films',
@@ -632,6 +636,10 @@ const FR = {
   'System (restart, updates, reboots, Zigbee scan)': 'Système (redémarrages, mises à jour, analyse Zigbee)', 'View only (look, don’t control)': 'Lecture seule (voir, sans contrôler)', 'People who only view': 'Personnes en lecture seule',
   'They can still control': 'Elles peuvent toujours contrôler', 'The PIN pad closes after (seconds without a key)': 'Le pavé PIN se ferme après (secondes sans touche)', 'PIN to unlock everything else (digits; empty: no unlocking)': 'Code PIN pour déverrouiller le reste (chiffres ; vide : pas de déverrouillage)', 'Stays unlocked for (seconds after the last tap)': 'Reste déverrouillé pendant (secondes après la dernière touche)',
   'View only locks the controls of this card only: those people can still control their devices from the Home Assistant app or another dashboard. The PIN is kept in the dashboard’s settings, which any signed-in user can read, so use it to keep little hands off, not as a password.': 'La lecture seule ne verrouille que les commandes de cette carte : ces personnes peuvent toujours contrôler leurs appareils depuis l’application Home Assistant ou un autre tableau de bord. Le code PIN est stocké dans les réglages du tableau de bord, lisibles par tout utilisateur connecté : servez-vous-en pour tenir les petites mains à l’écart, pas comme d’un mot de passe.',
+  // energy history: custom period, header, the bar picked
+  Custom: 'Personnalisé', From: 'Du', To: 'Au', 'This Month': 'Ce mois-ci', 'This Year': 'Cette année', Previous: 'Précédent', Next: 'Suivant',
+  'Tap a bar to see its use': 'Touchez une barre pour voir sa consommation', '{0} kWh used': '{0} kWh consommés', 'net exported {0}': 'export net {0}', 'net imported {0}': 'import net {0}',
+  'Show the whole period': 'Afficher toute la période', 'Whole period': 'Toute la période', 'No device data for this period': 'Aucune donnée d’appareil pour cette période',
 };
 export const DICTS = { ar: AR, fr: FR };
 let DICT = null, LANG = 'en';

@@ -9,8 +9,11 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - With no mode ticked in Look → Modes on the 3D view, the “lights on / off” legend no longer shows on the 3D view.
 
 ### Changed
+- Energy History: a cleaner header. The periods are one row of equal buttons, and the period sits in a ‹ › bar with its dates under it (or a button back to today / this week… when looking at an earlier one).
+- Energy History: tapping a bar now shows that hour's (day's, month's) use in the device list under the chart, sorted by use, with its total and net import / export; “Whole period” goes back.
 
 ### Added
+- Energy History: a Custom period. Pick From and To dates, or 7, 30, 90 or 365 days; one day shows hours, up to 92 days shows days, longer shows months.
 - French: the card and its editor are translated. They follow a French Home Assistant, or pick it with `language: fr` (card editor: Look → Language).
 - French room names: rooms named *Cuisine*, *Salle de bain*, *Chambre*, *Jardin*, *Escalier*… get the same icon, floor, outdoor setting and automatic furniture as their English names, with or without accents. The setup guide sizes them the same way too.
 

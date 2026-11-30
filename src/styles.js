@@ -435,9 +435,8 @@ main{scroll-margin-top:84px}
 .jfimg.skl{border:0;height:auto}.muppo.skl{height:auto;aspect-ratio:2/3}.wth .mupt{flex:1}
 
 /* energy history: back to the current period */
-.ehnow.hide{visibility:hidden;pointer-events:none}
-.ehnow{display:inline-flex;align-items:center;gap:4px;margin-right:4px;padding:6px 11px;border-radius:999px;background:rgba(45,212,191,.14);border:1px solid rgba(45,212,191,.45);color:#99f6e4;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
-.ehnow ha-icon{--mdc-icon-size:15px}
+.ehnow{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:rgba(45,212,191,.14);border:1px solid rgba(45,212,191,.45);color:#99f6e4;font:inherit;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
+.ehnow ha-icon{--mdc-icon-size:13px}
 
 /* tiles */
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tiles.two{grid-template-columns:1fr 1fr}
@@ -591,14 +590,34 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .spk-tip.l{transform:translateX(-100%);margin-left:-8px}.spk-tip b{font-size:11px}.spk-tip span{display:flex;align-items:center;gap:5px;color:var(--mu)}.spk-tip i{width:8px;height:8px;border-radius:2px}
 .sk-lg i.dash,.spk-tip i.dash{background:none!important;border-top:2px dashed #e7ecf6;height:0;width:12px;border-radius:0}
 .sk-lg button{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--mu);padding:2px 0}.sk-lg button.off{opacity:.35;text-decoration:line-through}
-.ehtop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.ehseg button{padding:6px 11px}
-.ehnav{display:flex;align-items:center;gap:6px}.ehnav b{font-size:13px;min-width:92px;text-align:center}.ehnav .ibtn{width:32px;height:32px}.ehnav .ibtn[disabled]{opacity:.3;pointer-events:none}
+.ehtop{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+/* the periods: one row of equal buttons (labels kept on phones too) */
+.seg.ehseg{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+.seg.ehseg button{justify-content:center;padding:7px 4px;gap:4px;min-width:0;white-space:nowrap}.seg.ehseg button span{display:inline;overflow:hidden;text-overflow:ellipsis}.seg.ehseg button ha-icon{--mdc-icon-size:15px;flex:none}
+/* ‹ period › : the name, with its dates (or the way back to the current one) under it */
+.ehnav{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;gap:8px;padding:5px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+.ehnav .ibtn{width:36px;height:36px}.ehnav .ibtn[disabled]{opacity:.3;pointer-events:none}
+.ehlbl{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;text-align:center}.ehlbl b{font-size:14.5px}.ehlbl small{font-size:11px;color:var(--mu)}
+/* custom period: From → To, quick picks */
+.ehcust{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px}
+.ehcust label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:11px;color:var(--mu)}
+.ehcust input{width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--hi);font:inherit;font-size:13px;color-scheme:dark}
+.ehcust>ha-icon{--mdc-icon-size:16px;color:var(--mu);margin-bottom:10px}[dir=rtl] .ehcust>ha-icon{transform:scaleX(-1)}
+.ehpre{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ehpre button{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:inherit;font-size:11.5px;cursor:pointer}
+.ehpre button.on{border-color:rgba(45,212,191,.55);color:var(--teal);background:rgba(45,212,191,.1)}
+/* the device list's header: the whole period, or the bar picked (its use, and the way back) */
+.ehdh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px;min-height:28px}.ehdh .dsec{margin:0}
+.ehdh:not(.on){flex-direction:column;align-items:flex-start;gap:2px}.ehdh>.mu{font-size:11px;color:var(--mu)}
+.ehdh.on{padding:8px 10px;border-radius:12px;background:rgba(45,212,191,.08);border:1px solid rgba(45,212,191,.35)}
+.ehdh.on>div{display:flex;flex-direction:column;gap:2px;min-width:0}.ehdh.on b{font-size:13px}.ehdh.on span{font-size:11.5px;color:var(--mu)}
+.ehdh i{font-style:normal}.ehdh i.green{color:var(--green)}.ehdh i.blue{color:#60a5fa}
+.ehx0{display:inline-flex;align-items:center;gap:4px;flex:none;padding:5px 10px;border-radius:999px;border:1px solid rgba(45,212,191,.45);background:transparent;color:var(--teal);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}.ehx0 ha-icon{--mdc-icon-size:14px}
+.crow.ehrow.zero{opacity:.5}
 .kpis.four{grid-template-columns:repeat(4,1fr)}.kpis.one{grid-template-columns:1fr}.kpis b.amber{color:var(--amber)}.kpis b.green{color:var(--green)}
-.ehread{font-size:11.5px;margin:2px 0 6px;min-height:16px;line-height:1.5}.ehread.mu{color:var(--mu)}
-.ehchart{position:relative;padding-left:30px}.ehchart svg{display:block;width:100%;height:150px;overflow:visible}
+.ehchart{position:relative;padding-left:30px;margin-top:8px}.ehchart svg{display:block;width:100%;height:150px;overflow:visible}
 .ehchart .gl{stroke:rgba(var(--ink),.08);stroke-width:1;vector-effect:non-scaling-stroke}
-.ehchart .hit{fill:transparent;cursor:pointer}.ehchart g.sel rect:not(.hit){filter:brightness(1.35)}.ehchart g.sel .hit{fill:rgba(var(--ink),.07)}
+.ehchart .hit{fill:transparent;cursor:pointer}.ehchart g.sel rect:not(.hit){filter:brightness(1.35)}.ehchart g.sel .hit{fill:rgba(var(--ink),.07)}.ehchart g.dim rect:not(.hit){opacity:.4}
 .ehy{position:absolute;left:0;top:0;height:150px;width:26px}.ehy i{position:absolute;right:0;transform:translateY(-50%);font-style:normal;font-size:9.5px;color:var(--mu)}
 .ehx{display:grid;margin-top:4px}.ehx i{font-style:normal;font-size:9.5px;color:var(--mu);text-align:center;white-space:nowrap;overflow:visible}
 .ehlg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}.ehlg .lg{display:flex;align-items:center;gap:5px;font-size:11px;padding:4px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
@@ -812,7 +831,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([look=light]) .pill{color:color-mix(in srgb,var(--c,#64748b) 65%,#0f172a)}
 :host([look=light]) .clock #time{background:linear-gradient(120deg,#0f172a 30%,#4f46e5 70%,#0d9488);-webkit-background-clip:text;background-clip:text}
 :host([look=light]) :is(.jfi em,.mlib div.go span,.jfshowh em){color:#6d28d9}:host([look=light]) .n-dev ha-icon{color:#7c3aed}
-:host([look=light]) :is(.mqr b,.wxhc em,.wxd em,.ehbal.imp .ehbal-t b){color:#1d4ed8}
+:host([look=light]) :is(.mqr b,.wxhc em,.wxd em,.ehbal.imp .ehbal-t b,.ehdh i.blue){color:#1d4ed8}
+:host([look=light]) .ehcust input{color-scheme:light}
 :host([look=light]) :is(.mupt span,.ehspin,.mupov,.wte p,.mupchips span){color:var(--mu)}
 :host([look=light]) :is(.wxhc ha-icon,.wxd>ha-icon,.wxnow.cloud .wxbig,.wxnow.snow .wxbig){color:#64748b}
 :host([look=light]) :is(.mlib .warn b,.wtei b){color:#b45309}

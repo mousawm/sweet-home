@@ -168,7 +168,7 @@ export class SweetHomeCard extends HTMLElement {
       };
       document.addEventListener('visibilitychange', this._visH);
     }
-    this._histT = setInterval(() => { this._loadHistory(); this._loadETotals(); if (this._eh?.off === 0) { this._ehCache = {}; this._rerender('ehist'); } }, 5 * 60 * 1000);
+    this._histT = setInterval(() => { this._loadHistory(); this._loadETotals(); if (this._eh?.off === 0 && (this._eh.p !== 'custom' || this._ehRange('custom', 0).e > new Date())) { this._ehCache = {}; this._rerender('ehist'); } }, 5 * 60 * 1000);
     if (this._three) this._three.resume();
     else if (this._gaveAway && SHARED?.owner === this) { this._gaveAway = false; this._adoptShared(); }
     else if (this._gaveAway && this._built) { this._gaveAway = false; this._rebuild(false); } // its 3D view was handed over and is gone: build it again
@@ -360,6 +360,14 @@ export class SweetHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener('input', e => { if (e.target.matches?.('input[type=range],input[type=color]')) this._dragging = e.target; this._onSlide(e, false); });
     this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-rename]')) { this._rename(e.target.dataset.rename, e.target.value); return; } });
     // the Zigbee sheet's area and sort pickers
+    // Energy History → Custom: the From / To dates (swapped when From is after To; never after today)
+    this.shadowRoot.addEventListener('change', e => {
+      const k = e.target.dataset?.ehd; if (!k || !this._eh || !/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) return;
+      const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const v = { cs: this._eh.cs, ce: this._eh.ce, [k]: e.target.value < today ? e.target.value : today };
+      if (v.cs > v.ce) [v.cs, v.ce] = [v.ce, v.cs];
+      this._eh = { ...this._eh, ...v, bar: null }; this._rerender('ehist');
+    });
     this.shadowRoot.addEventListener('change', e => { const k = e.target.dataset?.zbsel; if (k && this._zbF) { this._zbF[k] = e.target.value; this._zbF.open = null; this._renderInfo(); } });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-rename]')) e.target.blur(); });
     // a name field being typed in is left alone when the popup redraws
@@ -956,7 +964,8 @@ export class SweetHomeCard extends HTMLElement {
       case 'jfqc': this._jfQcDone = true; break;
       case 'mtab': this._mTab = { ...(this._mTab || {}), [t.dataset.s]: t.dataset.k }; this._renderInfo(); { const sh = this.$('sheet')?.querySelector('.sheet'); if (sh) sh.scrollTop = 0; } break;
       case 'jfseason': this._jfSeason = { ...(this._jfSeason || {}), [t.dataset.show]: Number(t.dataset.i) }; this._renderInfo(); break;
-      case 'ehp': this._eh = { ...this._eh, p: t.dataset.p, off: 0, bar: null }; this._rerender('ehist'); break;
+      case 'ehp': this._eh = { ...this._eh, p: t.dataset.p, off: 0, bar: null }; if (t.dataset.p === 'custom' && !this._eh.cs) this._ehDays(7); this._rerender('ehist'); break;
+      case 'ehpre': this._ehDays(Number(t.dataset.d)); this._eh = { ...this._eh, bar: null }; this._rerender('ehist'); break;
       case 'ehnav': this._eh = { ...this._eh, off: Math.min(0, this._eh.off + Number(t.dataset.d)), bar: null }; this._rerender('ehist'); break;
       case 'ehnow': this._eh = { ...this._eh, off: 0, bar: null }; this._rerender('ehist'); break;
       case 'ehbar': { const i = Number(t.dataset.i); this._eh = { ...this._eh, bar: this._eh.bar === i ? null : i }; this._rerender('ehist'); break; }
