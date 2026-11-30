@@ -145,7 +145,7 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   toilet: ['Toilet', 'mdi:toilet'], sink: ['Sink', 'mdi:faucet'], shower: ['Shower', 'mdi:shower-head'], bathtub: ['Bathtub', 'mdi:bathtub-outline'],
   washer: ['Washing machine', 'mdi:washing-machine'], towel: ['Towel warmer', 'mdi:radiator'] };
 
-// French room names: each adds the English word it stands for, so the name-based rules below (icon, floor, outdoor,
+// French and Arabic room names: each adds the English word it stands for, so the name-based rules below (icon, floor, outdoor,
 // automatic furniture, stairs) and the card editor's match them too. Accents, case and the kind of apostrophe don't matter.
 const ROOM_WORDS = [[/\bsejour|\bpiece de vie/, 'living'], [/\bcuisine/, 'kitchen'], [/\bsalle a manger/, 'dining'],
   [/\bsalles? de bains?|\bsalles? d'eau/, 'bathroom'], [/\btoilettes?\b/, 'toilet'], [/\bdouches?\b/, 'shower'],
@@ -153,9 +153,21 @@ const ROOM_WORDS = [[/\bsejour|\bpiece de vie/, 'living'], [/\bcuisine/, 'kitche
   [/\bbureau/, 'office'], [/\ballee\b/, 'driveway'], [/\babri voiture/, 'carport'], [/\bjardin|\bpelouse/, 'garden'], [/\bcour\b/, 'yard'],
   [/\bterrasse/, 'terrace'], [/\bbalcon/, 'balcony'], [/\bexterieur/, 'outdoor'], [/\bcouloir/, 'corridor'], [/\bentree/, 'entry'], [/\bpalier/, 'landing'],
   [/\bdegagement/, 'hall'], [/\bescalier/, 'stairs'], [/\bbuanderie|\blingerie|\bcellier/, 'laundry'], [/\bcave\b/, 'cellar'], [/\bsous-sol/, 'basement'],
-  [/\bgrenier|\bdebarras|\brangement/, 'storage']];
+  [/\bgrenier|\bdebarras|\brangement/, 'storage'],
+  // Arabic room names (written after the clean-up in roomWords: no short vowels, ا for أ / إ / آ, ه for ة, ي for ى and ئ):
+  // whole words, with or without ال / و / لل in front, so a short word does not match inside a longer one
+  ...[[/معيشه|جلوس|مجلس|صالون|صاله(?! ?(ال)?طعام)|ليوان/, 'living'], [/مطبخ/, 'kitchen'], [/طعام|سفره/, 'dining'],
+    [/حمام(?! ?(ال)?سباحه)|دوره ?(ال)?مياه|دورات ?(ال)?مياه/, 'bathroom'], [/مرحاض/, 'toilet'], [/نوم/, 'bedroom'], [/رييسيه|ماستر/, 'master'],
+    [/ضيوف/, 'guest room'], [/اطفال|اولاد|صغار/, 'kid'], [/العاب/, 'playroom'], [/مكتب/, 'office'],
+    [/كراج|جراج/, 'garage'], [/موقف|مواقف/, 'parking'], [/حديقه|جنينه|بستان/, 'garden'], [/فناء|حوش|باحه/, 'yard'],
+    [/تراس|سطح/, 'terrace'], [/شرفه|بلكون/, 'balcony'], [/خارج/, 'outdoor'], [/ممر|رواق|دهليز/, 'corridor'], [/بهو/, 'hall'], [/مدخل/, 'entry'],
+    [/درج|سلم/, 'stairs'], [/غسيل|مغسله/, 'laundry'], [/مخزن|مستودع|تخزين/, 'storage'], [/قبو|سرداب|بدروم/, 'basement'], [/غرفه/, 'room']]
+    .map(([re, en]) => [new RegExp(`(?:^|[^\u0621-\u064a])(?:وال|ال|لل|و)?(?:${re.source})`), en])];
+// a room name for the rules: lower case, no accents, one kind of apostrophe; Arabic without its short vowels and with
+// one form of alef, ta marbuta and alef maqsura (أ / إ / آ → ا, ة → ه, ى → ي), so spelling variants match
 export const roomWords = n => {
-  const s = String(n ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'");
+  const s = String(n ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'")
+    .replace(/[\u064b-\u065f\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
   return ROOM_WORDS.reduce((w, [re, en]) => (re.test(s) ? `${w} ${en}` : w), s);
 };
 const ROOM_ICONS = [[/stair/, 'mdi:stairs'], [/parking|carport|driveway/, 'mdi:car'], [/living|lounge|family|salon/, 'mdi:sofa'], [/kitchen/, 'mdi:countertop'], [/dining/, 'mdi:table-chair'],

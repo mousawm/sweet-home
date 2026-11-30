@@ -307,6 +307,25 @@ test('French room names: accents, case and apostrophes do not matter; short word
   assert.equal(ic('Stairs').floor, 'marble', 'English names unchanged');
 });
 
+test('Arabic room names: the same icon, floor, outdoor and furniture as the English names', () => {
+  const names = ['غرفة المعيشة', 'المطبخ', 'صالة الطعام', 'الحمام', 'غرفة النوم الرئيسية', 'غرفة الأطفال', 'المكتب', 'الكراج', 'الحديقة', 'السطح', 'الممر', 'الدرج', 'غرفة الغسيل', 'المخزن'];
+  const m = buildModel({ house: { auto_furniture: true, rooms: names.map((name, i) => ({ name, rects: [[i * 5, 0, i * 5 + 4, 3.5]] })) } }, hass);
+  const by = Object.fromEntries(names.map((n, i) => [n, m.rooms[i]])), has = (n, type) => m.furniture.some(f => f.room === by[n].id && f.type === type);
+  assert.deepEqual(names.map(n => by[n].icon), ['mdi:sofa', 'mdi:countertop', 'mdi:table-chair', 'mdi:shower', 'mdi:bed', 'mdi:teddy-bear', 'mdi:desk', 'mdi:garage', 'mdi:flower', 'mdi:flower', 'mdi:door-open', 'mdi:stairs', 'mdi:washing-machine', 'mdi:archive']);
+  assert.deepEqual(names.map(n => by[n].floor), ['wood', 'tile', 'wood', 'tile', 'carpet', 'carpet', 'wood', 'asphalt', 'stone', 'stone', 'marble', 'marble', 'tile', 'marble']);
+  assert.deepEqual(names.filter(n => by[n].outdoor), ['الحديقة', 'السطح']);
+  for (const [n, type] of [['غرفة المعيشة', 'sofa'], ['المطبخ', 'table'], ['الحمام', 'toilet'], ['الكراج', 'car'], ['الحديقة', 'tree'], ['الدرج', 'stairs'], ['غرفة الغسيل', 'washer']]) assert.ok(has(n, type), `${n}: ${type}`);
+  assert.equal(m.furniture.find(f => f.room === by['غرفة النوم الرئيسية'].id && f.type === 'bed').width, 1.8, 'a double bed in the master bedroom');
+});
+
+test('Arabic room names: short vowels and letter forms do not matter; a word inside a longer one does not count', () => {
+  const r = n => buildModel({ house: { rooms: [{ name: n, rects: [[0, 0, 3, 3]] }] } }, hass).rooms[0];
+  assert.deepEqual(['غُرفةُ النَّوم', 'غرفه النوم', 'دورة المياه', 'الصالة', 'مجلس الضيوف', 'البلكونه'].map(n => r(n).icon), ['mdi:bed', 'mdi:bed', 'mdi:shower', 'mdi:sofa', 'mdi:sofa', 'mdi:flower']);
+  assert.equal(r('حمام السباحة').icon, 'mdi:home-outline', 'a swimming pool is no bathroom (nor a yard: باحة inside سباحة)');
+  assert.ok(!r('حمام السباحة').outdoor);
+  assert.equal(r('مصلى').icon, 'mdi:home-outline', 'a name with no room word');
+});
+
 test('roomWords: a room name with the English words it stands for, for the name-based rules', () => {
   assert.match(roomWords('Jardin'), /garden/); assert.match(roomWords('Couloir'), /corridor/); assert.match(roomWords('Salle de bains'), /bath/);
   assert.match(roomWords('Chambre d’enfant'), /bed/); assert.match(roomWords('Chambre d’enfant'), /kid/);
