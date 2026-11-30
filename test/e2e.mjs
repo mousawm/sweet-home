@@ -358,6 +358,19 @@ try {
     card._eh = eh0; card._ehCache = c0; card._eDevs = d0; card._ehLoad = l0; sec.off = off0; sec.el.style.display = disp0; card._ehBody = null; card._rerender('ehist');
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Energy History: periods with Custom (From / To, quick picks), the bar picked fills the device list', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // swiping between tabs also works on the footer and the empty space under a short tab's cards, not on the header
+    const R = card.shadowRoot, out = {}, tab0 = card._tab;
+    const swipe = (el, dx) => { const t0 = new Touch({ identifier: 1, target: el, clientX: 400, clientY: 500 }), t1 = new Touch({ identifier: 1, target: el, clientX: 400 + dx, clientY: 505 });
+      el.dispatchEvent(new TouchEvent('touchstart', { touches: [t0], changedTouches: [t0], bubbles: true, composed: true }));
+      el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t1], bubbles: true, composed: true })); };
+    card._setTab('home'); const ids = card._tabList().map(x => x[0]);
+    swipe(R.querySelector('.foot'), -160); out.foot = card._tab === ids[1];
+    swipe(R.querySelector('.app'), 160); out.empty = card._tab === 'home';
+    swipe(R.querySelector('.top'), -160); out.header = card._tab === 'home';
+    card._setTab(tab0); await new Promise(r => setTimeout(r, 100));
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('tabs: a swipe on the footer or the empty space under the cards changes tab, not one on the header', r === true, r); }
   check('EV car card on the Energy tab: name, charging power, battery and range, colour', await p.evaluate(() => {
     const c = card.shadowRoot.getElementById('car'), t = c?.textContent || '';
     return c.style.display !== 'none' && t.includes('Model Y') && t.includes('7.20') && t.includes('64%') && t.includes('310') && !!c.querySelector('stop[stop-color="#dc2626"]');

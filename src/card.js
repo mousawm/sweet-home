@@ -346,7 +346,7 @@ export class SweetHomeCard extends HTMLElement {
     const $ = id => this.shadowRoot.getElementById(id);
     this.$ = $;
     this._swipeClose($('drawer'));
-    this._swipeTabs(this.shadowRoot.querySelector('main'));
+    this._swipeTabs(this.shadowRoot.querySelector('.app'));
     this._lockBehindSheet();
     // listeners on the shadow root are attached once: it outlives a rebuild (each card editor change rebuilds the
     // card), and attaching them again made one tap count several times (a toggle switched back, a confirm skipped)
@@ -758,11 +758,12 @@ export class SweetHomeCard extends HTMLElement {
     };
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
   }
-  // Swipe left / right on a tab's content to go to the next / previous tab.
-  // Ignored on the 3D view, sliders, the room popup, sheets and anything that scrolls sideways.
+  // Swipe left / right on a tab's content to go to the next / previous tab: on its cards, the footer and the empty space
+  // under them (a short tab leaves the page's background below its cards). Ignored on the header and the tab bar, the 3D
+  // view, sliders, the room popup, sheets and anything that scrolls sideways.
   _swipeTabs(el) {
     let g = null;
-    const skip = t => t.closest('#viewport, .drawer, input, .sheet-bg, .seg, [data-spk]') || (() => {
+    const skip = t => t.closest('.top, .tabs, #viewport, .drawer, input, .sheet-bg, .seg, [data-spk]') || (() => {
       for (let n = t; n && n !== el; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; }
       return false;
     })();
