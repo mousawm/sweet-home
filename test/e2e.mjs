@@ -331,6 +331,46 @@ try {
     card._eh = eh0; card._ehCache = c0;
     return (first?.dataset.act === 'ehreset' && /Show all/.test(first.textContent) && /Other/.test(last?.textContent) && none) || JSON.stringify({ first: first?.outerHTML.slice(0, 80), last: last?.textContent, none });
   }); check('Energy History: "Show all" comes first in the legend (only while devices are picked)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Energy History: Day / Week / Month / Year / Custom; a bar picked shows its use in the device list (not above the
+    // chart); Custom: From / To dates (swapped when reversed) and quick picks, its own cached period
+    const R = card.shadowRoot, eh0 = card._eh, c0 = card._ehCache, d0 = card._eDevs, l0 = card._ehLoad, out = {};
+    const sec = card._sections.find(x => x.el.id === 'ehist'), off0 = sec.off, disp0 = sec.el.style.display; sec.off = false; sec.el.style.display = '';
+    card._eDevs = () => [{ stat: 'sensor.a', n: 'Server', i: 'mdi:server', c: '#22d3ee' }, { stat: 'sensor.b', n: 'Heater', i: 'mdi:water-boiler', c: '#f472b6' }];
+    const keys = [];
+    card._ehLoad = function (key, Rg) { keys.push([key, Rg.n, Rg.period]); const f = v => new Array(Rg.n).fill(v), a = f(0.1), b = f(0.2); a[3] = 0.9; b[3] = 0; this._ehCache[key] = { gi: f(0.4), go: f(0.1), so: f(0), home: f(0.35).map((v, i) => i === 3 ? 1 : v), dev: { 'sensor.a': a, 'sensor.b': b } }; this._rerender('ehist'); };
+    card._ehCache = {}; card._eh = { p: 'day', off: 0, sel: null, bar: null }; card._setTab('energy'); card._rerender('ehist'); await new Promise(r => setTimeout(r, 50));
+    const E = () => R.getElementById('ehist'), rows = () => [...E().querySelectorAll('.cons .ehrow:not(.untr)')].map(x => x.querySelector('span').textContent + '=' + x.querySelector('b').textContent).join();
+    out.seg = [...E().querySelectorAll('.ehseg button')].map(b => b.dataset.p).join() === 'day,week,month,year,custom';
+    out.sub = !!E().querySelector('.ehlbl small') && !E().querySelector('.ehnow');
+    out.whole = rows() === 'Heater=4.60,Server=3.20' && !E().querySelector('.ehread');
+    E().querySelector('.hit[data-i="3"]').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); await new Promise(r => setTimeout(r, 50));
+    out.bar = rows() === 'Server=0.90,Heater=0.00' && /03:00–04:00/.test(E().querySelector('.ehdh.on')?.textContent) && !!E().querySelector('g.sel') && !!E().querySelector('g.dim');
+    E().querySelector('.ehx0').click(); await new Promise(r => setTimeout(r, 50)); out.back = rows() === 'Heater=4.60,Server=3.20' && !E().querySelector('.ehdh.on');
+    E().querySelector('[data-act=ehnav][data-d="-1"]').click(); await new Promise(r => setTimeout(r, 50)); out.now = !!E().querySelector('.ehlbl .ehnow');
+    E().querySelector('[data-p=custom]').click(); await new Promise(r => setTimeout(r, 50));
+    out.custom = card._eh.p === 'custom' && !!E().querySelector('[data-ehd=cs]') && keys.at(-1)[0].startsWith('custom|') && keys.at(-1)[1] === 7 && keys.at(-1)[2] === 'day' && E().querySelector('.ehpre .on')?.dataset.d === '7';
+    const set = (k, v) => { const i = E().querySelector(`[data-ehd=${k}]`); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); };
+    set('cs', '2025-03-10'); set('ce', '2025-03-01'); await new Promise(r => setTimeout(r, 50));
+    out.swap = card._eh.cs === '2025-03-01' && card._eh.ce === '2025-03-10' && keys.at(-1)[1] === 10;
+    set('ce', '2025-03-01'); await new Promise(r => setTimeout(r, 50)); out.oneDay = keys.at(-1)[1] === 24 && keys.at(-1)[2] === 'hour';
+    E().querySelector('[data-act=ehpre][data-d="365"]').click(); await new Promise(r => setTimeout(r, 50)); out.year = keys.at(-1)[2] === 'month' && keys.at(-1)[1] === 12;
+    card._eh = eh0; card._ehCache = c0; card._eDevs = d0; card._ehLoad = l0; sec.off = off0; sec.el.style.display = disp0; card._ehBody = null; card._rerender('ehist');
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('Energy History: periods with Custom (From / To, quick picks), the bar picked fills the device list', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // swiping between tabs also works on the footer and the empty space under a short tab's cards, not on the header
+    const R = card.shadowRoot, out = {}, tab0 = card._tab;
+    const swipe = (el, dx) => { const t0 = new Touch({ identifier: 1, target: el, clientX: 400, clientY: 500 }), t1 = new Touch({ identifier: 1, target: el, clientX: 400 + dx, clientY: 505 });
+      el.dispatchEvent(new TouchEvent('touchstart', { touches: [t0], changedTouches: [t0], bubbles: true, composed: true }));
+      el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t1], bubbles: true, composed: true })); };
+    card._setTab('home'); const ids = card._tabList().map(x => x[0]);
+    swipe(R.querySelector('.foot'), -160); out.foot = card._tab === ids[1];
+    swipe(R.querySelector('.app'), 160); out.empty = card._tab === 'home';
+    swipe(R.querySelector('.top'), -160); out.header = card._tab === 'home';
+    card._setTab(tab0); await new Promise(r => setTimeout(r, 100));
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('tabs: a swipe on the footer or the empty space under the cards changes tab, not one on the header', r === true, r); }
   check('EV car card on the Energy tab: name, charging power, battery and range, colour', await p.evaluate(() => {
     const c = card.shadowRoot.getElementById('car'), t = c?.textContent || '';
     return c.style.display !== 'none' && t.includes('Model Y') && t.includes('7.20') && t.includes('64%') && t.includes('310') && !!c.querySelector('stop[stop-color="#dc2626"]');
@@ -1700,13 +1740,14 @@ try {
       const cfg = async c => { card.setConfig({ ...c0, ...c }); await wait(1300); };
       await cfg({ view_modes: ['climate', 'zigbee'] }); card._setTab('home'); await wait(200);
       out.modes = [...R.querySelectorAll('#modeSeg button')].map(b => b.dataset.mode).join() === 'climate,zigbee' && card._mode === 'climate' && card._three.mode === 'climate' && !R.getElementById('modeSeg').hidden;
-      await cfg({ view_modes: ['presence'] }); out.one = R.getElementById('modeSeg').hidden && getComputedStyle(R.getElementById('modeSeg')).display === 'none' && card._mode === 'presence';
+      await cfg({ view_modes: ['presence'] }); out.one = R.getElementById('modeSeg').hidden && getComputedStyle(R.getElementById('modeSeg')).display === 'none' && card._mode === 'presence' && !R.getElementById('legend').hidden;
       await cfg({ card_order: { system: ['devices', 'zbmap', 'alerts'] } }); card._setTab('system'); await wait(300);
       const ord = id => R.getElementById(id).style.order;
       out.order = [ord('devices'), ord('zbmap'), ord('alerts'), ord('zigbee'), ord('lab')].join() === '0,1,2,4,7';
       const top = id => R.getElementById(id).getBoundingClientRect().top;
       out.shown = top('devices') <= top('alerts') && top('zbmap') < top('alerts');
       await cfg({}); out.reset = R.getElementById('alerts').style.order === '' && card._mode === 'presence'; // the mode picked stays while it is offered
+      await cfg({ view_modes: [] }); out.none = R.getElementById('modeSeg').hidden && getComputedStyle(R.getElementById('legend')).display === 'none';
       card._setTab('system'); await wait(200); card._zbOpen(); await wait(300);
       const sh = R.querySelector('#sheet .sheet'); out.wide = sh.classList.contains('wide') && sh.getBoundingClientRect().width > 800;
       card._closeSheet();

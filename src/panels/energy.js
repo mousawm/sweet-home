@@ -69,24 +69,45 @@ export class EnergyPanels {
   _afterEnergy() {}
 
   /* ---------- System-tab "Needs Attention" card ---------- */
+  // Energy History → Custom: the last `k` days, today included
+  _ehDays(k) {
+    const d = new Date(), f = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    this._eh = { ...this._eh, p: 'custom', cs: f(new Date(d.getFullYear(), d.getMonth(), d.getDate() - k + 1)), ce: f(d) };
+  }
+  // the shown period: start / end, bucket size (g: h = hours, d = days, m = months), bar count, labels.
+  // custom: from `_eh.cs` to `_eh.ce` (YYYY-MM-DD, both days included); one day in hours, up to 92 days in days, else months
   _ehRange(p, off) {
     const now = new Date(), Y = now.getFullYear(), M = now.getMonth(), D = now.getDate();
     const lang = this._hass?.locale?.language || 'en';
     const fd = (d, o) => d.toLocaleDateString(lang, o);
-    let s, e, period, n, label;
-    if (p === 'day') { s = new Date(Y, M, D + off); e = new Date(Y, M, D + off + 1); period = 'hour'; n = 24; label = off === 0 ? tr("Today") : off === -1 ? tr("Yesterday") : fd(s, { weekday: 'short', day: 'numeric', month: 'short' }); }
-    else if (p === 'week') { const dow = (now.getDay() + 6) % 7; s = new Date(Y, M, D - dow + 7 * off); e = new Date(Y, M, D - dow + 7 * off + 7); period = 'day'; n = 7; label = off === 0 ? tr("This Week") : off === -1 ? tr("Last Week") : `${fd(s, { day: 'numeric', month: 'short' })} – ${fd(new Date(e - 864e5), { day: 'numeric', month: 'short' })}`; }
-    else if (p === 'month') { s = new Date(Y, M + off, 1); e = new Date(Y, M + off + 1, 1); period = 'day'; n = Math.round((e - s) / 864e5); label = fd(s, { month: 'long', year: 'numeric' }); }
-    else { s = new Date(Y + off, 0, 1); e = new Date(Y + off + 1, 0, 1); period = 'month'; n = 12; label = String(Y + off); }
-    const idx = t => p === 'day' ? t.getHours() : p === 'week' ? Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - s) / 864e5) : p === 'month' ? t.getDate() - 1 : t.getMonth();
+    const dm = { day: 'numeric', month: 'short' };
+    let s, e, g, n, label, sub = '';
+    if (p === 'day') { s = new Date(Y, M, D + off); e = new Date(Y, M, D + off + 1); g = 'h'; label = off === 0 ? tr("Today") : off === -1 ? tr("Yesterday") : fd(s, { weekday: 'short', day: 'numeric', month: 'short' }); if (off >= -1) sub = fd(s, { weekday: 'long', day: 'numeric', month: 'long' }); }
+    else if (p === 'week') { const dow = (now.getDay() + 6) % 7; s = new Date(Y, M, D - dow + 7 * off); e = new Date(Y, M, D - dow + 7 * off + 7); g = 'd'; const rg = `${fd(s, dm)} – ${fd(new Date(e - 864e5), dm)}`; label = off === 0 ? tr("This Week") : off === -1 ? tr("Last Week") : rg; if (off >= -1) sub = rg; }
+    else if (p === 'month') { s = new Date(Y, M + off, 1); e = new Date(Y, M + off + 1, 1); g = 'd'; label = fd(s, { month: 'long', year: 'numeric' }); }
+    else if (p === 'custom') {
+      const pd = v => { const [a, b, c] = String(v || '').split('-').map(Number); return a && b && c ? new Date(a, b - 1, c) : null; };
+      s = pd(this._eh?.cs) || new Date(Y, M, D - 6); const l = pd(this._eh?.ce) || new Date(Y, M, D);
+      e = new Date(l.getFullYear(), l.getMonth(), l.getDate() + 1);
+      const days = Math.round((e - s) / 864e5); g = days <= 1 ? 'h' : days <= 92 ? 'd' : 'm';
+      label = days <= 1 ? fd(s, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : `${fd(s, s.getFullYear() === l.getFullYear() ? dm : { ...dm, year: 'numeric' })} – ${fd(l, { ...dm, year: 'numeric' })}`;
+    }
+    else { s = new Date(Y + off, 0, 1); e = new Date(Y + off + 1, 0, 1); g = 'm'; label = String(Y + off); }
+    const last = new Date(e - 864e5);
+    n = g === 'h' ? 24 : g === 'd' ? Math.round((e - s) / 864e5) : (last.getFullYear() - s.getFullYear()) * 12 + last.getMonth() - s.getMonth() + 1;
+    const period = g === 'h' ? 'hour' : g === 'd' ? 'day' : 'month';
+    const dayAt = i => new Date(s.getFullYear(), s.getMonth(), s.getDate() + i), monAt = i => new Date(s.getFullYear(), s.getMonth() + i, 1);
+    const idx = t => g === 'h' ? t.getHours() : g === 'd' ? Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - s) / 864e5) : (t.getFullYear() - s.getFullYear()) * 12 + t.getMonth() - s.getMonth();
+    const step = Math.ceil(n / 7);
     const xl = i => {
-      if (p === 'day') return i % 3 === 0 ? String(i).padStart(2, '0') : '';
-      if (p === 'week') return fd(new Date(s.getFullYear(), s.getMonth(), s.getDate() + i), { weekday: 'short' });
+      if (g === 'h') return i % 3 === 0 ? String(i).padStart(2, '0') : '';
+      if (p === 'week' || (g === 'd' && n <= 7)) return fd(dayAt(i), { weekday: 'short' });
       if (p === 'month') return i === 0 || (i + 1) % 5 === 0 ? String(i + 1) : '';
-      return fd(new Date(s.getFullYear(), i, 1), { month: 'short' });
+      if (g === 'd') return i % step === 0 ? fd(dayAt(i), n > 31 ? dm : { day: 'numeric' }) : '';
+      return n <= 12 || i % step === 0 ? fd(monAt(i), n > 12 ? { month: 'short', year: '2-digit' } : { month: 'short' }) : '';
     };
-    const bl = i => p === 'day' ? `${String(i).padStart(2, '0')}:00–${String(i + 1).padStart(2, '0')}:00` : p === 'year' ? fd(new Date(s.getFullYear(), i, 1), { month: 'long' }) : fd(new Date(s.getFullYear(), s.getMonth(), s.getDate() + i), { weekday: 'short', day: 'numeric', month: 'short' });
-    return { s, e, period, n, label, idx, xl, bl };
+    const bl = i => g === 'h' ? `${String(i).padStart(2, '0')}:00–${String(i + 1).padStart(2, '0')}:00` : g === 'm' ? fd(monAt(i), p === 'year' ? { month: 'long' } : { month: 'long', year: 'numeric' }) : fd(dayAt(i), { weekday: 'short', day: 'numeric', month: 'short' });
+    return { s, e, period, n, label, sub, idx, xl, bl };
   }
   // ---------- HA Energy settings: devices, meters and totals come from energy/get_prefs ----------
   async _loadEPrefs() {
@@ -191,27 +212,35 @@ export class EnergyPanels {
   _rEHist() {
     this._eh = this._eh || { p: 'day', off: 0, sel: null, bar: null };
     this._ehCache = this._ehCache || {};
-    const { p, off } = this._eh, R = this._ehRange(p, off), key = `${p}|${off}`;
+    const { p, off } = this._eh, R = this._ehRange(p, off), key = p === 'custom' ? `custom|${R.s.getTime()}|${R.e.getTime()}` : `${p}|${off}`;
     const d = this._ehCache[key];
     if (!d && this._hass) this._ehLoad(key, R);
     this._ehCur = d;
     const kwh = v => v == null ? '—' : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
-    const seg = ['day', 'week', 'month', 'year'].map(k => `<button class="${p === k ? 'on' : ''}" data-act="ehp" data-p="${k}">${tr(tc(k))}</button>`).join('');
+    const seg = ['day', 'week', 'month', 'year', 'custom'].map(k => `<button class="${p === k ? 'on' : ''}" data-act="ehp" data-p="${k}">${k === 'custom' ? ic('mdi:calendar-range') : ''}<span>${tr(tc(k))}</span></button>`).join('');
+    // the period: ‹ label › with the dates (or a way back to the current one) under it; custom: two dates and quick picks
+    const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    const today = ymd(new Date()), back = { day: 'Today', week: 'This Week', month: 'This Month', year: 'This Year' }[p];
+    const nav = p === 'custom'
+      ? `<div class="ehcust"><label><span>${tr("From")}</span><input type="date" data-ehd="cs" value="${ymd(R.s)}" max="${today}"></label>${ic('mdi:arrow-right')}<label><span>${tr("To")}</span><input type="date" data-ehd="ce" value="${ymd(new Date(R.e - 864e5))}" max="${today}"></label></div>
+        <div class="ehpre">${[7, 30, 90, 365].map(k => `<button data-act="ehpre" data-d="${k}"${R.e > new Date() && Math.round((R.e - R.s) / 864e5) === k ? ' class="on"' : ''}>${tr('{0} days', k)}</button>`).join('')}</div>`
+      : `<div class="ehnav"><button class="ibtn" data-act="ehnav" data-d="-1" aria-label="${tr("Previous")}">${ic('mdi:chevron-left')}</button>
+        <div class="ehlbl"><b>${esc(R.label)}</b>${off < 0 ? `<button class="ehnow" data-act="ehnow">${ic('mdi:calendar-today')}${tr(back)}</button>` : R.sub ? `<small>${esc(R.sub)}</small>` : ''}</div>
+        <button class="ibtn" data-act="ehnav" data-d="1" aria-label="${tr("Next")}" ${off >= 0 ? 'disabled' : ''}>${ic('mdi:chevron-right')}</button></div>`;
     const head = `<div class="ch">${ic('mdi:chart-bar-stacked')}<h3>${tr("Energy History")}</h3><span class="pill" style="--c:#fbbf24">kWh</span></div>
-      <div class="ehtop"><div class="seg ehseg">${seg}</div>
-        <div class="ehnav"><button class="ehnow ${off < 0 ? '' : 'hide'}" data-act="ehnow" ${off < 0 ? '' : 'tabindex="-1" aria-hidden="true"'}>${ic('mdi:calendar-today')}${{ day: 'Today', week: 'This Week', month: 'This Month', year: 'This Year' }[p]}</button><button class="ibtn" data-act="ehnav" data-d="-1" aria-label="Previous">${ic('mdi:chevron-left')}</button><b>${esc(R.label)}</b>
-        <button class="ibtn" data-act="ehnav" data-d="1" aria-label="Next" ${off >= 0 ? 'disabled' : ''}>${ic('mdi:chevron-right')}</button></div></div>`;
+      <div class="ehtop"><div class="seg ehseg">${seg}</div>${nav}</div>`;
     // while loading: keep the card's size — the last period's content stays, dimmed, under a spinner;
     // the first time there is nothing yet, a same-sized skeleton is shown instead
     if (!d || d.loading) {
       const sk = `<div class="kpis four">${'<div><span class="skl" style="width:60%"></span><b class="skl" style="width:45%;height:15px"></b></div>'.repeat(4)}</div>
         <div class="ehbal skel"><span class="skl" style="width:40%;height:16px"></span><span class="skl" style="width:100%;height:8px;margin-top:10px"></span></div>
-        <div class="ehread"></div><div class="ehchart skel">${Array.from({ length: 16 }, (_, i) => `<i style="height:${25 + ((i * 37) % 60)}%"></i>`).join('')}</div>
+        <div class="ehchart skel">${Array.from({ length: 16 }, (_, i) => `<i style="height:${25 + ((i * 37) % 60)}%"></i>`).join('')}</div>
         <div class="ehlg"><span class="skl" style="width:70%;height:22px"></span></div>
         <div class="dsec">${tr("Devices")}</div><div class="cons">${'<div class="crow ehrow skrow"><span class="skl" style="width:16px;height:16px"></span><span class="skl"></span><span class="skl" style="height:6px"></span><span class="skl"></span><span class="skl"></span></div>'.repeat(7)}</div>`;
-      return head + `<div class="ehwrap ehbusy">${this._ehBody || sk}<div class="ehspin">${ic('mdi:loading', 'spin')}<span>${tr("Loading")} ${esc(R.label.toLowerCase())}…</span></div></div>`;
+      return head + `<div class="ehwrap ehbusy">${this._ehBody || sk}<div class="ehspin">${ic('mdi:loading', 'spin')}<span>${tr("Loading")} ${esc((p === 'day' || p === 'week') && off >= -1 ? R.label.toLowerCase() : R.label)}…</span></div></div>`;
     }
     if (d.error) return head + `<div class="sk-empty eh-msg">${tr("Couldn't load energy history")}</div>`;
+    const b = this._eh.bar != null && this._eh.bar < R.n ? this._eh.bar : null;
     const sum = a => a.reduce((x, y) => x + y, 0);
     const used = sum(d.home), H = this._eSrc();
     const devs = this._eDevs().filter(x => d.dev[x.stat]).map(({ stat: id, n, i, c }) => ({ id, n: tc(n), i, c, a: d.dev[id], t: sum(d.dev[id]) })).filter(x => x.t > 0.005).sort((a, b) => b.t - a.t);
@@ -225,18 +254,24 @@ export class EnergyPanels {
       let acc = 0; const parts = [...series.map(x => [x.a[i], x.c]), [other[i], '#475569']].map(([v, c]) => {
         if (v <= 0) return ''; const r = `<rect x="${i * bw + 1.5}" y="${y(acc + v).toFixed(2)}" width="${bw - 3}" height="${(v / ymax * 100).toFixed(2)}" fill="${c}"/>`; acc += v; return r;
       }).join('');
-      return `<g class="${this._eh.bar === i ? 'sel' : ''}">${parts}<rect class="hit" x="${i * bw}" y="0" width="${bw}" height="100" data-act="ehbar" data-i="${i}"/></g>`;
+      return `<g class="${b === i ? 'sel' : b != null ? 'dim' : ''}">${parts}<rect class="hit" x="${i * bw}" y="0" width="${bw}" height="100" data-act="ehbar" data-i="${i}"/></g>`;
     }).join('');
     const yl = [ymax, ymax / 2, 0].map(v => `<i style="top:${y(v)}%">${kwh(v)}</i>`).join('');
     const xl = Array.from({ length: R.n }, (_, i) => `<i>${esc(R.xl(i))}</i>`).join('');
-    const b = this._eh.bar;
-    const readout = b != null && b < R.n ? `<div class="ehread"><b>${esc(R.bl(b))}</b> · ${kwh(d.home[b])} kWh used · ${d.gi[b] - d.go[b] < 0 ? `<span style="color:var(--green)">net exported ${kwh(d.go[b] - d.gi[b])}</span>` : `<span style="color:#60a5fa">net imported ${kwh(d.gi[b] - d.go[b])}</span>`}${series.map(x => x.a[b] > 0.005 ? ` · <span style="color:${x.c}">${esc(x.n)} ${kwh(x.a[b])}</span>` : '').join('')}</div>` : `<div class="ehread mu">${tr("Tap a bar for details")}</div>`;
     // "Show all" (only while some devices are picked) comes first: always on the top row, never wrapped onto a line of its own
     const legend = (this._eh.sel ? `<button class="lg rst" data-act="ehreset">${ic('mdi:restore')}${tr("Show all")}</button>` : '')
       + [...series.map(x => `<span class="lg" data-act="ehdev" data-id="${x.id}"><i style="background:${x.c}"></i>${esc(x.n)}</span>`), `<span class="lg"><i style="background:#475569"></i>${tr("Other")}</span>`].join('');
-    const mx = Math.max(0.01, ...devs.map(x => x.t)), tracked = sum(devs.map(x => x.t)), den = Math.max(used, tracked, 0.01);
-    const rows = devs.map(x => { const on = sel.includes(x.id); return `<div class="crow ehrow ${on ? 'on' : ''}" data-act="ehdev" data-id="${x.id}" style="--c:${x.c}">${ic(x.i)}<span>${esc(x.n)}</span><div class="bar"><i style="width:${(x.t / mx * 100).toFixed(1)}%;background:${x.c}"></i></div><b>${kwh(x.t)}</b><em>${Math.round(x.t / den * 100)}%</em></div>`; }).join('')
-      + (used - tracked > 0.05 ? `<div class="crow ehrow untr">${ic('mdi:home-outline')}<span>${tr("Untracked")}</span><div class="bar"><i style="width:${((used - tracked) / Math.max(mx, used - tracked) * 100).toFixed(1)}%;background:#475569"></i></div><b>${kwh(used - tracked)}</b><em>${Math.round((used - tracked) / den * 100)}%</em></div>` : '');
+    // the device list: the whole period, or (a bar picked) that hour / day / month only
+    const at = x => b == null ? x.t : x.a[b], usedB = b == null ? used : d.home[b];
+    const list = b == null ? devs : [...devs].sort((u, v) => at(v) - at(u));
+    const mx = Math.max(0.01, ...list.map(at)), tracked = sum(list.map(at)), den = Math.max(usedB, tracked, 0.01), un = usedB - tracked;
+    const rows = list.map(x => { const on = sel.includes(x.id), v = at(x); return `<div class="crow ehrow ${on ? 'on' : ''}${v < 0.005 ? ' zero' : ''}" data-act="ehdev" data-id="${x.id}" style="--c:${x.c}">${ic(x.i)}<span>${esc(x.n)}</span><div class="bar"><i style="width:${(v / mx * 100).toFixed(1)}%;background:${x.c}"></i></div><b>${kwh(v)}</b><em>${Math.round(v / den * 100)}%</em></div>`; }).join('')
+      + (un > (b == null ? 0.05 : 0.005) ? `<div class="crow ehrow untr">${ic('mdi:home-outline')}<span>${tr("Untracked")}</span><div class="bar"><i style="width:${(un / Math.max(mx, un) * 100).toFixed(1)}%;background:#475569"></i></div><b>${kwh(un)}</b><em>${Math.round(un / den * 100)}%</em></div>` : '');
+    const net = b == null ? 0 : d.gi[b] - d.go[b];
+    const dhead = b == null
+      ? `<div class="ehdh"><div class="dsec">${tr("Devices · tap to show in chart")}</div><span class="mu">${tr("Tap a bar to see its use")}</span></div>`
+      : `<div class="ehdh on"><div><b>${esc(R.bl(b))}</b><span>${tr('{0} kWh used', kwh(d.home[b]))} · ${net < 0 ? `<i class="green">${tr('net exported {0}', kwh(-net))}</i>` : `<i class="blue">${tr('net imported {0}', kwh(net))}</i>`}</span></div>
+        <button class="ehx0" data-act="ehbar" data-i="${b}" aria-label="${tr("Show the whole period")}">${ic('mdi:close')}${tr("Whole period")}</button></div>`;
     this._ehBody = `
       <div class="kpis four">
         <div data-act="more" data-id="${E.energy.current}"><span>${tr("Used")}</span><b>${kwh(used)}</b></div>
@@ -251,13 +286,12 @@ export class EnergyPanels {
           <div class="ehbal-bar"><i class="in" style="width:${(gi / tot * 100).toFixed(1)}%"></i><i class="out" style="width:${(go / tot * 100).toFixed(1)}%"></i></div>
           <div class="ehbal-l"><span>${ic('mdi:arrow-down')}${tr("Imported")} ${kwh(gi)}</span><span>${tr("Exported")} ${kwh(go)}${ic('mdi:arrow-up')}</span></div></div>`;
       })()}
-      ${readout}
       <div class="ehchart"><div class="ehy">${yl}</div><svg viewBox="0 0 ${R.n * bw} 100" preserveAspectRatio="none">
         ${[0, 50, 100].map(v => `<line x1="0" x2="${R.n * bw}" y1="${v}" y2="${v}" class="gl"/>`).join('')}${bars}</svg>
         <div class="ehx" style="grid-template-columns:repeat(${R.n},1fr)">${xl}</div></div>
       <div class="ehlg">${legend}</div>
-      <div class="dsec">${tr("Devices · tap to show in chart")}</div>
-      <div class="cons">${rows || '<div class="sk-empty">No device data for this period</div>'}</div>`;
+      ${dhead}
+      <div class="cons">${rows || `<div class="sk-empty">${tr("No device data for this period")}</div>`}</div>`;
     return head + `<div class="ehwrap">${this._ehBody}</div>`;
   }
   // Power chart under the live flow (Energy tab): today from midnight in 5-minute steps.

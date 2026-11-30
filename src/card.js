@@ -168,7 +168,7 @@ export class SweetHomeCard extends HTMLElement {
       };
       document.addEventListener('visibilitychange', this._visH);
     }
-    this._histT = setInterval(() => { this._loadHistory(); this._loadETotals(); if (this._eh?.off === 0) { this._ehCache = {}; this._rerender('ehist'); } }, 5 * 60 * 1000);
+    this._histT = setInterval(() => { this._loadHistory(); this._loadETotals(); if (this._eh?.off === 0 && (this._eh.p !== 'custom' || this._ehRange('custom', 0).e > new Date())) { this._ehCache = {}; this._rerender('ehist'); } }, 5 * 60 * 1000);
     if (this._three) this._three.resume();
     else if (this._gaveAway && SHARED?.owner === this) { this._gaveAway = false; this._adoptShared(); }
     else if (this._gaveAway && this._built) { this._gaveAway = false; this._rebuild(false); } // its 3D view was handed over and is gone: build it again
@@ -278,6 +278,7 @@ export class SweetHomeCard extends HTMLElement {
     const MI = { lights: ['mdi:lightbulb-group', 'Lights'], climate: ['mdi:thermometer', 'Climate'], presence: ['mdi:motion-sensor', 'Presence'], zigbee: ['mdi:zigbee', 'Zigbee'] };
     const VM = MODEL.viewModes.filter(m => m !== 'zigbee' || this._zb3d?.());
     if (!VM.includes(this._mode)) this._mode = VM[0] || 'lights';
+    this._noModes = !VM.length; // no mode picked: the view stays as Lights, with no legend
     const modeBar = `<div class="seg" id="modeSeg"${VM.length < 2 ? ' hidden' : ''}>${VM.map(m => `<button data-act="mode" data-mode="${m}"${m === this._mode ? ' class="on"' : ''}>${ic(MI[m][0])}<span>${tr(MI[m][1])}</span></button>`).join('')}</div>`;
     this.shadowRoot.innerHTML = `<style>${CSS}</style>
     ${this._solo ? '<ha-card class="sh-card">' : ''}<div class="app${this._solo ? ' solo' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(this._hass?.locale?.language || 'en')}">
@@ -345,7 +346,7 @@ export class SweetHomeCard extends HTMLElement {
     const $ = id => this.shadowRoot.getElementById(id);
     this.$ = $;
     this._swipeClose($('drawer'));
-    this._swipeTabs(this.shadowRoot.querySelector('main'));
+    this._swipeTabs(this.shadowRoot.querySelector('.app'));
     this._lockBehindSheet();
     // listeners on the shadow root are attached once: it outlives a rebuild (each card editor change rebuilds the
     // card), and attaching them again made one tap count several times (a toggle switched back, a confirm skipped)
@@ -359,6 +360,14 @@ export class SweetHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener('input', e => { if (e.target.matches?.('input[type=range],input[type=color]')) this._dragging = e.target; this._onSlide(e, false); });
     this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-rename]')) { this._rename(e.target.dataset.rename, e.target.value); return; } });
     // the Zigbee sheet's area and sort pickers
+    // Energy History → Custom: the From / To dates (swapped when From is after To; never after today)
+    this.shadowRoot.addEventListener('change', e => {
+      const k = e.target.dataset?.ehd; if (!k || !this._eh || !/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) return;
+      const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const v = { cs: this._eh.cs, ce: this._eh.ce, [k]: e.target.value < today ? e.target.value : today };
+      if (v.cs > v.ce) [v.cs, v.ce] = [v.ce, v.cs];
+      this._eh = { ...this._eh, ...v, bar: null }; this._rerender('ehist');
+    });
     this.shadowRoot.addEventListener('change', e => { const k = e.target.dataset?.zbsel; if (k && this._zbF) { this._zbF[k] = e.target.value; this._zbF.open = null; this._renderInfo(); } });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-rename]')) e.target.blur(); });
     // a name field being typed in is left alone when the popup redraws
@@ -749,11 +758,12 @@ export class SweetHomeCard extends HTMLElement {
     };
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
   }
-  // Swipe left / right on a tab's content to go to the next / previous tab.
-  // Ignored on the 3D view, sliders, the room popup, sheets and anything that scrolls sideways.
+  // Swipe left / right on a tab's content to go to the next / previous tab: on its cards, the footer and the empty space
+  // under them (a short tab leaves the page's background below its cards). Ignored on the header and the tab bar, the 3D
+  // view, sliders, the room popup, sheets and anything that scrolls sideways.
   _swipeTabs(el) {
     let g = null;
-    const skip = t => t.closest('#viewport, .drawer, input, .sheet-bg, .seg, [data-spk]') || (() => {
+    const skip = t => t.closest('.top, .tabs, #viewport, .drawer, input, .sheet-bg, .seg, [data-spk]') || (() => {
       for (let n = t; n && n !== el; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; }
       return false;
     })();
@@ -955,7 +965,8 @@ export class SweetHomeCard extends HTMLElement {
       case 'jfqc': this._jfQcDone = true; break;
       case 'mtab': this._mTab = { ...(this._mTab || {}), [t.dataset.s]: t.dataset.k }; this._renderInfo(); { const sh = this.$('sheet')?.querySelector('.sheet'); if (sh) sh.scrollTop = 0; } break;
       case 'jfseason': this._jfSeason = { ...(this._jfSeason || {}), [t.dataset.show]: Number(t.dataset.i) }; this._renderInfo(); break;
-      case 'ehp': this._eh = { ...this._eh, p: t.dataset.p, off: 0, bar: null }; this._rerender('ehist'); break;
+      case 'ehp': this._eh = { ...this._eh, p: t.dataset.p, off: 0, bar: null }; if (t.dataset.p === 'custom' && !this._eh.cs) this._ehDays(7); this._rerender('ehist'); break;
+      case 'ehpre': this._ehDays(Number(t.dataset.d)); this._eh = { ...this._eh, bar: null }; this._rerender('ehist'); break;
       case 'ehnav': this._eh = { ...this._eh, off: Math.min(0, this._eh.off + Number(t.dataset.d)), bar: null }; this._rerender('ehist'); break;
       case 'ehnow': this._eh = { ...this._eh, off: 0, bar: null }; this._rerender('ehist'); break;
       case 'ehbar': { const i = Number(t.dataset.i); this._eh = { ...this._eh, bar: this._eh.bar === i ? null : i }; this._rerender('ehist'); break; }
@@ -1145,7 +1156,8 @@ export class SweetHomeCard extends HTMLElement {
     el.classList.remove('on'); try { localStorage.setItem('sweet-home-hint', '1'); } catch (e) { /* storage blocked */ }
   }
   _renderLegend() {
-    const el = this.$('legend');
+    const el = this.$('legend'); if (!el) return;
+    el.hidden = !!this._noModes; if (this._noModes) { el.innerHTML = ''; return; } // no mode picked (Look → Modes on the 3D view): no legend
     if (this._mode === 'climate') el.innerHTML = `<div class="lg-bar"></div><div class="lg-lbl"><span>16°</span><span>22°</span><span>29°</span></div>`;
     else if (this._mode === 'zigbee') { const Z = this._zb3d?.(); el.innerHTML = `<span class="dot green"></span> ${tr('Online')} <span class="dot amber"></span> ${tr('Weak')} <span class="dot rose"></span> ${tr('Offline')}${Z?.missing ? ` · ${esc(tr('{0} without a room', Z.missing))}` : ''}`; }
     else if (this._mode === 'presence') el.innerHTML = `<span class="dot pulse teal"></span> ${tr('occupied')} <span class="dot gray"></span> ${tr('empty')}`;
