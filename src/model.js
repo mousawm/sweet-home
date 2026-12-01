@@ -24,7 +24,7 @@ export const tabLabels = v => (TAB_LABELS.includes(v) ? v : 'auto');
 export const tabBadge = v => (v === 'bottom' ? 'bottom' : 'top');
 // the cards that can be put in another order on each tab, in their usual order (config `card_order`; card editor:
 // Panels → Card order)
-export const CARD_ORDER = { home: ['glance', 'modes'], security: ['security', 'cams'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
+export const CARD_ORDER = { home: ['glance', 'modes'], security: ['security', 'cams'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'devlog', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
 export const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'room';
 export const arr = v => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
@@ -978,6 +978,7 @@ export function buildModel(cfg = {}, hass) {
   const CAR = P.car || {};
   const EN = P.energy || {};
   const AT = P.attention || {};
+  const TL = typeof P.timeline === 'object' && P.timeline ? P.timeline : {};
 
   // one row of the Devices panel: the device's name and kind (phone, tablet, watch, laptop…), charging, where it is
   function batDevice(d) {
@@ -1002,6 +1003,17 @@ export function buildModel(cfg = {}, hass) {
     doorsHours: [6, 12, 18, 24].includes(Number(sec.doors_hours)) ? Number(sec.doors_hours) : 24, // how far back the timeline goes
     doorsTimeline: sec.doors_timeline === 'aligned' ? 'aligned' : 'fill', // the bars: fill each row, or one scale with hour labels // the Doors block: timeline that opens into the list, or one of them
     acs,
+    // Online / offline timeline (System tab): which devices, how far back, the layout, and short drops left out
+    timeline: {
+      hours: [6, 12, 24, 48, 72, 168].includes(Number(TL.hours)) ? Number(TL.hours) : 24,
+      layout: TL.layout === 'list' ? 'list' : 'split', minOffline: Math.max(0, num(TL.min_offline, 30)), max: Math.min(200, Math.max(5, num(TL.max_events, 40))),
+      devices: arr(TL.devices), excludeDevices: arr(TL.exclude_devices), show: ['offline', 'online'].includes(TL.show) ? TL.show : 'both',
+      zigbee: TL.zigbee !== false, tunnels: TL.tunnels !== false, // Zigbee devices (every kind) and Cloudflare tunnels: in by default
+      ignore: (Array.isArray(TL.ignore_windows) ? TL.ignore_windows : String(TL.ignore_windows || '').split(/[,;\n]+/)).map(x => String(x).trim()).filter(Boolean), // "03:00-03:30"
+      // the stability ranking: under the timeline folded to a few rows (default), in full under / above it, its own tab, alone, or off
+      ranking: ['collapsed', 'below', 'above', 'tabs', 'only', 'off'].includes(TL.ranking) ? TL.ranking : 'collapsed',
+      rankingSort: TL.ranking_sort === 'downtime' ? 'downtime' : 'drops', rankingRows: Math.min(20, Math.max(1, num(TL.ranking_rows, 3))),
+    },
     alerts: {
       unavailDomains: arr(AT.unavailable_domains || ['light', 'switch', 'lock', 'climate', 'cover', 'fan']),
       unavailPlatforms: arr(AT.unavailable_integrations), excludeDevices: arr(AT.exclude_devices), excludeEntities: arr(AT.exclude_entities),

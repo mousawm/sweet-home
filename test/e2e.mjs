@@ -1545,6 +1545,40 @@ try {
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('an update row opens a popup: changelog, Update button, then a progress bar', r === true, r); }
   { const r = await p.evaluate(async () => {
+      // Online / Offline timeline: history → offline on the left, back online on the right; tapping one follows that device
+      const h = card._hass._raw || card._hass, ids = card._tlEnts(), out = {};
+      if (ids.length < 2) return 'not enough watched entities: ' + ids.length;
+      const [a, b] = ids, now = Date.now(), s = ms => (now - ms) / 1000, sec = card._sections.find(x => x.el.id === 'devlog');
+      card.hass = { ...h, callWS: async m => m.type === 'history/history_during_period' && m.entity_ids.includes(a) ? {
+        [a]: [{ s: 'on', lu: s(20 * 36e5) }, { s: 'unavailable', lu: s(3 * 36e5) }, { s: 'on', lu: s(2.5 * 36e5) }],
+        [b]: [{ s: 'off', lu: s(20 * 36e5) }, { s: 'unavailable', lu: s(36e5) }] } : h.callWS(m) };
+      card._tl = null; card._setTab('system'); card._rerender('devlog'); await new Promise(r => setTimeout(r, 600));
+      const R = () => card.shadowRoot.getElementById('devlog');
+      out.shown = sec && !sec.off && R().style.display !== 'none';
+      out.split = R().querySelectorAll('.tl.split .tlr.off').length === 2 && R().querySelectorAll('.tl.split .tlr.on').length === 1;
+      out.back = /\b30\b/.test(R().querySelector('.tlr.on small')?.textContent || ''); // back after 30 min (in the page's language)
+      out.open = !!R().querySelector('.tlc.off.open');
+      R().querySelector('.tlr.on .tlc').click(); await new Promise(r => setTimeout(r, 400));
+      out.focus = R().querySelectorAll('.tlr.dim').length === 1 && !!R().querySelector('.tlclr');
+      R().querySelector('.tlclr').click(); await new Promise(r => setTimeout(r, 400));
+      out.clear = !R().querySelector('.tlr.dim');
+      // the stability ranking: folded under the timeline by default (both devices, most drops first)
+      out.rank = R().querySelectorAll('.tl ~ .tlrks .tlrk').length === 2 && !R().querySelector('.tlseg');
+      // as its own tab: Timeline | Stability ranking; tapping a device goes back to the timeline, following it
+      const c0 = card._config, cfg = async tl => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), timeline: tl } }); await new Promise(r => setTimeout(r, 1300)); card._setTab('system'); card._rerender('devlog'); await new Promise(r => setTimeout(r, 300)); };
+      await cfg({ ranking: 'tabs' });
+      out.tabs = !!R().querySelector('.tlseg') && !!R().querySelector('.tl') && !R().querySelector('.tlrks');
+      R().querySelector('.tlseg [data-v=ranking]').click(); await new Promise(r => setTimeout(r, 300));
+      out.tabRank = R().querySelectorAll('.tlrks .tlrk').length === 2 && !R().querySelector('.tl');
+      R().querySelector('.tlrk').click(); await new Promise(r => setTimeout(r, 300));
+      out.tabBack = !!R().querySelector('.tl') && R().querySelectorAll('.tlr.dim').length >= 1;
+      await cfg({ ranking: 'only' }); out.only = !R().querySelector('.tl') && R().querySelectorAll('.tlrk').length === 2 && !R().querySelector('.tlseg');
+      await cfg({ ranking: 'off' }); out.off = !R().querySelector('.tlrk') && !!R().querySelector('.tl');
+      card.setConfig(c0); await new Promise(r => setTimeout(r, 1300));
+      card.hass = h; card._tl = null; card._tlFocus = null; card._tlView = null;
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('Online / Offline timeline: drops and returns from the history, tap to follow one device', r === true, r); }
+  { const r = await p.evaluate(async () => {
       // a Home Assistant repair is counted on the System tab from the start, without opening the System tab first
       const h = card._hass._raw || card._hass;
       card._setTab('home'); card.hass = h; card._repairs = null; card._repAt = 0; card._alertCount = null; card._rerender('tabs'); await new Promise(r => setTimeout(r, 500));
@@ -1682,11 +1716,25 @@ try {
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('zigbee: the card editor sets the integration, views, alerts and LQI limit (defaults not stored)', r === true, r); }
   { const r = await p.evaluate(async () => {
+      // Panels → Online / offline timeline: ranking modes (its fields come and go), Zigbee / tunnels, ignore windows; defaults not stored
+      const d = () => [...editor.querySelectorAll('details.sh-panel')].find(x => x.textContent.includes('When devices went offline')), out = { panel: !!d() };
+      const f = n => d().querySelector(`ha-form [name=${n}]`), put = (n, v) => { const s = f(n); s.value = v; s.dispatchEvent(new Event('change')); };
+      out.defaults = !editor._config.panels?.timeline && f('ranking')?.value === 'collapsed' && !!f('ranking_rows') && !!f('ranking_sort');
+      put('ranking', 'tabs'); await new Promise(r => setTimeout(r, 50));
+      out.tabs = editor._config.panels.timeline.ranking === 'tabs' && !f('ranking_rows') && !!f('ranking_sort');
+      put('ranking', 'off'); await new Promise(r => setTimeout(r, 50)); out.off = !f('ranking_sort');
+      put('ranking', 'only'); await new Promise(r => setTimeout(r, 50)); out.only = !f('layout') && !f('show');
+      put('ranking', 'collapsed'); await new Promise(r => setTimeout(r, 50)); out.back = !('ranking' in (editor._config.panels.timeline || {})) && !!f('ranking_rows');
+      put('ignore_windows', '03:00-03:30'); out.win = editor._config.panels.timeline.ignore_windows === '03:00-03:30';
+      const z = f('zigbee'); z.value = false; z.checked = false; z.dispatchEvent(new Event('change')); out.zb = editor._config.panels.timeline.zigbee === false;
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('Online / offline timeline: the card editor sets the ranking mode, Zigbee, ignore windows (defaults not stored)', r === true, r); }
+  { const r = await p.evaluate(async () => {
       // Panels → Card order (↑ / ↓, Reset) and Look → Modes on the 3D view
       const out = {}, co = () => [...editor.querySelectorAll('details.sh-panel')].find(x => x.textContent.includes('Card order'));
       out.panel = !!co();
       co().querySelector('[data-co=system][data-i="1"][data-d="-1"]').click();
-      out.up = JSON.stringify(editor._config.card_order) === '{"system":["zigbee","alerts","zblist","zbmap","lab","devices"]}';
+      out.up = JSON.stringify(editor._config.card_order) === '{"system":["devlog","alerts","zigbee","zblist","zbmap","lab","devices"]}';
       co().querySelector('[data-co-reset=system]').click(); out.reset = !editor._config.card_order;
       editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 50));
       const s = editor.querySelector('ha-form [name=view_modes]'); s.value = 'zigbee'; s.dispatchEvent(new Event('change'));
@@ -1769,7 +1817,7 @@ try {
       await cfg({ view_modes: ['presence'] }); out.one = R.getElementById('modeSeg').hidden && getComputedStyle(R.getElementById('modeSeg')).display === 'none' && card._mode === 'presence' && !R.getElementById('legend').hidden;
       await cfg({ card_order: { system: ['devices', 'zbmap', 'alerts'] } }); card._setTab('system'); await wait(300);
       const ord = id => R.getElementById(id).style.order;
-      out.order = [ord('devices'), ord('zbmap'), ord('alerts'), ord('zigbee'), ord('lab')].join() === '0,1,2,4,7';
+      out.order = [ord('devices'), ord('zbmap'), ord('alerts'), ord('zigbee'), ord('lab')].join() === '0,1,2,5,8';
       const top = id => R.getElementById(id).getBoundingClientRect().top;
       out.shown = top('devices') <= top('alerts') && top('zbmap') < top('alerts');
       await cfg({}); out.reset = R.getElementById('alerts').style.order === '' && card._mode === 'presence'; // the mode picked stays while it is offered
