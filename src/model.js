@@ -1008,6 +1008,7 @@ export function buildModel(cfg = {}, hass) {
       hours: [6, 12, 24, 48, 72, 168].includes(Number(TL.hours)) ? Number(TL.hours) : 24,
       layout: TL.layout === 'list' ? 'list' : 'split', minOffline: Math.max(0, num(TL.min_offline, 30)), max: Math.min(200, Math.max(5, num(TL.max_events, 40))),
       devices: arr(TL.devices), excludeDevices: arr(TL.exclude_devices), show: ['offline', 'online'].includes(TL.show) ? TL.show : 'both',
+      integrations: arr(TL.integrations), integrationsOnly: TL.integrations_only === true, // every device of these integrations (instead of the Needs Attention list: integrations_only)
       zigbee: TL.zigbee !== false, tunnels: TL.tunnels !== false, // Zigbee devices (every kind) and Cloudflare tunnels: in by default
       ignore: (Array.isArray(TL.ignore_windows) ? TL.ignore_windows : String(TL.ignore_windows || '').split(/[,;\n]+/)).map(x => String(x).trim()).filter(Boolean), // "03:00-03:30"
       // the stability ranking: under the timeline folded to a few rows (default), in full under / above it, its own tab, alone, or off

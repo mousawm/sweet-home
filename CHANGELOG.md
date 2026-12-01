@@ -7,9 +7,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Zigbee map: "Scanning…" now shows the moment a scan starts.
+
 ### Changed
 
 ### Added
+
+- Media Server: tap Active torrents to see qBittorrent's torrents in a popup (Active / All): state, progress, time left, ratio and when each was added.
+
+- Online / Offline timeline: pick integrations to watch every device of theirs (Panels → Online / offline timeline → Integrations), on top of the usual list or instead of it.
 
 ## v0.6.70 — 2026-12-01
 
