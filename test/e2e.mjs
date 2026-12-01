@@ -1683,6 +1683,17 @@ try {
       return Object.values(out).every(Boolean) || JSON.stringify({ ...out, before, after });
     }); check('at a glance: switching a panel off in the card editor takes its tile away (Home Lab, Water, Cameras, TV)', r === true, r); }
   { const r = await p.evaluate(async () => {
+      // the Water tab is named after what it holds: Water & Garden (both), Water (no irrigation), Garden (irrigation only)
+      const R = card.shadowRoot, c0 = card._config, wait = ms => new Promise(r => setTimeout(r, ms));
+      const tab = () => { const b = R.querySelector('#tabs .tb[data-tab="water"]'), t = card._tabList().find(x => x[0] === 'water'); return t && b && [t[1], t[2], b.querySelector('.tl').textContent]; };
+      const cfg = async P => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), ...P } }); await wait(1300); card._setTab('home'); await wait(200); return tab(); };
+      const both = await cfg({}), water = await cfg({ irrigation: false }), garden = await cfg({ water: false }), none = await cfg({ water: false, irrigation: false });
+      card.setConfig(c0); await wait(1300);
+      const out = { both: both?.[0] === 'Water & Garden', water: water?.[0] === 'Water' && water[1] === 'mdi:water', garden: garden?.[0] === 'Garden' && garden[1] === 'mdi:sprinkler-variant', none: !none,
+        labels: new Set([both?.[2], water?.[2], garden?.[2]]).size === 3 };
+      return Object.values(out).every(Boolean) || JSON.stringify({ out, both, water, garden, none });
+    }); check('the Water tab is called Water & Garden, Water or Garden after the cards it shows', r === true, r); }
+  { const r = await p.evaluate(async () => {
       // header chips: header_chips picks them; a chip also goes with its panel (doors / locks / alarm with Security…)
       const R = card.shadowRoot, c0 = card._config, wait = ms => new Promise(r => setTimeout(r, ms));
       const kinds = () => { const h = R.getElementById('hdr'); return { weather: !!h.querySelector('[data-kind=weather]'), lights: !!h.querySelector('[data-kind=lights]'), temps: !!h.querySelector('[data-kind=temps]'), people: !!h.querySelector('.persons'), doors: !!h.querySelector('.chip [icon^="mdi:door"]') || /door/i.test([...h.querySelectorAll('.chip')].map(c => c.innerHTML).join()) }; };

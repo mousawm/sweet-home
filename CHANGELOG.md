@@ -9,6 +9,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- The Water & Garden tab is named after what it shows: "Water" when only the water card is on, "Garden" when only irrigation is on, and "Water & Garden" when both are.
+
 ### Added
 
 ## v0.6.72 — 2026-12-01

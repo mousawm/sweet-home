@@ -8,7 +8,7 @@
 const AR = {
   'Shows and Movies count': 'عدد المسلسلات والأفلام', 'All in {0}, unreleased included': 'الكل في {0}، بما فيها غير الصادرة', 'Only what is in {0}': 'فقط الموجود في {0}', 'In {0} / all in {1}': 'في {0} / الكل في {1}', 'Only downloaded movies': 'الأفلام المحمّلة فقط', 'Downloaded / all movies': 'المحمّلة / كل الأفلام',
   // tabs, 3D view
-  Home: 'الرئيسية', Security: 'الأمان', Climate: 'المناخ', Energy: 'الطاقة', 'Water & Garden': 'المياه والحديقة', Media: 'الوسائط', System: 'النظام',
+  Home: 'الرئيسية', Security: 'الأمان', Climate: 'المناخ', Energy: 'الطاقة', 'Water & Garden': 'المياه والحديقة', Garden: 'الحديقة', Media: 'الوسائط', System: 'النظام',
   Lights: 'الإضاءة', Presence: 'التواجد', 'Live 3D view · tap a room': 'عرض ثلاثي الأبعاد مباشر · اضغط على أي غرفة', 'Live 3D view': 'عرض ثلاثي الأبعاد مباشر', 'Building your home…': 'جارٍ بناء منزلك…',
   'Top view': 'عرض علوي', '3D view': 'عرض ثلاثي الأبعاد', 'Auto-rotate': 'دوران تلقائي', 'Move furniture': 'تحريك الأثاث', Floors: 'الطوابق',
   occupied: 'مشغولة', empty: 'فارغة', 'lights on': 'إضاءة تعمل', off: 'مطفأة',
@@ -331,7 +331,7 @@ const AR = {
 const FR = {
   'Shows and Movies count': 'Nombre de séries et de films', 'All in {0}, unreleased included': 'Tout dans {0}, non sortis compris', 'Only what is in {0}': 'Seulement ce qui est dans {0}', 'In {0} / all in {1}': 'Dans {0} / tout dans {1}', 'Only downloaded movies': 'Seulement les films téléchargés', 'Downloaded / all movies': 'Téléchargés / tous les films',
   // tabs, 3D view
-  Home: 'Accueil', Security: 'Sécurité', Climate: 'Climat', Energy: 'Énergie', 'Water & Garden': 'Eau et jardin', Media: 'Médias', System: 'Système',
+  Home: 'Accueil', Security: 'Sécurité', Climate: 'Climat', Energy: 'Énergie', 'Water & Garden': 'Eau et jardin', Garden: 'Jardin', Media: 'Médias', System: 'Système',
   Lights: 'Lumières', Presence: 'Présence', 'Live 3D view · tap a room': 'Vue 3D en direct · touchez une pièce', 'Live 3D view': 'Vue 3D en direct', 'Building your home…': 'Construction de votre maison…',
   'Top view': 'Vue de dessus', '3D view': 'Vue 3D', 'Auto-rotate': 'Rotation auto', 'Move furniture': 'Déplacer les meubles', Floors: 'Étages',
   occupied: 'occupée', empty: 'vide', 'lights on': 'lumières allumées', off: 'éteintes',
