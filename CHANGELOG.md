@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Doors timeline: on desktop, hovering an opening on a door's bar now shows its time and duration.
+
 ### Changed
 
 - Energy history: more space between the Net Imported / Exported box and the chart under it.

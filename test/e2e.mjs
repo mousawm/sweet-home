@@ -448,6 +448,16 @@ try {
       const tip = card.shadowRoot.querySelector('#security .dtip'), row = trk.closest('.dtl').getBoundingClientRect(), nm = trk.previousElementSibling.getBoundingClientRect(), ago = trk.nextElementSibling.getBoundingClientRect();
       return !!tip && /^\d{1,2}:\d\d( [AP]M)? · (1 min|open now)$/.test(tip.textContent) && !!trk.querySelector('i.hit') && more === 0 && b.left - nm.right < 14 && ago.left - b.right < 14 && row.width > 0;
     }));
+    {
+      await p.evaluate(() => card._doorTipClear());
+      const b = await p.evaluate(() => { const m = card.shadowRoot.querySelector('#security .dtl .dtrack i:last-child'), i = m.getBoundingClientRect(), t = m.parentElement.getBoundingClientRect();
+        return { x: (i.left + i.right) / 2, y: (i.top + i.bottom) / 2, emptyX: t.left + 4 }; });
+      await p.mouse.move(b.x, b.y); await p.waitForTimeout(80);
+      const on = await p.evaluate(() => card.shadowRoot.querySelector('#security .dtip')?.textContent || '');
+      await p.mouse.move(b.emptyX, b.y); await p.waitForTimeout(80);
+      const off = await p.evaluate(() => !card.shadowRoot.querySelector('#security .dtip'));
+      check('…with a mouse, hovering an opening on a bar shows its time, and moving off hides it', /^\d{1,2}:\d\d( [AP]M)? · (1 min|open now)$/.test(on) && off, JSON.stringify({ on, off }));
+    }
     check('…tapping the openings count lists every opening, newest first; At night lists the night ones', await p.evaluate(async () => {
       const q = s => card.shadowRoot.querySelector(s), total = card._dD.reduce((n, d) => n + d.evs.filter(e => !e.cut).length, 0);
       q('#security .dsum [data-f=all]').click(); await new Promise(r => setTimeout(r, 100));
