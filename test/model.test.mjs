@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
-import { tlEvents } from '../src/panels/timeline.js';
+import { tlEvents, tlStats, tlWindows } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig } from '../src/model.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
 const wallBeside = (walls, [x1, z1, x2, z2], lvl = 0) => { const gx = x2 - x1, gz = z2 - z1, gl = Math.hypot(gx, gz); return [0.4, 0.5, 0.6].some(f => { const px = x1 + gx * f, pz = z1 + gz * f; return walls.some(w => { if ((w[5] ?? 0) !== lvl) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz); if (!L || Math.abs(dx * gx + dz * gz) / (L * gl) < 0.5) return false; const t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (pz - w[1]) * dz) / (L * L))); return Math.hypot(w[0] + t * dx - px, w[1] + t * dz - pz) < 0.2; }); }); };
@@ -627,11 +627,33 @@ test('Online / Offline timeline: offline and back online per device, short drops
     'switch.c': [p('unavailable', from), p('on', 3000 * S)],
   };
   const ev = tlEvents(hist, [{ key: 'A', ents: ['switch.a', 'sensor.a'] }, { key: 'B', ents: ['light.b'] }, { key: 'C', ents: ['switch.c'] }], from, now, 30);
-  const sum = ev.map(e => `${e.key}:${e.kind}@${e.t / S}${e.dur != null ? `/${e.dur / S}` : ''}${e.open ? '!' : ''}`);
+  const sum = ev.filter(e => !e.hidden).map(e => `${e.key}:${e.kind}@${e.t / S}${e.dur != null ? `/${e.dur / S}` : ''}${e.open ? '!' : ''}`);
   assert.deepEqual(sum, ['B:off@4000!', 'C:on@3000', 'A:on@1790/580', 'A:off@1210/580']);
   assert.equal(tlEvents(hist, [{ key: 'B', ents: ['light.b'] }], from, now, 0).filter(e => e.kind === 'off').length, 2);
   // still offline for less than minOff: not shown yet
   assert.equal(tlEvents({ 'x.y': [p('on', from), p('unavailable', now - 5 * S)] }, [{ key: 'X', ents: ['x.y'] }], from, now, 30).length, 0);
+});
+
+test('Online / Offline timeline: ignore windows, Cloudflare tunnels, stability ranking', () => {
+  assert.deepEqual(tlWindows('03:00-03:30, 23:55 - 00:10; bad, 7-8'), [[180, 210], [1435, 10], [420, 480]]);
+  const at = (h, m) => { const d = new Date(2026, 10, 30, h, m); return +d; }, p = (s, t) => ({ s, lu: t / 1000 });
+  const from = at(0, 0), now = at(23, 0), W = tlWindows('03:00-03:30');
+  const hist = {
+    'switch.r': [p('on', from), p('unavailable', at(3, 2)), p('on', at(3, 10)), p('unavailable', at(9, 0)), p('on', at(9, 20))], // nightly reboot (ignored), then a real drop
+    'switch.s': [p('on', from), p('unavailable', at(3, 5)), p('on', at(4, 0))], // began in the window but outlasted it: shown
+    'sensor.tun': [p('healthy', from), p('degraded', at(5, 0)), p('healthy', at(5, 30))],
+  };
+  const G = [{ key: 'R', ents: ['switch.r'] }, { key: 'S', ents: ['switch.s'] }, { key: 'T', kind: 'tunnel', ents: ['sensor.tun'] }];
+  const ev = tlEvents(hist, G, from, now, 30, W);
+  assert.deepEqual(ev.filter(e => e.kind === 'off').map(e => e.key).sort(), ['R', 'S', 'T']);
+  assert.equal(ev.filter(e => e.key === 'R').length, 2, 'the reboot inside the window is left out');
+  // ranking: by drops (one each here, so the longest downtime first), and by downtime
+  const st = tlStats(ev, from, now, 'drops');
+  assert.deepEqual(st.map(x => `${x.key}:${x.drops}/${x.down / 6e4}`), ['S:1/55', 'T:1/30', 'R:1/20']);
+  assert.ok(Math.abs(st[0].up - (1 - 55 / (23 * 60))) < 1e-9);
+  // a device offline before the window began and still offline: no drop counted, but the whole window down
+  const st2 = tlStats(tlEvents({ 'x.y': [p('unavailable', from)] }, [{ key: 'X', ents: ['x.y'] }], from, now, 30), from, now, 'downtime');
+  assert.deepEqual(st2.map(x => [x.key, x.drops, x.up]), [['X', 0, 0]]);
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

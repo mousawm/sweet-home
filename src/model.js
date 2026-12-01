@@ -1008,6 +1008,11 @@ export function buildModel(cfg = {}, hass) {
       hours: [6, 12, 24, 48, 72, 168].includes(Number(TL.hours)) ? Number(TL.hours) : 24,
       layout: TL.layout === 'list' ? 'list' : 'split', minOffline: Math.max(0, num(TL.min_offline, 30)), max: Math.min(200, Math.max(5, num(TL.max_events, 40))),
       devices: arr(TL.devices), excludeDevices: arr(TL.exclude_devices), show: ['offline', 'online'].includes(TL.show) ? TL.show : 'both',
+      zigbee: TL.zigbee !== false, tunnels: TL.tunnels !== false, // Zigbee devices (every kind) and Cloudflare tunnels: in by default
+      ignore: (Array.isArray(TL.ignore_windows) ? TL.ignore_windows : String(TL.ignore_windows || '').split(/[,;\n]+/)).map(x => String(x).trim()).filter(Boolean), // "03:00-03:30"
+      // the stability ranking: under the timeline folded to a few rows (default), in full under / above it, its own tab, alone, or off
+      ranking: ['collapsed', 'below', 'above', 'tabs', 'only', 'off'].includes(TL.ranking) ? TL.ranking : 'collapsed',
+      rankingSort: TL.ranking_sort === 'downtime' ? 'downtime' : 'drops', rankingRows: Math.min(20, Math.max(1, num(TL.ranking_rows, 3))),
     },
     alerts: {
       unavailDomains: arr(AT.unavailable_domains || ['light', 'switch', 'lock', 'climate', 'cover', 'fan']),

@@ -1796,6 +1796,11 @@ class SweetHomeCardEditor extends HTMLElement {
         { name: 'show', selector: sel([['both', 'Offline and back online'], ['offline', 'Offline only'], ['online', 'Back online only']]) },
         { name: 'min_offline', selector: { number: { min: 0, max: 600, step: 10, unit_of_measurement: 's', mode: 'slider' } } },
         { name: 'max_events', selector: { number: { min: 5, max: 200, step: 5, mode: 'box' } } },
+        { name: 'zigbee', selector: { boolean: {} } }, { name: 'tunnels', selector: { boolean: {} } },
+        { name: 'ignore_windows', selector: { text: {} } },
+        { name: 'ranking', selector: sel([['collapsed', 'Under the timeline, folded (the top few, tap for all)'], ['below', 'Under the timeline, in full'], ['above', 'Above the timeline, folded'], ['tabs', 'Its own tab: Timeline | Ranking'], ['only', 'Ranking only (no timeline)'], ['off', 'Off']]) },
+        { name: 'ranking_sort', selector: sel([['drops', 'Most drops first'], ['downtime', 'Longest time offline first']]) },
+        { name: 'ranking_rows', selector: { number: { min: 1, max: 20, step: 1, mode: 'box' } } },
         { name: 'devices', selector: { device: { multiple: true } } }, { name: 'exclude_devices', selector: { device: { multiple: true } } }],
       attention: [{ name: 'exclude_devices', selector: { device: { multiple: true } } }, { name: 'exclude_entities', selector: { entity: { multiple: true } } },
         { name: 'battery_exclude_devices', selector: { device: { multiple: true } } }, { name: 'battery_exclude', selector: { entity: { domain: 'sensor', device_class: 'battery', multiple: true } } },
@@ -1905,7 +1910,14 @@ class SweetHomeCardEditor extends HTMLElement {
           const opts = [...new Set([...plats, ...arr(cur.unavailable_integrations)])].map(v => ({ value: v, label: v }));
           schema = schema.map(f => (f.name === 'unavailable_integrations' ? { ...f, selector: { select: { ...f.selector.select, options: opts } } } : f));
         }
-        if (k === 'timeline') Object.assign(data, { hours: String(cur.hours || 24), layout: cur.layout || 'split', show: cur.show || 'both', min_offline: cur.min_offline ?? 30, max_events: cur.max_events ?? 40 }); // shown with their defaults
+        if (k === 'timeline') { // shown with their defaults; the ranking's order and rows only while it shows (rows: only when folded)
+          Object.assign(data, { hours: String(cur.hours || 24), layout: cur.layout || 'split', show: cur.show || 'both', min_offline: cur.min_offline ?? 30, max_events: cur.max_events ?? 40,
+            zigbee: cur.zigbee !== false, tunnels: cur.tunnels !== false, ignore_windows: Array.isArray(cur.ignore_windows) ? cur.ignore_windows.join(', ') : cur.ignore_windows || '',
+            ranking: cur.ranking || 'collapsed', ranking_sort: cur.ranking_sort || 'drops', ranking_rows: cur.ranking_rows ?? 3 });
+          const rk = data.ranking;
+          schema = schema.filter(f => !(f.name === 'ranking_sort' && rk === 'off') && !(f.name === 'ranking_rows' && !['collapsed', 'above'].includes(rk))
+            && !(['layout', 'show', 'max_events'].includes(f.name) && rk === 'only')); // ranking only: no timeline to lay out
+        }
         if (k === 'zigbee') { // shown with their defaults when not set; the base topic is only asked for Zigbee2MQTT
           Object.assign(data, { source: cur.source || '', views: arr(cur.views ?? ZB_VIEWS), alerts: arr(cur.alerts ?? ZB_ALERTS), lqi_min: cur.lqi_min ?? ZB_LQI_MIN, auto_scan: cur.auto_scan !== false, base_topic: cur.base_topic || 'zigbee2mqtt' });
           if (cur.source === 'zha') { schema = schema.filter(f => f.name !== 'base_topic'); delete data.base_topic; }
@@ -1962,7 +1974,10 @@ class SweetHomeCardEditor extends HTMLElement {
               if (kk === 'base_topic') { const b = String(vv || '').trim().replace(/^\/+|\/+$/g, ''); if (!b || b === 'zigbee2mqtt') delete next[kk]; else next[kk] = b; continue; }
             }
             if (k === 'timeline') { // the defaults are not stored: 24 h, two sides, both kinds, 30 s, 40 events
-              const D = { hours: 24, layout: 'split', show: 'both', min_offline: 30, max_events: 40 };
+              const D = { hours: 24, layout: 'split', show: 'both', min_offline: 30, max_events: 40, ranking: 'collapsed', ranking_sort: 'drops', ranking_rows: 3 };
+              if (kk === 'ranking' && (vv || 'collapsed') !== (next.ranking || 'collapsed')) { if (vv && vv !== 'collapsed') next.ranking = vv; else delete next.ranking; set(k, next); this._render(); return; } // its fields come and go
+              if (kk === 'zigbee' || kk === 'tunnels') { if (vv === false) next[kk] = false; else delete next[kk]; continue; } // on by default: stored only when off
+              if (kk === 'ignore_windows') { const w = String(vv || '').trim(); if (w) next[kk] = w; else delete next[kk]; continue; }
               if (kk in D) { const n = typeof D[kk] === 'number' ? Number(vv) : vv; if (vv === '' || vv == null || n === D[kk] || (typeof D[kk] === 'number' && !isFinite(n))) delete next[kk]; else next[kk] = n; continue; }
             }
             if (k === 'attention' && /^unavailable_/.test(kk)) { // a multiple select (a comma list in plain forms); the default domains are not stored
@@ -1973,7 +1988,7 @@ class SweetHomeCardEditor extends HTMLElement {
             if (val === '' || val == null || (Array.isArray(val) && !val.length)) delete next[kk]; else next[kk] = val;
           }
           set(k, next);
-        }, { exclude_devices: 'Hidden devices', exclude_entities: 'Hidden entities', battery_exclude_devices: 'Hidden from low batteries only', battery_threshold: 'Battery alert below', wifi_threshold: 'Weak Wi-Fi below', tunnels: 'Cloudflare tunnels',
+        }, { exclude_devices: 'Hidden devices', exclude_entities: 'Hidden entities', battery_exclude_devices: 'Hidden from low batteries only', battery_threshold: 'Battery alert below', wifi_threshold: 'Weak Wi-Fi below', tunnels: k === 'timeline' ? 'Include Cloudflare tunnels (down while not healthy)' : 'Cloudflare tunnels',
           name: k === 'car' ? 'Name' : undefined, color: 'Colour', charging: 'Charging (on while it charges)', power: 'Charging power', battery: 'Battery level', range: 'Range',
           status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
           cost_month: 'This month: cost', energy_year: 'This year: energy', cost_year: 'This year: cost',
@@ -1982,6 +1997,9 @@ class SweetHomeCardEditor extends HTMLElement {
           extra: 'More rows on the Energy card', exclude: 'Meters to leave out (e.g. a charger that is not behind the house meter)',
           cpu: 'CPU', memory: 'Memory', disk: 'Disk', swap: 'Swap', containers: 'Containers running', vms: 'VMs running', updates: 'Updates',
           source: 'Integration', base_topic: 'Zigbee2MQTT base topic', views: 'Show on the System tab', alerts: 'Needs Attention: list', lqi_min: 'Weak signal below (LQI)', auto_scan: 'Scan the network when the map opens (when the last map is 10 min old or more)',
+          zigbee: 'Include Zigbee devices (every kind: sensors and buttons too)',
+          ignore_windows: 'Ignore windows: drops that start and end inside these times (e.g. 03:00-03:30, 23:55-00:10 for a nightly reboot)',
+          ranking: 'Stability ranking', ranking_sort: 'Ranking order', ranking_rows: 'Rows shown while folded',
           hours: 'Timeline span', layout: 'Layout', show: 'Events to show', min_offline: 'Leave out drops shorter than', max_events: 'Events shown at most',
           devices: k === 'timeline' ? 'Only these devices (empty: the ones Needs Attention watches)' : undefined,
           node: 'Node shown first', battery_exclude: 'Batteries hidden from low batteries',

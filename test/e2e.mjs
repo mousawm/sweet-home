@@ -1562,7 +1562,20 @@ try {
       out.focus = R().querySelectorAll('.tlr.dim').length === 1 && !!R().querySelector('.tlclr');
       R().querySelector('.tlclr').click(); await new Promise(r => setTimeout(r, 400));
       out.clear = !R().querySelector('.tlr.dim');
-      card.hass = h; card._tl = null; card._tlFocus = null;
+      // the stability ranking: folded under the timeline by default (both devices, most drops first)
+      out.rank = R().querySelectorAll('.tl ~ .tlrks .tlrk').length === 2 && !R().querySelector('.tlseg');
+      // as its own tab: Timeline | Stability ranking; tapping a device goes back to the timeline, following it
+      const c0 = card._config, cfg = async tl => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), timeline: tl } }); await new Promise(r => setTimeout(r, 1300)); card._setTab('system'); card._rerender('devlog'); await new Promise(r => setTimeout(r, 300)); };
+      await cfg({ ranking: 'tabs' });
+      out.tabs = !!R().querySelector('.tlseg') && !!R().querySelector('.tl') && !R().querySelector('.tlrks');
+      R().querySelector('.tlseg [data-v=ranking]').click(); await new Promise(r => setTimeout(r, 300));
+      out.tabRank = R().querySelectorAll('.tlrks .tlrk').length === 2 && !R().querySelector('.tl');
+      R().querySelector('.tlrk').click(); await new Promise(r => setTimeout(r, 300));
+      out.tabBack = !!R().querySelector('.tl') && R().querySelectorAll('.tlr.dim').length >= 1;
+      await cfg({ ranking: 'only' }); out.only = !R().querySelector('.tl') && R().querySelectorAll('.tlrk').length === 2 && !R().querySelector('.tlseg');
+      await cfg({ ranking: 'off' }); out.off = !R().querySelector('.tlrk') && !!R().querySelector('.tl');
+      card.setConfig(c0); await new Promise(r => setTimeout(r, 1300));
+      card.hass = h; card._tl = null; card._tlFocus = null; card._tlView = null;
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('Online / Offline timeline: drops and returns from the history, tap to follow one device', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -1702,6 +1715,20 @@ try {
       put('source', 'zha'); out.zha = editor._config.panels.zigbee.source === 'zha' && !d().querySelector('ha-form [name=base_topic]');
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('zigbee: the card editor sets the integration, views, alerts and LQI limit (defaults not stored)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // Panels → Online / offline timeline: ranking modes (its fields come and go), Zigbee / tunnels, ignore windows; defaults not stored
+      const d = () => [...editor.querySelectorAll('details.sh-panel')].find(x => x.textContent.includes('When devices went offline')), out = { panel: !!d() };
+      const f = n => d().querySelector(`ha-form [name=${n}]`), put = (n, v) => { const s = f(n); s.value = v; s.dispatchEvent(new Event('change')); };
+      out.defaults = !editor._config.panels?.timeline && f('ranking')?.value === 'collapsed' && !!f('ranking_rows') && !!f('ranking_sort');
+      put('ranking', 'tabs'); await new Promise(r => setTimeout(r, 50));
+      out.tabs = editor._config.panels.timeline.ranking === 'tabs' && !f('ranking_rows') && !!f('ranking_sort');
+      put('ranking', 'off'); await new Promise(r => setTimeout(r, 50)); out.off = !f('ranking_sort');
+      put('ranking', 'only'); await new Promise(r => setTimeout(r, 50)); out.only = !f('layout') && !f('show');
+      put('ranking', 'collapsed'); await new Promise(r => setTimeout(r, 50)); out.back = !('ranking' in (editor._config.panels.timeline || {})) && !!f('ranking_rows');
+      put('ignore_windows', '03:00-03:30'); out.win = editor._config.panels.timeline.ignore_windows === '03:00-03:30';
+      const z = f('zigbee'); z.value = false; z.checked = false; z.dispatchEvent(new Event('change')); out.zb = editor._config.panels.timeline.zigbee === false;
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('Online / offline timeline: the card editor sets the ranking mode, Zigbee, ignore windows (defaults not stored)', r === true, r); }
   { const r = await p.evaluate(async () => {
       // Panels → Card order (↑ / ↓, Reset) and Look → Modes on the 3D view
       const out = {}, co = () => [...editor.querySelectorAll('details.sh-panel')].find(x => x.textContent.includes('Card order'));

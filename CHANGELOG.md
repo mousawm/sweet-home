@@ -15,6 +15,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 - Needs Attention: tapping an update opens a popup with its changelog and an Update button; once tapped, a progress bar shows the download and install.
 - System tab: new Online / Offline timeline card showing when each device went offline and when it came back (and for how long). Tap one to follow that device; set the span, layout, devices and short-drop filter under Panels → Online / offline timeline.
+- Online / Offline timeline: a stability ranking (most drops or longest time offline, with % up), shown folded or in full under the timeline, above it, as its own tab, alone, or off.
+- Online / Offline timeline: Zigbee devices and Cloudflare tunnels are included (each can be switched off), and ignore windows (e.g. 03:00-03:30) leave out drops from a scheduled nightly reboot.
 
 ## v0.6.69 — 2026-11-30
 

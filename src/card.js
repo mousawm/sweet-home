@@ -397,7 +397,7 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('ehist'), deps: [], render: () => this._rEHist() },
       { el: $('alerts'), deps: [], render: () => this._rAlerts() },
       // Online / Offline timeline (panels/timeline.js): redrawn when a watched entity changes (a device going offline reloads its history)
-      { el: $('devlog'), deps: this._tlEnts(), render: () => this._rTimeline() },
+      { el: $('devlog'), deps: all(this._tlEnts(), E.timeline.zigbee ? zbEnts : []), render: () => this._rTimeline() },
       { el: $('water'), deps: all(E.water.tank, E.water.quality, E.water.temp, E.water.pumps.map(p => [p.id, p.power, p.info]), E.water.entities.map(e => e.id)), render: () => this._rWater() },
       { el: $('car'), deps: all(Object.values(E.car).filter(v => typeof v === 'string' && v.includes('.'))), render: () => this._rCar() },
       { el: $('cams'), deps: all(E.cameras.map(c => [c.person, c.car, c.motion, c.face, c.plate, c.relay, c.door]), E.face), render: () => this._rCams(), after: () => this._refreshCams(true) },
@@ -981,7 +981,9 @@ export class SweetHomeCard extends HTMLElement {
       }
       case 'ehreset': this._eh = { ...this._eh, sel: null }; this._rerender('ehist'); break;
       case 'spk': { const k = t.dataset.k, h = this._spkHide || (this._spkHide = new Set()); h.has(k) ? h.delete(k) : h.add(k); this._spkPaint(); break; }
-      case 'tlfocus': this._tlFocus = t.dataset.k && this._tlFocus !== t.dataset.k ? t.dataset.k : null; this._rerender('devlog'); break; // follow one device (the others dim)
+      case 'tlfocus': this._tlFocus = t.dataset.k && this._tlFocus !== t.dataset.k ? t.dataset.k : null; if (t.dataset.view && this._tlFocus && E.timeline.ranking === 'tabs') this._tlView = t.dataset.view; this._rerender('devlog'); break; // follow one device (the others dim)
+      case 'tlview': this._tlView = t.dataset.v; this._rerender('devlog'); break; // Timeline | Stability ranking
+      case 'tlrkmore': this._tlRkOpen = !this._tlRkOpen; this._rerender('devlog'); break;
       case 'alexp': { const k = t.dataset.k; this._alOpen.has(k) ? this._alOpen.delete(k) : this._alOpen.add(k); this._rerender('alerts'); break; }
       case 'repairs': history.pushState(null, '', '/config/repairs'); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); break;
       case 'harestart': if (!this._armConfirm(t, id, 'Tap again to restart Home Assistant')) return; this.call('homeassistant', 'restart', {}); this._toast(tr("Restarting Home Assistant…")); break;
