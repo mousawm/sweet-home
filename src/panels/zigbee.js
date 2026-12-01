@@ -222,7 +222,7 @@ export class ZigbeePanels {
   async _zbScan() {
     const m = this._zb(); if (!m?.source || this._zbScanning) return;
     if (!this._mayAct('system')) return this._gate('system', () => this._zbScan()); // view only: the PIN first
-    this._zbScanning = Date.now(); this._zbBump();
+    this._zbScanning = Date.now(); this._rerender('zigbee', 'zblist', 'zbmap'); if (this._info === 'zigbee') this._renderInfo(); // "Scanning…" at once
     clearTimeout(this._zbScanT);
     if (m.source === 'z2m') {
       this.call('mqtt', 'publish', { topic: `${E.zigbee.base}/bridge/request/networkmap`, payload: JSON.stringify({ type: 'raw', routes: false }) });

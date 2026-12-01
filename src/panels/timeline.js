@@ -86,13 +86,16 @@ export class TimelinePanels {
     const zb = new Set(T.zigbee ? (this._zb?.()?.devices || []).filter(d => !this._zbHidden?.(d)).flatMap(d => d.entities || []) : []);
     // Cloudflare tunnels (option): down while the tunnel is not healthy
     const isTun = id => /^sensor\..*tunnel/.test(id) && (ents[id]?.platform === 'cloudflare_tunnel_monitor' || /^sensor\..*cloudflare.*tunnel/.test(id));
+    // integrations picked here: every device of theirs, on top of the rest (or instead of the Needs Attention list: integrations_only)
+    const integ = new Set(T.integrations), only = T.integrationsOnly && integ.size;
     const ids = Object.keys(h.states).filter(id => {
       const e = ents[id], d = id.split('.')[0];
       if (A.excludeEntities.includes(id) || exDev(id)) return false;
-      if (pick.size) return !!e?.device_id && (pick.has(e.device_id) || pick.has(devName(e.device_id))) && !e.hidden && !e.entity_category;
       if (T.tunnels && isTun(id)) return true;
       if (e?.hidden || e?.entity_category) return false;
-      return zb.has(id) || A.unavailDomains.includes(d) || A.unavailPlatforms.includes(e?.platform);
+      if (integ.has(e?.platform)) return true;
+      if (pick.size) return !!e?.device_id && (pick.has(e.device_id) || pick.has(devName(e.device_id)));
+      return zb.has(id) || (!only && (A.unavailDomains.includes(d) || A.unavailPlatforms.includes(e?.platform)));
     }).sort().slice(0, 600);
     const G = new Map();
     const tunName = id => (h.states[id]?.attributes?.friendly_name || id).replace(/^(\s*cloudflare\s+tunnels?\b)+\s*/i, '').replace(/[-_]+/g, ' ').trim() || id;

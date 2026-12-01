@@ -1584,6 +1584,11 @@ try {
       out.tabBack = !!R().querySelector('.tl') && R().querySelectorAll('.tlr.dim').length >= 1;
       await cfg({ ranking: 'only' }); out.only = !R().querySelector('.tl') && R().querySelectorAll('.tlrk').length === 2 && !R().querySelector('.tlseg');
       await cfg({ ranking: 'off' }); out.off = !R().querySelector('.tlrk') && !!R().querySelector('.tl');
+      // integrations: every device of the integration picked; "only these" leaves the usual list out
+      const H = card._hass, plat = Object.values(H.entities || {}).find(e => e.platform && e.device_id && H.states[e.entity_id] && !e.hidden && !e.entity_category && !e.entity_id.startsWith('light.'))?.platform;
+      await cfg({ integrations: [plat], integrations_only: true, tunnels: false, zigbee: false });
+      const gs = card._tlGroups(); out.integ = !!plat && gs.length > 0 && gs.every(g => g.ents.every(id => H.entities[id]?.platform === plat)) || JSON.stringify([plat, gs.slice(0, 3)]);
+      await cfg({ integrations: [plat] }); out.integPlus = card._tlGroups().length > gs.length;
       card.setConfig(c0); await new Promise(r => setTimeout(r, 1300));
       card.hass = h; card._tl = null; card._tlFocus = null; card._tlView = null;
       return Object.values(out).every(Boolean) || JSON.stringify(out);
@@ -1735,6 +1740,11 @@ try {
       put('ranking', 'off'); await new Promise(r => setTimeout(r, 50)); out.off = !f('ranking_sort');
       put('ranking', 'only'); await new Promise(r => setTimeout(r, 50)); out.only = !f('layout') && !f('show');
       put('ranking', 'collapsed'); await new Promise(r => setTimeout(r, 50)); out.back = !('ranking' in (editor._config.panels.timeline || {})) && !!f('ranking_rows');
+      out.noOnly = !f('integrations_only');
+      const pl = Object.values(editor._hass?.entities || editor.hass?.entities || {}).find(e => e.platform)?.platform;
+      put('integrations', pl); await new Promise(r => setTimeout(r, 50));
+      out.integ = JSON.stringify(editor._config.panels.timeline.integrations) === JSON.stringify([pl]) && !!f('integrations_only');
+      put('integrations', ''); await new Promise(r => setTimeout(r, 50)); out.integOff = !editor._config.panels?.timeline?.integrations && !f('integrations_only');
       put('ignore_windows', '03:00-03:30'); out.win = editor._config.panels.timeline.ignore_windows === '03:00-03:30';
       const z = f('zigbee'); z.value = false; z.checked = false; z.dispatchEvent(new Event('change')); out.zb = editor._config.panels.timeline.zigbee === false;
       return Object.values(out).every(Boolean) || JSON.stringify(out);
