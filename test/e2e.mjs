@@ -1594,7 +1594,7 @@ try {
       card._tl = null; card._setTab('system'); card._rerender('devlog'); await new Promise(r => setTimeout(r, 600));
       const R = () => card.shadowRoot.getElementById('devlog');
       out.shown = sec && !sec.off && R().style.display !== 'none';
-      out.split = R().querySelectorAll('.tl.split .tlr.off').length === 2 && R().querySelectorAll('.tl.split .tlr.on').length === 1;
+      out.split = R().querySelectorAll('.tlline.split .tlr.off').length === 2 && R().querySelectorAll('.tlline.split .tlr.on').length === 1;
       out.back = /\b30\b/.test(R().querySelector('.tlr.on small')?.textContent || ''); // back after 30 min (in the page's language)
       out.open = !!R().querySelector('.tlc.off.open');
       R().querySelector('.tlr.on .tlc').click(); await new Promise(r => setTimeout(r, 400));
@@ -1602,17 +1602,17 @@ try {
       R().querySelector('.tlclr').click(); await new Promise(r => setTimeout(r, 400));
       out.clear = !R().querySelector('.tlr.dim');
       // the stability ranking: folded under the timeline by default (both devices, most drops first)
-      out.rank = R().querySelectorAll('.tl ~ .tlrks .tlrk').length === 2 && !R().querySelector('.tlseg');
+      out.rank = R().querySelectorAll('.tlline ~ .tlrks .tlrk').length === 2 && !R().querySelector('.tlseg');
       // as its own tab: Timeline | Stability ranking; tapping a device goes back to the timeline, following it
       const c0 = card._config, cfg = async tl => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), timeline: tl } }); await new Promise(r => setTimeout(r, 1300)); card._setTab('system'); card._rerender('devlog'); await new Promise(r => setTimeout(r, 300)); };
       await cfg({ ranking: 'tabs' });
-      out.tabs = !!R().querySelector('.tlseg') && !!R().querySelector('.tl') && !R().querySelector('.tlrks');
+      out.tabs = !!R().querySelector('.tlseg') && !!R().querySelector('.tlline') && !R().querySelector('.tlrks');
       R().querySelector('.tlseg [data-v=ranking]').click(); await new Promise(r => setTimeout(r, 300));
-      out.tabRank = R().querySelectorAll('.tlrks .tlrk').length === 2 && !R().querySelector('.tl');
+      out.tabRank = R().querySelectorAll('.tlrks .tlrk').length === 2 && !R().querySelector('.tlline');
       R().querySelector('.tlrk').click(); await new Promise(r => setTimeout(r, 300));
-      out.tabBack = !!R().querySelector('.tl') && R().querySelectorAll('.tlr.dim').length >= 1;
-      await cfg({ ranking: 'only' }); out.only = !R().querySelector('.tl') && R().querySelectorAll('.tlrk').length === 2 && !R().querySelector('.tlseg');
-      await cfg({ ranking: 'off' }); out.off = !R().querySelector('.tlrk') && !!R().querySelector('.tl');
+      out.tabBack = !!R().querySelector('.tlline') && R().querySelectorAll('.tlr.dim').length >= 1;
+      await cfg({ ranking: 'only' }); out.only = !R().querySelector('.tlline') && R().querySelectorAll('.tlrk').length === 2 && !R().querySelector('.tlseg');
+      await cfg({ ranking: 'off' }); out.off = !R().querySelector('.tlrk') && !!R().querySelector('.tlline');
       // integrations: every device of the integration picked; "only these" leaves the usual list out
       const H = card._hass, plat = Object.values(H.entities || {}).find(e => e.platform && e.device_id && H.states[e.entity_id] && !e.hidden && !e.entity_category && !e.entity_id.startsWith('light.'))?.platform;
       await cfg({ integrations: [plat], integrations_only: true, tunnels: false, zigbee: false });
@@ -1656,6 +1656,8 @@ try {
       const b = R.querySelector('#tabs .tb[data-tab="security"]');
       out.inIcon = !R.querySelector('#tabs .tb > .bd') && !!b.querySelector('.ti') && !!b.querySelector('.tl') && b.getAttribute('aria-label').startsWith(b.querySelector('.tl').textContent);
       out.def = card.getAttribute('tablabels') === 'auto';
+      // the label is plain text (no other card's rule on .tl), so a long name ends in "…"
+      { const cs = getComputedStyle(b.querySelector('.tl')); out.label = cs.display !== 'flex' && cs.paddingTop === '0px' && cs.position === 'static'; }
       card.setConfig({ ...cfg0, tab_labels: 'icons' }); await wait(50);
       out.icons = card.getAttribute('tablabels') === 'icons' && getComputedStyle(R.querySelector('#tabs .tb .tl')).display === 'none';
       card.setConfig({ ...cfg0, tab_labels: 'nonsense' }); await wait(50); out.bad = card.getAttribute('tablabels') === 'auto';
