@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
+import { tlEvents } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig } from '../src/model.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
 const wallBeside = (walls, [x1, z1, x2, z2], lvl = 0) => { const gx = x2 - x1, gz = z2 - z1, gl = Math.hypot(gx, gz); return [0.4, 0.5, 0.6].some(f => { const px = x1 + gx * f, pz = z1 + gz * f; return walls.some(w => { if ((w[5] ?? 0) !== lvl) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz); if (!L || Math.abs(dx * gx + dz * gz) / (L * gl) < 0.5) return false; const t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (pz - w[1]) * dz) / (L * L))); return Math.hypot(w[0] + t * dx - px, w[1] + t * dz - pz) < 0.2; }); }); };
@@ -612,6 +613,25 @@ test('French: every text translated to Arabic has a French translation too, with
   const marks = x => (x.match(/\{\d+\}/g) || []).sort().join();
   assert.deepEqual(Object.entries(DICTS.fr).filter(([k, v]) => marks(k) !== marks(v)).map(([k]) => k), [], 'placeholders differ');
   assert.deepEqual(Object.entries(DICTS.fr).filter(([, v]) => !String(v).trim()).map(([k]) => k), [], 'empty translations');
+});
+
+test('Online / Offline timeline: offline and back online per device, short drops left out', () => {
+  const S = 1000, from = 1000 * S, now = 5000 * S, p = (s, t) => ({ s, lu: t / 1000 });
+  const hist = {
+    // a device with two entities: offline only while both are unavailable
+    'switch.a': [p('on', from), p('unavailable', 1200 * S), p('on', 1800 * S)],
+    'sensor.a': [p('5', from), p('unavailable', 1210 * S), p('7', 1790 * S)],
+    // a blip of 10 s (left out with minOff 30), then still offline at the end
+    'light.b': [p('off', from), p('unavailable', 2000 * S), p('off', 2010 * S), p('unavailable', 4000 * S)],
+    // already offline when the window began: its return has no duration
+    'switch.c': [p('unavailable', from), p('on', 3000 * S)],
+  };
+  const ev = tlEvents(hist, [{ key: 'A', ents: ['switch.a', 'sensor.a'] }, { key: 'B', ents: ['light.b'] }, { key: 'C', ents: ['switch.c'] }], from, now, 30);
+  const sum = ev.map(e => `${e.key}:${e.kind}@${e.t / S}${e.dur != null ? `/${e.dur / S}` : ''}${e.open ? '!' : ''}`);
+  assert.deepEqual(sum, ['B:off@4000!', 'C:on@3000', 'A:on@1790/580', 'A:off@1210/580']);
+  assert.equal(tlEvents(hist, [{ key: 'B', ents: ['light.b'] }], from, now, 0).filter(e => e.kind === 'off').length, 2);
+  // still offline for less than minOff: not shown yet
+  assert.equal(tlEvents({ 'x.y': [p('on', from), p('unavailable', now - 5 * S)] }, [{ key: 'X', ents: ['x.y'] }], from, now, 30).length, 0);
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
