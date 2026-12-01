@@ -122,7 +122,8 @@ export class SystemPanels {
         const pct = !busy ? null : typeof a.update_percentage === 'number' ? a.update_percentage : typeof a.in_progress === 'number' ? a.in_progress : null;
         const ver = busy ? `${tr('Updating to {0}', a.latest_version || '?')}` : `${a.installed_version || '?'} → ${a.latest_version || '?'}`;
         const bar = busy ? `<i class="upbar ${pct == null ? 'ind' : ''}"><i style="width:${pct == null ? 35 : Math.max(2, Math.min(100, pct))}%"></i></i>` : '';
-        return `<div class="mrow open wrow" data-act="more" data-id="${st.entity_id}">${ic(busy ? 'mdi:progress-download' : 'mdi:package-up')}<span class="m2">${esc(name)}<small>${bidi(esc(ver))}</small>${bar}</span>${busy ? (pct != null ? `<b class="uppct">${bidi(`${Math.round(pct)}%`)}</b>` : '') : `<button class="rbtn ubtn" data-act="install" data-id="${st.entity_id}">${ic('mdi:download')}${tr("Update")}</button>`}</div>`;
+        // the row opens the update's popup (changelog, Update button, progress): panels/system.js _updSheet
+        return `<div class="mrow open wrow" data-act="info" data-kind="upd:${st.entity_id}" data-id="${st.entity_id}">${ic(busy ? 'mdi:progress-download' : 'mdi:package-up')}<span class="m2">${esc(name)}<small>${bidi(esc(ver))}</small>${bar}</span>${busy ? (pct != null ? `<b class="uppct">${bidi(`${Math.round(pct)}%`)}</b>` : '') : `<button class="rbtn ubtn" data-act="install" data-id="${st.entity_id}">${ic('mdi:download')}${tr("Update")}</button>`}</div>`;
       });
     // HA Repairs: the same list as Settings → Repairs (ignored ones left out), loaded by _loadRepairs every 30 s;
     // "restart required" issues share one two-tap Restart Home Assistant button
@@ -136,6 +137,38 @@ export class SystemPanels {
     });
     if (needRestart && rep.length) rep[rep.length - 1] += (`<div class="mrow wrow"><span class="m2">${tr("Restart Home Assistant")}<small>${tr('to apply the changes above')}</small></span><button class="rbtn" data-act="harestart" data-id="homeassistant.restart">${ic('mdi:restart')}${tr("Restart")}</button></div>`); // attached to the last row so the count is the number of repairs
     return [['tun', 'Tunnels', 'mdi:cloud-alert', tun], ['rep', 'Repairs', 'mdi:wrench', rep], ['un', 'Unavailable', 'mdi:lan-disconnect', un], ['zboff', 'Zigbee Offline', 'mdi:zigbee', zbOff], ['zbweak', 'Weak Zigbee', 'mdi:signal-cellular-1', zbWeak], ['upd', 'Updates', 'mdi:package-up', upd], ['bat', 'Low Batteries', 'mdi:battery-alert', bat], ['wifi', 'Weak WiFi', 'mdi:wifi-alert', weak]].filter(x => x[3].length);
+  }
+  // Update popup (a Needs Attention update row tapped): versions, the changelog (HA's update/release_notes, else the
+  // release summary), a link to the full notes, and an Update button that turns into a progress bar once tapped
+  // (HA's update_percentage; a moving bar when the integration gives none). Refreshed live while open (_update).
+  _updSheet(head, id) {
+    const st = this.s(id);
+    if (!st) return head('mdi:package-up', tr('Update'), tr('Not found'));
+    const a = st.attributes, name = tc(a.title || (a.friendly_name || id).replace(/\s*update$/i, ''));
+    const U = (this._updS ||= {}), u = (U[id] ||= {});
+    // the changelog: asked once per version (only from integrations that have release notes: feature 16)
+    const key = a.latest_version || '';
+    if ((a.supported_features & 16) && u.key !== key && !u.busy) {
+      u.busy = true; u.key = key; u.notes = undefined;
+      this._hass.callWS({ type: 'update/release_notes', entity_id: id }).then(r => { u.notes = r || ''; }).catch(() => { u.notes = ''; })
+        .finally(() => { u.busy = false; if (this._info === 'upd:' + id) this._renderInfo(); });
+    }
+    const busy = a.in_progress !== false && a.in_progress != null;
+    const pct = !busy ? null : typeof a.update_percentage === 'number' ? a.update_percentage : typeof a.in_progress === 'number' ? a.in_progress : null;
+    // tapped here: shows "Starting…" until Home Assistant reports the install (or 2 min pass); done: installed = latest
+    const started = u.at && Date.now() - u.at < 120e3, done = u.at && st.state === 'off';
+    const working = !done && (busy || started);
+    const ver = `<div class="upv"><div><span>${tr('Installed')}</span><b>${bidi(esc(a.installed_version || '?'))}</b></div>${ic('mdi:arrow-right')}<div><span>${tr('Latest')}</span><b>${bidi(esc(a.latest_version || '?'))}</b></div></div>`;
+    const prog = done ? `<div class="upprog ok">${ic('mdi:check-circle')}<span>${tr('Updated to {0}', bidi(esc(a.installed_version || a.latest_version || '')))}</span></div>`
+      : working ? `<div class="upprog"><div class="upprog-t">${ic('mdi:progress-download', 'spin')}<span>${busy ? tr('Downloading and installing…') : tr('Starting the update…')}</span>${pct != null ? `<b>${bidi(`${Math.round(pct)}%`)}</b>` : ''}</div>
+          <i class="upbar ${pct == null ? 'ind' : ''}"><i style="width:${pct == null ? 35 : Math.max(2, Math.min(100, pct))}%"></i></i></div>`
+      : `<button class="upgo" data-act="updgo" data-id="${id}">${ic('mdi:download')}${tr('Update to {0}', bidi(esc(a.latest_version || '')))}</button>`;
+    const txt = u.notes || a.release_summary || '';
+    const notes = (a.supported_features & 16) && u.notes === undefined ? `<div class="upnotes ld">${ic('mdi:loading', 'spin')}<span>${tr('Loading the changelog…')}</span></div>`
+      : txt ? `<div class="upnotes">${mdLite(txt)}</div>` : `<div class="upnotes none">${tr('No changelog for this update.')}</div>`;
+    const link = /^https?:\/\//.test(a.release_url || '') ? `<a class="uplink" href="${esc(a.release_url)}" target="_blank" rel="noopener noreferrer">${ic('mdi:open-in-new')}${tr('Full release notes')}</a>` : '';
+    return head('mdi:package-up', name, a.in_progress ? tr('Updating') : tr('Update available'))
+      + ver + prog + `<div class="dsec">${tr('Changelog')}</div>` + notes + link;
   }
   async _loadRepairs() {
     if (this._repBusy || !this._hass) return; this._repBusy = true;
@@ -272,4 +305,21 @@ export class SystemPanels {
     }).join('');
     return `<div class="ch">${ic('mdi:devices')}<h3>${tr("Devices")}</h3></div><div class="devs">${rows}</div>`;
   }
+}
+
+// The changelog's Markdown, drawn safely: everything is escaped (HTML tags dropped first); then headings, lists,
+// **bold**, `code` and http(s) links. Enough for GitHub / HACS / add-on release notes.
+export function mdLite(src) {
+  const inl = x => esc(x).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/__([^_]+)__/g, '<b>$1</b>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, t, u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`);
+  const out = []; let list = false;
+  const close = () => { if (list) { out.push('</ul>'); list = false; } };
+  for (const raw of String(src).replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '').split(/\r?\n/)) {
+    const l = raw.trim(); let m;
+    if (!l) { close(); continue; }
+    if ((m = l.match(/^#{1,6}\s+(.*)$/))) { close(); out.push(`<h4>${inl(m[1])}</h4>`); }
+    else if ((m = l.match(/^[-*+]\s+(.*)$/))) { if (!list) { out.push('<ul>'); list = true; } out.push(`<li>${inl(m[1])}</li>`); }
+    else { close(); out.push(`<p>${inl(l)}</p>`); }
+  }
+  close(); return out.join('');
 }

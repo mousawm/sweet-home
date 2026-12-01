@@ -324,6 +324,20 @@ main{scroll-margin-top:84px}
 @keyframes upind{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
 [dir=rtl] .m2 .upbar.ind>i{animation-direction:reverse}
 .wrow .uppct{font-size:13px;font-weight:700;color:var(--teal)}
+/* the update popup (Needs Attention → an update): versions, Update button / progress, changelog */
+.upv{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}.upv>div{flex:1;display:flex;flex-direction:column;min-width:0}
+.upv span{font-size:11px;color:var(--mu)}.upv b{font-size:14px;overflow-wrap:anywhere}.upv>div:last-child b{color:var(--teal)}.upv>ha-icon{--mdc-icon-size:18px;color:var(--mu)}[dir=rtl] .upv>ha-icon{transform:scaleX(-1)}
+.upgo{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:12px 0 4px;padding:11px;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;color:#99f6e4;background:rgba(45,212,191,.16);border:1px solid rgba(45,212,191,.5)}
+.upprog{margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:rgba(45,212,191,.08);border:1px solid rgba(45,212,191,.35)}
+.upprog-t{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.upprog-t span{flex:1}.upprog-t b{color:var(--teal);font-size:14px}.upprog-t ha-icon{--mdc-icon-size:18px;color:var(--teal)}
+.upprog .upbar{display:block;height:8px;margin-top:8px;border-radius:4px;background:rgba(var(--ink),.1);overflow:hidden}
+.upprog .upbar>i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--teal),var(--blue));transition:width .6s}
+.upprog .upbar.ind>i{animation:upind 1.4s ease-in-out infinite}[dir=rtl] .upprog .upbar.ind>i{animation-direction:reverse}
+.upprog.ok{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--green);background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.4)}
+.upnotes{font-size:12.5px;line-height:1.5;color:var(--tx);overflow-wrap:anywhere}.upnotes h4{margin:10px 0 4px;font-size:13px}.upnotes p{margin:4px 0}.upnotes ul{margin:4px 0;padding-inline-start:18px}
+.upnotes code{font-size:11.5px;padding:1px 4px;border-radius:4px;background:rgba(var(--ink),.08)}.upnotes a,.uplink{color:var(--teal)}
+.upnotes.ld,.upnotes.none{display:flex;align-items:center;gap:6px;color:var(--mu)}
+.uplink{display:inline-flex;align-items:center;gap:5px;margin-top:10px;font-size:12.5px;font-weight:600;text-decoration:none}.uplink ha-icon{--mdc-icon-size:15px}
 .jfbar{height:4px;border-radius:2px;background:rgba(var(--ink),.08);overflow:hidden;margin-top:4px}.jfbar i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,#a78bfa,#60a5fa)}
 .mempty{display:flex;align-items:center;gap:8px;padding:12px;border-radius:14px;background:var(--panel2);border:1px dashed var(--line);font-size:12px;color:var(--mu)}.mempty ha-icon{--mdc-icon-size:18px}
 .mdl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -380,7 +394,7 @@ main{scroll-margin-top:84px}
 .mupov{font-size:13px;line-height:1.5;color:#cbd5e1;margin:0 0 4px}.mupov.mu{color:var(--mu)}
 
 /* energy history grid balance */
-.ehbal{margin:2px 0 10px;padding:10px 12px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
+.ehbal{margin:2px 0 22px;padding:10px 12px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
 .ehbal.exp{border-color:rgba(52,211,153,.4);background:linear-gradient(120deg,rgba(52,211,153,.12),transparent)}.ehbal.imp{border-color:rgba(96,165,250,.4);background:linear-gradient(120deg,rgba(96,165,250,.12),transparent)}
 .ehbal-t{display:flex;align-items:center;gap:8px}.ehbal-t ha-icon{--mdc-icon-size:20px}.ehbal.exp .ehbal-t ha-icon,.ehbal.exp .ehbal-t b{color:var(--green)}.ehbal.imp .ehbal-t ha-icon,.ehbal.imp .ehbal-t b{color:#60a5fa}
 .ehbal-t span{flex:1;font-size:13px;font-weight:600}.ehbal-t b{font-size:18px}.ehbal-t b small{font-size:11px;margin-left:3px;color:var(--mu);font-weight:600}
@@ -836,7 +850,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([look=light]) :is(.mupt span,.ehspin,.mupov,.wte p,.mupchips span){color:var(--mu)}
 :host([look=light]) :is(.wxhc ha-icon,.wxd>ha-icon,.wxnow.cloud .wxbig,.wxnow.snow .wxbig){color:#64748b}
 :host([look=light]) :is(.mlib .warn b,.wtei b){color:#b45309}
-:host([look=light]) :is(.wrow .ubtn,.wrow .ubtn ha-icon,.pwgo,.ehnow){color:#0f766e}
+:host([look=light]) :is(.upgo,.wrow .ubtn,.wrow .ubtn ha-icon,.pwgo,.ehnow){color:#0f766e}
 :host([look=light]) :is(.alsec i,.wrow .rbtn,.swr .rbtn,.wrow .rbtn ha-icon,.swr .rbtn ha-icon){color:#be123c}
 /* Zigbee (System tab): Summary, Device list, the Zigbee sheet; weak-signal rows in amber */
 .mrow.zbw{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.09)}.mrow.zbw ha-icon,.mrow.zbw b{color:var(--amber)}

@@ -9,7 +9,11 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- Energy history: more space between the Net Imported / Exported box and the chart under it.
+
 ### Added
+
+- Needs Attention: tapping an update opens a popup with its changelog and an Update button; once tapped, a progress bar shows the download and install.
 
 ## v0.6.69 — 2026-11-30
 
