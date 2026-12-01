@@ -332,7 +332,7 @@ main{scroll-margin-top:84px}
 .tlline{position:relative;display:flex;flex-direction:column;gap:6px;padding:2px 0}
 .tlline.split::before{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:rgba(var(--ink),.1)}
 .tlline.list::before{content:'';position:absolute;top:0;bottom:0;left:13px;width:2px;background:rgba(var(--ink),.1)}[dir=rtl] .tlline.list::before{left:auto;right:13px}
-.tlr{position:relative;display:grid;align-items:center;transition:opacity .25s,filter .25s}.tl.split .tlr{grid-template-columns:1fr 30px 1fr}.tl.list .tlr{grid-template-columns:28px 1fr;gap:6px}
+.tlr{position:relative;display:grid;align-items:center;transition:opacity .25s,filter .25s}.tlline.split .tlr{grid-template-columns:1fr 30px 1fr}.tlline.list .tlr{grid-template-columns:28px 1fr;gap:6px}
 .tlr.dim{opacity:.28;filter:blur(1.5px)}
 .tld{position:relative;z-index:1;justify-self:center;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:2px solid var(--sheet)}
 .tld ha-icon{--mdc-icon-size:13px;color:#fff}.tlr.off .tld{background:#ef4444}.tlr.on .tld{background:#22c55e}
@@ -340,7 +340,7 @@ main{scroll-margin-top:84px}
 .tlc em{font-style:normal;font-size:11px;font-weight:700;color:var(--mu);font-variant-numeric:tabular-nums}.tlc b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlc>*{max-width:100%}.tlc small{font-size:11px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlc.off{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.45)}.tlc.on{background:rgba(34,197,94,.09);border:1px solid rgba(34,197,94,.42)}
-.tl.split .tlc.off{text-align:end;align-items:flex-end}
+.tlline.split .tlc.off{text-align:end;align-items:flex-end}
 .tlc.open{box-shadow:0 0 0 1px rgba(239,68,68,.5),0 0 14px -4px rgba(239,68,68,.7)}.tlc.open small{color:#fca5a5}
 .tlday{position:relative;z-index:1;display:flex;justify-content:center;margin:6px 0 2px}.tlday span{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mu);padding:2px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);backdrop-filter:blur(6px)}
 .tlline.list .tlday{justify-content:flex-start}
