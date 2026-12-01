@@ -132,7 +132,7 @@ export class SecurityPanels {
     }).sort((a, b) => (b.o - a.o) || ((b.lastOpen || 0) - (a.lastOpen || 0)) || ((b.lc || 0) - (a.lc || 0)));
     this._dD = D; // for the list of openings (_doorLog)
     const marks = d => d.evs.map(e => { const a = Math.max(e.t, from), b = e.end ?? now;
-      return `<i class="${e.end == null ? 'now' : ''}" data-s="${e.t}" data-e="${e.end ?? ''}"${e.cut ? ' data-c="1"' : ''} title="${esc(this._dmText(e.t, e.end, e.cut))}" style="inset-inline-start:${((a - from) / span * 100).toFixed(2)}%;width:${Math.max(0, (b - a) / span * 100).toFixed(2)}%"></i>`; }).join('');
+      return `<i class="${e.end == null ? 'now' : ''}" data-s="${e.t}" data-e="${e.end ?? ''}"${e.cut ? ' data-c="1"' : ''} aria-label="${esc(this._dmText(e.t, e.end, e.cut))}" style="inset-inline-start:${((a - from) / span * 100).toFixed(2)}%;width:${Math.max(0, (b - a) / span * 100).toFixed(2)}%"></i>`; }).join('');
     const ago = (t, pre = '') => `<span data-ago="${new Date(t).toISOString()}" data-pre="${esc(pre)}" data-short="1">${pre ? `${esc(pre)} · ` : ''}${agoShort(new Date(t).toISOString(), lang)}</span>`;
     const icon = d => ic(d.o ? d.icons[1] : d.icons[0]), cls = d => d.na ? 'na' : d.o ? 'open' : '';
     // one set of rows for both views: Show details opens a second line in each row (today's openings, when it last
@@ -191,11 +191,31 @@ export class SecurityPanels {
   }
   // a tap on a door's 24-hour bar: a bubble over the opening nearest the tap (or "No openings") for a few seconds
   _doorMark(trk, e) {
+    const x = e?.clientX || trk.getBoundingClientRect().right, { m } = this._doorNear(trk, x);
+    this._doorTip(trk, m, x, 3500);
+  }
+  // with a mouse (desktop), hovering a bar shows the same bubble for the opening under the pointer, while it stays there
+  _doorHover(trk, e) {
+    if (!trk) { if (this._dtipH) this._doorTipClear(); return; }
+    const { m, d } = this._doorNear(trk, e.clientX);
+    if (!m || d > 6) { if (this._dtipH) this._doorTipClear(); return; }
+    if (this._dtipH === m && m.isConnected) return;
+    this._doorTip(trk, m, e.clientX, 0); this._dtipH = m;
+  }
+  _doorNear(trk, x) {
+    let m = null, d = Infinity;
+    for (const i of trk.querySelectorAll('i')) { const b = i.getBoundingClientRect(), k = x < b.left ? b.left - x : x > b.right ? x - b.right : 0; if (k < d) { d = k; m = i; } }
+    return { m, d };
+  }
+  _doorTipClear() {
+    clearTimeout(this._dtipT); this._dtipH = null;
+    const box = this.$('security'); if (!box) return;
+    box.querySelectorAll('.dtip').forEach(x => x.remove()); box.querySelectorAll('.dtrack i.hit').forEach(x => x.classList.remove('hit')); box.querySelectorAll('.dtrack.sel').forEach(x => x.classList.remove('sel'));
+  }
+  _doorTip(trk, best, x, ms) {
     const row = trk.closest('.dtl'); if (!row) return;
-    clearTimeout(this._dtipT); row.parentElement.querySelectorAll('.dtip').forEach(x => x.remove()); row.parentElement.querySelectorAll('.dtrack i.hit').forEach(x => x.classList.remove('hit')); row.parentElement.querySelectorAll('.dtrack.sel').forEach(x => x.classList.remove('sel'));
-    const r = trk.getBoundingClientRect(), rr = row.getBoundingClientRect(), x = e?.clientX || r.right;
-    let best = null, bd = Infinity;
-    for (const m of trk.querySelectorAll('i')) { const b = m.getBoundingClientRect(), d = x < b.left ? b.left - x : x > b.right ? x - b.right : 0; if (d < bd) { bd = d; best = m; } }
+    this._doorTipClear();
+    const r = trk.getBoundingClientRect(), rr = row.getBoundingClientRect();
     const tip = document.createElement('div'); tip.className = 'dtip';
     let cx = x - rr.left;
     if (best) { const b = best.getBoundingClientRect(); cx = (b.left + b.right) / 2 - rr.left; best.classList.add('hit');
@@ -208,7 +228,7 @@ export class SecurityPanels {
     tip.style.left = `${left}px`;
     tip.style.setProperty('--ax', `${Math.max(10, Math.min(tip.offsetWidth - 10, cx - left))}px`);
     tip.style.top = `${r.top - rr.top - tip.offsetHeight - 7}px`;
-    this._dtipT = setTimeout(() => { tip.remove(); best?.classList.remove('hit'); trk.classList.remove('sel'); }, 3500);
+    if (ms) this._dtipT = setTimeout(() => this._doorTipClear(), ms);
   }
   // Show details / Show less: the same rows open (or close) their second line; CSS does the animation
   _doorsFlip() {

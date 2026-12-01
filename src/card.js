@@ -836,7 +836,11 @@ export class SweetHomeCard extends HTMLElement {
         lp = null;
       }, 500) };
     });
-    R.addEventListener('pointermove', e => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) clear(); });
+    R.addEventListener('pointermove', e => {
+      if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) clear();
+      if (e.pointerType === 'mouse') this._doorHover(e.target.closest?.('.dtrack'), e); // desktop: hover a door's bar for its times
+    });
+    this.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this._doorHover(null, e); });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) R.addEventListener(ev, clear);
     R.addEventListener('contextmenu', e => { if (target(e.target)) e.preventDefault(); });
   }
