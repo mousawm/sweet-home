@@ -7,11 +7,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
-- Online / Offline timeline: offline and back-online events sit on their two sides of the line again (since v0.6.71 every event was stacked full width).
-
 ### Changed
 
 ### Added
+
+## v0.6.72 — 2026-12-01
+
+### Fixed
+
+- Online / Offline timeline: offline and back-online events sit on their two sides of the line again (since v0.6.71 every event was stacked full width).
 
 ## v0.6.71 — 2026-12-01
 
