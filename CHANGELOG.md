@@ -7,6 +7,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.70 — 2026-12-01
+
+### Fixed
+
 - Doors timeline: on desktop, hovering an opening on a door's bar now shows its time and duration.
 
 ### Changed
