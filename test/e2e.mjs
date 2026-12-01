@@ -354,7 +354,9 @@ try {
     set('cs', '2025-03-10'); set('ce', '2025-03-01'); await new Promise(r => setTimeout(r, 50));
     out.swap = card._eh.cs === '2025-03-01' && card._eh.ce === '2025-03-10' && keys.at(-1)[1] === 10;
     set('ce', '2025-03-01'); await new Promise(r => setTimeout(r, 50)); out.oneDay = keys.at(-1)[1] === 24 && keys.at(-1)[2] === 'hour';
-    E().querySelector('[data-act=ehpre][data-d="365"]').click(); await new Promise(r => setTimeout(r, 50)); out.year = keys.at(-1)[2] === 'month' && keys.at(-1)[1] === 12;
+    E().querySelector('[data-act=ehpre][data-d="365"]').click(); await new Promise(r => setTimeout(r, 50)); // 365 days ending today: months from the first day to today (13 on most days, 12 when today ends a month)
+    { const t = new Date(), a = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 364), m = (t.getFullYear() - a.getFullYear()) * 12 + t.getMonth() - a.getMonth() + 1;
+      out.year = keys.at(-1)[2] === 'month' && keys.at(-1)[1] === m; }
     card._eh = eh0; card._ehCache = c0; card._eDevs = d0; card._ehLoad = l0; sec.off = off0; sec.el.style.display = disp0; card._ehBody = null; card._rerender('ehist');
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Energy History: periods with Custom (From / To, quick picks), the bar picked fills the device list', r === true, r); }
