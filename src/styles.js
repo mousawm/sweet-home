@@ -461,6 +461,12 @@ main{scroll-margin-top:84px}
 .mqi b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mqi span{font-size:11.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mqi .jfbar{margin-top:7px}.mqi em{font-style:normal;font-size:11px;color:var(--mu);margin-top:5px;font-variant-numeric:tabular-nums}
 .mqi.warn{border-color:rgba(251,191,36,.45)}.mqi.warn em{color:#fbbf24}
+/* the Torrents sheet (tap Active torrents): a state icon, the name on up to two lines, the state, progress and details */
+.qti{grid-template-columns:36px minmax(0,1fr)}.qti .muppo{width:36px}.qti .jfimg{aspect-ratio:1;border-radius:10px;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);border-color:color-mix(in srgb,var(--c) 40%,transparent)}
+.qti .jfimg ha-icon{--mdc-icon-size:20px}
+.qti b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:1.3}
+.qti .qts{align-self:flex-start;margin-top:4px;padding:1px 8px;border-radius:999px;font-size:10.5px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
+.qti em{white-space:normal}
 .mqr b ha-icon{--mdc-icon-size:16px;color:var(--mu)}
 
 /* energy history loading state */

@@ -1,7 +1,7 @@
 // Sweet Home — Media and Media Server (Jellyfin, Plex, Sonarr, Radarr, qBittorrent), TV light.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
-import { E, tc, esc, ic, clamp, BAD, skl, skPill, pretty, bidi } from '../core.js';
+import { E, tc, esc, ic, clamp, BAD, skl, skPill, pretty, bidi, ago } from '../core.js';
 
 export class MediaPanels {
   // ---------- Jellyfin library browser ----------
@@ -365,6 +365,66 @@ export class MediaPanels {
     const sub = [nTv ? (nTv === 1 ? tr('1 episode') : tr('{0} episodes', nTv)) : '', nMv ? (nMv === 1 ? tr('1 movie') : tr('{0} movies', nMv)) : ''].filter(Boolean).join(' · ');
     return H(sub) + bar + rows;
   }
+  // Torrents sheet (tap Active torrents on the Media Server card): qBittorrent's torrents from Home Assistant's
+  // qbittorrent.get_torrents action (2024.8+), one call per qBittorrent server, Active and All; read again every 10 s while open
+  _qbtDevices() {
+    const Q = E.mserver.qbt, ents = this._hass?.entities || {};
+    return [Q, ...(Q.more || [])].map(o => { const id = o.active || o.all || o.down, d = ents[id]?.device_id, dv = this._hass?.devices?.[d];
+      return d ? { id: d, name: tc(dv?.name_by_user || dv?.name || 'qBittorrent') } : null; }).filter(Boolean);
+  }
+  async _loadTorrents() {
+    if (this._qtBusy || !this._hass) return; this._qtBusy = true;
+    const devs = this._qbtDevices(), has = !!this._hass.services?.qbittorrent?.get_torrents;
+    const list = r => { const t = r?.torrents && typeof r.torrents === 'object' ? r.torrents : r || {}; return Object.entries(t).filter(([, v]) => v && typeof v === 'object').map(([name, v]) => ({ name, ...v })); };
+    const get = (d, f) => this._hass.callService('qbittorrent', 'get_torrents', { device_id: d.id, torrent_filter: f }, undefined, false, true)
+      .then(r => list(r?.response).map(x => ({ ...x, server: d.name })), () => null);
+    let active = [], all = [], failed = false;
+    if (has && devs.length) {
+      const res = await Promise.all(devs.flatMap(d => [get(d, 'active'), get(d, 'all')]));
+      failed = res.every(r => r == null);
+      res.forEach((r, i) => (i % 2 ? all : active).push(...(r || [])));
+    }
+    this._qt = { at: Date.now(), active, all, none: !has || !devs.length, failed, multi: devs.length > 1 };
+    this._qtBusy = false;
+    if (this._info?.startsWith('torrents')) this._renderInfo();
+  }
+  _torrentsHTML(head) {
+    const T = this._qt, Q = E.mserver.qbt, lang = this._hass?.locale?.language || 'en';
+    if (!T || Date.now() - T.at > 10e3) setTimeout(() => this._loadTorrents());
+    const each = k => [Q[k], ...(Q.more || []).map(m => m[k])].filter(Boolean).map(id => this.n(id)).filter(x => x != null);
+    const mbs = k => { const v = each(k); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+    const dn = mbs('down'), up = mbs('up'), ratio = each('ratio')[0];
+    const speeds = [dn != null ? `↓ ${dn.toFixed(1)} MB/s` : '', up != null ? `↑ ${up.toFixed(1)} MB/s` : '', ratio != null ? tr('ratio {0}', ratio.toFixed(2)) : ''].filter(Boolean).join(' · ');
+    const H = sub => head('mdi:magnet', tr('Torrents'), sub);
+    if (!T) return H(tr('Loading…')) + Array.from({ length: 3 }, () => `<div class="mqi"><div class="muppo jfimg skl"></div><div>${skl('70%', 13)}${skl('45%', 10, 'margin-top:6px')}${skl('100%', 5, 'margin-top:10px')}</div></div>`).join('');
+    if (T.none || T.failed) return H(speeds) + `<div class="mempty">${ic('mdi:information-outline')}${tr(T.none ? 'The torrent list needs the qBittorrent integration of Home Assistant 2024.8 or newer.' : 'qBittorrent did not answer. Try again in a moment.')}</div>`;
+    // qBittorrent's states → what the row says, its colour and icon
+    const ST = s => { s = String(s || '');
+      if (s === 'missingFiles') return ['Files missing', '#f87171', 'mdi:file-alert', 0];
+      if (s === 'error') return ['Error', '#f87171', 'mdi:alert-circle', 0];
+      if (/^(downloading|forcedDL|metaDL|forcedMetaDL|allocating)$/.test(s)) return [/meta/i.test(s) ? 'Getting info' : 'Downloading', '#60a5fa', 'mdi:arrow-down-bold-circle', 1];
+      if (s === 'stalledDL') return ['Stalled', '#fbbf24', 'mdi:timer-sand', 2];
+      if (/^(uploading|forcedUP)$/.test(s)) return ['Seeding', '#34d399', 'mdi:arrow-up-bold-circle', 3];
+      if (/^(checking|moving)/.test(s) || /^checking/.test(s)) return ['Checking', '#a78bfa', 'mdi:progress-check', 4];
+      if (/^queued/.test(s)) return ['Queued', '#94a3b8', 'mdi:tray-full', 5];
+      if (s === 'stalledUP') return ['Seeding (idle)', '#6ee7b7', 'mdi:check-circle-outline', 6];
+      if (/^(paused|stopped)UP$/.test(s)) return ['Completed', '#94a3b8', 'mdi:check-circle', 7];
+      if (/^(paused|stopped)DL$/.test(s)) return ['Paused', '#94a3b8', 'mdi:pause-circle', 8];
+      return [tc(pretty(s || 'unknown')), '#94a3b8', 'mdi:help-circle-outline', 9]; };
+    const eta = v => { const m = /^(\d+):(\d+):(\d+)$/.exec(String(v || '')); if (!m) return ''; const min = +m[1] * 60 + +m[2] + (+m[3] > 0 ? 1 : 0); if (!min || +m[1] >= 2400) return '';
+      return min < 60 ? tr('{0} min left', min) : min < 1440 ? tr('{0} left', `${tr('{0} h', Math.floor(min / 60))}${min % 60 ? ` ${tr('{0} min', min % 60)}` : ''}`) : tr('{0} left', tr('{0} days', Math.round(min / 1440))); };
+    const added = v => { const t = Date.parse(String(v || '').replace(' ', 'T')); return isNaN(t) ? '' : tr('added {0}', ago(new Date(t).toISOString(), lang)); };
+    const pick = this._mTab?.torrents || (T.active.length ? 'active' : 'all');
+    const tabs = `<div class="jfseas mtabs" role="tablist">${[['active', 'Active', 'mdi:swap-vertical-bold', T.active.length], ['all', 'All', 'mdi:format-list-bulleted', T.all.length]].map(([k, n, i, c]) => `<button class="${k === pick ? 'on' : ''}" role="tab" aria-selected="${k === pick}" data-act="mtab" data-s="torrents" data-k="${k}">${ic(i)}${tr(n)} <b>${c}</b></button>`).join('')}</div>`;
+    const list = (pick === 'active' ? T.active : T.all).map(x => ({ x, st: ST(x.status ?? x.state), p: Math.max(0, Math.min(100, parseFloat(x.percent_done ?? x.progress) || 0)) }))
+      .sort((a, b) => a.st[3] - b.st[3] || b.p - a.p || String(b.x.added_date || '').localeCompare(String(a.x.added_date || '')));
+    const rows = list.map(({ x, st: [label, col, icon], p }) => {
+      const info = [p < 100 ? `${p.toFixed(p >= 10 ? 0 : 1)}%` : '', p < 100 ? eta(x.eta) : '', x.ratio != null && x.ratio !== '' ? tr('ratio {0}', x.ratio) : '', added(x.added_date), T.multi ? x.server : ''].filter(Boolean).join(' · ');
+      return `<div class="mqi qti"><div class="muppo jfimg" style="--c:${col}">${ic(icon)}</div>
+        <div><b>${esc(x.name)}</b><span class="qts" style="--c:${col}">${tr(label)}</span><div class="jfbar"><i style="width:${p.toFixed(1)}%;background:${col}"></i></div><em>${esc(info)}</em></div></div>`;
+    }).join('') || `<div class="mempty">${ic('mdi:sleep')}${tr(pick === 'active' ? 'Nothing is downloading or seeding right now.' : 'No torrents in qBittorrent.')}</div>`;
+    return H(speeds || (T.all.length === 1 ? tr('1 torrent') : tr('{0} torrents', T.all.length))) + tabs + rows;
+  }
   _rMedia() {
     const M = E.media; const tv = this.s(M.tv);
     const playing = tv?.state === 'playing';
@@ -571,7 +631,7 @@ export class MediaPanels {
       <div class="mdl">
         <div data-act="more" data-id="${Q.down}" class="${down > 0.05 ? 'act' : ''}">${ic('mdi:arrow-down-bold')}<b>${down.toFixed(1)}<small>MB/s</small></b><span>${tr("Download")}</span></div>
         <div data-act="more" data-id="${Q.up}" class="${up > 0.05 ? 'act up' : ''}">${ic('mdi:arrow-up-bold')}<b>${up.toFixed(1)}<small>MB/s</small></b><span>${tr("Upload")}</span></div>
-        <div data-act="more" data-id="${Q.active}" data-id2="${Q.all}">${ic(err ? 'mdi:alert-circle' : 'mdi:magnet')}<b>${esc(sum(Q, 'active') ?? '—')}<small>/ ${esc(sum(Q, 'all') ?? '—')}</small></b><span>${err ? tr('{0} errored', err) : tr('Active torrents')}</span></div>
+        <div data-act="info" data-kind="torrents" data-id="${Q.active}" role="button" aria-label="${tr('Torrents')}">${ic(err ? 'mdi:alert-circle' : 'mdi:magnet')}<b>${esc(sum(Q, 'active') ?? '—')}<small>/ ${esc(sum(Q, 'all') ?? '—')}</small></b><span>${err ? tr('{0} errored', err) : tr('Active torrents')}</span></div>
         <button class="${alt ? 'on' : ''}" data-act="toggle" data-id="${Q.alt}">${ic(alt ? 'mdi:speedometer-slow' : 'mdi:speedometer')}<b>${alt ? tr("Slow") : tr("Full")}</b><span>${tr("Speed limit")}</span></button>
       </div>`}
       ${queue.length ? `<div class="mq">${queue.join('')}</div>` : ''}

@@ -1020,6 +1020,35 @@ try {
     card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); await new Promise(r => setTimeout(r, 900));
     return Object.values(out).every(Boolean) || JSON.stringify({ ...out, ms: ms.slice(ms.indexOf('mlib'), ms.indexOf('mlib') + 600) });
   }); check('several instances: two Radarr servers and two qBittorrents add up; Home Lab switches between Proxmox nodes', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Active torrents → the Torrents sheet: qbittorrent.get_torrents (Active / All), each torrent's state, progress, time left, ratio
+    const h = card._hass._raw || card._hass, out = {}, asked = [];
+    const add = (id, v) => { h.states[id] = { entity_id: id, state: v, attributes: {} }; h.entities[id] = { entity_id: id, platform: 'qbittorrent', device_id: 'qbdev' }; };
+    add('sensor.qbittorrent_download_speed', '1.2'); add('sensor.qbittorrent_upload_speed', '0.1'); add('sensor.qbittorrent_active_torrents', '1'); add('sensor.qbittorrent_all_torrents', '3');
+    const T = {
+      'Ubuntu 24.04 ISO': { id: 'a', added_date: '2026-11-30 10:00:00', percent_done: '62.40', status: 'downloading', eta: '00:12:30', ratio: '0.10' },
+      'Debian netinst': { id: 'b', added_date: '2026-11-20 10:00:00', percent_done: '100.00', status: 'stalledUP', eta: '2400:00:00', ratio: '1.75' },
+      'Broken one': { id: 'c', added_date: '2026-11-25 10:00:00', percent_done: '5.00', status: 'error', eta: '2400:00:00', ratio: '0.00' } };
+    const hass = { ...h, states: { ...h.states }, entities: { ...h.entities }, devices: { ...(h.devices || {}), qbdev: { id: 'qbdev', name: 'qBittorrent' } },
+      services: { ...(h.services || {}), qbittorrent: { get_torrents: {} } },
+      callService: async (d, sv, data, tgt, notify, resp) => { asked.push([d, sv, data, resp]); if (d === 'qbittorrent' && sv === 'get_torrents') return { response: { torrents: data.torrent_filter === 'active' ? { 'Ubuntu 24.04 ISO': T['Ubuntu 24.04 ISO'] } : T } }; return h.callService(d, sv, data, tgt, notify, resp); } };
+    card.hass = hass; card._rebuild(); await new Promise(r => setTimeout(r, 900));
+    card._setTab('media'); card._rerender('mserver'); await new Promise(r => setTimeout(r, 300));
+    const R = card.shadowRoot, tile = R.querySelector('#mserver [data-kind="torrents"]'); out.tile = !!tile;
+    tile?.click(); await new Promise(r => setTimeout(r, 600));
+    const sh = () => R.querySelector('#sheet .sheet'), rows = () => [...sh().querySelectorAll('.qti')];
+    out.asked = asked.some(a => a[1] === 'get_torrents' && a[2].device_id === 'qbdev' && a[2].torrent_filter === 'active' && a[3] === true) && asked.some(a => a[2]?.torrent_filter === 'all');
+    out.active = card._info === 'torrents' && rows().length === 1 && rows()[0].textContent.includes('Ubuntu') && /62%/.test(rows()[0].textContent) && /13 min/.test(rows()[0].textContent);
+    out.speeds = /1\.2 MB\/s/.test(sh().querySelector('.sh-h').textContent);
+    sh().querySelector('[data-s=torrents][data-k=all]').click(); await new Promise(r => setTimeout(r, 300));
+    const names = rows().map(x => x.querySelector('b').textContent);
+    out.all = names.join() === 'Broken one,Ubuntu 24.04 ISO,Debian netinst'; // errors first, then downloading, then seeding
+    out.noEta = !/2400|100 days/.test(rows()[2].textContent) && /1\.75/.test(rows()[2].textContent);
+    card._closeSheet(); card._mTab = {};
+    for (const id of ['sensor.qbittorrent_download_speed', 'sensor.qbittorrent_upload_speed', 'sensor.qbittorrent_active_torrents', 'sensor.qbittorrent_all_torrents']) { delete h.states[id]; delete h.entities[id]; }
+    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); await new Promise(r => setTimeout(r, 900)); card._qt = null;
+    return Object.values(out).every(Boolean) || JSON.stringify({ ...out, names });
+  }); check('Active torrents opens the Torrents sheet: Active / All from qbittorrent.get_torrents, state, progress, time left, ratio', r === true, r); }
   await p.evaluate(() => { const i = [...editor.querySelectorAll('ha-form input[name=entrances]')][0]; i.value = 'cover.garage_door'; i.dispatchEvent(new Event('change')); });
   check('picking entrances in the editor', await p.evaluate(() => JSON.stringify(editor._config.panels.security.entrances) === '["cover.garage_door"]'));
   await p.waitForTimeout(1500);
