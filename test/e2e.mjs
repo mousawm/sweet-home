@@ -354,7 +354,9 @@ try {
     set('cs', '2025-03-10'); set('ce', '2025-03-01'); await new Promise(r => setTimeout(r, 50));
     out.swap = card._eh.cs === '2025-03-01' && card._eh.ce === '2025-03-10' && keys.at(-1)[1] === 10;
     set('ce', '2025-03-01'); await new Promise(r => setTimeout(r, 50)); out.oneDay = keys.at(-1)[1] === 24 && keys.at(-1)[2] === 'hour';
-    E().querySelector('[data-act=ehpre][data-d="365"]').click(); await new Promise(r => setTimeout(r, 50)); out.year = keys.at(-1)[2] === 'month' && keys.at(-1)[1] === 12;
+    E().querySelector('[data-act=ehpre][data-d="365"]').click(); await new Promise(r => setTimeout(r, 50)); // 365 days ending today: months from the first day to today (13 on most days, 12 when today ends a month)
+    { const t = new Date(), a = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 364), m = (t.getFullYear() - a.getFullYear()) * 12 + t.getMonth() - a.getMonth() + 1;
+      out.year = keys.at(-1)[2] === 'month' && keys.at(-1)[1] === m; }
     card._eh = eh0; card._ehCache = c0; card._eDevs = d0; card._ehLoad = l0; sec.off = off0; sec.el.style.display = disp0; card._ehBody = null; card._rerender('ehist');
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Energy History: periods with Custom (From / To, quick picks), the bar picked fills the device list', r === true, r); }
@@ -1518,6 +1520,30 @@ try {
       card.hass = h; await new Promise(r => setTimeout(r, 1300));
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('an update being installed shows a bar and its percentage (a moving bar without one)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // tapping an update row: a popup with the changelog (update/release_notes, Markdown drawn safely) and an Update
+      // button; tapped, it calls update.install and shows a progress bar, then the percentage HA reports
+      const h = card._hass._raw || card._hass, id = 'update.x_test_update', calls = [];
+      const base = { state: 'on', last_changed: new Date().toISOString(), attributes: { friendly_name: 'X Test Update', title: 'X Test', supported_features: 1 | 4 | 16, installed_version: '1.0.0', latest_version: '1.1.0', release_url: 'https://example.com/r' } };
+      const hass = attrs => ({ ...h, states: { ...h.states, [id]: { ...base, entity_id: id, attributes: { ...base.attributes, ...attrs } } },
+        callWS: async m => m.type === 'update/release_notes' ? '## What is new\n- **Faster** start\n- <img src=x onerror=alert(1)>Fix\n[docs](https://example.com)' : h.callWS(m),
+      });
+      const origS = card._callNow; card._callNow = async (d, sv, data) => { calls.push([d, sv, data]); return true; };
+      card._setTab('system'); card.hass = hass({}); card._rerender('alerts'); await new Promise(r => setTimeout(r, 300));
+      card.shadowRoot.querySelector(`.acard [data-kind="upd:${id}"]`)?.click(); await new Promise(r => setTimeout(r, 300));
+      const sh = () => card.shadowRoot.querySelector('#sheet .sheet'), out = {};
+      out.open = card._info === 'upd:' + id && !!sh()?.querySelector('.upgo');
+      out.notes = !!sh()?.querySelector('.upnotes h4') && sh().querySelectorAll('.upnotes li').length === 2 && !sh().querySelector('.upnotes img') && !!sh().querySelector('.upnotes a[href="https://example.com"]');
+      sh().querySelector('.upgo').click(); await new Promise(r => setTimeout(r, 200));
+      out.call = calls.some(c => c[0] === 'update' && c[1] === 'install' && c[2].entity_id === id);
+      out.starting = !!sh()?.querySelector('.upprog .upbar.ind') && !sh()?.querySelector('.upgo');
+      card.hass = hass({ in_progress: true, update_percentage: 63 }); await new Promise(r => setTimeout(r, 300));
+      out.pct = sh()?.querySelector('.upprog b')?.textContent.includes('63%') && sh()?.querySelector('.upprog .upbar>i')?.style.width === '63%';
+      card.hass = { ...hass({ installed_version: '1.1.0', in_progress: false }), states: { ...hass({}).states, [id]: { ...base, entity_id: id, state: 'off', attributes: { ...base.attributes, installed_version: '1.1.0', in_progress: false } } } }; await new Promise(r => setTimeout(r, 300));
+      out.done = !!sh()?.querySelector('.upprog.ok');
+      card._closeSheet(); card._callNow = origS; card.hass = h; await new Promise(r => setTimeout(r, 300));
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('an update row opens a popup: changelog, Update button, then a progress bar', r === true, r); }
   { const r = await p.evaluate(async () => {
       // a Home Assistant repair is counted on the System tab from the start, without opening the System tab first
       const h = card._hass._raw || card._hass;
