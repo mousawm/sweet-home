@@ -114,7 +114,14 @@ export class SweetHomeCard extends HTMLElement {
   // which tabs have at least one card to show
   _secOff(id) { const sec = this._sections?.find(x => x.el.id === id); return !sec || !!sec.off; }
   _tabOn(k) { return k === 'home' || (TAB_SECS[k] || []).some(id => !this._secOff(id)); }
-  _tabList() { return ALL_TABS.filter(([k]) => this._tabOn(k)); }
+  // the Water tab is named after what it holds: "Water & Garden" (both cards), "Water" (no irrigation) or "Garden" (irrigation only)
+  _tabList() {
+    return ALL_TABS.filter(([k]) => this._tabOn(k)).map(t => {
+      if (t[0] !== 'water') return t;
+      const w = !this._secOff('water'), g = !this._secOff('irrigation');
+      return w && g ? t : w ? ['water', 'Water', 'mdi:water'] : ['water', 'Garden', 'mdi:sprinkler-variant'];
+    });
+  }
 
   // Names given in this card (room `names` / `light_names`, card editor → Entities) replace the entity's name everywhere
   // on the dashboard: the card reads states through a copy of hass whose friendly_name is changed for those entities.
