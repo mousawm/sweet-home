@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Tab bar on phones: a long tab name (Water & Garden) ends in "…" again; a style from the Online / Offline timeline had leaked onto the tab labels.
+
 - Zigbee map: "Scanning…" now shows the moment a scan starts.
 
 ### Changed

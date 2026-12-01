@@ -174,7 +174,7 @@ export class TimelinePanels {
         const dot = `<i class="tld">${ic((IC[g.kind] || IC.device)[off ? 0 : 1])}</i>`;
         return sep + `<div class="tlr ${off ? 'off' : 'on'}${f && f !== e.key ? ' dim' : ''}">${split ? (off ? card + dot + '<span></span>' : '<span></span>' + dot + card) : dot + card}</div>`;
       }).join('');
-      return `<div class="tl ${split ? 'split' : 'list'}">${rows}</div>`;
+      return `<div class="tlline ${split ? 'split' : 'list'}">${rows}</div>`;
     };
 
     const split = T.layout === 'split' && view === 'timeline';
