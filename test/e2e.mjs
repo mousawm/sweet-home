@@ -1595,6 +1595,12 @@ try {
       const R = () => card.shadowRoot.getElementById('devlog');
       out.shown = sec && !sec.off && R().style.display !== 'none';
       out.split = R().querySelectorAll('.tlline.split .tlr.off').length === 2 && R().querySelectorAll('.tlline.split .tlr.on').length === 1;
+      // laid out on two sides: offline cards end left of the line, back-online cards start right of it, each beside its dot
+      { const L = R().querySelector('.tlline').getBoundingClientRect(), mid = L.left + L.width / 2, box = q => R().querySelector(q).getBoundingClientRect();
+        const off = box('.tlr.off .tlc'), on = box('.tlr.on .tlc'), dot = box('.tlr.off .tld'), row = box('.tlr.off');
+        const rtl = getComputedStyle(R().querySelector('.tlline')).direction === 'rtl', [a, b] = rtl ? [on, off] : [off, on]; // mirrored in Arabic
+        out.sides = a.right < mid && b.left > mid && Math.abs(dot.left + dot.width / 2 - mid) < 3 && off.top < dot.bottom && off.bottom > dot.top && row.height < 120;
+        if (!out.sides) out.layout = JSON.stringify({ mid, off: [off.left, off.right], on: [on.left, on.right], dot: dot.left, h: row.height }); }
       out.back = /\b30\b/.test(R().querySelector('.tlr.on small')?.textContent || ''); // back after 30 min (in the page's language)
       out.open = !!R().querySelector('.tlc.off.open');
       R().querySelector('.tlr.on .tlc').click(); await new Promise(r => setTimeout(r, 400));
