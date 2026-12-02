@@ -1035,6 +1035,7 @@ export function buildModel(cfg = {}, hass) {
       consumers: arr(EN.consumers).map(c => [c.entity, c.name || R.name(c.entity), c.icon || 'mdi:flash']),
       extra: arr(EN.extra).map(c => (typeof c === 'string' ? { entity: c } : c || {})).filter(c => c.entity).map(c => ({ id: c.entity, name: c.name || R.name(c.entity), icon: c.icon || 'mdi:flash' })), // entity_id or {entity, name, icon}
       exclude: arr(EN.exclude),
+      minW: num(EN.min_power, 6), // devices under this (W) are left out of the Energy card, the Home and Power sheets
     },
     // pumps: `entity_id` or {entity, name, power, timer, show, presses}; their power sensor is found on the same device
     // when not given. show: what a running pump shows — power (default), time (how long it has been on) or both;
