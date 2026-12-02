@@ -7,21 +7,11 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
-### Changed
-
-- Energy card: the Home pop-up and the `min_power` option from v0.6.74-beta.1 are removed (the same device list is already at the end of the Energy card); a tap on Home opens the current sensor again, as before.
-
-### Added
-
-## v0.6.74-beta.1 — 2026-12-02
-
-### Fixed
-
 - Power Now sheet: the "Sending … to the grid" line no longer shows a stray `<bdi>` tag.
 
-### Added
+### Changed
 
-- Energy card: tap the Home bubble for a pop-up of every device using power right now, with its share of the home's use (long press still opens the current sensor). The smallest device shown is set in the Energy panel (`min_power`, 6 W by default).
+### Added
 
 ## v0.6.73 — 2026-12-02
 
