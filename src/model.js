@@ -1006,7 +1006,8 @@ export function buildModel(cfg = {}, hass) {
     // Online / offline timeline (System tab): which devices, how far back, the layout, and short drops left out
     timeline: {
       hours: [6, 12, 24, 48, 72, 168].includes(Number(TL.hours)) ? Number(TL.hours) : 24,
-      layout: ['list', 'auto'].includes(TL.layout) ? TL.layout : 'split', // two sides (always), one column, or auto: two sides, one column on phones minOffline: Math.max(0, num(TL.min_offline, 30)), max: Math.min(200, Math.max(5, num(TL.max_events, 40))),
+      // the layout: two sides (always), one column, or auto (two sides, one column on phones)
+      layout: ['list', 'auto'].includes(TL.layout) ? TL.layout : 'split', minOffline: Math.max(0, num(TL.min_offline, 30)), max: Math.min(200, Math.max(5, num(TL.max_events, 40))),
       devices: arr(TL.devices), excludeDevices: arr(TL.exclude_devices), show: ['offline', 'online'].includes(TL.show) ? TL.show : 'both',
       integrations: arr(TL.integrations), integrationsOnly: TL.integrations_only === true, // every device of these integrations (instead of the Needs Attention list: integrations_only)
       zigbee: TL.zigbee !== false, tunnels: TL.tunnels !== false, // Zigbee devices (every kind) and Cloudflare tunnels: in by default
