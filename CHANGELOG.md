@@ -7,6 +7,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.73-beta.4 — 2026-12-02
+
+### Fixed
+
 - Online / Offline timeline: "Events shown at most" and the shortest drop shown (`max_events`, `min_offline`) work again (since v0.6.73-beta.2 they were ignored: every event showed, blips included).
 
 ### Changed
