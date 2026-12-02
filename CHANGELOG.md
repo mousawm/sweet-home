@@ -9,6 +9,16 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+### Added
+
+## v0.6.73-beta.1 — 2026-12-02
+
+### Fixed
+
+- Doors: the bubble shown when you tap a door's bar no longer disappears when the minute changes.
+
+### Changed
+
 - The Water & Garden tab is named after what it shows: "Water" when only the water card is on, "Garden" when only irrigation is on, and "Water & Garden" when both are.
 
 ### Added

@@ -816,7 +816,7 @@ export class SweetHomeCard extends HTMLElement {
     // Needs Attention and the System tab's counter: redrawn within a second of a change to an entity they watch (an update's
     // progress, a battery, a device going offline…: _update marks it), at most once a second; and every 30 s (repairs, times)
     if (d.getSeconds() % 30 === 0 || this._alDirty) { this._alDirty = false; this._alertCount = null; this._rerender('alerts', 'tabs'); }
-    if (d.getSeconds() === 0 && this._tab === 'security' && this.$('security')?.querySelector('.dv')) this._rerender('security'); // the 24-hour strips move with the clock
+    if (d.getSeconds() === 0) this._doorsTick(); // the 24-hour strips move with the clock
     this._voTick(); // view only: the unlocked countdown in the header
     if (d.getSeconds() % 15 === 0) this.shadowRoot.querySelectorAll('[data-ago]').forEach(el => { el.textContent = el.dataset.short ? `${el.dataset.pre ? `${el.dataset.pre} · ` : ''}${agoShort(el.dataset.ago, lang)}` : `${el.dataset.pre} ${ago(el.dataset.ago, lang)}`; });
   }
