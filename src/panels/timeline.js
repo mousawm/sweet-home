@@ -177,15 +177,17 @@ export class TimelinePanels {
           <em>${i + 1}</em><div><b>${esc(g.name)}</b><small>${esc([x.drops === 1 ? tr('1 drop') : tr('{0} drops', x.drops), tr('{0} offline', dur(x.down)), g.area].filter(Boolean).join(' · '))}</small>
           ${strip(x.key)}</div><span style="color:${col}">${bidi(`${pct >= 99.95 ? '100' : pct.toFixed(pct >= 99 ? 2 : 1)}%`)}</span></button>`;
       }).join('');
-      const btn = more && st.length > rows ? `<button class="almore" data-act="tlrkmore">${open ? tr('Show less') : tr('Show all {0}', st.length)}</button>` : '';
+      const btn = more && rows > 0 && st.length > rows ? `<button class="almore" data-act="tlrkmore">${open ? tr('Show less') : tr('Show all {0}', st.length)}</button>` : '';
       return `<div class="tlrks">${list}</div>${btn}`;
     };
     const rankBlock = (rows, more, title = true) => { const r = rankHTML(rows, more); if (r == null) return title ? '' : `<div class="tlempty ok">${ic('mdi:shield-check-outline')}<span>${tr('Every device stayed online.')}</span></div>`; return (title ? `<div class="dsec tlrkh">${ic('mdi:podium')}${tr('Stability ranking')}<span>${tr(T.rankingSort === 'downtime' ? 'by time offline' : 'by drops')}</span></div>` : '') + r; };
 
     // the timeline
     const timeline = () => {
-      const ev = all.filter(e => T.show === 'both' || (T.show === 'offline') === (e.kind === 'off')).slice(0, T.max);
-      if (!ev.length) return `<div class="tlempty ok">${ic('mdi:check-network-outline')}<span>${tr('No device went offline.')}</span></div>`;
+      const evAll = all.filter(e => T.show === 'both' || (T.show === 'offline') === (e.kind === 'off')).slice(0, T.max);
+      // fold_events: the first few, then Show N more (the rest, up to max_events) / Show less
+      const fold = T.foldEvents > 0 && evAll.length > T.foldEvents, ev = fold && !this._tlMore ? evAll.slice(0, T.foldEvents) : evAll;
+      if (!evAll.length) return `<div class="tlempty ok">${ic('mdi:check-network-outline')}<span>${tr('No device went offline.')}</span></div>`;
       const hm = t => new Date(t).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
       const day = t => { const d = new Date(t), z = new Date(); z.setHours(0, 0, 0, 0); const n = Math.round((z - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
         return n === 0 ? tr('Today') : n === 1 ? tr('Yesterday') : d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'short' }); };
@@ -203,7 +205,8 @@ export class TimelinePanels {
         const dot = `<i class="tld">${ic((IC[g.kind] || IC.device)[off ? 0 : 1])}</i>`;
         return sep + `<div class="tlr ${off ? 'off' : 'on'}${f && f !== e.key ? ' dim' : ''}${fresh(e) ? ' new' : ''}">${split ? (off ? card + dot + '<span></span>' : '<span></span>' + dot + card) : dot + card}</div>`;
       }).join('');
-      return `<div class="tlline ${split ? 'split' : 'list'}${T.layout === 'auto' ? ' auto' : ''}">${rows}</div>`;
+      const more = fold ? `<button class="almore tlmore" data-act="tlmore">${this._tlMore ? tr('Show less') : tr('Show {0} more', evAll.length - T.foldEvents)}</button>` : '';
+      return `<div class="tlline ${split ? 'split' : 'list'}${T.layout === 'auto' ? ' auto' : ''}">${rows}</div>${more}`;
     };
 
     const split = T.layout !== 'list' && view === 'timeline';
@@ -212,9 +215,9 @@ export class TimelinePanels {
       : `<div class="tlsub">${esc(span)}${split ? ` · <span class="tlk off">${tr('Offline')}</span> <span class="tlk on">${tr('Online')}</span>` : ''}${T.ignore.length ? ` · <span class="tlq" title="${esc(T.ignore.join(', '))}">${ic('mdi:sleep')}${tr('Ignore windows on')}</span>` : ''}</div>`;
     const seg = tabs ? `<div class="seg ehseg tlseg">${[['timeline', 'Timeline', 'mdi:timeline-clock-outline'], ['ranking', 'Stability ranking', 'mdi:podium']].map(([k, n, i]) => `<button class="${view === k ? 'on' : ''}" data-act="tlview" data-v="${k}">${ic(i)}<span>${tr(n)}</span></button>`).join('')}</div>` : '';
     let body;
-    if (view === 'ranking') body = rankBlock(0, false, false);
+    if (view === 'ranking') body = rankBlock(T.rankingRows, true, false);
     else if (RK === 'above') body = rankBlock(T.rankingRows, true) + `<div class="dsec tlrkh">${ic('mdi:timeline-clock-outline')}${tr('Timeline')}</div>` + timeline();
-    else if (RK === 'below') body = timeline() + rankBlock(0, false);
+    else if (RK === 'below') body = timeline() + rankBlock(T.rankingRows, true);
     else if (RK === 'collapsed') body = timeline() + rankBlock(T.rankingRows, true);
     else body = timeline();
     return head + seg + sub + body;

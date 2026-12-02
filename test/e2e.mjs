@@ -1694,6 +1694,23 @@ try {
       out.tabBack = !!R().querySelector('.tlline') && R().querySelectorAll('.tlr.dim').length >= 1;
       await cfg({ ranking: 'only' }); out.only = !R().querySelector('.tlline') && R().querySelectorAll('.tlrk').length === 2 && !R().querySelector('.tlseg');
       await cfg({ ranking: 'off' }); out.off = !R().querySelector('.tlrk') && !!R().querySelector('.tlline');
+      await cfg({ max_events: 5, min_offline: 0 }); out.max = R().querySelectorAll('.tlr').length === Math.min(5, 3); // the 3 events here, never more than max_events
+      // fold_events: the first 2, then Show 1 more / Show less
+      await cfg({ fold_events: 2 }); out.fold = R().querySelectorAll('.tlr').length === 2 && /1/.test(R().querySelector('[data-act=tlmore]')?.textContent || '');
+      R().querySelector('[data-act=tlmore]').click(); await new Promise(r => setTimeout(r, 300));
+      out.unfold = R().querySelectorAll('.tlr').length === 3 && !!R().querySelector('[data-act=tlmore]'); R().querySelector('[data-act=tlmore]').click(); await new Promise(r => setTimeout(r, 300));
+      await cfg({ fold_events: 5 }); out.noFold = R().querySelectorAll('.tlr').length === 3 && !R().querySelector('[data-act=tlmore]'); // fewer than that: no button
+      // ranking_rows in every layout: under the timeline in full, folded to 1 row with Show all
+      await cfg({ ranking: 'below' }); out.rkFull = R().querySelectorAll('.tlrk').length === 2 && !R().querySelector('[data-act=tlrkmore]');
+      await cfg({ ranking: 'below', ranking_rows: 1 }); out.rkFold = R().querySelectorAll('.tlrk').length === 1 && !!R().querySelector('[data-act=tlrkmore]');
+      await cfg({ ranking: 'only', ranking_rows: 1 }); out.rkOnly = R().querySelectorAll('.tlrk').length === 1 && !!R().querySelector('[data-act=tlrkmore]');
+      // its own tab (Timeline | Stability ranking): each tab folds with its own setting
+      await cfg({ ranking: 'tabs', ranking_rows: 1, fold_events: 2 }); card._tlView = 'timeline'; card._rerender('devlog'); await new Promise(r => setTimeout(r, 300));
+      out.tabTl = R().querySelectorAll('.tlr').length === 2 && !!R().querySelector('[data-act=tlmore]') && !R().querySelector('.tlrk');
+      R().querySelector('.tlseg [data-v=ranking]').click(); await new Promise(r => setTimeout(r, 300));
+      out.tabRk = R().querySelectorAll('.tlrk').length === 1 && !!R().querySelector('[data-act=tlrkmore]') && !R().querySelector('.tlr');
+      R().querySelector('[data-act=tlrkmore]').click(); await new Promise(r => setTimeout(r, 300)); out.tabRkAll = R().querySelectorAll('.tlrk').length === 2;
+      R().querySelector('[data-act=tlrkmore]').click(); card._tlView = null; await new Promise(r => setTimeout(r, 100));
       await cfg({ layout: 'auto' }); out.auto = !!R().querySelector('.tlline.split.auto'); await cfg({ layout: 'list' }); out.list = !!R().querySelector('.tlline.list:not(.split)');
       // integrations: every device of the integration picked; "only these" leaves the usual list out
       const H = card._hass, plat = Object.values(H.entities || {}).find(e => e.platform && e.device_id && H.states[e.entity_id] && !e.hidden && !e.entity_category && !e.entity_id.startsWith('light.'))?.platform;
@@ -1869,7 +1886,10 @@ try {
       const f = n => d().querySelector(`ha-form [name=${n}]`), put = (n, v) => { const s = f(n); s.value = v; s.dispatchEvent(new Event('change')); };
       out.defaults = !editor._config.panels?.timeline && f('ranking')?.value === 'collapsed' && !!f('ranking_rows') && !!f('ranking_sort');
       put('ranking', 'tabs'); await new Promise(r => setTimeout(r, 50));
-      out.tabs = editor._config.panels.timeline.ranking === 'tabs' && !f('ranking_rows') && !!f('ranking_sort');
+      // the rows setting shows in every ranking layout (its default: 3 folded, 0 = every one otherwise); 0 here is the default, not stored
+      out.tabs = editor._config.panels.timeline.ranking === 'tabs' && f('ranking_rows')?.value == 0 && !!f('ranking_sort');
+      put('ranking_rows', '4'); out.rows = editor._config.panels.timeline.ranking_rows === 4; put('ranking_rows', '0'); out.rowsDefault = !('ranking_rows' in editor._config.panels.timeline);
+      put('fold_events', '6'); out.fold = editor._config.panels.timeline.fold_events === 6; put('fold_events', '0'); out.foldDefault = !('fold_events' in editor._config.panels.timeline);
       put('ranking', 'off'); await new Promise(r => setTimeout(r, 50)); out.off = !f('ranking_sort');
       put('ranking', 'only'); await new Promise(r => setTimeout(r, 50)); out.only = !f('layout') && !f('show');
       put('ranking', 'collapsed'); await new Promise(r => setTimeout(r, 50)); out.back = !('ranking' in (editor._config.panels.timeline || {})) && !!f('ranking_rows');

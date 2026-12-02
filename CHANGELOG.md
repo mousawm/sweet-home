@@ -11,6 +11,20 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.73-beta.4 — 2026-12-02
+
+### Fixed
+
+- Online / Offline timeline: "Events shown at most" and the shortest drop shown (`max_events`, `min_offline`) work again (since v0.6.73-beta.2 they were ignored: every event showed, blips included).
+
+### Changed
+
+- Online / Offline timeline: the stability ranking's rows setting (`ranking_rows`, 0 for all) now works in every layout, with Show all / Show less.
+
+### Added
+
+- Online / Offline timeline: "Events shown before Show more" (`fold_events`) shows only the first events, with a Show N more / Show less button for the rest.
+
 ## v0.6.73-beta.3 — 2026-12-02
 
 ### Fixed

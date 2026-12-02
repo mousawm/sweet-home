@@ -1006,7 +1006,8 @@ export function buildModel(cfg = {}, hass) {
     // Online / offline timeline (System tab): which devices, how far back, the layout, and short drops left out
     timeline: {
       hours: [6, 12, 24, 48, 72, 168].includes(Number(TL.hours)) ? Number(TL.hours) : 24,
-      layout: ['list', 'auto'].includes(TL.layout) ? TL.layout : 'split', // two sides (always), one column, or auto: two sides, one column on phones minOffline: Math.max(0, num(TL.min_offline, 30)), max: Math.min(200, Math.max(5, num(TL.max_events, 40))),
+      // the layout: two sides (always), one column, or auto (two sides, one column on phones)
+      layout: ['list', 'auto'].includes(TL.layout) ? TL.layout : 'split', minOffline: Math.max(0, num(TL.min_offline, 30)), max: Math.min(200, Math.max(5, num(TL.max_events, 40))),
       devices: arr(TL.devices), excludeDevices: arr(TL.exclude_devices), show: ['offline', 'online'].includes(TL.show) ? TL.show : 'both',
       integrations: arr(TL.integrations), integrationsOnly: TL.integrations_only === true, // every device of these integrations (instead of the Needs Attention list: integrations_only)
       zigbee: TL.zigbee !== false, tunnels: TL.tunnels !== false, // Zigbee devices (every kind) and Cloudflare tunnels: in by default
@@ -1014,7 +1015,10 @@ export function buildModel(cfg = {}, hass) {
       ignore: (Array.isArray(TL.ignore_windows) ? TL.ignore_windows : String(TL.ignore_windows || '').split(/[,;\n]+/)).map(x => String(x).trim()).filter(Boolean), // "03:00-03:30"
       // the stability ranking: under the timeline folded to a few rows (default), in full under / above it, its own tab, alone, or off
       ranking: ['collapsed', 'below', 'above', 'tabs', 'only', 'off'].includes(TL.ranking) ? TL.ranking : 'collapsed',
-      rankingSort: TL.ranking_sort === 'downtime' ? 'downtime' : 'drops', rankingRows: Math.min(20, Math.max(1, num(TL.ranking_rows, 3))),
+      rankingSort: TL.ranking_sort === 'downtime' ? 'downtime' : 'drops',
+      // rows shown before Show all (0: every one): 3 by default when folded (collapsed / above), every one otherwise
+      rankingRows: Math.min(200, Math.max(0, Math.round(num(TL.ranking_rows, ['collapsed', 'above'].includes(TL.ranking ?? 'collapsed') ? 3 : 0)))),
+      foldEvents: Math.min(200, Math.max(0, Math.round(num(TL.fold_events, 0)))), // timeline: events shown before Show more (0: every one, up to max)
     },
     alerts: {
       unavailDomains: arr(AT.unavailable_domains || ['light', 'switch', 'lock', 'climate', 'cover', 'fan']),

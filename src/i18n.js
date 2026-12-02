@@ -339,6 +339,7 @@ const AR = {
   'Some people have their own settings in the YAML: they are kept as written there.': 'لبعض الأشخاص إعدادات خاصة في YAML: تبقى كما كُتبت هناك.',
   'The way back: hold the title of the 3D view (admins get the bars back for a minute; anyone else needs the View only PIN), or open the dashboard with ?disable_km at the end of its address. While the dashboard is being edited, the bars are always shown.': 'للعودة: اضغط مطولًا على عنوان العرض ثلاثي الأبعاد (يستعيد المسؤولون الأشرطة لمدة دقيقة؛ ويحتاج غيرهم إلى رمز PIN لوضع العرض فقط)، أو افتح اللوحة مع ?disable_km في نهاية عنوانها. أثناء تعديل اللوحة تظهر الأشرطة دائمًا.',
   'Include Device Pulse devices (offline while their pings fail)': 'تضمين أجهزة Device Pulse (غير متصلة طالما يفشل اختبار ping)',
+  'Ranking: devices shown before Show all (0: every one)': 'الترتيب: الأجهزة المعروضة قبل «عرض الكل» (0: جميعها)', 'Events shown before Show more (0: every one)': 'الأحداث المعروضة قبل «عرض المزيد» (0: جميعها)',
 };
 const FR = {
   'Shows and Movies count': 'Nombre de séries et de films', 'All in {0}, unreleased included': 'Tout dans {0}, non sortis compris', 'Only what is in {0}': 'Seulement ce qui est dans {0}', 'In {0} / all in {1}': 'Dans {0} / tout dans {1}', 'Only downloaded movies': 'Seulement les films téléchargés', 'Downloaded / all movies': 'Téléchargés / tous les films',
@@ -674,6 +675,7 @@ const FR = {
   'Some people have their own settings in the YAML: they are kept as written there.': 'Certaines personnes ont leurs propres réglages dans le YAML : ils sont conservés tels quels.',
   'The way back: hold the title of the 3D view (admins get the bars back for a minute; anyone else needs the View only PIN), or open the dashboard with ?disable_km at the end of its address. While the dashboard is being edited, the bars are always shown.': 'Pour revenir : maintenez le titre de la vue 3D (les administrateurs retrouvent les barres pendant une minute ; les autres ont besoin du code PIN de Lecture seule), ou ouvrez le tableau de bord avec ?disable_km à la fin de son adresse. Pendant la modification du tableau de bord, les barres sont toujours affichées.',
   'Include Device Pulse devices (offline while their pings fail)': 'Inclure les appareils Device Pulse (hors ligne tant que leurs pings échouent)',
+  'Ranking: devices shown before Show all (0: every one)': 'Classement : appareils affichés avant « Tout afficher » (0 : tous)', 'Events shown before Show more (0: every one)': 'Événements affichés avant « Afficher plus » (0 : tous)',
 };
 export const DICTS = { ar: AR, fr: FR };
 let DICT = null, LANG = 'en';
