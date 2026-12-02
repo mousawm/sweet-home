@@ -327,6 +327,17 @@ const AR = {
   Custom: 'مخصص', From: 'من', To: 'إلى', 'This Month': 'هذا الشهر', 'This Year': 'هذا العام', Previous: 'السابق', Next: 'التالي',
   'Tap a bar to see its use': 'اضغط على عمود لعرض استهلاكه', '{0} kWh used': 'استهلاك {0} ك.و.س', 'net exported {0}': 'صافي التصدير {0}', 'net imported {0}': 'صافي الاستيراد {0}',
   'Show the whole period': 'عرض الفترة كاملة', 'Whole period': 'الفترة كاملة', 'No device data for this period': 'لا توجد بيانات للأجهزة في هذه الفترة',
+  // kiosk mode
+  'Home Assistant’s bars are back for {0} s': 'عادت أشرطة Home Assistant لمدة {0} ث', 'Kiosk mode: ask an admin': 'وضع الكشك: اطلب من المسؤول',
+  'Kiosk mode (hide Home Assistant’s top bar and sidebar)': 'وضع الكشك (إخفاء الشريط العلوي والشريط الجانبي في Home Assistant)', 'Off: Home Assistant’s bars as usual': 'إيقاف: أشرطة Home Assistant كالمعتاد',
+  'Show everything': 'إظهار كل شيء', 'Hide the top bar': 'إخفاء الشريط العلوي', 'Hide the sidebar': 'إخفاء الشريط الجانبي', 'Hide the top bar and the sidebar': 'إخفاء الشريط العلوي والشريط الجانبي',
+  'For admins': 'للمسؤولين', 'For everyone else': 'لبقية المستخدمين', 'People with their own setting': 'أشخاص لهم إعداد خاص', 'For them': 'لهم', 'Only on': 'فقط على',
+  Tablets: 'الأجهزة اللوحية', Computers: 'أجهزة الكمبيوتر', 'Only while this is on (empty: always)': 'فقط أثناء تشغيل هذا (فارغ: دائمًا)',
+  'The kiosk-mode plugin is installed and this dashboard’s raw configuration has a kiosk_mode block: that block decides, and these kiosk settings are not used. Remove it to use them.': 'إضافة kiosk-mode مثبّتة، وفي إعدادات YAML الخام لهذه اللوحة قسم kiosk_mode: هذا القسم هو الذي يقرّر، ولا تُستخدم إعدادات الكشك هذه. احذفه لاستخدامها.',
+  'The kiosk-mode plugin is installed. This dashboard’s raw configuration has no kiosk_mode block, so these settings are used. Add one there to let the plugin decide instead.': 'إضافة kiosk-mode مثبّتة. لا يوجد قسم kiosk_mode في إعدادات YAML الخام لهذه اللوحة، لذا تُستخدم هذه الإعدادات. أضف القسم هناك لتترك القرار للإضافة.',
+  'No plugin needed: the card hides Home Assistant’s bars itself. If you install the kiosk-mode plugin and give this dashboard a kiosk_mode block, that block decides instead.': 'لا حاجة إلى أي إضافة: البطاقة تخفي أشرطة Home Assistant بنفسها. إذا ثبّتّ إضافة kiosk-mode وأضفت قسم kiosk_mode إلى هذه اللوحة، فإن ذلك القسم هو الذي يقرّر.',
+  'Some people have their own settings in the YAML: they are kept as written there.': 'لبعض الأشخاص إعدادات خاصة في YAML: تبقى كما كُتبت هناك.',
+  'The way back: hold the title of the 3D view (admins get the bars back for a minute; anyone else needs the View only PIN), or open the dashboard with ?disable_km at the end of its address. While the dashboard is being edited, the bars are always shown.': 'للعودة: اضغط مطولًا على عنوان العرض ثلاثي الأبعاد (يستعيد المسؤولون الأشرطة لمدة دقيقة؛ ويحتاج غيرهم إلى رمز PIN لوضع العرض فقط)، أو افتح اللوحة مع ?disable_km في نهاية عنوانها. أثناء تعديل اللوحة تظهر الأشرطة دائمًا.',
 };
 const FR = {
   'Shows and Movies count': 'Nombre de séries et de films', 'All in {0}, unreleased included': 'Tout dans {0}, non sortis compris', 'Only what is in {0}': 'Seulement ce qui est dans {0}', 'In {0} / all in {1}': 'Dans {0} / tout dans {1}', 'Only downloaded movies': 'Seulement les films téléchargés', 'Downloaded / all movies': 'Téléchargés / tous les films',
@@ -650,6 +661,17 @@ const FR = {
   Custom: 'Personnalisé', From: 'Du', To: 'Au', 'This Month': 'Ce mois-ci', 'This Year': 'Cette année', Previous: 'Précédent', Next: 'Suivant',
   'Tap a bar to see its use': 'Touchez une barre pour voir sa consommation', '{0} kWh used': '{0} kWh consommés', 'net exported {0}': 'export net {0}', 'net imported {0}': 'import net {0}',
   'Show the whole period': 'Afficher toute la période', 'Whole period': 'Toute la période', 'No device data for this period': 'Aucune donnée d’appareil pour cette période',
+  // kiosk mode
+  'Home Assistant’s bars are back for {0} s': 'Les barres de Home Assistant sont de retour pour {0} s', 'Kiosk mode: ask an admin': 'Mode kiosque : demandez à un administrateur',
+  'Kiosk mode (hide Home Assistant’s top bar and sidebar)': 'Mode kiosque (masquer la barre du haut et la barre latérale de Home Assistant)', 'Off: Home Assistant’s bars as usual': 'Désactivé : les barres de Home Assistant comme d’habitude',
+  'Show everything': 'Tout afficher', 'Hide the top bar': 'Masquer la barre du haut', 'Hide the sidebar': 'Masquer la barre latérale', 'Hide the top bar and the sidebar': 'Masquer la barre du haut et la barre latérale',
+  'For admins': 'Pour les administrateurs', 'For everyone else': 'Pour tous les autres', 'People with their own setting': 'Personnes avec leur propre réglage', 'For them': 'Pour elles', 'Only on': 'Uniquement sur',
+  Tablets: 'Tablettes', Computers: 'Ordinateurs', 'Only while this is on (empty: always)': 'Uniquement quand ceci est activé (vide : toujours)',
+  'The kiosk-mode plugin is installed and this dashboard’s raw configuration has a kiosk_mode block: that block decides, and these kiosk settings are not used. Remove it to use them.': 'Le plugin kiosk-mode est installé et la configuration YAML brute de ce tableau de bord contient un bloc kiosk_mode : c’est ce bloc qui décide, et ces réglages kiosque ne sont pas utilisés. Supprimez-le pour les utiliser.',
+  'The kiosk-mode plugin is installed. This dashboard’s raw configuration has no kiosk_mode block, so these settings are used. Add one there to let the plugin decide instead.': 'Le plugin kiosk-mode est installé. La configuration YAML brute de ce tableau de bord n’a pas de bloc kiosk_mode : ces réglages sont donc utilisés. Ajoutez-en un pour laisser le plugin décider.',
+  'No plugin needed: the card hides Home Assistant’s bars itself. If you install the kiosk-mode plugin and give this dashboard a kiosk_mode block, that block decides instead.': 'Aucun plugin nécessaire : la carte masque elle-même les barres de Home Assistant. Si vous installez le plugin kiosk-mode et ajoutez un bloc kiosk_mode à ce tableau de bord, c’est ce bloc qui décide.',
+  'Some people have their own settings in the YAML: they are kept as written there.': 'Certaines personnes ont leurs propres réglages dans le YAML : ils sont conservés tels quels.',
+  'The way back: hold the title of the 3D view (admins get the bars back for a minute; anyone else needs the View only PIN), or open the dashboard with ?disable_km at the end of its address. While the dashboard is being edited, the bars are always shown.': 'Pour revenir : maintenez le titre de la vue 3D (les administrateurs retrouvent les barres pendant une minute ; les autres ont besoin du code PIN de Lecture seule), ou ouvrez le tableau de bord avec ?disable_km à la fin de son adresse. Pendant la modification du tableau de bord, les barres sont toujours affichées.',
 };
 export const DICTS = { ar: AR, fr: FR };
 let DICT = null, LANG = 'en';

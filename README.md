@@ -249,6 +249,7 @@ Each 3D view uses the device's graphics. One or two on a dashboard is fine; it p
 | `view_only` | Who can look but not control: `non_admins` (everyone who is not an admin) or a list of people (their Home Assistant user names or ids). Card editor: Look → View only. A "View only" chip shows in the header; a long press shows the device's details without its controls. Admins always control everything, and nobody is locked while the dashboard is being edited. |
 | `view_allow` | What they can still control, by kind: `lights`, `switches`, `climate`, `media`, `covers`, `locks`, `alarm`, `scenes`, `buttons`, `other`, `system` (restart, updates, reboots, Zigbee scan) |
 | `view_pin` | A PIN (digits) that unlocks everything else: touching a control they may not use shows a PIN pad. Once the PIN is right, the controls stay unlocked until nobody has touched the card for `view_pin_seconds` (default 30), and the PIN pad closes by itself after `view_pin_close_seconds` (default 15) without a key. Five wrong PINs in a row wait 30 s. Without a PIN, such controls just say "View only". **Not a password:** the dashboard's settings (with the PIN) can be read by any signed-in user, and Home Assistant still lets them control their devices from its app or other dashboards (it has no per-device permissions). |
+| `kiosk` | Kiosk mode: hides Home Assistant's top bar and/or sidebar around the card, for a wall tablet. `true` (everyone), `non_admins` (everyone but the admins), or settings per person, described [below](#kiosk-mode). Card editor: Look → Kiosk mode. |
 | `card_order` | The order of the cards on each tab, e.g. `system: [zigbee, alerts, devices]` (named cards first, the rest after them as usual). Tabs and cards: `home` (`glance`, `modes`), `security` (`security`, `cams`), `energy` (`energy`, `car`, `ehist`), `water` (`water`, `irrigation`), `media` (`media`, `mserver`, `tvlight`), `system` (`alerts`, `zigbee`, `zblist`, `zbmap`, `lab`, `devices`). Card editor: Panels → Card order |
 | `default_view` | where the 3D view starts, per kind of device: `{phone: top, tablet: top, pc: 3d}` (`top` = floor plan from above, `3d` = angled view; not set: 3D on a computer, the floor plan on phones and tablets) |
 | `default_floor` | the floor shown first, per kind of device: `{phone: 0, tablet: 1, pc: 0}` (the floor's level; not set: the ground floor) |
@@ -572,6 +573,42 @@ card_mod:
     .top, .foot { display: none; }
 ```
 
+### Kiosk mode
+
+`kiosk` hides Home Assistant's own top bar (the header) and/or its sidebar, so a wall tablet shows the card alone.
+No plugin is needed. Each person gets `none`, `header`, `sidebar` or `both`:
+
+```yaml
+kiosk:
+  admins: none          # admins (default: none, they see everything)
+  others: both          # everyone who is not an admin (default: both)
+  users:                # people with their own setting (user name or id); beats admins / others
+    Kitchen tablet: both
+    Guest: header
+  devices: [tablet]     # only on these: phone, tablet, pc (default: all)
+  entity: input_boolean.kiosk   # only while this is on (default: always)
+```
+
+Short forms: `kiosk: true` (everyone, both bars), `kiosk: non_admins` (everyone but the admins, both bars),
+`kiosk: header` / `kiosk: sidebar` (everyone, that bar).
+
+What decides, first rule first:
+
+| Situation | Bars |
+|---|---|
+| The dashboard is being edited, or the card editor is open | Always shown |
+| The address ends with `?disable_km` (or `?kiosk=off`) | Shown, for that page load: the way back for an admin |
+| The [kiosk-mode](https://github.com/NemesisRE/kiosk-mode) plugin is installed **and** the dashboard's raw configuration has a `kiosk_mode:` block | The plugin's block decides; the card hides nothing itself (the raw YAML wins over the card's settings) |
+| The title of the 3D view was held (half a second) | Shown for a minute: admins at once, anyone else after the View only PIN (`view_pin`); with no PIN, not at all |
+| The address has `?kiosk`, `?hide_header` or `?hide_sidebar` | Hidden as asked, for everyone (even with no `kiosk` setting) |
+| `entity` is set and off, or the device is not in `devices` | Shown |
+| The person is in `users` | Their own setting |
+| Admin / everyone else | `admins` / `others` |
+
+The card editor (Look → Kiosk mode) says whether the kiosk-mode plugin is installed and who decides. People given
+different settings in YAML are kept as written; the editor then shows the rest of the fields only.
+Kiosk mode applies on the views that show the card: open another view or dashboard and the bars come back.
+
 ## Gestures
 
 | Gesture | Action |
@@ -583,6 +620,7 @@ card_mod:
 | 3D view | Drag to rotate, two fingers or right-drag to pan, pinch or wheel to zoom, tap a room to open it |
 | 3D furniture | Tap a linked piece (or its badge) to open its room with the piece at the top |
 | Floors | The floor buttons on the 3D view switch floors; opening a room on another floor switches to it |
+| Hold the 3D view's title | Kiosk mode: Home Assistant's top bar and sidebar come back for a minute (admins; anyone else needs the View only PIN) |
 | Rename | While the dashboard is in edit mode (admins): the pencil in a room's popup renames its devices, and the pencil next to each panel's title (At a glance, Security, Climate, Energy, Water, Media, System…) renames what that panel shows. Names apply on this dashboard only (Done saves; Home Assistant is not changed) |
 
 Locks, gate relays and other risky switches need a second tap to confirm.

@@ -656,5 +656,52 @@ test('Online / Offline timeline: ignore windows, Cloudflare tunnels, stability r
   assert.deepEqual(st2.map(x => [x.key, x.drops, x.up]), [['X', 0, 0]]);
 });
 
+// kiosk mode: who gets Home Assistant's bars hidden
+{
+  const { kioskConfig, kioskDecide, kioskStore, kioskUrl } = await import('../src/kiosk.js');
+  const admin = { id: 'a1', name: 'Mousa', is_admin: true }, kid = { id: 'k1', name: 'Kids tablet', is_admin: false }, guest = { id: 'g1', name: 'Guest', is_admin: false };
+  const hid = (v, ctx) => { const d = kioskDecide(v, ctx); return `${d.header ? 'H' : ''}${d.sidebar ? 'S' : ''}` || '-'; };
+  test('kiosk: off, shorthands and defaults', () => {
+    assert.equal(kioskConfig(undefined), null); assert.equal(kioskConfig(false), null); assert.equal(kioskConfig('off'), null);
+    assert.equal(hid(undefined, { user: kid }), '-');
+    assert.equal(hid(true, { user: admin }), 'HS'); assert.equal(hid(true, { user: kid }), 'HS');
+    assert.equal(hid('non_admins', { user: admin }), '-'); assert.equal(hid('non_admins', { user: kid }), 'HS');
+    assert.equal(hid('header', { user: admin }), 'H'); assert.equal(hid('sidebar', { user: kid }), 'S');
+    assert.equal(hid({}, { user: admin }), '-', 'object form: admins see everything by default'); assert.equal(hid({}, { user: kid }), 'HS', '…everyone else: both hidden');
+  });
+  test('kiosk: admins, everyone else and named people (by id or name, any case)', () => {
+    const v = { admins: 'sidebar', others: 'header', users: { 'kids TABLET': 'both', g1: 'none' } };
+    assert.equal(hid(v, { user: admin }), 'S'); assert.equal(hid(v, { user: kid }), 'HS'); assert.equal(hid(v, { user: guest }), '-');
+    assert.equal(hid(v, { user: { id: 'x', name: 'Other', is_admin: false } }), 'H');
+    assert.equal(hid({ users: [{ user: 'Mousa', hide: 'header' }, 'Guest'] }, { user: admin }), 'H', 'users as a list'); assert.equal(hid({ users: ['Guest'] }, { user: guest }), 'HS');
+    assert.equal(hid({ admins: 'nonsense', others: 'header' }, { user: admin }), '-', 'an unknown value: the default');
+  });
+  test('kiosk: only on some devices, only while an entity is on', () => {
+    const v = { others: 'both', devices: ['tablet'], entity: 'input_boolean.kiosk' };
+    assert.equal(hid(v, { user: kid, device: 'tablet', entityState: 'on' }), 'HS');
+    assert.equal(hid(v, { user: kid, device: 'phone', entityState: 'on' }), '-');
+    assert.equal(hid(v, { user: kid, device: 'tablet', entityState: 'off' }), '-'); assert.equal(hid(v, { user: kid, device: 'tablet' }), '-', 'missing entity: off');
+    assert.equal(hid({ devices: ['PC', 'toaster'] }, { user: kid, device: 'pc' }), 'HS');
+  });
+  test('kiosk: the URL, edit mode, the held title and the kiosk-mode plugin', () => {
+    assert.equal(kioskUrl('?disable_km'), 'off'); assert.equal(kioskUrl('?kiosk=off'), 'off'); assert.equal(kioskUrl('?kiosk'), 'both'); assert.equal(kioskUrl('?hide_header'), 'header'); assert.equal(kioskUrl('?hide_sidebar&x=1'), 'sidebar'); assert.equal(kioskUrl(''), null);
+    assert.equal(hid(true, { user: admin, search: '?disable_km' }), '-', 'the way back for an admin');
+    assert.equal(hid(undefined, { user: admin, search: '?kiosk' }), 'HS', '?kiosk works without settings'); assert.equal(hid('non_admins', { user: admin, search: '?hide_header' }), 'H', 'the URL beats the settings');
+    assert.equal(hid(true, { user: kid, editing: true }), '-', 'the dashboard being edited: the bars are shown');
+    assert.equal(hid(true, { user: kid, peek: true }), '-', 'held title: the bars are back for a while');
+    assert.equal(hid(true, { user: kid, plugin: true, dashKiosk: true }), '-', "the plugin's kiosk_mode block in the raw YAML decides");
+    assert.equal(kioskDecide(true, { user: kid, plugin: true, dashKiosk: true }).why, 'plugin');
+    assert.equal(hid(true, { user: kid, plugin: true }), 'HS', 'the plugin without its block: the card decides');
+    assert.equal(hid(true, { user: kid, dashKiosk: true }), 'HS', 'a kiosk_mode block without the plugin does nothing: the card decides');
+  });
+  test('kiosk: stored without its defaults, short forms kept', () => {
+    assert.equal(kioskStore(null), null);
+    assert.equal(kioskStore(kioskConfig('non_admins')), 'non_admins'); assert.equal(kioskStore(kioskConfig(true)), true);
+    assert.deepEqual(kioskStore({ admins: 'none', others: 'header', users: { k1: 'both' }, devices: ['phone', 'tablet', 'pc'], entity: '' }), { others: 'header', users: { k1: 'both' } });
+    assert.deepEqual(kioskStore({ admins: 'both', others: 'both', users: {}, devices: ['tablet'], entity: 'input_boolean.k' }), { admins: 'both', devices: ['tablet'], entity: 'input_boolean.k' });
+    for (const v of [true, 'non_admins', { others: 'header', users: { k1: 'both' } }, { admins: 'sidebar', devices: ['tablet'] }]) assert.deepEqual(kioskStore(kioskConfig(v)), v, JSON.stringify(v));
+  });
+}
+
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');

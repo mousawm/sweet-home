@@ -33,6 +33,8 @@
   through `setFahr` / `setShared` / `setSmart`.
 - `src/panels/access.js`: View only (`view_only`, `view_allow`, `view_pin`): every control goes through the card's `call()`,
   which asks it (`_mayAct` / `_gate`); `more()` shows read-only details to a locked user.
+- `src/kiosk.js`: kiosk mode (Home Assistant's header / sidebar hidden): `kioskDecide` (pure, unit-tested) and the styles put into
+  Home Assistant's page; `src/panels/kiosk.js` runs it on the card (and the held-title way back).
 - `src/zigbee.js`: Zigbee2MQTT / ZHA devices → one list (pure, unit-tested); `src/panels/zigbee.js` draws it.
 - `src/model.js`: config + Home Assistant → model (pure, unit-tested). `src/editor.js`: the card editor. `src/i18n.js`:
   translations (`t()`).

@@ -20,6 +20,7 @@ import { HomePanels } from './panels/home.js';
 import { ZigbeePanels } from './panels/zigbee.js';
 import { AccessPanels } from './panels/access.js';
 import { TimelinePanels } from './panels/timeline.js';
+import { KioskPanels } from './panels/kiosk.js';
 import './strategy.js';
 
 // The card editor is its own file (sweet-home-editor.js, next to this one): only someone editing the card downloads it.
@@ -61,6 +62,7 @@ export class SweetHomeCard extends HTMLElement {
     this._houseJSON = JSON.stringify([this._config.house ?? null, this._config.language ?? null], (k, v) => (NAMES.includes(k) ? undefined : v));
     setSmart(this._config.smart_icons !== false);
     this._applyLook();
+    this._kiosk(); // kiosk mode: Home Assistant's bars hidden or shown for the new settings
     if (!this._built || prev === this._cfgJSON) return;
     this._softNext = (this._softNext ?? true) && prevHouse === this._houseJSON; // soft only if no change in the batch touched the house
     clearTimeout(this._rbT);
@@ -91,6 +93,7 @@ export class SweetHomeCard extends HTMLElement {
       if (this._naming) { this._naming = null; this._pendNames = null; }
       if (this._info?.startsWith('rename:')) this._closeSheet();
     }
+    this._kiosk(); // kiosk mode: Home Assistant's bars come back while the dashboard is edited
     if (this._sections?.length) this._rerender(); // the pencils on the panels come and go
   }
   static async getConfigElement() { await loadEditor(); return document.createElement('sweet-home-card-editor'); }
@@ -150,6 +153,7 @@ export class SweetHomeCard extends HTMLElement {
     setFahr(String(h?.config?.unit_system?.temperature || '').toUpperCase().includes('F'));
     this._applyLook();
     this._syncEditing();
+    this._kiosk(); // kiosk mode (an entity can turn it on or off; another user can sign in on this tablet)
     setLang(this._config?.language || h?.locale?.language || h?.language);
     if (!this._model) this._model = buildModel(this._config || {}, h);
     useModel(this._model);
@@ -166,6 +170,7 @@ export class SweetHomeCard extends HTMLElement {
 
   connectedCallback() {
     this._syncEditing(); setTimeout(() => this._syncEditing(), 300); // the edit-mode wrappers can arrive just after
+    this._kioskTries = 0; this._kiosk(); setTimeout(() => this._kiosk(), 300); // kiosk mode: Home Assistant's bars
     this._clockT = setInterval(() => this._tick(), 1000);
     this._camT = setInterval(() => this._refreshCams(), 4000);
     if (!this._visH) {
@@ -182,6 +187,7 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._gaveAway && this._built) { this._gaveAway = false; this._rebuild(false); } // its 3D view was handed over and is gone: build it again
   }
   disconnectedCallback() {
+    this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
     if (this._popKey) { window.removeEventListener('keydown', this._popKey); this._popKey = null; }
     clearInterval(this._clockT); clearInterval(this._camT); clearInterval(this._histT);
     this._zbStop(); // Zigbee2MQTT's MQTT topics (subscribed again when the card is back)
@@ -305,7 +311,7 @@ export class SweetHomeCard extends HTMLElement {
        <div class="home-grid">
         <section class="stage card">
           <div class="stage-top">
-            <div class="title">${ic('mdi:home-modern')}<div><b>${esc(MODEL.title)}</b><span>${this._config?.hint === false ? tr('Live 3D view') : tr('Live 3D view · tap a room')}</span></div></div>
+            <div class="title"${this._config?.kiosk ? ' data-lp="kiosk"' : ''}>${ic('mdi:home-modern')}<div><b>${esc(MODEL.title)}</b><span>${this._config?.hint === false ? tr('Live 3D view') : tr('Live 3D view · tap a room')}</span></div></div>
             ${modeBar}
             <div class="tools">
               <button class="ibtn" data-act="view" data-view="top" data-lp="view" title="${tr('Top view')} · ${tr('long press: the default on this device')}">${ic('mdi:floor-plan')}</button>
@@ -840,6 +846,7 @@ export class SweetHomeCard extends HTMLElement {
         if (el.dataset.lp === 'phone') this._openInfo('phone:' + el.dataset.id);
         else if (el.dataset.lp === 'floor') this._pinDefault('floor', el.dataset.level);
         else if (el.dataset.lp === 'view') this._pinDefault('view', el.dataset.view === 'top' ? 'top' : '3d');
+        else if (el.dataset.lp === 'kiosk') { if (this._kioskOn()) this._kioskPeek(); } // kiosk mode: the way back to Home Assistant's bars
         else this.more(el.dataset.id);
         lp = null;
       }, 500) };
@@ -1250,7 +1257,7 @@ export class SweetHomeCard extends HTMLElement {
 }
 
 // the panels and tools, kept in src/panels/: their methods become the card's own
-for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels])
+for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
 // every method of the card and the scene works on its own instance's model (several cards / the editor preview)
