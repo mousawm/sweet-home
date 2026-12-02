@@ -9,6 +9,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- Energy card: the Home pop-up and the `min_power` option from v0.6.74-beta.1 are removed (the same device list is already at the end of the Energy card); a tap on Home opens the current sensor again, as before.
+
 ### Added
 
 ## v0.6.74-beta.1 — 2026-12-02

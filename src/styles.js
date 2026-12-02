@@ -311,8 +311,6 @@ main{scroll-margin-top:84px}
 .spark.pwspark{margin:18px 0 10px}
 .pwgo{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:14px;padding:11px;border-radius:14px;background:rgba(45,212,191,.12);border:1px solid rgba(45,212,191,.4);color:#99f6e4;font-size:13px;font-weight:600}
 .pwgo ha-icon{--mdc-icon-size:17px}
-.crow.hprow{grid-template-columns:20px minmax(70px,120px) 1fr 58px 34px}.crow.hprow em{font-style:normal;font-size:10.5px;color:var(--mu);text-align:right}
-.hpnote{font-size:11px;color:var(--mu);margin-top:10px;line-height:1.4}
 
 /* media server card */
 .jfs{display:flex;gap:12px;padding:10px;border-radius:16px;background:linear-gradient(120deg,rgba(167,139,250,.16),rgba(96,165,250,.08));border:1px solid var(--line);cursor:pointer;margin-bottom:8px}
