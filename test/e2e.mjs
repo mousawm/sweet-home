@@ -1704,6 +1704,13 @@ try {
       await cfg({ ranking: 'below' }); out.rkFull = R().querySelectorAll('.tlrk').length === 2 && !R().querySelector('[data-act=tlrkmore]');
       await cfg({ ranking: 'below', ranking_rows: 1 }); out.rkFold = R().querySelectorAll('.tlrk').length === 1 && !!R().querySelector('[data-act=tlrkmore]');
       await cfg({ ranking: 'only', ranking_rows: 1 }); out.rkOnly = R().querySelectorAll('.tlrk').length === 1 && !!R().querySelector('[data-act=tlrkmore]');
+      // its own tab (Timeline | Stability ranking): each tab folds with its own setting
+      await cfg({ ranking: 'tabs', ranking_rows: 1, fold_events: 2 }); card._tlView = 'timeline'; card._rerender('devlog'); await new Promise(r => setTimeout(r, 300));
+      out.tabTl = R().querySelectorAll('.tlr').length === 2 && !!R().querySelector('[data-act=tlmore]') && !R().querySelector('.tlrk');
+      R().querySelector('.tlseg [data-v=ranking]').click(); await new Promise(r => setTimeout(r, 300));
+      out.tabRk = R().querySelectorAll('.tlrk').length === 1 && !!R().querySelector('[data-act=tlrkmore]') && !R().querySelector('.tlr');
+      R().querySelector('[data-act=tlrkmore]').click(); await new Promise(r => setTimeout(r, 300)); out.tabRkAll = R().querySelectorAll('.tlrk').length === 2;
+      R().querySelector('[data-act=tlrkmore]').click(); card._tlView = null; await new Promise(r => setTimeout(r, 100));
       await cfg({ layout: 'auto' }); out.auto = !!R().querySelector('.tlline.split.auto'); await cfg({ layout: 'list' }); out.list = !!R().querySelector('.tlline.list:not(.split)');
       // integrations: every device of the integration picked; "only these" leaves the usual list out
       const H = card._hass, plat = Object.values(H.entities || {}).find(e => e.platform && e.device_id && H.states[e.entity_id] && !e.hidden && !e.entity_category && !e.entity_id.startsWith('light.'))?.platform;
