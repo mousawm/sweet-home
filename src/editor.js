@@ -1800,7 +1800,7 @@ class SweetHomeCardEditor extends HTMLElement {
         { name: 'min_offline', selector: { number: { min: 0, max: 600, step: 10, unit_of_measurement: 's', mode: 'slider' } } },
         { name: 'max_events', selector: { number: { min: 5, max: 200, step: 5, mode: 'box' } } },
         { name: 'integrations', selector: { select: { multiple: true, mode: 'dropdown', custom_value: true, options: [] } } }, { name: 'integrations_only', selector: { boolean: {} } },
-        { name: 'zigbee', selector: { boolean: {} } }, { name: 'tunnels', selector: { boolean: {} } },
+        { name: 'zigbee', selector: { boolean: {} } }, { name: 'tunnels', selector: { boolean: {} } }, { name: 'device_pulse', selector: { boolean: {} } },
         { name: 'ignore_windows', selector: { text: {} } },
         { name: 'ranking', selector: sel([['collapsed', 'Under the timeline, folded (the top few, tap for all)'], ['below', 'Under the timeline, in full'], ['above', 'Above the timeline, folded'], ['tabs', 'Its own tab: Timeline | Ranking'], ['only', 'Ranking only (no timeline)'], ['off', 'Off']]) },
         { name: 'ranking_sort', selector: sel([['drops', 'Most drops first'], ['downtime', 'Longest time offline first']]) },
@@ -1916,7 +1916,7 @@ class SweetHomeCardEditor extends HTMLElement {
         }
         if (k === 'timeline') { // shown with their defaults; the ranking's order and rows only while it shows (rows: only when folded)
           Object.assign(data, { hours: String(cur.hours || 24), layout: cur.layout || 'split', show: cur.show || 'both', min_offline: cur.min_offline ?? 30, max_events: cur.max_events ?? 40,
-            zigbee: cur.zigbee !== false, tunnels: cur.tunnels !== false, ignore_windows: Array.isArray(cur.ignore_windows) ? cur.ignore_windows.join(', ') : cur.ignore_windows || '',
+            zigbee: cur.zigbee !== false, tunnels: cur.tunnels !== false, device_pulse: cur.device_pulse !== false, ignore_windows: Array.isArray(cur.ignore_windows) ? cur.ignore_windows.join(', ') : cur.ignore_windows || '',
             ranking: cur.ranking || 'collapsed', ranking_sort: cur.ranking_sort || 'drops', ranking_rows: cur.ranking_rows ?? 3 });
           // the integrations to pick from: the ones Home Assistant has (with a count of their devices); "only these" once one is picked
           const devs = {}; for (const e of Object.values(this._hass.entities || {})) if (e.platform && e.device_id) (devs[e.platform] ||= new Set()).add(e.device_id);
@@ -1927,6 +1927,8 @@ class SweetHomeCardEditor extends HTMLElement {
           const rk = data.ranking;
           schema = schema.filter(f => !(f.name === 'ranking_sort' && rk === 'off') && !(f.name === 'ranking_rows' && !['collapsed', 'above'].includes(rk))
             && !(['layout', 'show', 'max_events'].includes(f.name) && rk === 'only')); // ranking only: no timeline to lay out
+          // Device Pulse: asked only when it is installed (or was switched off)
+          if (!Object.values(this._hass.entities || {}).some(e => e.platform === 'device_pulse') && cur.device_pulse !== false) schema = schema.filter(f => f.name !== 'device_pulse');
         }
         if (k === 'zigbee') { // shown with their defaults when not set; the base topic is only asked for Zigbee2MQTT
           Object.assign(data, { source: cur.source || '', views: arr(cur.views ?? ZB_VIEWS), alerts: arr(cur.alerts ?? ZB_ALERTS), lqi_min: cur.lqi_min ?? ZB_LQI_MIN, auto_scan: cur.auto_scan !== false, base_topic: cur.base_topic || 'zigbee2mqtt' });
@@ -1986,7 +1988,7 @@ class SweetHomeCardEditor extends HTMLElement {
             if (k === 'timeline') { // the defaults are not stored: 24 h, two sides, both kinds, 30 s, 40 events
               const D = { hours: 24, layout: 'split', show: 'both', min_offline: 30, max_events: 40, ranking: 'collapsed', ranking_sort: 'drops', ranking_rows: 3 };
               if (kk === 'ranking' && (vv || 'collapsed') !== (next.ranking || 'collapsed')) { if (vv && vv !== 'collapsed') next.ranking = vv; else delete next.ranking; set(k, next); this._render(); return; } // its fields come and go
-              if (kk === 'zigbee' || kk === 'tunnels') { if (vv === false) next[kk] = false; else delete next[kk]; continue; } // on by default: stored only when off
+              if (kk === 'zigbee' || kk === 'tunnels' || kk === 'device_pulse') { if (vv === false) next[kk] = false; else delete next[kk]; continue; } // on by default: stored only when off
               if (kk === 'integrations') { // a multiple select (a comma list in plain forms); "only these" comes and goes with it
                 const v2 = Array.isArray(vv) ? vv : String(vv || '').split(',').map(x => x.trim()).filter(Boolean), had = arr(next.integrations).length > 0;
                 if (v2.length) next[kk] = v2; else { delete next[kk]; delete next.integrations_only; }
@@ -2005,7 +2007,7 @@ class SweetHomeCardEditor extends HTMLElement {
             if (val === '' || val == null || (Array.isArray(val) && !val.length)) delete next[kk]; else next[kk] = val;
           }
           set(k, next);
-        }, { exclude_devices: 'Hidden devices', exclude_entities: 'Hidden entities', battery_exclude_devices: 'Hidden from low batteries only', battery_threshold: 'Battery alert below', wifi_threshold: 'Weak Wi-Fi below', tunnels: k === 'timeline' ? 'Include Cloudflare tunnels (down while not healthy)' : 'Cloudflare tunnels',
+        }, { exclude_devices: 'Hidden devices', exclude_entities: 'Hidden entities', battery_exclude_devices: 'Hidden from low batteries only', battery_threshold: 'Battery alert below', wifi_threshold: 'Weak Wi-Fi below', tunnels: k === 'timeline' ? 'Include Cloudflare tunnels (down while not healthy)' : 'Cloudflare tunnels', device_pulse: 'Include Device Pulse devices (offline while their pings fail)',
           name: k === 'car' ? 'Name' : undefined, color: 'Colour', charging: 'Charging (on while it charges)', power: 'Charging power', battery: 'Battery level', range: 'Range',
           status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
           cost_month: 'This month: cost', energy_year: 'This year: energy', cost_year: 'This year: cost',

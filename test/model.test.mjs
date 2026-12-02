@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
-import { tlEvents, tlStats, tlWindows } from '../src/panels/timeline.js';
+import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig } from '../src/model.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
 const wallBeside = (walls, [x1, z1, x2, z2], lvl = 0) => { const gx = x2 - x1, gz = z2 - z1, gl = Math.hypot(gx, gz); return [0.4, 0.5, 0.6].some(f => { const px = x1 + gx * f, pz = z1 + gz * f; return walls.some(w => { if ((w[5] ?? 0) !== lvl) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz); if (!L || Math.abs(dx * gx + dz * gz) / (L * gl) < 0.5) return false; const t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (pz - w[1]) * dz) / (L * L))); return Math.hypot(w[0] + t * dx - px, w[1] + t * dz - pz) < 0.2; }); }); };
@@ -654,6 +654,24 @@ test('Online / Offline timeline: ignore windows, Cloudflare tunnels, stability r
   // a device offline before the window began and still offline: no drop counted, but the whole window down
   const st2 = tlStats(tlEvents({ 'x.y': [p('unavailable', from)] }, [{ key: 'X', ents: ['x.y'] }], from, now, 30), from, now, 'downtime');
   assert.deepEqual(st2.map(x => [x.key, x.drops, x.up]), [['X', 0, 0]]);
+});
+
+test('Online / Offline timeline: pulse strip spans and Device Pulse ping sensors', () => {
+  const S = 1000, from = 0, now = 10000 * S, p = (s, t) => ({ s, lu: t / 1000 });
+  const hist = {
+    'switch.a': [p('on', from), p('unavailable', 1000 * S), p('on', 1600 * S), p('unavailable', 9000 * S)], // a drop, then still offline
+    'switch.c': [p('unavailable', from), p('on', 3000 * S)], // offline when the window began
+    'switch.b': [p('on', from), p('unavailable', 5000 * S), p('on', 5010 * S)], // a 10 s blip: left out (minOff 30)
+    'binary_sensor.d_ping': [p('on', from), p('off', 2000 * S), p('on', 2500 * S)], // Device Pulse: off = the pings failed
+  };
+  const G = [{ key: 'A', ents: ['switch.a'] }, { key: 'B', ents: ['switch.b'] }, { key: 'C', ents: ['switch.c'] }, { key: 'D', kind: 'pulse', ents: ['binary_sensor.d_ping'] }];
+  const sp = tlSpans(tlEvents(hist, G, from, now, 30), from, now), f = k => (sp.get(k) || []).map(([a, b]) => `${a / S}-${b / S}`).join();
+  assert.equal(f('A'), '1000-1600,9000-10000'); assert.equal(f('C'), '0-3000'); assert.equal(f('B'), '', 'the blip stays out of the strip'); assert.equal(f('D'), '2000-2500');
+  assert.ok(tlIsOff({ kind: 'pulse' }, 'off') && tlIsOff({ kind: 'pulse' }, 'unavailable') && !tlIsOff({ kind: 'pulse' }, 'on') && !tlIsOff({}, 'off'));
+  const st = a => ({ attributes: a });
+  assert.ok(tlIsPulse('binary_sensor.nas_ping', { platform: 'device_pulse' }, st({ tag: 'ping_status', host: '10.0.0.2' })));
+  assert.ok(!tlIsPulse('binary_sensor.all_devices_online', { platform: 'device_pulse' }, st({})), 'the network summary sensor is left out');
+  assert.ok(!tlIsPulse('sensor.nas_failed_pings', { platform: 'device_pulse' }, st({ tag: 'ping_status' })) && !tlIsPulse('binary_sensor.x', { platform: 'ping' }, st({ host: 'x' })));
 });
 
 // kiosk mode: who gets Home Assistant's bars hidden

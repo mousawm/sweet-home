@@ -520,6 +520,22 @@ listed below).
     lists; the card editor (Panels → Needs Attention) shows them and puts a device back.
   - An update being installed shows its progress ("Updating to 2026.12.0", a bar and its percentage, or a moving bar
     when Home Assistant reports no percentage).
+- **timeline** (System tab → Online / Offline; card editor: Panels → Online / offline timeline): when each device
+  dropped off the network and when it came back, from Home Assistant's history. Tap an event to follow that device.
+  - `hours`: `6`, `12`, `24` (default), `48`, `72` or `168`. `layout`: `split` (default: offline on one side of the
+    line, back online on the other; one column on a phone-sized card) or `list`. `show`: `both` (default), `offline`
+    or `online`. `max_events` (default 40).
+  - `min_offline` (seconds, default 30): shorter drops are left out. `ignore_windows`: e.g. `03:00-03:30` (nightly
+    reboots; a drop that is over by the end of the window is left out).
+  - Which devices: the ones Needs Attention watches, or `devices` (only these); `exclude_devices`; `integrations`
+    (every device of these, `integrations_only: true` for only them); `zigbee` and `tunnels` (Cloudflare) are in unless
+    set to `false`.
+  - `device_pulse` (on unless `false`): with the [Device Pulse](https://github.com/studiobts/home-assistant-device-pulse)
+    integration installed, each device it pings is watched through its ping sensor, which alone decides: offline while
+    its pings fail, even before the device's other entities turn unavailable.
+  - `ranking`: the stability ranking (drops, time offline, % up and a strip of the window with each outage in red where
+    it happened): `collapsed` (default, under the timeline, the top `ranking_rows`), `below`, `above`, `tabs`, `only`
+    or `off`; `ranking_sort`: `drops` (default) or `downtime`. Following a device shows its own strip.
 
 ## Styling: themes and card-mod
 
