@@ -11,6 +11,26 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.73 — 2026-12-02
+
+### Fixed
+
+- Doors: the bubble shown when you tap a door's bar no longer disappears when the minute changes.
+- Card editor: a panel's settings no longer fold shut when you pick an option that adds or removes fields (e.g. the stability ranking or the first integration in Online / offline timeline); every panel now stays open.
+
+### Changed
+
+- The Water & Garden tab is named after what it shows: "Water" when only the water card is on, "Garden" when only irrigation is on, and "Water & Garden" when both are.
+- Online / Offline timeline: the stability ranking's rows setting (`ranking_rows`, 0 for all) now works in every layout, with Show all / Show less.
+
+### Added
+
+- Kiosk mode (`kiosk`; card editor: Look → Kiosk mode): hide Home Assistant's top bar and/or sidebar for admins, everyone else or named people, only on some devices or while an entity is on. No plugin needed; when the kiosk-mode plugin is installed and the dashboard has its `kiosk_mode` block, that block decides. Hold the 3D view's title, or add `?disable_km` to the address, to get the bars back.
+- Online / Offline timeline: each device in the stability ranking (and the device you follow) gets a strip of the whole window with its outages in red where they happened.
+- Online / Offline timeline: devices pinged by the Device Pulse integration are watched through their ping sensor (`device_pulse`, on by default): offline while the pings fail.
+- Online / Offline timeline: "Events shown before Show more" (`fold_events`) shows only the first events, with a Show N more / Show less button for the rest.
+- Online / Offline timeline: a new layout, "Two sides; one column on phones" (`layout: auto`), and drops that happen while you watch slide in.
+
 ## v0.6.73-beta.4 — 2026-12-02
 
 ### Fixed
