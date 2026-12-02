@@ -688,6 +688,45 @@ try {
   check('no page errors (empty home)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
+  // Kiosk mode: the card inside a made-up Home Assistant page (header in hui-root, sidebar in home-assistant-main)
+  p = await open('?config=demo');
+  { const r = await p.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), c0 = card._config, H = card._hass._raw || card._hass, out = {};
+      const mk = (tag, parent) => { const e = document.createElement(tag); parent.appendChild(e); return e; };
+      const ha = mk('home-assistant', document.body), main = mk('home-assistant-main', ha.attachShadow({ mode: 'open' })), mS = main.attachShadow({ mode: 'open' });
+      const drawer = mk('ha-drawer', mS), dS = drawer.attachShadow({ mode: 'open' }); dS.innerHTML = '<aside class="mdc-drawer">menu</aside><div class="mdc-drawer-app-content"><slot></slot></div>';
+      const sidebar = mk('ha-sidebar', drawer), panel = mk('ha-panel-lovelace', drawer); panel.lovelace = { config: { views: [] } };
+      const root = mk('hui-root', panel.attachShadow({ mode: 'open' })), rS = root.attachShadow({ mode: 'open' });
+      rS.innerHTML = '<div class="header"><div class="toolbar"><ha-menu-button>≡</ha-menu-button></div></div><div id="view"></div>';
+      const disp = el => getComputedStyle(el).display;
+      const bars = () => `${disp(rS.querySelector('.header')) === 'none' ? 'H' : ''}${disp(sidebar) === 'none' && disp(dS.querySelector('.mdc-drawer')) === 'none' ? 'S' : ''}${disp(rS.querySelector('.header')) !== 'none' && disp(rS.querySelector('ha-menu-button')) === 'none' ? 'M' : ''}` || '-'; // M: the menu button hidden on a header still shown
+      const kid = { id: 'k1', name: 'Kids tablet', is_admin: false }, admin = { id: 'a1', name: 'Mousa', is_admin: true };
+      const as = async (user, kiosk) => { card._kioskEnvC = null; card.setConfig({ ...c0, kiosk }); card.hass = { ...H, user }; await wait(100); return bars(); };
+      rS.getElementById('view').appendChild(card); await wait(400);
+      out.none = await as(kid, undefined) === '-';
+      out.kid = await as(kid, 'non_admins') === 'HS'; out.admin = await as(admin, 'non_admins') === '-';
+      await wait(500); out.title = card.shadowRoot.querySelector('.title')?.dataset.lp === 'kiosk'; // after the redraw
+      out.person = await as(kid, { others: 'none', users: { 'kids tablet': 'sidebar' } }) === 'SM'; // header shown: its menu button goes with the sidebar
+      out.device = await as(kid, { devices: ['phone'] }) === '-'; // the test browser is a computer
+      out.entity = await as(kid, { entity: 'input_boolean.nope' }) === '-';
+      await as(kid, true); card.editMode = true; await wait(50); out.editing = bars() === '-'; card.editMode = false; await wait(50); out.back = bars() === 'HS';
+      // the kiosk-mode plugin with its kiosk_mode block in the dashboard's raw config: it decides
+      window.KioskMode = {}; panel.lovelace.config.kiosk_mode = { kiosk: true }; out.plugin = await as(kid, true) === '-';
+      delete panel.lovelace.config.kiosk_mode; out.pluginNoBlock = await as(kid, true) === 'HS'; delete window.KioskMode;
+      // the way back: held title (admin: for a minute; a non-admin with no PIN: not at all)
+      await as(admin, true); card._kioskPeek(); await wait(50); out.peek = bars() === '-'; card._kioskPeekUntil = 0; card._kiosk(); out.peekEnd = bars() === 'HS';
+      await as(kid, true); card._kioskPeek(); await wait(50); out.noPeek = bars() === 'HS';
+      // two cards on one dashboard add up; the card leaving the dashboard gives the bars back
+      const other = document.createElement(card.localName); other.setConfig({ ...c0, kiosk: 'header' }); rS.getElementById('view').appendChild(other); other.hass = { ...H, user: kid }; await wait(100);
+      card.setConfig({ ...c0 }); await wait(100); out.two = bars() === 'H'; other.remove(); await wait(50); out.left = bars() === '-';
+      card.setConfig({ ...c0, kiosk: true }); await wait(50); out.again = bars() === 'HS';
+      document.body.appendChild(card); await wait(50); out.gone = bars() === '-' && !rS.getElementById('sweet-home-kiosk') && !mS.getElementById('sweet-home-kiosk');
+      card.setConfig(c0); card.hass = H; ha.remove(); await wait(200);
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('kiosk mode: Home Assistant\'s bars hidden per admin / others / person / device / entity, shown while editing, the plugin\'s block wins, held title, two cards, leaving', r === true, r); }
+  check('no page errors (kiosk)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+
   console.log('editor');
   p = await open('?config=demo&editor=1');
   const pt = (x, z) => p.evaluate(([x, z]) => { const s = editor.querySelector('.sh-plan'), b = s.getBoundingClientRect(), B = editor._B; return [b.left + (x - B.minX) / (B.maxX - B.minX) * b.width, b.top + (z - B.minZ) / (B.maxZ - B.minZ) * b.height]; }, [x, z]);
@@ -1822,6 +1861,21 @@ try {
       put('view_only', ''); await new Promise(r => setTimeout(r, 50)); out.cleared = !('view_only' in editor._config) && !f('view_pin');
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('card editor: Look → View only (who, allowed kinds, PIN digits only, its times)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // Look → Kiosk mode: on (everyone but admins), per admins / others, devices, entity; YAML with several per-person values is kept
+      const f = n => editor.querySelector(`ha-form [name=${n}]`), put = (n, v) => { const s = f(n); s.value = v; s.dispatchEvent(new Event('change')); }, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+      editor._step = 'look'; editor._render(); await wait(50);
+      out.off = !!f('kiosk') && !f('kiosk_admins');
+      put('kiosk', 'on'); await wait(50); out.on = editor._config.kiosk === 'non_admins' && !!f('kiosk_admins') && !!f('kiosk_others') && !!f('kiosk_devices') && !!f('kiosk_entity');
+      out.hint = /No plugin needed/.test(editor.textContent) && /disable_km/.test(editor.textContent);
+      put('kiosk_admins', 'header'); out.admins = JSON.stringify(editor._config.kiosk) === '{"admins":"header"}';
+      put('kiosk_devices', 'tablet'); put('kiosk_entity', 'input_boolean.kiosk'); out.more = JSON.stringify(editor._config.kiosk) === '{"admins":"header","devices":["tablet"],"entity":"input_boolean.kiosk"}';
+      editor._config.kiosk = { users: { a: 'both', b: 'none' } }; editor._render(); await wait(50);
+      out.mixed = !f('kiosk_people') && /kept as written/.test(editor.textContent); put('kiosk_others', 'header');
+      out.kept = JSON.stringify(editor._config.kiosk) === '{"others":"header","users":{"a":"both","b":"none"}}';
+      put('kiosk', ''); await wait(50); out.cleared = !('kiosk' in editor._config) && !f('kiosk_admins');
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('card editor: Look → Kiosk mode (on, admins / others, devices, entity, per-person YAML kept, off)', r === true, r); }
   check('no page errors (zigbee editor)', !p.errors.length, p.errors.join(' | '));
   await p.close();
   // Zigbee network map: Scan network asks Zigbee2MQTT for the map over MQTT; its answer draws the links and routes
