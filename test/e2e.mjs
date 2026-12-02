@@ -479,6 +479,15 @@ try {
       await new Promise(r => setTimeout(r, 100)); const tip = card.shadowRoot.querySelector('#security .dtip');
       return !!tip && /·/.test(tip.textContent) && tip.getBoundingClientRect().bottom <= b.top + 1;
     }));
+    { const r = await p.evaluate(async () => {
+      const q = s => card.shadowRoot.querySelector(s), t = q('#security .dtl .dtrack'), b = t.getBoundingClientRect();
+      t.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, clientX: b.right - 2, clientY: b.top + 4 }));
+      await new Promise(r => setTimeout(r, 50)); const tip = q('#security .dtip'), box = card.shadowRoot.getElementById('security');
+      box._html = 'stale'; card._doorsTick(); const kept = !!tip && tip.isConnected; // the strips have moved, but a bubble shows: kept
+      card._rerender('security'); const wiped = !tip.isConnected; // (what the redraw does to it)
+      box._html = 'stale'; card._doorsTick(); const redrawn = box._html !== 'stale'; // no bubble: drawn again
+      return (kept && wiped && redrawn) || JSON.stringify({ tip: !!tip, kept, wiped, redrawn });
+    }); check('…the minute redraw of the strips waits while a bubble shows (it used to take a tapped bubble away)', r === true, r); }
     await p.evaluate(() => card.shadowRoot.querySelector('#security [data-act=doorsview]').click()); await p.waitForTimeout(700); r = await look();
     check('…and Show less closes it again', !r.det && r.tl === r.items && !r.ext && !r.grp.length && r.btnTxt.startsWith('Show details'), JSON.stringify(r));
     await mk('both', 'aligned'); r = await look();

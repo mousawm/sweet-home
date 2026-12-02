@@ -189,6 +189,12 @@ export class SecurityPanels {
       ${rows || `<div class="sk-empty">${tr('No openings in {0} h', E.doorsHours || 24)}</div>`}</div>`;
     sh.classList.add('open');
   }
+  // every minute, the Doors strips are drawn again so they move with the clock; not while a bubble is showing (the
+  // redraw would take it away just after a tap): they catch up at the next minute
+  _doorsTick() {
+    const box = this.$?.('security');
+    if (this._tab === 'security' && box?.querySelector('.dv') && !box.querySelector('.dtip')) this._rerender('security');
+  }
   // a tap on a door's 24-hour bar: a bubble over the opening nearest the tap (or "No openings") for a few seconds
   _doorMark(trk, e) {
     const x = e?.clientX || trk.getBoundingClientRect().right, { m } = this._doorNear(trk, x);
