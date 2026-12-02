@@ -1814,6 +1814,8 @@ class SweetHomeCardEditor extends HTMLElement {
     };
     for (const [k, n, d] of PANELS) {
       const det = document.createElement('details'); det.className = 'sh-panel';
+      const opened = (this._panOpen ||= new Set()); det.open = opened.has(k); // stays open when a change redraws the editor
+      det.addEventListener('toggle', () => { if (det.open) opened.add(k); else opened.delete(k); });
       const on = P[k] !== false;
       det.innerHTML = `<summary><span><b>${t(n)}</b><br><small>${d}</small></span></summary>`;
       const sw = document.createElement('ha-switch'); sw.checked = on;
@@ -1835,12 +1837,11 @@ class SweetHomeCardEditor extends HTMLElement {
         if (k === 'people') { this._mPeople(det); list.appendChild(det); continue; }
         // Energy: Month / Year from Home Assistant's Energy data (on by default) hide the Month / Year sensor fields
         const enStats = k === 'energy' && cur.energy_dashboard_totals !== false;
-        if (k === 'energy') { data.energy_dashboard_totals = enStats; det.open = !!this._enOpen; det.addEventListener('toggle', () => { this._enOpen = det.open; }); }
+        if (k === 'energy') { data.energy_dashboard_totals = enStats; }
         // Home Lab: every container / VM listed automatically (on by default); off: only the ones picked under Servers
         const hlAuto = k === 'homelab' && cur.auto_guests !== false;
         if (k === 'homelab') {
           data.auto_guests = hlAuto; data.pinned = arr(cur.pinned).map(g => (typeof g === 'string' ? g : g?.key)).filter(Boolean);
-          det.open = !!this._hlOpen; det.addEventListener('toggle', () => { this._hlOpen = det.open; });
         }
         if (k === 'modes') { // modes live in the card's own `modes` list (not under panels): a name or icon given in YAML stays
           det.appendChild(this._form(schemas.modes, { modes: arr(this._config.modes).map(entityId).filter(Boolean) }, v => {
@@ -1854,7 +1855,6 @@ class SweetHomeCardEditor extends HTMLElement {
           list.appendChild(det); continue;
         }
         if (k === 'media_server') { // the TV that Jellyfin plays on: found by name (its entity id changes with each app session)
-          det.open = !!this._msOpen; det.addEventListener('toggle', () => { this._msOpen = det.open; }); // stays open when the integration changes
           const tv = typeof cur.jellyfin_tv === 'object' && cur.jellyfin_tv ? cur.jellyfin_tv : {};
           // Jellyfin (the official integration) or Jellyfin + JellyHA (playing on the TV through the official integration,
           // the rest of the card from JellyHA); not set: the official one when installed, else Jellyfin + JellyHA

@@ -928,6 +928,16 @@ try {
     delete editor._config.panels.media_server.integration; if (!Object.keys(editor._config.panels.media_server).length) delete editor._config.panels.media_server; editor._emit();
     return (opts === 'jellyfin,hybrid' && picked && back) || JSON.stringify({ opts, picked, back });
   }));
+  check('editor: a panel stays open when a change redraws the editor (the timeline\'s stability ranking)', await p.evaluate(async () => {
+    const sel = () => editor.querySelector('ha-form select[name=ranking]'); if (!sel()) return 'no ranking picker';
+    sel().closest('details').open = true; await new Promise(r => setTimeout(r, 50));
+    const before = editor._config.panels?.timeline;
+    sel().value = 'above'; sel().dispatchEvent(new Event('change'));
+    const ok = editor._config.panels?.timeline?.ranking === 'above' && sel()?.closest('details').open;
+    sel().value = 'collapsed'; sel().dispatchEvent(new Event('change'));
+    const open = sel()?.closest('details').open; sel().closest('details').open = false; await new Promise(r => setTimeout(r, 50));
+    return (ok && open && JSON.stringify(editor._config.panels?.timeline) === JSON.stringify(before)) || JSON.stringify({ ok, open, now: editor._config.panels?.timeline });
+  }));
   { const r = await p.evaluate(async () => {
     const h = editor._hass; const add = (id, pl, v = '1') => { h.states[id] = { entity_id: id, state: v, attributes: {} }; h.entities[id] = { entity_id: id, platform: pl }; };
     add('sensor.sonarr_upcoming', 'sonarr'); add('sensor.sonarr_shows', 'sonarr', '40'); add('sensor.radarr_movies', 'radarr', '12');
