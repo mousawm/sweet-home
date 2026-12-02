@@ -1666,12 +1666,14 @@ try {
       // a drop that happened since the history was last read slides in once
       { const t0 = card._tl.at; card._tl.prevAt = Date.now() - 2 * 36e5; card._tl.at = t0 + 1; card._rerender('devlog'); out.fresh = R().querySelectorAll('.tlr.new').length === 1;
         card._rerender('devlog'); out.once = !R().querySelector('.tlr.new'); card._tl.at = t0; }
-      // a narrow card: the two sides become one column, each card beside its dot
+      // a narrow card: "two sides" (split) stays two sides; layout auto makes it one column, each card beside its dot
       { const app = card.shadowRoot.querySelector('.app'), w = app.style.width; app.style.width = '440px'; await new Promise(r => setTimeout(r, 100));
-        const c = R().querySelector('.tlr.off .tlc').getBoundingClientRect(), d = R().querySelector('.tlr.off .tld').getBoundingClientRect(), L = R().querySelector('.tlline').getBoundingClientRect();
         const rtl = getComputedStyle(R().querySelector('.tlline')).direction === 'rtl';
-        out.narrow = rtl ? d.left > c.right - 2 && d.right > L.right - 34 : d.right < c.left + 2 && d.left < L.left + 34; if (!out.narrow) out.nw = JSON.stringify([c.left, c.right, d.left, d.right, L.left, L.right]);
-        app.style.width = w; await new Promise(r => setTimeout(r, 100)); }
+        const oneCol = () => { const c = R().querySelector('.tlr.off .tlc').getBoundingClientRect(), d = R().querySelector('.tlr.off .tld').getBoundingClientRect(), L = R().querySelector('.tlline').getBoundingClientRect();
+          return rtl ? d.left > c.right - 2 && d.right > L.right - 34 : d.right < c.left + 2 && d.left < L.left + 34; };
+        out.narrowSplit = !oneCol() && !R().querySelector('.tlline.auto');
+        R().querySelector('.tlline').classList.add('auto'); out.narrowAuto = oneCol(); // as layout: auto draws it
+        app.style.width = w; await new Promise(r => setTimeout(r, 100)); out.wideAuto = !oneCol(); R().querySelector('.tlline').classList.remove('auto'); }
       // as its own tab: Timeline | Stability ranking; tapping a device goes back to the timeline, following it
       const c0 = card._config, cfg = async tl => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), timeline: tl } }); await new Promise(r => setTimeout(r, 1300)); card._setTab('system'); card._rerender('devlog'); await new Promise(r => setTimeout(r, 300)); };
       await cfg({ ranking: 'tabs' });
@@ -1682,6 +1684,7 @@ try {
       out.tabBack = !!R().querySelector('.tlline') && R().querySelectorAll('.tlr.dim').length >= 1;
       await cfg({ ranking: 'only' }); out.only = !R().querySelector('.tlline') && R().querySelectorAll('.tlrk').length === 2 && !R().querySelector('.tlseg');
       await cfg({ ranking: 'off' }); out.off = !R().querySelector('.tlrk') && !!R().querySelector('.tlline');
+      await cfg({ layout: 'auto' }); out.auto = !!R().querySelector('.tlline.split.auto'); await cfg({ layout: 'list' }); out.list = !!R().querySelector('.tlline.list:not(.split)');
       // integrations: every device of the integration picked; "only these" leaves the usual list out
       const H = card._hass, plat = Object.values(H.entities || {}).find(e => e.platform && e.device_id && H.states[e.entity_id] && !e.hidden && !e.entity_category && !e.entity_id.startsWith('light.'))?.platform;
       await cfg({ integrations: [plat], integrations_only: true, tunnels: false, zigbee: false });

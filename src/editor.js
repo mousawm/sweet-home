@@ -1795,7 +1795,7 @@ class SweetHomeCardEditor extends HTMLElement {
         { name: 'lqi_min', selector: { number: { min: 10, max: 200, step: 5, mode: 'slider' } } }, { name: 'auto_scan', selector: { boolean: {} } }],
       // Online / offline timeline: which devices (empty: the ones Needs Attention watches), how far back, the layout, short drops
       timeline: [{ name: 'hours', selector: sel([['6', '6 hours'], ['12', '12 hours'], ['24', '24 hours'], ['48', '2 days'], ['72', '3 days'], ['168', '7 days']]) },
-        { name: 'layout', selector: sel([['split', 'Two sides: offline left, online right'], ['list', 'One column']]) },
+        { name: 'layout', selector: sel([['split', 'Two sides: offline left, online right'], ['auto', 'Two sides; one column on phones'], ['list', 'One column']]) },
         { name: 'show', selector: sel([['both', 'Offline and back online'], ['offline', 'Offline only'], ['online', 'Back online only']]) },
         { name: 'min_offline', selector: { number: { min: 0, max: 600, step: 10, unit_of_measurement: 's', mode: 'slider' } } },
         { name: 'max_events', selector: { number: { min: 5, max: 200, step: 5, mode: 'box' } } },

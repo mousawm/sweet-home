@@ -359,7 +359,7 @@ main{scroll-margin-top:84px}
 .tlps.big{height:12px;border-radius:6px;margin:0}.tlfs{margin:-2px 0 12px}.tlax{display:flex;justify-content:space-between;margin-top:3px;font-size:10.5px;color:var(--mu);font-variant-numeric:tabular-nums}
 .tlr.new{animation:tlin .8s ease-out}@keyframes tlin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.tlr.new{animation:none}}
-@container app (max-width:520px){.tlline.split::before{left:13px;margin-left:0}[dir=rtl] .tlline.split::before{left:auto;right:13px}.tlline.split .tlr{grid-template-columns:28px 1fr;gap:6px}.tlline.split .tlr>span{display:none}.tlline.split .tld{grid-column:1;grid-row:1}.tlline.split .tlc{grid-column:2;grid-row:1}.tlline.split .tlc.off{text-align:start;align-items:flex-start}.tlline.split .tlday{justify-content:flex-start}}
+@container app (max-width:520px){.tlline.split.auto::before{left:13px;margin-left:0}[dir=rtl] .tlline.split.auto::before{left:auto;right:13px}.tlline.split.auto .tlr{grid-template-columns:28px 1fr;gap:6px}.tlline.split.auto .tlr>span{display:none}.tlline.split.auto .tld{grid-column:1;grid-row:1}.tlline.split.auto .tlc{grid-column:2;grid-row:1}.tlline.split.auto .tlc.off{text-align:start;align-items:flex-start}.tlline.split.auto .tlday{justify-content:flex-start}}
 .tlrk>span{flex:none;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 :host([look=light]) .tlrk:nth-child(1)>em{color:#b91c1c}
 /* the update popup (Needs Attention → an update): versions, Update button / progress, changelog */

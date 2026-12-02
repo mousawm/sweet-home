@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Online / Offline timeline: "Two sides" stays two sides on phones again (since v0.6.73-beta.1 it turned into one column there). The new layout "Two sides; one column on phones" (`layout: auto`) does that instead.
+
 ### Changed
 
 ### Added
