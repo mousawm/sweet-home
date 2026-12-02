@@ -1010,6 +1010,7 @@ export function buildModel(cfg = {}, hass) {
       devices: arr(TL.devices), excludeDevices: arr(TL.exclude_devices), show: ['offline', 'online'].includes(TL.show) ? TL.show : 'both',
       integrations: arr(TL.integrations), integrationsOnly: TL.integrations_only === true, // every device of these integrations (instead of the Needs Attention list: integrations_only)
       zigbee: TL.zigbee !== false, tunnels: TL.tunnels !== false, // Zigbee devices (every kind) and Cloudflare tunnels: in by default
+      devicePulse: TL.device_pulse !== false, // Device Pulse (ping) sensors: in by default; offline while the pings fail
       ignore: (Array.isArray(TL.ignore_windows) ? TL.ignore_windows : String(TL.ignore_windows || '').split(/[,;\n]+/)).map(x => String(x).trim()).filter(Boolean), // "03:00-03:30"
       // the stability ranking: under the timeline folded to a few rows (default), in full under / above it, its own tab, alone, or off
       ranking: ['collapsed', 'below', 'above', 'tabs', 'only', 'off'].includes(TL.ranking) ? TL.ranking : 'collapsed',

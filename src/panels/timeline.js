@@ -5,8 +5,11 @@
 import { t as tr } from '../i18n.js';
 import { E, tc, esc, ic, bidi } from '../core.js';
 
-// Is this state "offline" for the group? Devices: unavailable. Cloudflare tunnels: anything but healthy.
-export const tlIsOff = (g, s) => (g.kind === 'tunnel' ? s !== 'healthy' : s === 'unavailable');
+// Is this state "offline" for the group? Devices: unavailable. Cloudflare tunnels: anything but healthy. Device Pulse
+// (ping) sensors: off (the pings failed) or unavailable.
+export const tlIsOff = (g, s) => (g.kind === 'tunnel' ? s !== 'healthy' : g.kind === 'pulse' ? s === 'off' || s === 'unavailable' : s === 'unavailable');
+// a Device Pulse ping sensor (one per watched device; its network summary sensor is left out)
+export const tlIsPulse = (id, ent, st) => id.startsWith('binary_sensor.') && ent?.platform === 'device_pulse' && (st?.attributes?.tag === 'ping_status' || !!st?.attributes?.host);
 // "03:00-03:30, 23:50-00:10" → [[180, 210], [1430, 10]] (minutes of the day; a window may run past midnight)
 export function tlWindows(v) {
   const m = x => { const r = String(x).trim().match(/^(\d{1,2})(?::(\d{2}))?$/); return r && +r[1] < 24 && +(r[2] || 0) < 60 ? +r[1] * 60 + +(r[2] || 0) : null; };
@@ -72,6 +75,18 @@ export function tlStats(ev, from, now, sort = 'drops') {
     .sort((a, b) => (sort === 'downtime' ? b.down - a.down || b.drops - a.drops : b.drops - a.drops || b.down - a.down));
 }
 
+// Pure: each device's offline spells in [from, now], from the events (the drops left out stay out): key → [[start, end]]
+export function tlSpans(ev, from, now) {
+  const S = new Map(), add = (k, a, b) => { if (b > a) (S.get(k) || S.set(k, []).get(k)).push([Math.max(from, a), Math.min(now, b)]); };
+  for (const e of ev) {
+    if (e.kind === 'off' && e.open) add(e.key, e.cut ? from : e.t, now); // still offline
+    else if (e.kind === 'off' && e.dur != null) add(e.key, e.t, e.t + e.dur); // offline, then back
+    else if (e.kind === 'on' && e.cut) add(e.key, from, e.t); // offline since before the window, then back
+  }
+  for (const L of S.values()) L.sort((a, b) => a[0] - b[0]);
+  return S;
+}
+
 export class TimelinePanels {
   // the entities watched: the ones Needs Attention lists when unavailable (its kinds and integrations, minus what it hides),
   // or every entity of the devices picked under Panels → Online / offline timeline
@@ -88,10 +103,14 @@ export class TimelinePanels {
     const isTun = id => /^sensor\..*tunnel/.test(id) && (ents[id]?.platform === 'cloudflare_tunnel_monitor' || /^sensor\..*cloudflare.*tunnel/.test(id));
     // integrations picked here: every device of theirs, on top of the rest (or instead of the Needs Attention list: integrations_only)
     const integ = new Set(T.integrations), only = T.integrationsOnly && integ.size;
+    // Device Pulse (option): its ping sensor decides for the device it watches
+    const isPulse = id => T.devicePulse && tlIsPulse(id, ents[id], h.states[id]);
+    const pulseDev = id => ents[id]?.device_id || h.states[id]?.attributes?.device_id;
     const ids = Object.keys(h.states).filter(id => {
       const e = ents[id], d = id.split('.')[0];
       if (A.excludeEntities.includes(id) || exDev(id)) return false;
       if (T.tunnels && isTun(id)) return true;
+      if (isPulse(id)) return !pick.size || pick.has(pulseDev(id)) || pick.has(devName(pulseDev(id)));
       if (e?.hidden || e?.entity_category) return false;
       if (integ.has(e?.platform)) return true;
       if (pick.size) return !!e?.device_id && (pick.has(e.device_id) || pick.has(devName(e.device_id)));
@@ -100,13 +119,15 @@ export class TimelinePanels {
     const G = new Map();
     const tunName = id => (h.states[id]?.attributes?.friendly_name || id).replace(/^(\s*cloudflare\s+tunnels?\b)+\s*/i, '').replace(/[-_]+/g, ' ').trim() || id;
     for (const id of ids) {
-      const tun = T.tunnels && isTun(id), d = tun ? null : ents[id]?.device_id, k = d || id; // a tunnel is its own row, even on a shared device
+      const tun = T.tunnels && isTun(id), d = tun ? null : isPulse(id) ? pulseDev(id) : ents[id]?.device_id, k = d || id; // a tunnel is its own row, even on a shared device
       if (!G.has(k)) {
         const st = h.states[id], ar = h.areas?.[ents[id]?.area_id || h.devices?.[d]?.area_id]?.name;
         G.set(k, { key: k, kind: tun ? 'tunnel' : zb.has(id) ? 'zigbee' : 'device', name: tc(tun ? tunName(id) : devName(d) || st?.attributes?.friendly_name || id), area: ar ? tc(ar) : tun ? tr('Cloudflare tunnel') : '', ents: [] });
       }
       G.get(k).ents.push(id);
     }
+    // a device Device Pulse pings: its ping sensor alone says whether it is online (its other entities can lag behind)
+    for (const g of G.values()) { const p = g.ents.filter(isPulse); if (p.length && g.kind !== 'tunnel') { g.ents = p; g.kind = 'pulse'; } }
     return [...G.values()];
   }
   _tlEnts() { return this._tlGroups().flatMap(g => g.ents); }
@@ -115,7 +136,7 @@ export class TimelinePanels {
     const now = Date.now(), from = now - E.timeline.hours * 36e5, ids = groups.flatMap(g => g.ents);
     try {
       const r = ids.length ? await this._hass.callWS({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(now).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false }) : {};
-      this._tl = { at: now, from, hours: E.timeline.hours, min: E.timeline.minOffline, win: String(E.timeline.ignore), keys: groups.map(g => g.key).join(), ev: tlEvents(r, groups, from, now, E.timeline.minOffline, tlWindows(E.timeline.ignore)), sig: this._tlSig(groups) };
+      this._tl = { prevAt: this._tl?.at, at: now, from, hours: E.timeline.hours, min: E.timeline.minOffline, win: String(E.timeline.ignore), keys: groups.map(g => g.key).join(), ev: tlEvents(r, groups, from, now, E.timeline.minOffline, tlWindows(E.timeline.ignore)), sig: this._tlSig(groups) };
     } catch (e) { console.warn('sweet-home timeline', e); this._tl = { at: now, from, hours: E.timeline.hours, min: E.timeline.minOffline, win: String(E.timeline.ignore), keys: groups.map(g => g.key).join(), ev: [], error: true, sig: this._tlSig(groups) }; }
     this._tlBusy = false; this._rerender('devlog');
   }
@@ -136,20 +157,24 @@ export class TimelinePanels {
     if (this._tl.error) return head + `<div class="tlsub">${esc(span)}</div><div class="tlempty">${ic('mdi:alert-circle-outline')}<span>${tr('The history could not be read.')}</span></div>`;
     const dur = ms => { const m = Math.max(1, Math.round(ms / 6e4)); return m < 60 ? tr('{0} min', m) : m < 1440 ? tr('{0} h', +(m / 60).toFixed(m < 600 ? 1 : 0)) : tr('{0} days', +(m / 1440).toFixed(1)); };
     const f = this._tlFocus && G.has(this._tlFocus) ? this._tlFocus : null;
+    // the pulse strip: the whole window, green, with each offline spell in red where it happened (a short one stays visible)
+    const spans = tlSpans(raw, this._tl.from, now), W = Math.max(1, now - this._tl.from);
+    const hmd = t => new Date(t).toLocaleString(lang, T.hours > 24 ? { weekday: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
+    const strip = (key, cls = '') => `<i class="tlps ${cls}" role="img" aria-label="${esc(tr('{0} offline', dur((spans.get(key) || []).reduce((n, [a, b]) => n + b - a, 0))))}">${(spans.get(key) || []).map(([a, b]) =>
+      `<i style="inset-inline-start:${((a - this._tl.from) / W * 100).toFixed(2)}%;width:${((b - a) / W * 100).toFixed(2)}%" title="${esc(`${hmd(a)} – ${b >= now - 1000 ? tr('now') : hmd(b)} · ${dur(b - a)}`)}"></i>`).join('')}</i>`;
     const RK = T.ranking, tabs = RK === 'tabs', view = RK === 'only' ? 'ranking' : tabs ? (this._tlView || 'timeline') : 'timeline';
 
     // the stability ranking: the devices that dropped most (or were down longest), with their share of the window up
     const rankHTML = (rows, more) => {
       const st = tlStats(raw, this._tl.from, now, T.rankingSort);
       if (!st.length) return null;
-      const max = Math.max(...st.map(x => T.rankingSort === 'downtime' ? x.down : x.drops), 1), open = this._tlRkOpen || !rows;
+      const open = this._tlRkOpen || !rows;
       const shown = open ? st : st.slice(0, rows);
       const list = shown.map((x, i) => {
         const g = G.get(x.key), pct = x.up * 100, col = pct < 95 ? '#f87171' : pct < 99 ? '#fbbf24' : '#4ade80';
-        const w = (T.rankingSort === 'downtime' ? x.down : x.drops) / max * 100;
         return `<button class="tlrk${f && f !== x.key ? ' dim' : ''}${f === x.key ? ' on' : ''}" data-act="tlfocus" data-k="${esc(x.key)}" data-view="timeline" data-id="${esc(g.ents[0])}">
           <em>${i + 1}</em><div><b>${esc(g.name)}</b><small>${esc([x.drops === 1 ? tr('1 drop') : tr('{0} drops', x.drops), tr('{0} offline', dur(x.down)), g.area].filter(Boolean).join(' · '))}</small>
-          <i class="bar"><i style="width:${Math.max(3, w).toFixed(1)}%;background:${col}"></i></i></div><span style="color:${col}">${bidi(`${pct >= 99.95 ? '100' : pct.toFixed(pct >= 99 ? 2 : 1)}%`)}</span></button>`;
+          ${strip(x.key)}</div><span style="color:${col}">${bidi(`${pct >= 99.95 ? '100' : pct.toFixed(pct >= 99 ? 2 : 1)}%`)}</span></button>`;
       }).join('');
       const btn = more && st.length > rows ? `<button class="almore" data-act="tlrkmore">${open ? tr('Show less') : tr('Show all {0}', st.length)}</button>` : '';
       return `<div class="tlrks">${list}</div>${btn}`;
@@ -163,8 +188,11 @@ export class TimelinePanels {
       const hm = t => new Date(t).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
       const day = t => { const d = new Date(t), z = new Date(); z.setHours(0, 0, 0, 0); const n = Math.round((z - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
         return n === 0 ? tr('Today') : n === 1 ? tr('Yesterday') : d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'short' }); };
-      const split = T.layout === 'split', IC = { tunnel: ['mdi:cloud-off-outline', 'mdi:cloud-check-outline'], zigbee: ['mdi:zigbee', 'mdi:zigbee'], device: ['mdi:lan-disconnect', 'mdi:lan-connect'] };
+      const split = T.layout === 'split', IC = { pulse: ['mdi:access-point-network-off', 'mdi:access-point-network'], tunnel: ['mdi:cloud-off-outline', 'mdi:cloud-check-outline'], zigbee: ['mdi:zigbee', 'mdi:zigbee'], device: ['mdi:lan-disconnect', 'mdi:lan-connect'] };
       let lastDay = null;
+      // what happened since the history was last read slides in, once (the first drawing after that read)
+      const first = this._tlAnimFor !== this._tl.at, prev = this._tl.prevAt; this._tlAnimFor = this._tl.at;
+      const fresh = e => first && prev && e.t > prev;
       const rows = ev.map(e => {
         const g = G.get(e.key), off = e.kind === 'off', dd = day(e.t);
         const sep = T.hours > 24 || dd !== day(now) ? (dd !== lastDay ? `<div class="tlday"><span>${esc(dd)}</span></div>` : '') : ''; lastDay = dd;
@@ -172,13 +200,14 @@ export class TimelinePanels {
         const card = `<button class="tlc ${off ? 'off' : 'on'}${e.open ? ' open' : ''}" data-act="tlfocus" data-k="${esc(e.key)}" data-id="${esc(g.ents[0])}">
           <em>${bidi(hm(e.t))}</em><b>${esc(g.name)}</b><small>${esc([note, g.area].filter(Boolean).join(' · '))}</small></button>`;
         const dot = `<i class="tld">${ic((IC[g.kind] || IC.device)[off ? 0 : 1])}</i>`;
-        return sep + `<div class="tlr ${off ? 'off' : 'on'}${f && f !== e.key ? ' dim' : ''}">${split ? (off ? card + dot + '<span></span>' : '<span></span>' + dot + card) : dot + card}</div>`;
+        return sep + `<div class="tlr ${off ? 'off' : 'on'}${f && f !== e.key ? ' dim' : ''}${fresh(e) ? ' new' : ''}">${split ? (off ? card + dot + '<span></span>' : '<span></span>' + dot + card) : dot + card}</div>`;
       }).join('');
       return `<div class="tlline ${split ? 'split' : 'list'}">${rows}</div>`;
     };
 
     const split = T.layout === 'split' && view === 'timeline';
     const sub = f && view === 'timeline' ? `<div class="tlsub">${esc(G.get(f).name)} · <button class="tlclr" data-act="tlfocus" data-k="">${tr('Show all')}</button></div>`
+      + `<div class="tlfs">${strip(f, 'big')}<div class="tlax"><span>${bidi(esc(hmd(this._tl.from)))}</span><span>${tr('now')}</span></div></div>`
       : `<div class="tlsub">${esc(span)}${split ? ` · <span class="tlk off">${tr('Offline')}</span> <span class="tlk on">${tr('Online')}</span>` : ''}${T.ignore.length ? ` · <span class="tlq" title="${esc(T.ignore.join(', '))}">${ic('mdi:sleep')}${tr('Ignore windows on')}</span>` : ''}</div>`;
     const seg = tabs ? `<div class="seg ehseg tlseg">${[['timeline', 'Timeline', 'mdi:timeline-clock-outline'], ['ranking', 'Stability ranking', 'mdi:podium']].map(([k, n, i]) => `<button class="${view === k ? 'on' : ''}" data-act="tlview" data-v="${k}">${ic(i)}<span>${tr(n)}</span></button>`).join('')}</div>` : '';
     let body;

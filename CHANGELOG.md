@@ -13,6 +13,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+- Online / Offline timeline: each device in the stability ranking (and the device you follow) gets a strip of the whole window with its outages in red where they happened.
+- Online / Offline timeline: devices pinged by the Device Pulse integration are watched through their ping sensor (`device_pulse`, on by default): offline while the pings fail.
+- Online / Offline timeline: on a phone-sized card the two sides become one column, and drops that happen while you watch slide in.
 - Kiosk mode (`kiosk`; card editor: Look → Kiosk mode): hide Home Assistant's top bar and/or sidebar for admins, everyone else or named people, only on some devices or while an entity is on. No plugin needed; when the kiosk-mode plugin is installed and the dashboard has its `kiosk_mode` block, that block decides. Hold the 3D view's title, or add `?disable_km` to the address, to get the bars back.
 
 ## v0.6.72 — 2026-12-01

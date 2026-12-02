@@ -1648,6 +1648,21 @@ try {
       out.clear = !R().querySelector('.tlr.dim');
       // the stability ranking: folded under the timeline by default (both devices, most drops first)
       out.rank = R().querySelectorAll('.tlline ~ .tlrks .tlrk').length === 2 && !R().querySelector('.tlseg');
+      // the pulse strip: each ranked device's offline spells where they happened (b: still offline, from an hour ago to now)
+      { const st = [...R().querySelectorAll('.tlrk .tlps')]; out.strip = st.length === 2 && st.every(x => x.children.length === 1) && st.some(x => Math.abs(parseFloat(x.children[0].style.width) - 100 / 24) < 0.2); }
+      // following a device shows its strip, wide, with the window's two ends
+      R().querySelector('.tlr.on .tlc').click(); await new Promise(r => setTimeout(r, 300));
+      out.focusStrip = !!R().querySelector('.tlfs .tlps.big > i') && R().querySelectorAll('.tlfs .tlax span').length === 2;
+      R().querySelector('.tlclr').click(); await new Promise(r => setTimeout(r, 300));
+      // a drop that happened since the history was last read slides in once
+      { const t0 = card._tl.at; card._tl.prevAt = Date.now() - 2 * 36e5; card._tl.at = t0 + 1; card._rerender('devlog'); out.fresh = R().querySelectorAll('.tlr.new').length === 1;
+        card._rerender('devlog'); out.once = !R().querySelector('.tlr.new'); card._tl.at = t0; }
+      // a narrow card: the two sides become one column, each card beside its dot
+      { const app = card.shadowRoot.querySelector('.app'), w = app.style.width; app.style.width = '440px'; await new Promise(r => setTimeout(r, 100));
+        const c = R().querySelector('.tlr.off .tlc').getBoundingClientRect(), d = R().querySelector('.tlr.off .tld').getBoundingClientRect(), L = R().querySelector('.tlline').getBoundingClientRect();
+        const rtl = getComputedStyle(R().querySelector('.tlline')).direction === 'rtl';
+        out.narrow = rtl ? d.left > c.right - 2 && d.right > L.right - 34 : d.right < c.left + 2 && d.left < L.left + 34; if (!out.narrow) out.nw = JSON.stringify([c.left, c.right, d.left, d.right, L.left, L.right]);
+        app.style.width = w; await new Promise(r => setTimeout(r, 100)); }
       // as its own tab: Timeline | Stability ranking; tapping a device goes back to the timeline, following it
       const c0 = card._config, cfg = async tl => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), timeline: tl } }); await new Promise(r => setTimeout(r, 1300)); card._setTab('system'); card._rerender('devlog'); await new Promise(r => setTimeout(r, 300)); };
       await cfg({ ranking: 'tabs' });
@@ -1663,6 +1678,15 @@ try {
       await cfg({ integrations: [plat], integrations_only: true, tunnels: false, zigbee: false });
       const gs = card._tlGroups(); out.integ = !!plat && gs.length > 0 && gs.every(g => g.ents.every(id => H.entities[id]?.platform === plat)) || JSON.stringify([plat, gs.slice(0, 3)]);
       await cfg({ integrations: [plat] }); out.integPlus = card._tlGroups().length > gs.length;
+      // Device Pulse: its ping sensor joins (offline while off) and alone decides for the device it watches; its summary sensor stays out
+      { const H0 = H._raw || H, dev = Object.keys(H0.devices || {})[0], pid = 'binary_sensor.nas_ping', sid = 'binary_sensor.all_devices_online';
+        const HP = { ...H0, entities: { ...H0.entities, [pid]: { entity_id: pid, platform: 'device_pulse', device_id: dev, entity_category: 'diagnostic' }, [sid]: { entity_id: sid, platform: 'device_pulse' } },
+          states: { ...H0.states, [pid]: { entity_id: pid, state: 'off', attributes: { tag: 'ping_status', host: '10.0.0.9', device_class: 'connectivity' } }, [sid]: { entity_id: sid, state: 'on', attributes: { device_class: 'connectivity' } } } };
+        card.setConfig(c0); await new Promise(r => setTimeout(r, 1300)); card.hass = HP; await new Promise(r => setTimeout(r, 100));
+        const g = card._tlGroups().find(x => x.ents.includes(pid));
+        out.pulse = !!g && g.kind === 'pulse' && g.ents.length === 1 && !card._tlEnts().includes(sid) && card._tlSig(card._tlGroups()).split(',').includes(g.key);
+        await cfg({ device_pulse: false }); card.hass = HP; await new Promise(r => setTimeout(r, 100)); out.pulseOff = !card._tlEnts().includes(pid);
+        card.hass = H0; }
       card.setConfig(c0); await new Promise(r => setTimeout(r, 1300));
       card.hass = h; card._tl = null; card._tlFocus = null; card._tlView = null;
       return Object.values(out).every(Boolean) || JSON.stringify(out);
