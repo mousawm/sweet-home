@@ -9,10 +9,10 @@ export class EnergyPanels {
   _powerHTML(head) {
     const g = this.n(E.energy.grid) ?? 0, sol = Math.max(0, this.n(E.energy.solar) ?? 0), home = Math.max(0, g + sol), exp = g < 0;
     const selfUse = home > 0 ? Math.round(Math.min(sol, home) / home * 100) : 0;
-    const cons = this._eConsumers().map(([id, n, i]) => [n, i, this.n(id), id]).filter(c => c[2] != null && c[2] >= 6).sort((a, b) => b[2] - a[2]).slice(0, 6);
+    const cons = this._eLive().slice(0, 6);
     const max = Math.max(1, ...cons.map(c => c[2]));
     const big = (id, icon, label, w, col, sub) => `<div class="pwb" data-act="more" data-id="${id}" style="--c:${col}">${ic(icon)}<span>${label}</span><b>${fmtW(w)}</b><small>${sub}</small></div>`;
-    return head('mdi:flash', tr("Power Now"), exp ? `Sending ${fmtW(-g).replace(/<\/?small>/g, ' ').trim()} to the grid` : sol > 1 ? `Solar covers ${selfUse}% of the home` : tr("All from the grid"))
+    return head('mdi:flash', tr("Power Now"), exp ? `Sending ${fmtW(-g).replace(/<\/?small>/g, ' ').replace(/<[^>]+>/g, '').trim()} to the grid` : sol > 1 ? `Solar covers ${selfUse}% of the home` : tr("All from the grid"))
       + `<div class="pwbig">
           ${big(E.energy.current, 'mdi:home-lightning-bolt', 'Home', home, '#e7ecf6', this.ok(E.energy.current) ? this.f(E.energy.current, 1) : 'using now')}
           ${big(E.energy.solar, 'mdi:solar-panel-large', 'Solar', sol, '#fbbf24', sol > 1 ? 'producing' : 'idle')}
@@ -32,7 +32,7 @@ export class EnergyPanels {
     const exporting = g < 0;
     const spd = w => w <= 1 ? 0 : clamp(Math.round(4 - Math.log10(w)), 1, 4); // smaller = faster
     const flowS = exporting ? home : s;
-    const cons = this._eConsumers().map(([id, n, i]) => [n, i, this.n(id), id]).filter(c => c[2] != null && c[2] >= 6).sort((a, b) => b[2] - a[2]); // HA energy devices (no car); under 6 W hidden
+    const cons = this._eLive(); // HA energy devices (no car); under the Energy panel's min_power (6 W) hidden
     const max = Math.max(1, ...cons.map(c => c[2]));
     // top 3 devices drawing power right now, branching off the Home node
     const top = cons.slice(0, 3), FH = top.length ? 292 : 170;
@@ -54,7 +54,7 @@ export class EnergyPanels {
         </svg>
         <div class="node n-sun ${on(s)}" ${this.s(E.energy.solar) ? `data-act="more" data-id="${E.energy.solar}"` : ''}>${ic('mdi:solar-panel-large')}<b>${fmtW(s)}</b><span>${tr("Solar")}</span></div>
         <div class="node n-grid ${exporting ? 'exp' : ''} ${on(g)}" ${this.s(E.energy.grid) ? `data-act="more" data-id="${E.energy.grid}"` : ''}>${ic('mdi:transmission-tower')}<b>${fmtW(Math.abs(g))}</b><span>${exporting ? tr("To Grid") : tr("From Grid")}</span></div>
-        <div class="node n-home ${on(home)}" ${this.s(E.energy.current) ? `data-act="more" data-id="${E.energy.current}"` : ''}>${ic('mdi:home-lightning-bolt')}<b>${fmtW(home)}</b><span>${tr("Home")}${E.energy.current ? ` · ${this.f(E.energy.current, 1)}` : ''}</span></div>
+        <div class="node n-home ${on(home)}" data-act="info" data-kind="homepower"${this.s(E.energy.current) ? ` data-id="${E.energy.current}"` : ''} title="${tr('Tap: every device using power')}${this.s(E.energy.current) ? ` · ${tr('long press: details')}` : ''}">${ic('mdi:home-lightning-bolt')}<b>${fmtW(home)}</b><span>${tr("Home")}${E.energy.current ? ` · ${this.f(E.energy.current, 1)}` : ''}</span></div>
         ${devNodes}
       </div>
       <div class="spark" id="spark">${this._sparkSVG()}</div>
@@ -67,6 +67,26 @@ export class EnergyPanels {
       </div>`;
   }
   _afterEnergy() {}
+  // devices drawing power right now, biggest first: [name, icon, W, entity]; under the Energy panel's min_power left out
+  _eLive() {
+    return this._eConsumers().map(([id, n, i]) => [n, i, this.n(id), id]).filter(c => c[2] != null && c[2] >= E.energy.minW).sort((a, b) => b[2] - a[2]);
+  }
+  // Home sheet: a tap on the Energy card's Home bubble (long press: the current sensor's details).
+  // Every device at or above min_power, its share of the home's use, and the rest as Untracked.
+  _homePowerHTML(head) {
+    const g = this.n(E.energy.grid) ?? 0, sol = Math.max(0, this.n(E.energy.solar) ?? 0), home = Math.max(0, g + sol);
+    const cons = this._eLive(), sum = cons.reduce((a, c) => a + c[2], 0), un = Math.max(0, home - sum);
+    const max = Math.max(1, ...cons.map(c => c[2]), un), den = Math.max(home, sum, 1);
+    const pc = w => `${Math.round(w / den * 100)}%`;
+    const sub = `${fmtW(home).replace(/<\/?small>/g, ' ').replace(/<[^>]+>/g, '').trim()}${this.ok(E.energy.current) ? ` · ${this.f(E.energy.current, 1)}` : ''} · ${cons.length === 1 ? tr('1 device') : tr('{0} devices', cons.length)}`;
+    const rows = cons.map(([n, i, w, id]) => `<div class="crow hprow" data-act="more" data-id="${id}">${ic(i)}<span>${esc(n)}</span><div class="bar"><i style="width:${(w / max * 100).toFixed(1)}%"></i></div><b>${fmtW(w)}</b><em>${pc(w)}</em></div>`).join('')
+      + (cons.length && un > 5 ? `<div class="crow hprow untr">${ic('mdi:home-outline')}<span>${tr("Untracked")}</span><div class="bar"><i style="width:${(un / max * 100).toFixed(1)}%;background:#475569"></i></div><b>${fmtW(un)}</b><em>${pc(un)}</em></div>` : '');
+    return head('mdi:home-lightning-bolt', tr("Home"), sub)
+      + `<div class="dsec">${tr("Using Power Now")}</div>
+        <div class="cons">${rows || `<div class="sk-empty">${tr('No device is using {0} or more', `${E.energy.minW} W`)}</div>`}</div>
+        <div class="hpnote">${tr('Devices using {0} or more (Energy panel: Smallest device shown).', `${E.energy.minW} W`)}</div>
+        <button class="pwgo" data-act="info" data-kind="power">${ic('mdi:flash')}${tr("Power Now")}${ic('mdi:chevron-right')}</button>`;
+  }
 
   /* ---------- System-tab "Needs Attention" card ---------- */
   // Energy History → Custom: the last `k` days, today included
@@ -167,7 +187,7 @@ export class EnergyPanels {
       this._etot = { d: tot(d0), m: tot(m0), y: tot(y0), at: Date.now() };
     } catch (e) { console.warn('sweet-home energy totals', e); }
     this._etotBusy = false; this._rerender('energy', 'glance');
-    if (this._info === 'power') this._renderInfo();
+    if (this._info === 'power' || this._info === 'homepower') this._renderInfo();
   }
   // Energy card + Power popup totals: Today, Month and Year from Home Assistant's Energy statistics (net grid, like
   // Energy History); Month / Year from the user's own sensors only with energy_dashboard_totals off. Stored = stored_sensor

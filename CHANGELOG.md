@@ -7,9 +7,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Power Now sheet: the "Sending … to the grid" line no longer shows a stray `<bdi>` tag.
+
 ### Changed
 
 ### Added
+
+- Energy card: tap the Home bubble for a pop-up of every device using power right now, with its share of the home's use (long press still opens the current sensor). The smallest device shown is set in the Energy panel (`min_power`, 6 W by default).
 
 ## v0.6.73 — 2026-12-02
 

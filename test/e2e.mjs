@@ -155,9 +155,10 @@ try {
     card.removeEventListener('hass-more-info', on);
     const tpl = document.createElement('template'); tpl.innerHTML = card._rEnergy(); // the Energy card's markup (it is drawn when it scrolls into view)
     const nodes = [...tpl.content.querySelectorAll('.flow .node.n-home, .flow .node.n-sun, .flow .node.n-grid')];
-    return (!fired && nodes.length === 3 && nodes.every(n => !n.dataset.act ? !n.dataset.id : n.dataset.act === 'more' && !!card._hass.states[n.dataset.id])
-      && !tpl.content.querySelector('.n-home').dataset.act && !/Home ·/.test(tpl.content.querySelector('.n-home').textContent)) || JSON.stringify({ fired, n: nodes.map(n => [n.className, n.dataset.act, n.dataset.id, n.dataset.kind]) });
-  }); check('energy flow: Home / Solar / Grid open their own sensor, or do nothing without one (never a "null" dialog)', r === true, r); }
+    const hn = tpl.content.querySelector('.n-home'); // Home: a tap opens its device sheet; long press its current sensor (none here: no data-id)
+    return (!fired && nodes.length === 3 && nodes.filter(n => n !== hn).every(n => !n.dataset.act ? !n.dataset.id : n.dataset.act === 'more' && !!card._hass.states[n.dataset.id])
+      && hn.dataset.act === 'info' && hn.dataset.kind === 'homepower' && !hn.dataset.id && !/Home ·/.test(hn.textContent)) || JSON.stringify({ fired, n: nodes.map(n => [n.className, n.dataset.act, n.dataset.id, n.dataset.kind]) });
+  }); check('energy flow: Solar / Grid open their own sensor, or do nothing without one (never a "null" dialog); Home opens its device sheet', r === true, r); }
   // ---- Jellyfin + JellyHA: Now Watching, clients and library from JellyHA; playing on the TV through the official integration
   // a shared setup: JellyHA's players and sensor, the official integration's phone app, a Shield (Android TV over ADB)
   const jfSetup = `(() => {
@@ -680,6 +681,26 @@ try {
     h.states = keep; card._hass = h; card.setConfig(cfg0); await new Promise(r => setTimeout(r, 900));
     return Object.values(out).every(Boolean) || JSON.stringify({ ...out, night, sunny, idle });
   }); check('energy flow: a bubble glows only while power flows (no Solar glow at 0 W, Grid glows importing or exporting)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // tap the Energy card's Home bubble: a sheet with every device at or above min_power; long press stays the current sensor's details
+    const cfg0 = card._config, h = card._hass._raw || card._hass, keep = { ...h.states }, out = {};
+    const st = (id, v) => ({ entity_id: id, state: String(v), attributes: { unit_of_measurement: 'W', friendly_name: id } });
+    h.states = { ...keep, 'sensor.grid_power': st('sensor.grid_power', 900), 'sensor.hp_a': st('sensor.hp_a', 400), 'sensor.hp_b': st('sensor.hp_b', 200), 'sensor.hp_c': st('sensor.hp_c', 100), 'sensor.hp_d': st('sensor.hp_d', 50), 'sensor.hp_e': st('sensor.hp_e', 8) };
+    card._hass = h;
+    const cons = ['a', 'b', 'c', 'd', 'e'].map(k => ({ entity: 'sensor.hp_' + k, name: 'Dev ' + k }));
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { grid_power: 'sensor.grid_power', consumers: cons, min_power: 10 } } }); await new Promise(r => setTimeout(r, 900));
+    const t = document.createElement('template'); t.innerHTML = card._rEnergy();
+    const hn = t.content.querySelector('.n-home');
+    out.node = hn?.dataset.act === 'info' && hn.dataset.kind === 'homepower' && t.content.querySelectorAll('.n-dev').length === 3;
+    card._openInfo('homepower'); await new Promise(r => setTimeout(r, 250));
+    const sh = card.$('sheet').querySelector('.sheet');
+    const ids = [...sh.querySelectorAll('.hprow[data-id]')].map(x => x.dataset.id);
+    out.list = JSON.stringify(ids) === JSON.stringify(['sensor.hp_a', 'sensor.hp_b', 'sensor.hp_c', 'sensor.hp_d']); // 8 W is under the 10 W limit
+    out.untracked = !!sh.querySelector('.hprow.untr'); // 900 − 750 W
+    card._closeSheet();
+    h.states = keep; card._hass = h; card.setConfig(cfg0); await new Promise(r => setTimeout(r, 900));
+    return Object.values(out).every(Boolean) || JSON.stringify({ ...out, ids });
+  }); check('energy card: a tap on Home opens every device at or above min_power (top 3 stay on the flow)', r === true, r); }
   check('no page errors (card)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
