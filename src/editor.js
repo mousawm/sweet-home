@@ -1799,12 +1799,13 @@ class SweetHomeCardEditor extends HTMLElement {
         { name: 'show', selector: sel([['both', 'Offline and back online'], ['offline', 'Offline only'], ['online', 'Back online only']]) },
         { name: 'min_offline', selector: { number: { min: 0, max: 600, step: 10, unit_of_measurement: 's', mode: 'slider' } } },
         { name: 'max_events', selector: { number: { min: 5, max: 200, step: 5, mode: 'box' } } },
+        { name: 'fold_events', selector: { number: { min: 0, max: 200, step: 1, mode: 'box' } } },
         { name: 'integrations', selector: { select: { multiple: true, mode: 'dropdown', custom_value: true, options: [] } } }, { name: 'integrations_only', selector: { boolean: {} } },
         { name: 'zigbee', selector: { boolean: {} } }, { name: 'tunnels', selector: { boolean: {} } }, { name: 'device_pulse', selector: { boolean: {} } },
         { name: 'ignore_windows', selector: { text: {} } },
         { name: 'ranking', selector: sel([['collapsed', 'Under the timeline, folded (the top few, tap for all)'], ['below', 'Under the timeline, in full'], ['above', 'Above the timeline, folded'], ['tabs', 'Its own tab: Timeline | Ranking'], ['only', 'Ranking only (no timeline)'], ['off', 'Off']]) },
         { name: 'ranking_sort', selector: sel([['drops', 'Most drops first'], ['downtime', 'Longest time offline first']]) },
-        { name: 'ranking_rows', selector: { number: { min: 1, max: 20, step: 1, mode: 'box' } } },
+        { name: 'ranking_rows', selector: { number: { min: 0, max: 200, step: 1, mode: 'box' } } },
         { name: 'devices', selector: { device: { multiple: true } } }, { name: 'exclude_devices', selector: { device: { multiple: true } } }],
       attention: [{ name: 'exclude_devices', selector: { device: { multiple: true } } }, { name: 'exclude_entities', selector: { entity: { multiple: true } } },
         { name: 'battery_exclude_devices', selector: { device: { multiple: true } } }, { name: 'battery_exclude', selector: { entity: { domain: 'sensor', device_class: 'battery', multiple: true } } },
@@ -1915,9 +1916,9 @@ class SweetHomeCardEditor extends HTMLElement {
           schema = schema.map(f => (f.name === 'unavailable_integrations' ? { ...f, selector: { select: { ...f.selector.select, options: opts } } } : f));
         }
         if (k === 'timeline') { // shown with their defaults; the ranking's order and rows only while it shows (rows: only when folded)
-          Object.assign(data, { hours: String(cur.hours || 24), layout: cur.layout || 'split', show: cur.show || 'both', min_offline: cur.min_offline ?? 30, max_events: cur.max_events ?? 40,
+          Object.assign(data, { hours: String(cur.hours || 24), layout: cur.layout || 'split', show: cur.show || 'both', min_offline: cur.min_offline ?? 30, max_events: cur.max_events ?? 40, fold_events: cur.fold_events ?? 0,
             zigbee: cur.zigbee !== false, tunnels: cur.tunnels !== false, device_pulse: cur.device_pulse !== false, ignore_windows: Array.isArray(cur.ignore_windows) ? cur.ignore_windows.join(', ') : cur.ignore_windows || '',
-            ranking: cur.ranking || 'collapsed', ranking_sort: cur.ranking_sort || 'drops', ranking_rows: cur.ranking_rows ?? 3 });
+            ranking: cur.ranking || 'collapsed', ranking_sort: cur.ranking_sort || 'drops', ranking_rows: cur.ranking_rows ?? (['collapsed', 'above'].includes(cur.ranking || 'collapsed') ? 3 : 0) });
           // the integrations to pick from: the ones Home Assistant has (with a count of their devices); "only these" once one is picked
           const devs = {}; for (const e of Object.values(this._hass.entities || {})) if (e.platform && e.device_id) (devs[e.platform] ||= new Set()).add(e.device_id);
           const plats = [...new Set([...Object.values(this._hass.entities || {}).map(e => e.platform).filter(Boolean), ...arr(cur.integrations)])].sort();
@@ -1925,8 +1926,8 @@ class SweetHomeCardEditor extends HTMLElement {
           data.integrations = arr(cur.integrations); data.integrations_only = cur.integrations_only === true;
           schema = schema.map(f => (f.name === 'integrations' ? { ...f, selector: { select: { ...f.selector.select, options: opts } } } : f)).filter(f => f.name !== 'integrations_only' || data.integrations.length);
           const rk = data.ranking;
-          schema = schema.filter(f => !(f.name === 'ranking_sort' && rk === 'off') && !(f.name === 'ranking_rows' && !['collapsed', 'above'].includes(rk))
-            && !(['layout', 'show', 'max_events'].includes(f.name) && rk === 'only')); // ranking only: no timeline to lay out
+          schema = schema.filter(f => !(['ranking_sort', 'ranking_rows'].includes(f.name) && rk === 'off')
+            && !(['layout', 'show', 'max_events', 'fold_events'].includes(f.name) && rk === 'only')); // ranking only: no timeline to lay out
           // Device Pulse: asked only when it is installed (or was switched off)
           if (!Object.values(this._hass.entities || {}).some(e => e.platform === 'device_pulse') && cur.device_pulse !== false) schema = schema.filter(f => f.name !== 'device_pulse');
         }
@@ -1986,7 +1987,11 @@ class SweetHomeCardEditor extends HTMLElement {
               if (kk === 'base_topic') { const b = String(vv || '').trim().replace(/^\/+|\/+$/g, ''); if (!b || b === 'zigbee2mqtt') delete next[kk]; else next[kk] = b; continue; }
             }
             if (k === 'timeline') { // the defaults are not stored: 24 h, two sides, both kinds, 30 s, 40 events
-              const D = { hours: 24, layout: 'split', show: 'both', min_offline: 30, max_events: 40, ranking: 'collapsed', ranking_sort: 'drops', ranking_rows: 3 };
+              const D = { hours: 24, layout: 'split', show: 'both', min_offline: 30, max_events: 40, fold_events: 0, ranking: 'collapsed', ranking_sort: 'drops' };
+              if (kk === 'ranking_rows') { // its default follows the ranking: 3 when folded (under / above the timeline), every one otherwise
+                const d = ['collapsed', 'above'].includes(next.ranking || 'collapsed') ? 3 : 0, n = Math.round(Number(vv));
+                if (vv === '' || vv == null || !isFinite(n) || n === d) delete next[kk]; else next[kk] = Math.max(0, n); continue;
+              }
               if (kk === 'ranking' && (vv || 'collapsed') !== (next.ranking || 'collapsed')) { if (vv && vv !== 'collapsed') next.ranking = vv; else delete next.ranking; set(k, next); this._render(); return; } // its fields come and go
               if (kk === 'zigbee' || kk === 'tunnels' || kk === 'device_pulse') { if (vv === false) next[kk] = false; else delete next[kk]; continue; } // on by default: stored only when off
               if (kk === 'integrations') { // a multiple select (a comma list in plain forms); "only these" comes and goes with it
@@ -2019,7 +2024,7 @@ class SweetHomeCardEditor extends HTMLElement {
           zigbee: 'Include Zigbee devices (every kind: sensors and buttons too)',
           integrations: 'Integrations: watch every device of these', integrations_only: 'Only these integrations (leave out the kinds Needs Attention watches)',
           ignore_windows: 'Ignore windows: drops that start and end inside these times (e.g. 03:00-03:30, 23:55-00:10 for a nightly reboot)',
-          ranking: 'Stability ranking', ranking_sort: 'Ranking order', ranking_rows: 'Rows shown while folded',
+          ranking: 'Stability ranking', ranking_sort: 'Ranking order', ranking_rows: 'Ranking: devices shown before Show all (0: every one)', fold_events: 'Events shown before Show more (0: every one)',
           hours: 'Timeline span', layout: 'Layout', show: 'Events to show', min_offline: 'Leave out drops shorter than', max_events: 'Events shown at most',
           devices: k === 'timeline' ? 'Only these devices (empty: the ones Needs Attention watches)' : undefined,
           node: 'Node shown first', battery_exclude: 'Batteries hidden from low batteries',

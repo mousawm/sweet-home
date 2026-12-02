@@ -657,11 +657,12 @@ test('Online / Offline timeline: ignore windows, Cloudflare tunnels, stability r
 });
 
 test('Online / Offline timeline: every option of panels.timeline reaches the model (defaults and set)', () => {
-  const T = cfg => buildModel({ panels: { timeline: cfg } }, hass).E.timeline, pick = t => ({ hours: t.hours, layout: t.layout, minOffline: t.minOffline, max: t.max, show: t.show, devices: t.devices, excludeDevices: t.excludeDevices, devicePulse: t.devicePulse, zigbee: t.zigbee, tunnels: t.tunnels, ranking: t.ranking, rankingSort: t.rankingSort, rankingRows: t.rankingRows });
-  assert.deepEqual(pick(T(undefined)), { hours: 24, layout: 'split', minOffline: 30, max: 40, show: 'both', devices: [], excludeDevices: [], devicePulse: true, zigbee: true, tunnels: true, ranking: 'collapsed', rankingSort: 'drops', rankingRows: 3 });
-  assert.deepEqual(pick(T({ hours: 168, layout: 'auto', min_offline: 120, max_events: 5, show: 'offline', devices: ['d1'], exclude_devices: ['d2'], device_pulse: false, zigbee: false, tunnels: false, ranking: 'tabs', ranking_sort: 'downtime', ranking_rows: 7 })),
-    { hours: 168, layout: 'auto', minOffline: 120, max: 5, show: 'offline', devices: ['d1'], excludeDevices: ['d2'], devicePulse: false, zigbee: false, tunnels: false, ranking: 'tabs', rankingSort: 'downtime', rankingRows: 7 });
+  const T = cfg => buildModel({ panels: { timeline: cfg } }, hass).E.timeline, pick = t => ({ hours: t.hours, layout: t.layout, minOffline: t.minOffline, max: t.max, show: t.show, devices: t.devices, excludeDevices: t.excludeDevices, devicePulse: t.devicePulse, zigbee: t.zigbee, tunnels: t.tunnels, ranking: t.ranking, rankingSort: t.rankingSort, rankingRows: t.rankingRows, foldEvents: t.foldEvents });
+  assert.deepEqual(pick(T(undefined)), { hours: 24, layout: 'split', minOffline: 30, max: 40, show: 'both', devices: [], excludeDevices: [], devicePulse: true, zigbee: true, tunnels: true, ranking: 'collapsed', rankingSort: 'drops', rankingRows: 3, foldEvents: 0 });
+  assert.deepEqual(pick(T({ hours: 168, layout: 'auto', min_offline: 120, max_events: 5, show: 'offline', devices: ['d1'], exclude_devices: ['d2'], device_pulse: false, zigbee: false, tunnels: false, ranking: 'tabs', ranking_sort: 'downtime', ranking_rows: 7, fold_events: 10 })),
+    { hours: 168, layout: 'auto', minOffline: 120, max: 5, show: 'offline', devices: ['d1'], excludeDevices: ['d2'], devicePulse: false, zigbee: false, tunnels: false, ranking: 'tabs', rankingSort: 'downtime', rankingRows: 7, foldEvents: 10 });
   assert.equal(T({ max_events: 1 }).max, 5, 'at least 5'); assert.equal(T({ max_events: 999 }).max, 200, 'at most 200'); assert.equal(T({ layout: 'list' }).layout, 'list');
+  assert.equal(T({ ranking: 'below' }).rankingRows, 0, 'in full by default when not folded'); assert.equal(T({ ranking: 'below', ranking_rows: 2 }).rankingRows, 2); assert.equal(T({ ranking_rows: 0 }).rankingRows, 0);
 });
 
 test('Online / Offline timeline: pulse strip spans and Device Pulse ping sensors', () => {

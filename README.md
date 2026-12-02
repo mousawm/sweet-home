@@ -524,7 +524,8 @@ listed below).
   dropped off the network and when it came back, from Home Assistant's history. Tap an event to follow that device.
   - `hours`: `6`, `12`, `24` (default), `48`, `72` or `168`. `layout`: `split` (default: offline on one side of the
     line, back online on the other, on every screen), `auto` (two sides, one column on a phone-sized card) or `list`. `show`: `both` (default), `offline`
-    or `online`. `max_events` (default 40).
+    or `online`. `max_events` (default 40). `fold_events`: show only this many, then a *Show N more* button for
+    the rest (default `0`: all of them).
   - `min_offline` (seconds, default 30): shorter drops are left out. `ignore_windows`: e.g. `03:00-03:30` (nightly
     reboots; a drop that is over by the end of the window is left out).
   - Which devices: the ones Needs Attention watches, or `devices` (only these); `exclude_devices`; `integrations`
@@ -535,7 +536,8 @@ listed below).
     its pings fail, even before the device's other entities turn unavailable.
   - `ranking`: the stability ranking (drops, time offline, % up and a strip of the window with each outage in red where
     it happened): `collapsed` (default, under the timeline, the top `ranking_rows`), `below`, `above`, `tabs`, `only`
-    or `off`; `ranking_sort`: `drops` (default) or `downtime`. Following a device shows its own strip.
+    or `off`; `ranking_sort`: `drops` (default) or `downtime`; `ranking_rows`: devices shown before *Show all* (default 3
+    when folded, `collapsed` / `above`; `0`: every one), in every layout. Following a device shows its own strip.
 
 ## Styling: themes and card-mod
 

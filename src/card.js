@@ -1003,6 +1003,7 @@ export class SweetHomeCard extends HTMLElement {
       case 'tlfocus': this._tlFocus = t.dataset.k && this._tlFocus !== t.dataset.k ? t.dataset.k : null; if (t.dataset.view && this._tlFocus && E.timeline.ranking === 'tabs') this._tlView = t.dataset.view; this._rerender('devlog'); break; // follow one device (the others dim)
       case 'tlview': this._tlView = t.dataset.v; this._rerender('devlog'); break; // Timeline | Stability ranking
       case 'tlrkmore': this._tlRkOpen = !this._tlRkOpen; this._rerender('devlog'); break;
+      case 'tlmore': this._tlMore = !this._tlMore; this._rerender('devlog'); break; // the timeline's folded events
       case 'alexp': { const k = t.dataset.k; this._alOpen.has(k) ? this._alOpen.delete(k) : this._alOpen.add(k); this._rerender('alerts'); break; }
       case 'repairs': history.pushState(null, '', '/config/repairs'); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); break;
       case 'harestart': if (!this._armConfirm(t, id, 'Tap again to restart Home Assistant')) return; this.call('homeassistant', 'restart', {}); this._toast(tr("Restarting Home Assistant…")); break;
