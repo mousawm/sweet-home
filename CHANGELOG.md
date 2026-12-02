@@ -7,11 +7,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
-- Card editor: a panel's settings no longer fold shut when you pick an option that adds or removes fields (e.g. the stability ranking or the first integration in Online / offline timeline); every panel now stays open.
-
 ### Changed
 
 ### Added
+
+## v0.6.73-beta.3 — 2026-12-02
+
+### Fixed
+
+- Card editor: a panel's settings no longer fold shut when you pick an option that adds or removes fields (e.g. the stability ranking or the first integration in Online / offline timeline); every panel now stays open.
 
 ## v0.6.73-beta.2 — 2026-12-02
 
