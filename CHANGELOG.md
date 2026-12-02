@@ -7,9 +7,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
-- Power Now sheet: the "Sending … to the grid" line no longer shows a stray `<bdi>` tag.
-
 ### Changed
+
+### Added
+
+## v0.6.74-beta.1 — 2026-12-02
+
+### Fixed
+
+- Power Now sheet: the "Sending … to the grid" line no longer shows a stray `<bdi>` tag.
 
 ### Added
 
