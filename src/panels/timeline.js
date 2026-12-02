@@ -1,5 +1,6 @@
 // Sweet Home — Online / Offline timeline (System tab): when each device dropped off the network and when it came back,
-// from Home Assistant's history. Offline on one side of the line, back online on the other (or one column: `layout: list`).
+// from Home Assistant's history. Offline on one side of the line, back online on the other (or one column: `layout: list`;
+// `auto`: two sides, one column on a phone-sized card).
 // A device counts as offline while every entity of it that is watched is unavailable; tap an event to follow that device.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
@@ -188,7 +189,7 @@ export class TimelinePanels {
       const hm = t => new Date(t).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
       const day = t => { const d = new Date(t), z = new Date(); z.setHours(0, 0, 0, 0); const n = Math.round((z - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
         return n === 0 ? tr('Today') : n === 1 ? tr('Yesterday') : d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'short' }); };
-      const split = T.layout === 'split', IC = { pulse: ['mdi:access-point-network-off', 'mdi:access-point-network'], tunnel: ['mdi:cloud-off-outline', 'mdi:cloud-check-outline'], zigbee: ['mdi:zigbee', 'mdi:zigbee'], device: ['mdi:lan-disconnect', 'mdi:lan-connect'] };
+      const split = T.layout !== 'list', IC = { pulse: ['mdi:access-point-network-off', 'mdi:access-point-network'], tunnel: ['mdi:cloud-off-outline', 'mdi:cloud-check-outline'], zigbee: ['mdi:zigbee', 'mdi:zigbee'], device: ['mdi:lan-disconnect', 'mdi:lan-connect'] };
       let lastDay = null;
       // what happened since the history was last read slides in, once (the first drawing after that read)
       const first = this._tlAnimFor !== this._tl.at, prev = this._tl.prevAt; this._tlAnimFor = this._tl.at;
@@ -202,10 +203,10 @@ export class TimelinePanels {
         const dot = `<i class="tld">${ic((IC[g.kind] || IC.device)[off ? 0 : 1])}</i>`;
         return sep + `<div class="tlr ${off ? 'off' : 'on'}${f && f !== e.key ? ' dim' : ''}${fresh(e) ? ' new' : ''}">${split ? (off ? card + dot + '<span></span>' : '<span></span>' + dot + card) : dot + card}</div>`;
       }).join('');
-      return `<div class="tlline ${split ? 'split' : 'list'}">${rows}</div>`;
+      return `<div class="tlline ${split ? 'split' : 'list'}${T.layout === 'auto' ? ' auto' : ''}">${rows}</div>`;
     };
 
-    const split = T.layout === 'split' && view === 'timeline';
+    const split = T.layout !== 'list' && view === 'timeline';
     const sub = f && view === 'timeline' ? `<div class="tlsub">${esc(G.get(f).name)} · <button class="tlclr" data-act="tlfocus" data-k="">${tr('Show all')}</button></div>`
       + `<div class="tlfs">${strip(f, 'big')}<div class="tlax"><span>${bidi(esc(hmd(this._tl.from)))}</span><span>${tr('now')}</span></div></div>`
       : `<div class="tlsub">${esc(span)}${split ? ` · <span class="tlk off">${tr('Offline')}</span> <span class="tlk on">${tr('Online')}</span>` : ''}${T.ignore.length ? ` · <span class="tlq" title="${esc(T.ignore.join(', '))}">${ic('mdi:sleep')}${tr('Ignore windows on')}</span>` : ''}</div>`;

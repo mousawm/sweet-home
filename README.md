@@ -523,7 +523,7 @@ listed below).
 - **timeline** (System tab → Online / Offline; card editor: Panels → Online / offline timeline): when each device
   dropped off the network and when it came back, from Home Assistant's history. Tap an event to follow that device.
   - `hours`: `6`, `12`, `24` (default), `48`, `72` or `168`. `layout`: `split` (default: offline on one side of the
-    line, back online on the other; one column on a phone-sized card) or `list`. `show`: `both` (default), `offline`
+    line, back online on the other, on every screen), `auto` (two sides, one column on a phone-sized card) or `list`. `show`: `both` (default), `offline`
     or `online`. `max_events` (default 40).
   - `min_offline` (seconds, default 30): shorter drops are left out. `ignore_windows`: e.g. `03:00-03:30` (nightly
     reboots; a drop that is over by the end of the window is left out).
