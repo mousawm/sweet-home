@@ -4,7 +4,7 @@
 // A device counts as offline while every entity of it that is watched is unavailable; tap an event to follow that device.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
-import { E, tc, esc, ic, bidi } from '../core.js';
+import { E, tc, esc, ic, bidi, mainDevice } from '../core.js';
 
 // Is this state "offline" for the group? Devices: unavailable. Cloudflare tunnels: anything but healthy. Device Pulse
 // (ping) sensors: off (the pings failed) or unavailable.
@@ -96,7 +96,9 @@ export class TimelinePanels {
     const A = E.alerts, T = E.timeline, ents = h.entities || {};
     const devName = d => { const x = h.devices?.[d]; return x ? (x.name_by_user || x.name || '') : ''; };
     const ex = new Set([...A.excludeDevices, ...T.excludeDevices]);
-    const exDev = id => { const d = ents[id]?.device_id; return d && (ex.has(d) || ex.has(devName(d))); };
+    // a part of a physical device (a Shelly's "Channel 1") counts as that device: hidden with it, one row with it
+    const main = d => mainDevice(h.devices, d);
+    const exDev = id => { const d = ents[id]?.device_id, m = main(d); return d && (ex.has(d) || ex.has(devName(d)) || ex.has(m) || ex.has(devName(m))); };
     const pick = new Set(T.devices);
     // Zigbee (option): every entity of the Zigbee2MQTT / ZHA devices, whatever its kind (sensors and buttons included)
     const zb = new Set(T.zigbee ? (this._zb?.()?.devices || []).filter(d => !this._zbHidden?.(d)).flatMap(d => d.entities || []) : []);
@@ -114,15 +116,15 @@ export class TimelinePanels {
       if (isPulse(id)) return !pick.size || pick.has(pulseDev(id)) || pick.has(devName(pulseDev(id)));
       if (e?.hidden || e?.entity_category) return false;
       if (integ.has(e?.platform)) return true;
-      if (pick.size) return !!e?.device_id && (pick.has(e.device_id) || pick.has(devName(e.device_id)));
+      if (pick.size) return !!e?.device_id && [e.device_id, main(e.device_id)].some(x => pick.has(x) || pick.has(devName(x)));
       return zb.has(id) || (!only && (A.unavailDomains.includes(d) || A.unavailPlatforms.includes(e?.platform)));
     }).sort().slice(0, 600);
     const G = new Map();
     const tunName = id => (h.states[id]?.attributes?.friendly_name || id).replace(/^(\s*cloudflare\s+tunnels?\b)+\s*/i, '').replace(/[-_]+/g, ' ').trim() || id;
     for (const id of ids) {
-      const tun = T.tunnels && isTun(id), d = tun ? null : isPulse(id) ? pulseDev(id) : ents[id]?.device_id, k = d || id; // a tunnel is its own row, even on a shared device
+      const tun = T.tunnels && isTun(id), d = tun ? null : isPulse(id) ? pulseDev(id) : main(ents[id]?.device_id), k = d || id; // a tunnel is its own row, even on a shared device
       if (!G.has(k)) {
-        const st = h.states[id], ar = h.areas?.[ents[id]?.area_id || h.devices?.[d]?.area_id]?.name;
+        const st = h.states[id], ar = h.areas?.[(ents[id]?.device_id === d && ents[id]?.area_id) || h.devices?.[d]?.area_id || ents[id]?.area_id]?.name;
         G.set(k, { key: k, kind: tun ? 'tunnel' : zb.has(id) ? 'zigbee' : 'device', name: tc(tun ? tunName(id) : devName(d) || st?.attributes?.friendly_name || id), area: ar ? tc(ar) : tun ? tr('Cloudflare tunnel') : '', ents: [] });
       }
       G.get(k).ents.push(id);

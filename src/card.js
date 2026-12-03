@@ -905,7 +905,7 @@ export class SweetHomeCard extends HTMLElement {
       }
       case 'exclude': if (!this._editing) break; {
         if (!this._armConfirm(t, id, tr('Tap again to hide it'))) return;
-        this._excludeDevice(id, t.dataset.kind); break;
+        this._excludeDevice(id, t.dataset.kind, t.dataset.dev); break;
       }
       case 'names': {
         if (!this._editing) break;

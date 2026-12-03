@@ -89,6 +89,14 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
     }
   }
 })([E, ROOMS, DOOR_INFO]);
+// devices that are parts of one physical device: a Shelly's "Channel 1" hangs off the Shelly through via_device_id, in
+// the same integration entry, and its identifier is the Shelly's plus a suffix ("<mac>-switch:0" under "<mac>"). A device
+// behind a hub (a Hue lamp under its bridge, a Bluetooth valve under a Shelly gateway) has an identifier of its own: not a part.
+export const viaParent = (devs, d) => { const x = devs?.[d], p = x?.via_device_id, P = p && devs[p]; return P && (P.config_entries || []).some(c => (x.config_entries || []).includes(c)) ? p : null; };
+export const isPart = (devs, d) => { const p = viaParent(devs, d); if (!p) return false;
+  return (devs[d].identifiers || []).some(([dm, v]) => (devs[p].identifiers || []).some(([pd, pv]) => pd === dm && pv && String(v).length > String(pv).length && String(v).startsWith(pv) && /[-_:./]/.test(String(v)[String(pv).length]))); };
+// the physical device a device is part of (itself when it is not a part)
+export const mainDevice = (devs, d) => { const seen = [d]; while (d && isPart(devs, d)) { d = viaParent(devs, d); if (seen.includes(d)) break; seen.push(d); } return d; };
 export const ic = (i, cls = '') => `<ha-icon class="${cls}" icon="${i}"></ha-icon>`;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const BAD = ['unavailable', 'unknown', 'none', 'None', ''];

@@ -7,11 +7,19 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.74-beta.2 — 2026-12-03
+
+### Fixed
+
 - Power Now sheet: the "Sending … to the grid" line no longer shows a stray `<bdi>` tag.
 
 ### Changed
 
-### Added
+- Needs Attention and the Online / Offline timeline: a device's channels (e.g. a Shelly's Channel 1 and 2) are shown in the main device's row instead of as separate devices, also when only a channel is offline; hiding the main device hides its channels too. Devices behind a hub keep their own rows.
 
 ## v0.6.73 — 2026-12-02
 
