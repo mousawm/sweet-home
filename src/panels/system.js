@@ -86,16 +86,30 @@ export class SystemPanels {
       .map(st => `<div class="mrow open" data-act="more" data-id="${st.entity_id}">${ic('mdi:cloud-alert')}<span>${esc(tunName(st))}</span><b>${esc(tc(pretty(st.state)))}</b></div>`);
     // unavailable switches / lights + entities of the watched integrations
     const DI = { switch: 'mdi:toggle-switch-off-outline', light: 'mdi:lightbulb-off-outline' };
+    // a sub-device (a Shelly's "Channel 1", a hub's port) hangs off its main device through via_device_id, in the same
+    // integration entry: its parent, or none
+    const DV = h.devices || {}, dName = d => DV[d]?.name_by_user || DV[d]?.name || '';
+    const parentOf = d => { const p = DV[d]?.via_device_id, ce = DV[d]?.config_entries || []; return p && DV[p] && (DV[p].config_entries || []).some(c => ce.includes(c)) ? p : null; };
+    const ups = d => { const l = []; for (let p = parentOf(d); p && !l.includes(p) && l.length < 5; p = parentOf(p)) l.push(p); return l; };
     const unRaw = all.filter(st => st.state === 'unavailable' && !A.excludeEntities.includes(st.entity_id) && !exDev(st.entity_id) && !zbCov.has(h.entities?.[st.entity_id]?.device_id)
+      && !ups(h.entities?.[st.entity_id]?.device_id).some(p => A.excludeDevices.includes(p) || A.excludeDevices.includes(dName(p))) // its main device is hidden
       && (A.unavailDomains.includes(st.entity_id.split('.')[0]) || A.unavailPlatforms.includes(h.entities?.[st.entity_id]?.platform)))
       .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
-    // one row per device: "Front Door Lock" with "Auto Lock, Lock Sound" under it, not a row per entity
+    // one row per device: "Front Door Lock" with "Auto Lock, Lock Sound" under it, not a row per entity. A sub-device
+    // whose main device is offline too goes into the main device's row ("Channel 1, Channel 2" under the Shelly).
+    const unDev = new Set(unRaw.map(st => h.entities?.[st.entity_id]?.device_id).filter(Boolean));
+    const rootOf = d => { let r = d; for (const p of ups(d)) if (unDev.has(p)) r = p; return r; };
     const unG = new Map();
-    for (const st of unRaw) { const dev = h.entities?.[st.entity_id]?.device_id, k = dev || st.entity_id; (unG.get(k) || unG.set(k, []).get(k)).push(st); }
-    const un = [...unG.values()].map(g => {
-      const st = g[0]; if (g.length === 1) return `<div class="mrow" data-act="more" data-id="${st.entity_id}">${ic(DI[st.entity_id.split('.')[0]] || 'mdi:lan-disconnect')}${lab(st)}<b data-ago="${st.last_changed}" data-pre="${tr('Offline')}" data-short="1">${tr('Offline')} · ${agoShort(st.last_changed, lang)}</b>${hide(st.entity_id)}</div>`;
+    for (const st of unRaw) { const dev = h.entities?.[st.entity_id]?.device_id, k = dev ? rootOf(dev) : st.entity_id; (unG.get(k) || unG.set(k, []).get(k)).push(st); }
+    const un = [...unG.entries()].map(([k, g]) => {
+      // the main device's own entity leads the row (its name, area; tapping it opens it, hiding it hides the device)
+      const st = g.find(x => h.entities?.[x.entity_id]?.device_id === k) || g[0];
+      if (g.length === 1) return `<div class="mrow" data-act="more" data-id="${st.entity_id}">${ic(DI[st.entity_id.split('.')[0]] || 'mdi:lan-disconnect')}${lab(st)}<b data-ago="${st.last_changed}" data-pre="${tr('Offline')}" data-short="1">${tr('Offline')} · ${agoShort(st.last_changed, lang)}</b>${hide(st.entity_id)}</div>`;
       const dn = tc(devName(st.entity_id)), e = h.entities?.[st.entity_id], ar = h.areas?.[e?.area_id || h.devices?.[e?.device_id]?.area_id]?.name;
-      const parts = g.map(x => { const n = nm(x); return tc(n.toLowerCase().startsWith(dn.toLowerCase()) ? n.slice(dn.length).replace(/^[\s:·-]+/, '') || n : n); });
+      const cut = n => tc(n.toLowerCase().startsWith(dn.toLowerCase()) ? n.slice(dn.length).replace(/^[\s:·-]+/, '') || n : n);
+      // the main device's entities by name, then each sub-device once, by its own name
+      const own = g.filter(x => (h.entities?.[x.entity_id]?.device_id || k) === k), subs = [...new Set(g.map(x => h.entities?.[x.entity_id]?.device_id).filter(d => d && d !== k))];
+      const parts = [...own.map(x => cut(nm(x))), ...subs.map(d => cut(dName(d)))];
       const sub = [parts.length <= 3 ? parts.join(', ') : tr('{0} parts offline', parts.length), ar ? tc(ar) : ''].filter(Boolean).join(' · ');
       const since = g.map(x => x.last_changed).sort()[0];
       return `<div class="mrow" data-act="more" data-id="${st.entity_id}">${ic('mdi:lan-disconnect')}<span class="m2">${esc(dn)}<small>${esc(sub)}</small></span><b data-ago="${since}" data-pre="${tr('Offline')}" data-short="1">${tr('Offline')} · ${agoShort(since, lang)}</b>${hide(st.entity_id)}</div>`;

@@ -1618,6 +1618,26 @@ try {
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('an update being installed shows a bar and its percentage (a moving bar without one)', r === true, r); }
   { const r = await p.evaluate(async () => {
+      // a Shelly offline: its channels (sub-devices, via_device_id, same integration entry) go into the Shelly's row,
+      // not a row each; a hub whose own entities are fine keeps its devices apart
+      const h = card._hass._raw || card._hass, now = new Date().toISOString(), out = {};
+      const st = (id, n) => ({ entity_id: id, state: 'unavailable', last_changed: now, attributes: { friendly_name: n } });
+      const S = { 'switch.shc_cloud': st('switch.shc_cloud', 'Shelly Corridor Cloud'), 'switch.shc_heat': st('switch.shc_heat', 'Shelly Corridor Overheating'),
+        'light.shc_ch1': st('light.shc_ch1', 'Shelly Corridor Channel 1'), 'light.shc_ch2': st('light.shc_ch2', 'Shelly Corridor Channel 2'), 'light.hub_lamp': st('light.hub_lamp', 'Desk Lamp') };
+      const En = { 'switch.shc_cloud': 'shc', 'switch.shc_heat': 'shc', 'light.shc_ch1': 'shc1', 'light.shc_ch2': 'shc2', 'light.hub_lamp': 'lamp' };
+      const ents = Object.fromEntries(Object.entries(En).map(([e, d]) => [e, { entity_id: e, device_id: d, platform: d === 'lamp' ? 'hue' : 'shelly' }]));
+      const D = { shc: { id: 'shc', name: 'Shelly Corridor', config_entries: ['e1'] }, shc1: { id: 'shc1', name: 'Shelly Corridor Channel 1', via_device_id: 'shc', config_entries: ['e1'] },
+        shc2: { id: 'shc2', name: 'Shelly Corridor Channel 2', via_device_id: 'shc', config_entries: ['e1'] }, hub: { id: 'hub', name: 'Hub', config_entries: ['e2'] }, lamp: { id: 'lamp', name: 'Desk Lamp', via_device_id: 'hub', config_entries: ['e2'] } };
+      card._setTab('system'); card.hass = { ...h, states: { ...h.states, ...S }, entities: { ...h.entities, ...ents }, devices: { ...(h.devices || {}), ...D } }; card._rerender('alerts'); await new Promise(r => setTimeout(r, 300));
+      const rows = [...card.shadowRoot.querySelectorAll('#alerts .mrow')].map(x => x.textContent);
+      const sh = rows.filter(t => t.includes('Shelly Corridor'));
+      out.one = sh.length === 1 && /4/.test(sh[0]) && !rows.some(t => /^\s*Channel 1/.test(t));
+      out.lamp = rows.some(t => t.includes('Desk Lamp'));
+      out.lead = !!card.shadowRoot.querySelector('#alerts .mrow[data-id="switch.shc_cloud"]');
+      card.hass = h; card._rerender('alerts'); await new Promise(r => setTimeout(r, 300));
+      return Object.values(out).every(Boolean) || JSON.stringify({ ...out, rows });
+    }); check('Needs Attention: a device’s channels (sub-devices) go into its row when it is offline', r === true, r); }
+  { const r = await p.evaluate(async () => {
       // tapping an update row: a popup with the changelog (update/release_notes, Markdown drawn safely) and an Update
       // button; tapped, it calls update.install and shows a progress bar, then the percentage HA reports
       const h = card._hass._raw || card._hass, id = 'update.x_test_update', calls = [];
