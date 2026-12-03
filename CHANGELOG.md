@@ -11,7 +11,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
-- Needs Attention: when a device with channels (e.g. a Shelly) goes offline, its channels are listed in the main device's row instead of as separate rows; hiding the main device hides its channels too.
+- Needs Attention and the Online / Offline timeline: a device's channels (e.g. a Shelly's Channel 1 and 2) are shown in the main device's row instead of as separate devices, also when only a channel is offline; hiding the main device hides its channels too. Devices behind a hub keep their own rows.
 
 ### Added
 
