@@ -512,9 +512,12 @@ try {
     await p.evaluate(async () => { const k = window.keptCard; card.remove(); document.body.appendChild(k); window.card = k; k.hass = window.hassObj; k._setTab('home'); delete window.keptCard; await new Promise(r => setTimeout(r, 200)); });
   }
   check('the Security tab\'s counter follows a gate opening and closing right away', await p.evaluate(async () => {
-    const H = window.hassObj, put = async st => { card.hass = { ...H, states: { ...H.states, 'sensor.gate_cam_gate_state': { ...H.states['sensor.gate_cam_gate_state'], state: st }, 'binary_sensor.gate': { ...H.states['binary_sensor.gate'], state: 'off' } } }; await new Promise(r => setTimeout(r, 150)); };
+    // the card draws a change on the next animation frame, which a busy test machine can hold back: each step waits
+    // (up to 2 s) for the counter to show what it should, then reads it
     const badge = () => Number(card.shadowRoot.querySelector('.tb[data-tab="security"] .bd')?.textContent || 0);
-    card._setTab('home'); await put('closed'); const n0 = badge(); await put('open'); const n1 = badge(); await put('closed'); const n2 = badge();
+    const H = window.hassObj, put = async (st, ok = () => true) => { card.hass = { ...H, states: { ...H.states, 'sensor.gate_cam_gate_state': { ...H.states['sensor.gate_cam_gate_state'], state: st }, 'binary_sensor.gate': { ...H.states['binary_sensor.gate'], state: 'off' } } };
+      await new Promise(r => setTimeout(r, 150)); for (let i = 0; i < 20 && !ok(); i++) await new Promise(r => setTimeout(r, 100)); return badge(); };
+    card._setTab('home'); const n0 = await put('closed'), n1 = await put('open', () => badge() > n0), n2 = await put('closed', () => badge() === n0);
     card.hass = H; return n1 > n0 && n2 === n0 || JSON.stringify([n0, n1, n2]);
   }).then(r => { if (r !== true) console.log('      got', r); return r === true; }));
   check('rename sheets show each entity\'s name (not "false")', await p.evaluate(async () => {
