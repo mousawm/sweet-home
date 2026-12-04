@@ -375,6 +375,8 @@ main{scroll-margin-top:84px}
 .upnotes{font-size:12.5px;line-height:1.5;color:var(--tx);overflow-wrap:anywhere}.upnotes h4{margin:10px 0 4px;font-size:13px}.upnotes p{margin:4px 0}.upnotes ul{margin:4px 0;padding-inline-start:18px}
 .upnotes code{font-size:11.5px;padding:1px 4px;border-radius:4px;background:rgba(var(--ink),.08)}.upnotes a,.uplink{color:var(--teal)}
 .upnotes.ld,.upnotes.none{display:flex;align-items:center;gap:6px;color:var(--mu)}
+.upmsg{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:8px 10px;border-radius:10px;font-size:12.5px;line-height:1.45;color:var(--tx);background:rgba(var(--ink),.05)}.upmsg ha-icon{--mdc-icon-size:18px;flex:none;color:var(--mu)}
+.upmsg.warn{background:rgba(245,166,35,.12)}.upmsg.warn ha-icon{color:#f5a623}.upmsg.err{background:rgba(239,83,80,.12)}.upmsg.err ha-icon{color:#ef5350}
 .uplink{display:inline-flex;align-items:center;gap:5px;margin-top:10px;font-size:12.5px;font-weight:600;text-decoration:none}.uplink ha-icon{--mdc-icon-size:15px}
 .jfbar{height:4px;border-radius:2px;background:rgba(var(--ink),.08);overflow:hidden;margin-top:4px}.jfbar i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,#a78bfa,#60a5fa)}
 .mempty{display:flex;align-items:center;gap:8px;padding:12px;border-radius:14px;background:var(--panel2);border:1px dashed var(--line);font-size:12px;color:var(--mu)}.mempty ha-icon{--mdc-icon-size:18px}

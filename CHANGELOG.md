@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Update pop-up: the changelog shows again on newer Home Assistant (it showed `[object Object]`), with Home Assistant's update notices (e.g. a firmware warning) above it.
+
 ### Changed
 
 ### Added
