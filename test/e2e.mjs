@@ -1666,6 +1666,14 @@ try {
       const sh = () => card.shadowRoot.querySelector('#sheet .sheet'), out = {};
       out.open = card._info === 'upd:' + id && !!sh()?.querySelector('.upgo');
       out.notes = !!sh()?.querySelector('.upnotes h4') && sh().querySelectorAll('.upnotes li').length === 2 && !sh().querySelector('.upnotes img') && !!sh().querySelector('.upnotes a[href="https://example.com"]');
+      // newer Home Assistant answers { release_notes, messages }: the notes drawn (not "[object Object]"), the notices above them
+      card._closeSheet(); card._updS = {};
+      card.hass = { ...hass({ latest_version: '1.2.0' }), callWS: async m => m.type === 'update/release_notes' ? { release_notes: '## v1.2.0\n- Fix', messages: [{ severity: 'warning', message: 'Needs <b>firmware</b> 25.1' }] } : h.callWS(m) };
+      card.shadowRoot.querySelector(`.acard [data-kind="upd:${id}"]`)?.click(); await new Promise(r => setTimeout(r, 300));
+      out.obj = sh()?.querySelector('.upnotes h4')?.textContent === 'v1.2.0' && !sh().textContent.includes('[object Object]')
+        && sh().querySelector('.upmsg.warn span')?.textContent === 'Needs <b>firmware</b> 25.1';
+      card._closeSheet(); card._updS = {}; card.hass = hass({});
+      card.shadowRoot.querySelector(`.acard [data-kind="upd:${id}"]`)?.click(); await new Promise(r => setTimeout(r, 300));
       sh().querySelector('.upgo').click(); await new Promise(r => setTimeout(r, 200));
       out.call = calls.some(c => c[0] === 'update' && c[1] === 'install' && c[2].entity_id === id);
       out.starting = !!sh()?.querySelector('.upprog .upbar.ind') && !sh()?.querySelector('.upgo');

@@ -11,6 +11,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.74-beta.3 — 2026-12-04
+
+### Fixed
+
+- Update pop-up: the changelog shows again on newer Home Assistant (it showed `[object Object]`), with Home Assistant's update notices (e.g. a firmware warning) above it.
+
 ## v0.6.74-beta.2 — 2026-12-03
 
 ### Fixed

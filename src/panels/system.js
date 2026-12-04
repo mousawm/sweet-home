@@ -166,7 +166,12 @@ export class SystemPanels {
     const key = a.latest_version || '';
     if ((a.supported_features & 16) && u.key !== key && !u.busy) {
       u.busy = true; u.key = key; u.notes = undefined;
-      this._hass.callWS({ type: 'update/release_notes', entity_id: id }).then(r => { u.notes = r || ''; }).catch(() => { u.notes = ''; })
+      // Home Assistant ≥ 2026.12 answers { release_notes, messages } (messages: translated notices, e.g. a firmware warning);
+      // older versions answer the notes as a plain string
+      const ask = { type: 'update/release_notes', entity_id: id }, lang = this._hass.locale?.language;
+      (lang ? this._hass.callWS({ ...ask, language: lang }).catch(() => this._hass.callWS(ask)) : this._hass.callWS(ask)) // older HA: no language field
+        .then(r => { const o = r && typeof r === 'object'; u.notes = (o ? r.release_notes : r) || ''; u.msgs = o && Array.isArray(r.messages) ? r.messages : []; })
+        .catch(() => { u.notes = ''; u.msgs = []; })
         .finally(() => { u.busy = false; if (this._info === 'upd:' + id) this._renderInfo(); });
     }
     const busy = a.in_progress !== false && a.in_progress != null;
@@ -179,12 +184,14 @@ export class SystemPanels {
       : working ? `<div class="upprog"><div class="upprog-t">${ic('mdi:progress-download', 'spin')}<span>${busy ? tr('Downloading and installing…') : tr('Starting the update…')}</span>${pct != null ? `<b>${bidi(`${Math.round(pct)}%`)}</b>` : ''}</div>
           <i class="upbar ${pct == null ? 'ind' : ''}"><i style="width:${pct == null ? 35 : Math.max(2, Math.min(100, pct))}%"></i></i></div>`
       : `<button class="upgo" data-act="updgo" data-id="${id}">${ic('mdi:download')}${tr('Update to {0}', bidi(esc(a.latest_version || '')))}</button>`;
-    const txt = u.notes || a.release_summary || '';
+    const txt = (typeof u.notes === 'string' && u.notes) || (typeof a.release_summary === 'string' && a.release_summary) || '';
+    const msgs = (u.msgs || []).filter(m => m && typeof m.message === 'string' && m.message)
+      .map(m => `<div class="upmsg ${m.severity === 'error' ? 'err' : m.severity === 'warning' ? 'warn' : ''}">${ic(m.severity === 'info' ? 'mdi:information' : 'mdi:alert')}<span>${esc(m.message)}</span></div>`).join('');
     const notes = (a.supported_features & 16) && u.notes === undefined ? `<div class="upnotes ld">${ic('mdi:loading', 'spin')}<span>${tr('Loading the changelog…')}</span></div>`
       : txt ? `<div class="upnotes">${mdLite(txt)}</div>` : `<div class="upnotes none">${tr('No changelog for this update.')}</div>`;
     const link = /^https?:\/\//.test(a.release_url || '') ? `<a class="uplink" href="${esc(a.release_url)}" target="_blank" rel="noopener noreferrer">${ic('mdi:open-in-new')}${tr('Full release notes')}</a>` : '';
     return head('mdi:package-up', name, a.in_progress ? tr('Updating') : tr('Update available'))
-      + ver + prog + `<div class="dsec">${tr('Changelog')}</div>` + notes + link;
+      + ver + prog + msgs + `<div class="dsec">${tr('Changelog')}</div>` + notes + link;
   }
   async _loadRepairs() {
     if (this._repBusy || !this._hass) return; this._repBusy = true;
