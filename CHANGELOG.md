@@ -11,6 +11,17 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.74 — 2026-12-04
+
+### Fixed
+
+- Update pop-up: the changelog shows again on newer Home Assistant (it showed `[object Object]`), with Home Assistant's update notices (e.g. a firmware warning) above it.
+- Power Now sheet: the "Sending … to the grid" line no longer shows a stray `<bdi>` tag.
+
+### Changed
+
+- Needs Attention and the Online / Offline timeline: a device's channels (e.g. a Shelly's Channel 1 and 2) are shown in the main device's row instead of as separate devices, also when only a channel is offline; hiding the main device hides its channels too. Devices behind a hub keep their own rows.
+
 ## v0.6.74-beta.3 — 2026-12-04
 
 ### Fixed
