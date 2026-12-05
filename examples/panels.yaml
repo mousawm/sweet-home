@@ -29,6 +29,10 @@ panels:
         name: Front Lawn
         duration: number.garden_valve_1_duration
     tomorrow: input_boolean.water_tomorrow
+  calendar:
+    entities: [calendar.bin_collection, calendar.family]
+    show: popup                 # or card: an Upcoming card on the Home tab
+    badge: tomorrow             # the header badge lights up for tomorrow's events (also today, both, off)
   media:
     player: media_player.living_room_tv
     speakers: [media_player.kitchen_speaker]

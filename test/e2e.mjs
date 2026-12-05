@@ -739,6 +739,42 @@ try {
   check('no page errors (kiosk)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
+  console.log('calendar');
+  p = await open('?config=demo');
+  { const r = await p.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), R = card.shadowRoot, c0 = card._config, out = {};
+      const chip = () => R.querySelector('#hdr .calchip'), shown = el => !!el && el.style.display !== 'none' && el.offsetParent !== null;
+      // nothing picked: no badge, no card, no tile, nothing fetched
+      out.off = !chip() && !shown(R.getElementById('calendar')) && !R.querySelector('#glance .gl[data-kind=cal]') && !(window.api || []).some(x => x.startsWith('calendars/'));
+      // picked, pop-up (default), badge for today and tomorrow (default): the yellow bin tomorrow lights the badge
+      card.setConfig({ ...c0, panels: { ...(c0.panels || {}), calendar: { entities: ['calendar.bins', 'calendar.family'] } } }); await wait(900);
+      out.fetched = ['calendar.bins', 'calendar.family'].every(id => window.api.some(x => x.startsWith(`calendars/${id}?start=`)));
+      out.badge = chip()?.classList.contains('due') && /Yellow bin tomorrow/.test(chip().textContent) && chip().dataset.kind === 'cal';
+      out.noCard = !shown(R.getElementById('calendar'));
+      out.tile = /Yellow bin/.test(R.querySelector('#glance .gl[data-kind=cal]')?.textContent || '');
+      chip().click(); await wait(150);
+      const sh = R.querySelector('#sheet.open .sheet');
+      out.popup = !!sh && [...sh.querySelectorAll('.calrow')].map(x => x.querySelector('.m2').firstChild.textContent).join() === 'Yellow bin,Football,Paper'
+        && /Put out tonight/.test(sh.querySelector('.calrow.due')?.textContent || '') && /Stadium/.test(sh.textContent);
+      R.querySelector('#sheet [data-act=sheetclose]').click(); await wait(50);
+      // the badge for today only: nothing today, so it shows the next event, not lit
+      card.setConfig({ ...c0, panels: { ...(c0.panels || {}), calendar: { entities: ['calendar.bins', 'calendar.family'], badge: 'today' } } }); await wait(900);
+      out.today = !!chip() && !chip().classList.contains('due') && /Next: Yellow bin/.test(chip().textContent);
+      // as a card on the Home tab: the Upcoming card under At a glance; the badge only while something is due, and it goes to the card
+      card.setConfig({ ...c0, panels: { ...(c0.panels || {}), calendar: { entities: ['calendar.bins'], show: 'card', badge: 'tomorrow' } } }); await wait(900);
+      const cd = R.getElementById('calendar');
+      out.card = shown(cd) && /Upcoming/.test(cd.textContent) && cd.querySelectorAll('.calrow').length === 2 && /1 due tomorrow/.test(cd.querySelector('.pill')?.textContent || '')
+        && cd.compareDocumentPosition(R.getElementById('glance')) & Node.DOCUMENT_POSITION_PRECEDING;
+      out.cardBadge = chip()?.dataset.to === 'calendar';
+      card.setConfig({ ...c0, panels: { ...(c0.panels || {}), calendar: { entities: ['calendar.bins'], show: 'card', badge: 'off' } } }); await wait(900);
+      out.badgeOff = !chip();
+      card.setConfig(c0); await wait(900);
+      out.offAgain = !chip() && !shown(R.getElementById('calendar'));
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('calendar: badge (today / tomorrow), pop-up or Home card, tile, events fetched for the picked calendars', r === true, r); }
+  check('no page errors (calendar)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+
   console.log('editor');
   p = await open('?config=demo&editor=1');
   const pt = (x, z) => p.evaluate(([x, z]) => { const s = editor.querySelector('.sh-plan'), b = s.getBoundingClientRect(), B = editor._B; return [b.left + (x - B.minX) / (B.maxX - B.minX) * b.width, b.top + (z - B.minZ) / (B.maxZ - B.minZ) * b.height]; }, [x, z]);

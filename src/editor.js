@@ -54,6 +54,7 @@ const PANELS = [
   ['timeline', 'Online / offline timeline', 'When devices went offline and came back (System tab)'],
   ['zigbee', 'Zigbee', 'Zigbee2MQTT or ZHA: offline devices, weak signal, last seen (System tab)'],
   ['modes', 'Modes', 'One-tap buttons on the Home tab: guests, holiday, scenes, scripts'],
+  ['calendar', 'Calendar', 'Upcoming events (bin collection, family…): a badge in the header, and a pop-up or a card on the Home tab'],
   ['devices', 'Devices', 'Batteries of phones, tablets, watches and other devices (System tab)'],
   ['people', 'People', 'Who shows at the top, and each person’s phone panel (long press their picture)'],
 ];
@@ -1787,6 +1788,11 @@ class SweetHomeCardEditor extends HTMLElement {
         { name: 'node', selector: { select: { mode: 'dropdown', options: [] } } }, { name: 'auto_guests', selector: { boolean: {} } }, { name: 'pinned', selector: { select: { multiple: true, mode: 'list', options: [] } } }],
       people: [{ name: 'persons', selector: { entity: { domain: 'person', multiple: true } } }],
       devices: [{ name: 'entities', selector: { entity: { domain: 'sensor', device_class: 'battery', multiple: true } } }],
+      // Calendar: the calendars, where the events show (pop-up from the header badge, or a card on Home), what lights the badge, how far ahead
+      calendar: [{ name: 'entities', selector: { entity: { domain: 'calendar', multiple: true } } },
+        { name: 'show', selector: sel([['popup', 'In a pop-up (tap the header badge)'], ['card', 'As a card on the Home tab (under At a glance)']]) },
+        { name: 'badge', selector: sel([['tomorrow', 'Tomorrow’s events (e.g. put the bin out the evening before)'], ['today', 'Today’s events'], ['both', 'Today’s and tomorrow’s events'], ['off', 'Never']]) },
+        { name: 'days', selector: { number: { min: 1, max: 31, step: 1, mode: 'box' } } }],
       modes: [{ name: 'modes', selector: { entity: { domain: ['input_boolean', 'switch', 'scene', 'script', 'automation', 'input_button', 'button', 'light', 'fan'], multiple: true } } }],
       // Zigbee: which integration (found on its own), the views on the System tab and the Needs Attention sections
       zigbee: [{ name: 'source', selector: sel([['', 'Found on its own'], ['z2m', 'Zigbee2MQTT'], ['zha', 'ZHA']]) }, { name: 'base_topic', selector: { text: {} } },
@@ -1834,6 +1840,7 @@ class SweetHomeCardEditor extends HTMLElement {
         if (k === 'energy' && cur.extra) data.extra = arr(cur.extra).map(entityId).filter(Boolean);
         if (k === 'tv_light' && cur.selects) data.selects = arr(cur.selects).map(entityId).filter(Boolean);
         if (k === 'devices') data.entities = arr(cur.entities).map(d => (typeof d === 'string' ? d : d?.battery)).filter(Boolean);
+        if (k === 'calendar') Object.assign(data, { entities: arr(cur.entities).map(entityId).filter(Boolean), show: cur.show === 'card' ? 'card' : 'popup', badge: ['tomorrow', 'today', 'off'].includes(cur.badge) ? cur.badge : 'both', days: cur.days ?? 7 }); // shown with their defaults
         this._integrations(det, k, cur, set);
         if (k === 'people') { this._mPeople(det); list.appendChild(det); continue; }
         // Energy: Month / Year from Home Assistant's Energy data (on by default) hide the Month / Year sensor fields
@@ -1967,6 +1974,12 @@ class SweetHomeCardEditor extends HTMLElement {
             }
             if (k === 'water' && (kk === 'pumps' || kk === 'entities')) val = arr(vv).map(id => arr(next[kk]).find(o => typeof o === 'object' && entityId(o) === id) || id);
             if (k === 'devices' && kk === 'entities') val = arr(vv).map(id => arr(next.entities).find(o => typeof o === 'object' && o.battery === id) || id); // a device's name / icon stay
+            if (k === 'calendar') { // a calendar's own name / colour / icon stay; the defaults are not stored (pop-up, today and tomorrow, 7 days)
+              if (kk === 'entities') val = arr(vv).map(id => arr(next.entities).find(o => typeof o === 'object' && entityId(o) === id) || id);
+              if (kk === 'show') val = vv === 'card' ? 'card' : null;
+              if (kk === 'badge') val = ['tomorrow', 'today', 'off'].includes(vv) ? vv : null;
+              if (kk === 'days') { const n = Math.round(Number(vv)); val = vv === '' || vv == null || !isFinite(n) || n === 7 ? null : Math.min(31, Math.max(1, n)); }
+            }
             if (k === 'tv_light' && kk === 'selects') val = arr(vv).map(id => arr(next.selects).find(o => typeof o === 'object' && entityId(o) === id) || id); // a selector's name / icon stay
             if (k === 'security' && kk === 'locks') val = arr(vv).map(id => arr(next.locks).find(o => typeof o === 'object' && entityId(o) === id) || id); // a lock's name, kind and icon stay
             if (k === 'energy' && kk === 'extra') val = arr(vv).map(id => arr(next.extra).find(o => typeof o === 'object' && entityId(o) === id) || id); // a row's name and icon stay
@@ -2024,8 +2037,8 @@ class SweetHomeCardEditor extends HTMLElement {
           zigbee: 'Include Zigbee devices (every kind: sensors and buttons too)',
           integrations: 'Integrations: watch every device of these', integrations_only: 'Only these integrations (leave out the kinds Needs Attention watches)',
           ignore_windows: 'Ignore windows: drops that start and end inside these times (e.g. 03:00-03:30, 23:55-00:10 for a nightly reboot)',
-          ranking: 'Stability ranking', ranking_sort: 'Ranking order', ranking_rows: 'Ranking: devices shown before Show all (0: every one)', fold_events: 'Events shown before Show more (0: every one)',
-          hours: 'Timeline span', layout: 'Layout', show: 'Events to show', min_offline: 'Leave out drops shorter than', max_events: 'Events shown at most',
+          ranking: 'Stability ranking', ranking_sort: 'Ranking order', ranking_rows: 'Ranking: devices shown before Show all (0: every one)', badge: 'The header badge lights up for', days: 'Days ahead (today included)', fold_events: 'Events shown before Show more (0: every one)',
+          hours: 'Timeline span', layout: 'Layout', show: k === 'calendar' ? 'Show the upcoming events' : 'Events to show', min_offline: 'Leave out drops shorter than', max_events: 'Events shown at most',
           devices: k === 'timeline' ? 'Only these devices (empty: the ones Needs Attention watches)' : undefined,
           node: 'Node shown first', battery_exclude: 'Batteries hidden from low batteries',
           unavailable_domains: 'Unavailable: list these kinds of entities', unavailable_integrations: 'Unavailable: also list everything from these integrations',
@@ -2033,12 +2046,13 @@ class SweetHomeCardEditor extends HTMLElement {
           pinned: k === 'homelab' && cur.auto_guests === false ? 'Servers to show' : 'Servers pinned at the top',
           player: 'TV', speakers: 'Speakers', watch_timer: 'Screen time: watched today (H:MM:SS)', watch_limit: 'Screen time: daily limit (H:MM:SS)', limit_select: 'Screen time: daily limit picker',
           block_switch: 'Screen time: Block switch', unblock_switch: 'Screen time: Force Unblock switch', light: k === 'tv_light' ? 'TV backlight' : undefined, selects: 'Backlight modes / effects (selectors)',
-          pumps: 'Pumps', entities: k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition: the last recognised face (badge on the Cameras card; empty: the cameras’ own face sensors)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' }));
+          pumps: 'Pumps', entities: k === 'calendar' ? 'Calendars' : k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition: the last recognised face (badge on the Cameras card; empty: the cameras’ own face sensors)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' }));
         if (['security', 'media', 'irrigation', 'energy'].includes(k)) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Leave every field empty and they are found on their own. Once you pick one, only what you pick shows.')}</div>`);
         if (k === 'security') { this._lockOptions(det, P); this._entranceSensors(det, P); }
         if (k === 'irrigation') this._zoneOptions(det, P);
         if (k === 'water') this._pumpOptions(det, P);
         if (k === 'devices') this._deviceOptions(det, P);
+        if (k === 'calendar' && !arr(cur.entities).length) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Pick one or more calendars: nothing shows until you do.')}</div>`);
       } else if (on) det.insertAdjacentHTML('beforeend', '<div class="sh-hint">Found automatically from the integrations.</div>');
       list.appendChild(det);
     }
@@ -2050,7 +2064,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const C = this._config, det = document.createElement('details'); det.className = 'sh-panel';
     det.open = !!this._coOpen; det.addEventListener('toggle', () => { this._coOpen = det.open; });
     const TAB = { home: 'Home', security: 'Security', energy: 'Energy', water: 'Water & Garden', media: 'Media', system: 'System' };
-    const NAME = { glance: 'At a glance', modes: 'Modes', security: 'Security', cams: 'Cameras', energy: 'Energy', car: 'Electric car', ehist: 'Energy history', water: 'Water',
+    const NAME = { glance: 'At a glance', calendar: 'Upcoming', modes: 'Modes', security: 'Security', cams: 'Cameras', energy: 'Energy', car: 'Electric car', ehist: 'Energy history', water: 'Water',
       irrigation: 'Irrigation', media: 'Media', mserver: 'Media Server', tvlight: 'TV light', alerts: 'Needs Attention', devlog: 'Online / offline timeline', zigbee: 'Zigbee', zblist: 'Zigbee Devices', zbmap: 'Zigbee Network', lab: 'Home Lab', devices: 'Devices' };
     const cur = tab => { const ids = CARD_ORDER[tab], o = arr(C.card_order?.[tab]).filter(x => ids.includes(x)); return [...o, ...ids.filter(x => !o.includes(x))]; };
     det.innerHTML = `<summary><span><b>${t('Card order')}</b><br><small>${t('The order of the cards on each tab')}</small></span></summary>`

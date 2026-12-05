@@ -438,6 +438,26 @@ listed below).
   Turning it off is always one tap. Both are set per pump in the card editor under Panels → Water.
   `trend_hours`: how much tank history the trend pill (rate and “empty in / full in”) uses: 2, 6 (default), 12 or 24.
 - **irrigation**: `zones` (the valves: `valve`, `switch` or `input_boolean` entities, or `{entity, name, duration}`, where `duration` is a number entity in seconds shown in minutes; pick them, and each zone's name and watering time, in the card editor under Panels → Irrigation; not given: every `valve` entity), `interval`, `weekday`, `tomorrow`, `next`, `notification`, `time`. A zone starts and stops with a second tap (a valve opens / closes, a switch turns on / off).
+- **calendar** (card editor → Panels → Calendar): upcoming events from your `calendar.*` entities, such as bin
+  collection or a family calendar. Nothing shows until you pick at least one calendar.
+  - `entities`: the calendars (`entity_id` or `{entity, name, color, icon}`)
+  - `show`: `popup` (default: tap the header badge to see the events) or `card` (an **Upcoming** card on the Home tab,
+    under At a glance)
+  - `badge`: which events light up the header badge: `tomorrow` (handy for putting the bin out the evening before),
+    `today`, `both` (default) or `off`. With the pop-up, the badge shows the next event when nothing is due; with the
+    card, it shows only while something is due and jumps to the card
+  - `days`: how far ahead to look, today included (1–31; default 7)
+
+  Each event is coloured by a colour word in its name (*Yellow bin*, *Poubelle jaune*, *Gelber Sack*), or by what a
+  bin collection takes (paper, garden waste, glass, plastic), or by its calendar. A bin due tomorrow says *Put out
+  tonight*. At a glance gets a **Next up** tile.
+  ```yaml
+  panels:
+    calendar:
+      entities: [calendar.bin_collection, calendar.family]
+      show: popup
+      badge: tomorrow
+  ```
 - **car** (electric car on the Energy tab; card editor → Panels → Electric car): `name`, `color` (the car drawing's
   colour, `#hex`), `charging`, `power`, `battery` (state of charge, %), `range`, `status`, `time`,
   `energy_per_charge`, `cost_per_charge`, `energy_month`, `cost_month`, `energy_year`, `cost_year`
