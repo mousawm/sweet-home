@@ -6,6 +6,7 @@
  */
 
 import { zbConfig } from './zigbee.js';
+import { CAL_SHOW, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -24,7 +25,7 @@ export const tabLabels = v => (TAB_LABELS.includes(v) ? v : 'auto');
 export const tabBadge = v => (v === 'bottom' ? 'bottom' : 'top');
 // the cards that can be put in another order on each tab, in their usual order (config `card_order`; card editor:
 // Panels → Card order)
-export const CARD_ORDER = { home: ['glance', 'modes'], security: ['security', 'cams'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'devlog', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
+export const CARD_ORDER = { home: ['glance', 'calendar', 'modes'], security: ['security', 'cams'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'devlog', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
 export const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'room';
 export const arr = v => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
@@ -979,6 +980,7 @@ export function buildModel(cfg = {}, hass) {
   const EN = P.energy || {};
   const AT = P.attention || {};
   const TL = typeof P.timeline === 'object' && P.timeline ? P.timeline : {};
+  const CAL = typeof P.calendar === 'object' && P.calendar ? P.calendar : {};
 
   // one row of the Devices panel: the device's name and kind (phone, tablet, watch, laptop…), charging, where it is
   function batDevice(d) {
@@ -1075,6 +1077,16 @@ export function buildModel(cfg = {}, hass) {
       .map(m => [m.entity, m.name || null, m.icon || null, MODE_ICON[m.entity.split('.')[0]] || 'mdi:toggle-switch-outline']), // [id, own name, own icon, the domain's icon]
     face: sec.face || null,
     forecast,
+    // Calendar (`panels.calendar`): the picked calendars (`entity_id` or {entity, name, color, icon}; none picked: off),
+    // shown as a pop-up from the header badge or as a card on the Home tab (`show`), the events that light the badge
+    // (`badge`: tomorrow, today, both or off) and how many days ahead (`days`, today included)
+    calendar: {
+      cals: P.calendar === false ? [] : arr(CAL.entities).map(c => (typeof c === 'string' ? { entity: c } : c)).filter(c => typeof c?.entity === 'string' && c.entity.startsWith('calendar.'))
+        .map((c, i) => ({ id: c.entity, name: c.name || R.name(c.entity), color: c.color || CAL_PALETTE[i % CAL_PALETTE.length], ownColor: !!c.color, icon: c.icon || null })),
+      show: CAL_SHOW.includes(CAL.show) ? CAL.show : 'popup',
+      badge: CAL_BADGE.includes(CAL.badge) ? CAL.badge : 'both',
+      days: Math.min(31, Math.max(1, Math.round(num(CAL.days, CAL_DAYS)))),
+    },
     tvLight: { light: P.tv_light?.light || null, selects: arr(P.tv_light?.selects).map(s => typeof s === 'string' ? [s, R.name(s), 'mdi:tune'] : [s.entity, s.name || R.name(s.entity), s.icon || 'mdi:tune']) },
   };
   if (!E.devices.length && (P.devices === undefined || P.devices === true || (typeof P.devices === 'object' && !arr(P.devices.entities).length))) {

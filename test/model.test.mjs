@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
+import { calItems, calDue, calGroups, eventColor, isWaste, dayOffset } from '../src/calendar.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig } from '../src/model.js';
@@ -613,6 +614,75 @@ test('French: every text translated to Arabic has a French translation too, with
   const marks = x => (x.match(/\{\d+\}/g) || []).sort().join();
   assert.deepEqual(Object.entries(DICTS.fr).filter(([k, v]) => marks(k) !== marks(v)).map(([k]) => k), [], 'placeholders differ');
   assert.deepEqual(Object.entries(DICTS.fr).filter(([, v]) => !String(v).trim()).map(([k]) => k), [], 'empty translations');
+});
+
+test('Calendar: events sorted by day, over ones left out, colours from the name', () => {
+  const now = new Date(2026, 11, 3, 19, 0); // Thursday 3 December, 7 pm
+  const iso = (d, h, m = 0) => new Date(2026, 11, d, h, m).toISOString();
+  const src = [
+    { id: 'calendar.bins', name: 'Bins', color: '#a78bfa', events: [
+      { summary: 'Paper', start: { date: '2026-12-08' }, end: { date: '2026-12-09' } },
+      { summary: 'Yellow bin', start: { date: '2026-12-04' }, end: { date: '2026-12-05' } },
+      { summary: 'Garden waste', start: { date: '2026-12-11' }, end: { date: '2026-12-12' } },
+      { summary: 'Too far', start: { date: '2026-12-10' }, end: { date: '2026-12-11' } }, // day 7: outside 7 days
+    ] },
+    { id: 'calendar.family', name: 'Family', color: '#60a5fa', ownColor: true, events: [
+      { summary: 'Dentist', start: { dateTime: iso(3, 9) }, end: { dateTime: iso(3, 10) } }, // over
+      { summary: 'Dinner', start: { dateTime: iso(3, 18) }, end: { dateTime: iso(3, 21) } }, // going on
+      { summary: 'Trip', start: { date: '2026-12-01' }, end: { date: '2026-12-05' } }, // began before today: counts as today
+      { summary: 'Football', start: { dateTime: iso(4, 8) }, end: { dateTime: iso(4, 9) } },
+    ] },
+  ];
+  const items = calItems(src, now, 7);
+  // all-day events first on each day; Garden waste (day 8) and Too far (day 7) are past the 7 days, the Dentist is over
+  assert.deepEqual(items.map(x => `${x.day}:${x.name}`), ['0:Trip', '0:Dinner', '1:Yellow bin', '1:Football', '5:Paper']);
+  assert.equal(items.find(x => x.name === 'Yellow bin').color, '#facc15', 'a colour word in the name');
+  assert.equal(items.find(x => x.name === 'Paper').color, '#60a5fa', 'paper: blue');
+  assert.equal(items.find(x => x.name === 'Dinner').color, '#60a5fa', 'a calendar’s own colour');
+  assert.equal(items.find(x => x.name === 'Yellow bin').icon, 'mdi:trash-can-outline');
+  assert.equal(items.find(x => x.name === 'Dinner').icon, 'mdi:calendar');
+  assert.ok(items.find(x => x.name === 'Trip').allDay && !items.find(x => x.name === 'Dinner').allDay);
+  assert.equal(calItems(src, now, 1).length, 2, 'one day: today only');
+});
+
+test('Calendar: the badge (today / tomorrow / both / off) and the day groups', () => {
+  const now = new Date(2026, 11, 3, 19, 0);
+  const items = calItems([{ id: 'calendar.x', name: 'X', events: [
+    { summary: 'Blue bin', start: { date: '2026-12-03' }, end: { date: '2026-12-04' } },
+    { summary: 'Black bin', start: { date: '2026-12-04' }, end: { date: '2026-12-05' } },
+    { summary: 'Party', start: { dateTime: new Date(2026, 11, 6, 20).toISOString() } },
+  ] }], now);
+  assert.deepEqual(calDue(items, 'today').map(x => x.name), ['Blue bin']);
+  assert.deepEqual(calDue(items, 'tomorrow').map(x => x.name), ['Black bin']);
+  assert.deepEqual(calDue(items, 'both').map(x => x.name), ['Blue bin', 'Black bin']);
+  assert.deepEqual(calDue(items, 'off'), []);
+  assert.deepEqual(calGroups(items).map(g => `${g.key}:${g.items.length}`), ['today:1', 'tomorrow:1', 'later:1']);
+  assert.equal(items[2].end.getTime(), items[2].start.getTime(), 'no end: ends when it starts');
+});
+
+test('Calendar: waste words and colours in other languages; whole days across a clock change', () => {
+  for (const n of ['Poubelle jaune', 'Gelber Sack', 'Restmüll', 'Papiertonne', 'Restafval', 'Ramassage des encombrants', 'GFT', 'Recycling']) assert.ok(isWaste(n), n);
+  for (const n of ['Dentist', 'Binder meeting', 'Birthday']) assert.ok(!isWaste(n), n);
+  assert.equal(eventColor('Poubelle jaune', '#000'), '#facc15');
+  assert.equal(eventColor('Bac vert', '#000'), '#34d399');
+  assert.equal(eventColor('Biotonne', '#000'), '#34d399');
+  assert.equal(eventColor('Papiertonne', '#000'), '#60a5fa', 'a German compound word');
+  assert.equal(eventColor('Glass collection', '#000'), '#2dd4bf');
+  assert.equal(eventColor('Dentist', '#123456'), '#123456');
+  assert.equal(dayOffset(new Date(2026, 2, 30, 0, 30), new Date(2026, 2, 28, 23, 30)), 2);
+});
+
+test('Calendar: config (panels.calendar) → model', () => {
+  const H = { states: { 'calendar.bins': st('off', { friendly_name: 'Bins' }), 'calendar.family': st('on', { friendly_name: 'Family' }) }, entities: {}, devices: {}, areas: {} };
+  const E0 = buildModel({}, H).E.calendar;
+  assert.deepEqual([E0.cals, E0.show, E0.badge, E0.days], [[], 'popup', 'both', 7], 'nothing picked: off, with the defaults');
+  const E1 = buildModel({ panels: { calendar: { entities: ['calendar.bins', { entity: 'calendar.family', name: 'Us', color: '#ff0000' }, 'sensor.no'], show: 'card', badge: 'tomorrow', days: 99 } } }, H).E.calendar;
+  assert.deepEqual(E1.cals.map(c => [c.id, c.name, c.ownColor]), [['calendar.bins', 'Bins', false], ['calendar.family', 'Us', true]]);
+  assert.deepEqual([E1.show, E1.badge, E1.days], ['card', 'tomorrow', 31]);
+  const E2 = buildModel({ panels: { calendar: { entities: ['calendar.bins'], show: 'nope', badge: 'nope' } } }, H).E.calendar;
+  assert.deepEqual([E2.show, E2.badge], ['popup', 'both']);
+  assert.deepEqual(buildModel({ panels: { calendar: false } }, H).E.calendar.cals, []);
+  assert.ok(CARD_ORDER.home.includes('calendar'));
 });
 
 test('Online / Offline timeline: offline and back online per device, short drops left out', () => {

@@ -340,6 +340,14 @@ const AR = {
   'The way back: hold the title of the 3D view (admins get the bars back for a minute; anyone else needs the View only PIN), or open the dashboard with ?disable_km at the end of its address. While the dashboard is being edited, the bars are always shown.': 'للعودة: اضغط مطولًا على عنوان العرض ثلاثي الأبعاد (يستعيد المسؤولون الأشرطة لمدة دقيقة؛ ويحتاج غيرهم إلى رمز PIN لوضع العرض فقط)، أو افتح اللوحة مع ?disable_km في نهاية عنوانها. أثناء تعديل اللوحة تظهر الأشرطة دائمًا.',
   'Include Device Pulse devices (offline while their pings fail)': 'تضمين أجهزة Device Pulse (غير متصلة طالما يفشل اختبار ping)',
   'Ranking: devices shown before Show all (0: every one)': 'الترتيب: الأجهزة المعروضة قبل «عرض الكل» (0: جميعها)', 'Events shown before Show more (0: every one)': 'الأحداث المعروضة قبل «عرض المزيد» (0: جميعها)',
+  // Calendar
+  'All day': 'طوال اليوم', 'Until {0}': 'حتى {0}', '{0} today': '{0} اليوم', '{0} tomorrow': '{0} غدًا', '{0} due today': 'اليوم: {0}', '{0} due tomorrow': 'غدًا: {0}',
+  'Next: {0} · {1}': 'التالي: {0} · {1}', 'Nothing coming up': 'لا شيء قادم', 'Next up': 'التالي', 'Next {0} days': 'الأيام الـ{0} القادمة', 'Nothing in the next {0} days.': 'لا شيء خلال الأيام الـ{0} القادمة.',
+  'Put out tonight': 'أخرجها الليلة', Later: 'لاحقًا', Upcoming: 'المواعيد القادمة', Calendar: 'التقويم', Calendars: 'التقاويم', 'Show the upcoming events': 'عرض المواعيد القادمة',
+  'In a pop-up (tap the header badge)': 'في نافذة منبثقة (اضغط على شارة الترويسة)', 'As a card on the Home tab (under At a glance)': 'كبطاقة في تبويب الرئيسية (أسفل «نظرة سريعة»)',
+  'The header badge lights up for': 'تُضاء شارة الترويسة لـ', 'Tomorrow’s events (e.g. put the bin out the evening before)': 'مواعيد الغد (مثلًا إخراج الحاوية في المساء السابق)',
+  'Today’s events': 'مواعيد اليوم', 'Today’s and tomorrow’s events': 'مواعيد اليوم والغد', Never: 'أبدًا', 'Days ahead (today included)': 'عدد الأيام القادمة (مع اليوم)',
+  'Pick one or more calendars: nothing shows until you do.': 'اختر تقويمًا واحدًا أو أكثر: لن يظهر شيء قبل ذلك.',
 };
 const FR = {
   'Shows and Movies count': 'Nombre de séries et de films', 'All in {0}, unreleased included': 'Tout dans {0}, non sortis compris', 'Only what is in {0}': 'Seulement ce qui est dans {0}', 'In {0} / all in {1}': 'Dans {0} / tout dans {1}', 'Only downloaded movies': 'Seulement les films téléchargés', 'Downloaded / all movies': 'Téléchargés / tous les films',
@@ -676,6 +684,14 @@ const FR = {
   'The way back: hold the title of the 3D view (admins get the bars back for a minute; anyone else needs the View only PIN), or open the dashboard with ?disable_km at the end of its address. While the dashboard is being edited, the bars are always shown.': 'Pour revenir : maintenez le titre de la vue 3D (les administrateurs retrouvent les barres pendant une minute ; les autres ont besoin du code PIN de Lecture seule), ou ouvrez le tableau de bord avec ?disable_km à la fin de son adresse. Pendant la modification du tableau de bord, les barres sont toujours affichées.',
   'Include Device Pulse devices (offline while their pings fail)': 'Inclure les appareils Device Pulse (hors ligne tant que leurs pings échouent)',
   'Ranking: devices shown before Show all (0: every one)': 'Classement : appareils affichés avant « Tout afficher » (0 : tous)', 'Events shown before Show more (0: every one)': 'Événements affichés avant « Afficher plus » (0 : tous)',
+  // Calendar
+  'All day': 'Toute la journée', 'Until {0}': 'Jusqu’à {0}', '{0} today': '{0} aujourd’hui', '{0} tomorrow': '{0} demain', '{0} due today': '{0} aujourd’hui', '{0} due tomorrow': '{0} demain',
+  'Next: {0} · {1}': 'Prochain : {0} · {1}', 'Nothing coming up': 'Rien de prévu', 'Next up': 'Prochainement', 'Next {0} days': '{0} prochains jours', 'Nothing in the next {0} days.': 'Rien dans les {0} prochains jours.',
+  'Put out tonight': 'À sortir ce soir', Later: 'Plus tard', Upcoming: 'À venir', Calendar: 'Calendrier', Calendars: 'Calendriers', 'Show the upcoming events': 'Afficher les événements à venir',
+  'In a pop-up (tap the header badge)': 'Dans une fenêtre (touchez le badge de l’en-tête)', 'As a card on the Home tab (under At a glance)': 'En carte dans l’onglet Accueil (sous En un coup d’œil)',
+  'The header badge lights up for': 'Le badge de l’en-tête s’allume pour', 'Tomorrow’s events (e.g. put the bin out the evening before)': 'Les événements de demain (ex. sortir la poubelle la veille au soir)',
+  'Today’s events': 'Les événements du jour', 'Today’s and tomorrow’s events': 'Les événements d’aujourd’hui et de demain', Never: 'Jamais', 'Days ahead (today included)': 'Jours à venir (aujourd’hui compris)',
+  'Pick one or more calendars: nothing shows until you do.': 'Choisissez un ou plusieurs calendriers : rien ne s’affiche avant.',
 };
 export const DICTS = { ar: AR, fr: FR };
 let DICT = null, LANG = 'en';

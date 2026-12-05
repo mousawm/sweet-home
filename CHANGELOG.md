@@ -11,6 +11,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+- Calendar panel: upcoming events from your calendars (bin collection, family…), with a header badge for today's and/or tomorrow's events that opens them in a pop-up, or an Upcoming card on the Home tab. Set it up in the card editor under Panels → Calendar (#154).
+
 ## v0.6.74 — 2026-12-04
 
 ### Fixed
