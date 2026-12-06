@@ -296,7 +296,6 @@ export class CalendarPanels {
           .then(ok => { if (!ok) return; this.haptic('success'); this._toast(tr('Event deleted')); this._closeSheet(); this._cwReload(); });
         break;
       }
-      case 'evcal': this.more(this._cwSel?.cal); break;
     }
   }
   // an event's details (tapped on the month, week or day)
@@ -307,12 +306,11 @@ export class CalendarPanels {
     const when = x.allDay
       ? (same ? d(long) : `${d(long)} – ${addDays(x.end, -1).toLocaleDateString(L, long)}`) + ' · ' + tr('All day')
       : same ? `${d(long)} · ${this._calTime(x.start)} – ${this._calTime(x.end)}` : `${d(long)} ${this._calTime(x.start)} – ${x.end.toLocaleDateString(L, long)} ${this._calTime(x.end)}`;
-    const cal = E.calendar.cals.find(c => c.id === x.cal), canDel = x.uid && feat(this.s(x.cal), CAL_DELETE);
+    const canDel = x.uid && feat(this.s(x.cal), CAL_DELETE);
     return head(x.icon, x.name, x.calName)
       + `<div class="mrow calrow" style="--c:${x.color}"><i class="cali">${ic('mdi:clock-outline')}</i><span class="m2">${bidi(esc(when))}${x.rrule || x.rid ? `<small>${tr('Repeats')}</small>` : ''}</span></div>`
       + (x.location ? `<div class="mrow calrow" style="--c:${x.color}"><i class="cali">${ic('mdi:map-marker-outline')}</i><span class="m2">${esc(x.location)}</span></div>` : '')
       + (x.description ? `<div class="cwdesc">${esc(x.description)}</div>` : '')
-      + `<div class="mrow calrow" style="--c:${cal?.color || x.color}" data-act="cal" data-do="evcal"><i class="cali">${ic('mdi:calendar')}</i><span class="m2">${esc(x.calName)}</span>${ic('mdi:chevron-right')}</div>`
       + (canDel ? `<button class="lrow cwdel" data-act="cal" data-do="evdel">${ic('mdi:trash-can-outline')}<span>${x.rid ? tr('Delete this occurrence') : tr('Delete event')}</span></button>`
         // e.g. CalDAV (iCloud, Nextcloud…): Home Assistant can add events there but not delete them
         : `<div class="sh-hint cwnodel">${ic('mdi:information-outline')} ${tr('Home Assistant can’t delete events from this calendar: delete it in the calendar’s own app.')}</div>`);

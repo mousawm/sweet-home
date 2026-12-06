@@ -9,6 +9,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- Calendar: the event pop-up no longer repeats the calendar's name as a separate row (it's already shown under the title).
+
 ### Added
 
 ## v0.6.75-beta.4 — 2026-12-06
