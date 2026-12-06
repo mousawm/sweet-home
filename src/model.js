@@ -25,7 +25,7 @@ export const tabLabels = v => (TAB_LABELS.includes(v) ? v : 'auto');
 export const tabBadge = v => (v === 'bottom' ? 'bottom' : 'top');
 // the cards that can be put in another order on each tab, in their usual order (config `card_order`; card editor:
 // Panels → Card order)
-export const CARD_ORDER = { home: ['glance', 'modes'], calendar: ['calendar', 'todo'], security: ['security', 'cams'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'devlog', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
+export const CARD_ORDER = { home: ['glance', 'agenda', 'modes'], calendar: ['calendar', 'todo'], security: ['security', 'cams'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'devlog', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
 export const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'room';
 export const arr = v => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
@@ -1080,15 +1080,15 @@ export function buildModel(cfg = {}, hass) {
     // Calendar & To-do (`panels.calendar`): the picked calendars (`entity_id` or {entity, name, color, icon}) and to-do
     // lists (`todo`, the same way), shown on their own tab; `mode` keeps only one of them (calendar / todo; both by
     // default), `view` is the view the tab opens on (month, week, day), `badge` the events that light the header badge
-    // (tomorrow, today, both or off) and `days` how many days ahead the badge and the At a glance tile look (today included).
-    // Nothing picked: no tab.
+    // (tomorrow, today, both or off), `days` how many days ahead the badge and the At a glance tile look (today included),
+    // and `home` the Today & tomorrow card on the Home tab (on unless false). Nothing picked: no tab.
     calendar: (() => {
       const mode = CAL_MODES.includes(CAL.mode) ? CAL.mode : 'both';
       const pick = (list, dom) => (P.calendar === false ? [] : arr(list)).map(c => (typeof c === 'string' ? { entity: c } : c)).filter(c => typeof c?.entity === 'string' && c.entity.startsWith(dom + '.'))
         .map((c, i) => ({ id: c.entity, name: c.name || R.name(c.entity), color: c.color || CAL_PALETTE[i % CAL_PALETTE.length], ownColor: !!c.color, icon: c.icon || null }));
       const cals = mode === 'todo' ? [] : pick(CAL.entities, 'calendar'), lists = mode === 'calendar' ? [] : pick(CAL.todo, 'todo');
       return { mode, cals, lists, cal: cals.length > 0, todo: lists.length > 0, view: CAL_VIEWS.includes(CAL.view) ? CAL.view : 'month',
-        badge: CAL_BADGE.includes(CAL.badge) ? CAL.badge : 'both', days: Math.min(31, Math.max(1, Math.round(num(CAL.days, CAL_DAYS)))) };
+        badge: CAL_BADGE.includes(CAL.badge) ? CAL.badge : 'both', days: Math.min(31, Math.max(1, Math.round(num(CAL.days, CAL_DAYS)))), home: CAL.home !== false };
     })(),
     tvLight: { light: P.tv_light?.light || null, selects: arr(P.tv_light?.selects).map(s => typeof s === 'string' ? [s, R.name(s), 'mdi:tune'] : [s.entity, s.name || R.name(s.entity), s.icon || 'mdi:tune']) },
   };
