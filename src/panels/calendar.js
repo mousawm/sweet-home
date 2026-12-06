@@ -64,7 +64,7 @@ export class CalendarPanels {
   // fetched events with each calendar as it is set now (a colour or name changed in the card editor shows at once; a
   // calendar no longer picked goes)
   _calSrc(sources) { const C = E.calendar.cals; return (sources || []).map(s => { const c = C.find(x => x.id === s.id); return c && { ...c, events: s.events }; }).filter(Boolean); }
-  _calItems(days = E.calendar.days) { return this._cal ? calItems(this._calSrc(this._cal.sources), new Date(), days) : null; }
+  _calItems(days = E.calendar.days, opts) { return this._cal ? calItems(this._calSrc(this._cal.sources), new Date(), days, opts) : null; }
   // today's events still to come or going on (the tab's counter)
   _calToday() { if (!this._calOn()) return 0; this._calFresh(); return (this._calItems() || []).filter(x => x.day === 0).length; }
   // "Today", "Tomorrow", "Tue 8"
@@ -113,12 +113,13 @@ export class CalendarPanels {
 
   /* ---------- the Today & tomorrow card (Home tab) ---------- */
 
-  // today's and tomorrow's events (a bin due tomorrow: Put out tonight) and the to-do items due by tomorrow (late ones
-  // under Today); nothing on: the next event further ahead. An event opens its details, an item is ticked off here.
+  // today's and tomorrow's events (today's finished ones greyed; a bin due tomorrow: Put out tonight) and the to-do items
+  // due by tomorrow (late ones under Today); nothing more on: the next event further ahead. An event opens its details,
+  // an item is ticked off here.
   _rAgenda() {
     const now = new Date(), cal = this._calOn(), todo = this._todoOn();
     if (cal) this._calFresh();
-    const all = cal ? this._calItems(Math.max(2, E.calendar.days)) : [];
+    const all = cal ? this._calItems(Math.max(2, E.calendar.days), { ended: true }) : [];
     const evs = (all || []).filter(x => x.day <= 1);
     this._agEvs = evs;
     const Ls = todo ? E.calendar.lists : [];
@@ -129,9 +130,9 @@ export class CalendarPanels {
     const head = `<div class="ch">${ic('mdi:calendar-today-outline')}<h3>${tr('Today & tomorrow')}</h3><button class="ibtn agopen" ${this._calAct(cal ? 'calendar' : 'todo')} aria-label="${esc(tr('Open the calendar'))}" title="${esc(tr('Open the calendar'))}">${ic('mdi:chevron-right')}</button></div>`;
     const evRow = x => {
       const tonight = x.waste && x.day === 1; // a bin due tomorrow: the evening before is when it goes out
-      const t = x.allDay ? tr('All day') : x.start < now ? tr('Until {0}', this._calTime(x.end)) : this._calTime(x.start);
+      const t = x.allDay ? tr('All day') : x.done ? `${this._calTime(x.start)} – ${this._calTime(x.end)}` : x.start < now ? tr('Until {0}', this._calTime(x.end)) : this._calTime(x.start);
       const sub = [E.calendar.cals.length > 1 ? x.calName : '', t, x.location].filter(Boolean).map(v => esc(v)).join(' · ');
-      return `<div class="mrow calrow${tonight ? ' due' : ''}" style="--c:${x.color}" data-act="cal" data-do="agev" data-k="${evs.indexOf(x)}"><i class="cali">${ic(x.icon)}</i><span class="m2">${esc(x.name)}<small>${bidi(sub)}</small></span>${tonight ? `<b>${tr('Put out tonight')}</b>` : ''}</div>`;
+      return `<div class="mrow calrow${tonight ? ' due' : ''}${x.done ? ' done' : ''}" style="--c:${x.color}" data-act="cal" data-do="agev" data-k="${evs.indexOf(x)}"><i class="cali">${ic(x.icon)}</i><span class="m2">${esc(x.name)}<small>${bidi(sub)}</small></span>${tonight ? `<b>${tr('Put out tonight')}</b>` : ''}</div>`;
     };
     const day = n => {
       const e = evs.filter(x => x.day === n), k = tasks.filter(x => (n === 0 ? dayOffset(x.d.at, now) <= 0 : dayOffset(x.d.at, now) === 1));
@@ -139,10 +140,10 @@ export class CalendarPanels {
       return `<div class="dsec">${tr(n === 0 ? 'Today' : 'Tomorrow')}</div>` + e.map(evRow).join('') + k.map(x => this._tdRow(x.l, x.it)).join('');
     };
     const body = day(0) + day(1);
-    if (body) return head + body;
-    if (loading) return head + `<div class="empty">${ic('mdi:loading', 'spin')} ${tr('Loading…')}</div>`;
+    if (evs.some(x => !x.done) || tasks.length) return head + body;
+    if (loading) return head + body + `<div class="empty">${ic('mdi:loading', 'spin')} ${tr('Loading…')}</div>`;
     const next = (all || []).find(x => x.day > 1);
-    return head + `<div class="empty">${ic('mdi:calendar-check-outline')} ${tr('Nothing on today or tomorrow.')}</div>`
+    return head + body + `<div class="empty">${ic('mdi:calendar-check-outline')} ${tr(body ? 'Nothing else on today or tomorrow.' : 'Nothing on today or tomorrow.')}</div>`
       + (next ? `<div class="mrow calrow" style="--c:${next.color}" ${this._calAct()}><i class="cali">${ic(next.icon)}</i><span class="m2">${esc(next.name)}<small>${tr('Next up')}</small></span><b>${bidi(esc(this._calDay(next)))}</b></div>` : '');
   }
 
@@ -296,7 +297,6 @@ export class CalendarPanels {
           .then(ok => { if (!ok) return; this.haptic('success'); this._toast(tr('Event deleted')); this._closeSheet(); this._cwReload(); });
         break;
       }
-      case 'evcal': this.more(this._cwSel?.cal); break;
     }
   }
   // an event's details (tapped on the month, week or day)
@@ -307,12 +307,11 @@ export class CalendarPanels {
     const when = x.allDay
       ? (same ? d(long) : `${d(long)} – ${addDays(x.end, -1).toLocaleDateString(L, long)}`) + ' · ' + tr('All day')
       : same ? `${d(long)} · ${this._calTime(x.start)} – ${this._calTime(x.end)}` : `${d(long)} ${this._calTime(x.start)} – ${x.end.toLocaleDateString(L, long)} ${this._calTime(x.end)}`;
-    const cal = E.calendar.cals.find(c => c.id === x.cal), canDel = x.uid && feat(this.s(x.cal), CAL_DELETE);
+    const canDel = x.uid && feat(this.s(x.cal), CAL_DELETE);
     return head(x.icon, x.name, x.calName)
       + `<div class="mrow calrow" style="--c:${x.color}"><i class="cali">${ic('mdi:clock-outline')}</i><span class="m2">${bidi(esc(when))}${x.rrule || x.rid ? `<small>${tr('Repeats')}</small>` : ''}</span></div>`
       + (x.location ? `<div class="mrow calrow" style="--c:${x.color}"><i class="cali">${ic('mdi:map-marker-outline')}</i><span class="m2">${esc(x.location)}</span></div>` : '')
       + (x.description ? `<div class="cwdesc">${esc(x.description)}</div>` : '')
-      + `<div class="mrow calrow" style="--c:${cal?.color || x.color}" data-act="cal" data-do="evcal"><i class="cali">${ic('mdi:calendar')}</i><span class="m2">${esc(x.calName)}</span>${ic('mdi:chevron-right')}</div>`
       + (canDel ? `<button class="lrow cwdel" data-act="cal" data-do="evdel">${ic('mdi:trash-can-outline')}<span>${x.rid ? tr('Delete this occurrence') : tr('Delete event')}</span></button>`
         // e.g. CalDAV (iCloud, Nextcloud…): Home Assistant can add events there but not delete them
         : `<div class="sh-hint cwnodel">${ic('mdi:information-outline')} ${tr('Home Assistant can’t delete events from this calendar: delete it in the calendar’s own app.')}</div>`);

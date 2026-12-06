@@ -77,14 +77,17 @@ function norm(s, ev) {
 // (ownColor: the colour was picked for this calendar, so its events other than waste collections take it as it is)
 // Each: { cal, calName, name, start, end, allDay, location, description, color, icon, waste, uid, rid, day } (day: 0
 // today, 1 tomorrow… an event that began before today and is still on counts as today).
-export function calItems(sources, now = new Date(), days = CAL_DAYS) {
-  const out = [];
+// `ended`: today's events that are already over are kept too, with `done: true` (the Today & tomorrow card greys them).
+export function calItems(sources, now = new Date(), days = CAL_DAYS, { ended = false } = {}) {
+  const out = [], today = midnight(now);
   for (const s of sources || []) {
     for (const ev of s.events || []) {
-      const x = norm(s, ev); if (!x || x.end <= now) continue; // over
+      const x = norm(s, ev); if (!x) continue;
+      const done = x.end <= now;
+      if (done && !(ended && x.end > today)) continue; // over (before today, or ended ones not wanted)
       const day = Math.max(0, dayOffset(x.start, now));
       if (day >= days) continue;
-      out.push({ ...x, day });
+      out.push(done ? { ...x, day, done } : { ...x, day });
     }
   }
   return out.sort((a, b) => a.day - b.day || (b.allDay - a.allDay) || a.start - b.start || a.name.localeCompare(b.name));

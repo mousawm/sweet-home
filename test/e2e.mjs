@@ -831,15 +831,19 @@ try {
       // the tab's counter: something on today
       const at = (n, h) => { const x = new Date(); x.setDate(x.getDate() + n); x.setHours(h, 0, 0, 0); return x.toISOString(); };
       window.calEvents['calendar.family'].push({ summary: 'Late show', start: { dateTime: at(0, 23) }, end: { dateTime: at(1, 0) } });
+      // and one of today's that is over (from midnight to a minute ago): greyed on the Today & tomorrow card, not counted
+      const early = new Date().getHours() || new Date().getMinutes() > 2; // not in the first minutes of the day
+      if (early) window.calEvents['calendar.family'].push({ summary: 'Breakfast', start: { dateTime: at(0, 0) }, end: { dateTime: new Date(Date.now() - 60e3).toISOString() } });
       await set({ entities: ['calendar.bins', 'calendar.family'], todo: ['todo.shopping'], badge: 'today' });
       out.counter = tabBtn()?.querySelector('.bd.info')?.textContent === '1' && /Late show today/.test(chip()?.textContent || '');
       // something on today: tomorrow's bin is still on the Today & tomorrow card, with "Put out tonight"
       card._setTab('home'); await wait(300);
       out.agToday = /Late show/.test(A().textContent) && /Put out tonight/.test(A().querySelector('.calrow.due')?.textContent || '') && /Yellow bin/.test(A().querySelector('.calrow.due').textContent);
+      out.agDone = !early || (/Breakfast/.test(A().querySelector('.calrow.done')?.textContent || '') && A().querySelectorAll('.calrow.done').length === 1 && getComputedStyle(A().querySelector('.calrow.done')).opacity === '0.5');
       // home: false: no card, the Next up tile instead
       await set({ entities: ['calendar.bins', 'calendar.family'], todo: ['todo.shopping'], home: false });
       out.homeOff = A().style.display === 'none' && /Late show/.test(R.querySelector('#glance .gl[data-kind=cal]')?.textContent || '');
-      window.calEvents['calendar.family'].pop();
+      window.calEvents['calendar.family'].splice(-(early ? 2 : 1));
       // calendars only / to-do only: the tab is named after it, and holds only that card; the view it opens on
       await set({ mode: 'calendar', entities: ['calendar.bins'], todo: ['todo.shopping'], view: 'week' });
       out.calOnly = tabName() === 'Calendar' && !R.querySelector('#glance .gl[data-kind=todo]') && T().style.display === 'none';

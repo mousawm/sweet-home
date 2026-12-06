@@ -643,6 +643,11 @@ test('Calendar: events sorted by day, over ones left out, colours from the name'
   assert.equal(items.find(x => x.name === 'Dinner').icon, 'mdi:calendar');
   assert.ok(items.find(x => x.name === 'Trip').allDay && !items.find(x => x.name === 'Dinner').allDay);
   assert.equal(calItems(src, now, 1).length, 2, 'one day: today only');
+  // ended: today's finished events stay, marked done (the Today & tomorrow card greys them); yesterday's still go
+  const withEnded = calItems([...src, { id: 'calendar.y', name: 'Y', events: [{ summary: 'Yesterday', start: { dateTime: iso(2, 9) }, end: { dateTime: iso(2, 10) } }] }], now, 7, { ended: true });
+  assert.deepEqual(withEnded.filter(x => x.day === 0).map(x => `${x.name}${x.done ? ' (done)' : ''}`), ['Trip', 'Dentist (done)', 'Dinner']);
+  assert.ok(!withEnded.some(x => x.name === 'Yesterday'), 'an event that ended before today goes');
+  assert.ok(!items.some(x => x.done), 'without ended: none done');
 });
 
 test('Calendar: the badge (today / tomorrow / both / off)', () => {

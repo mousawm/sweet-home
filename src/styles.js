@@ -173,6 +173,7 @@ main{scroll-margin-top:84px}
 /* the Today & tomorrow card (Home tab) and the event pop-up's note where Home Assistant can't delete */
 #agenda .ch .agopen{margin-inline-start:auto;width:32px;height:32px}[dir=rtl] #agenda .agopen ha-icon{transform:scaleX(-1)}#agenda .dsec:first-of-type{margin-top:0}
 #agenda .tdrow,#agenda .calrow{margin-bottom:6px}
+#agenda .calrow.done{opacity:.5}#agenda .calrow.done .cali{filter:grayscale(1)}
 .cwnodel{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:12px;line-height:1.4;color:var(--mu)}.cwnodel ha-icon{--mdc-icon-size:16px;flex:none;margin-top:1px}
 .tddh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}
 .tddone,.tdclear{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mu);padding:4px 6px;border-radius:10px}.tddone ha-icon,.tdclear ha-icon{--mdc-icon-size:17px}[dir=rtl] .tddone ha-icon[icon$=right]{transform:scaleX(-1)}
