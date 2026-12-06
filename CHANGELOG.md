@@ -7,9 +7,16 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Calendar: tomorrow's bin collection ("Put out tonight") no longer disappears from the Home tab when something is on today.
+- Calendar: where Home Assistant can't delete a calendar's events (CalDAV, such as iCloud or Nextcloud), the event's pop-up now says so instead of just showing no Delete button.
+
 ### Changed
 
+- Calendar: the Today & tomorrow card is back on the Home tab, under At a glance: today's and tomorrow's events ("Put out tonight" for a bin due tomorrow) and the to-do items due by then. It replaces the Next up tile; `home: false` (card editor: Panels → Calendar & To-do) brings the tile back instead.
+
 ### Added
+
+- To-do: delete an item with its bin icon (tap twice), where the list allows it.
 
 ## v0.6.75-beta.3 — 2026-12-06
 

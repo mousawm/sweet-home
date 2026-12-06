@@ -167,6 +167,13 @@ main{scroll-margin-top:84px}
 .tdrow.late{border-color:color-mix(in srgb,var(--rose) 45%,transparent);background:color-mix(in srgb,var(--rose) 7%,transparent)}.tdrow.late .m2 small{color:var(--rose)}
 .tdrow.today .m2 small{color:var(--amber)}
 .tdrow.done .m2{color:var(--mu);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--mu) 60%,transparent)}.tdrow.done .tdck{color:var(--green)}
+.tddel{position:relative;width:32px;height:32px;flex:none;border-radius:10px;display:grid;place-items:center;color:var(--mu);opacity:.7;transition:opacity .2s,color .2s}.tddel ha-icon{--mdc-icon-size:18px}
+@media (hover:hover){.tddel{opacity:0}.tdrow:hover .tddel,.tddel:focus-visible{opacity:.8}.tddel:hover{color:var(--rose);opacity:1}}
+.tddel.confirm{opacity:1;color:var(--rose);background:rgba(244,63,94,.15)}.tddel.confirm::after{left:auto;right:0;transform:none}
+/* the Today & tomorrow card (Home tab) and the event pop-up's note where Home Assistant can't delete */
+#agenda .ch .agopen{margin-inline-start:auto;width:32px;height:32px}[dir=rtl] #agenda .agopen ha-icon{transform:scaleX(-1)}#agenda .dsec:first-of-type{margin-top:0}
+#agenda .tdrow,#agenda .calrow{margin-bottom:6px}
+.cwnodel{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:12px;line-height:1.4;color:var(--mu)}.cwnodel ha-icon{--mdc-icon-size:16px;flex:none;margin-top:1px}
 .tddh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}
 .tddone,.tdclear{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mu);padding:4px 6px;border-radius:10px}.tddone ha-icon,.tdclear ha-icon{--mdc-icon-size:17px}[dir=rtl] .tddone ha-icon[icon$=right]{transform:scaleX(-1)}
 .tdclear{position:relative;border:1px solid var(--line);background:var(--panel2);padding:4px 10px}

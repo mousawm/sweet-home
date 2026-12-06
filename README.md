@@ -450,16 +450,21 @@ listed below).
   - `badge`: which events light up the header badge: `tomorrow` (handy for putting the bin out the evening before),
     `today`, `both` (default) or `off`. When nothing is due the badge shows the next event. It opens the tab.
   - `days`: how far ahead the header badge and the Next up tile look, today included (1–31; default 7)
+  - `home`: the **Today & tomorrow** card on the Home tab, under At a glance (default `true`; `false` puts a Next up
+    tile in At a glance instead)
 
   **Calendar**: Month (a tap on a day lists its events under the month; on a phone the days show coloured dots), Week
   and Day (an hour grid, events side by side when they overlap, a line at the time now), with ‹ › and Today. Each
   calendar has a chip to show or hide its events (remembered on that device). Tap an event for its details, and to
-  delete it where the calendar allows it. **+** adds an event to a calendar that takes new events (Local Calendar,
-  CalDAV, Google…). The week starts on the day set in your Home Assistant profile.
+  delete it where Home Assistant can (Local Calendar and Google can; CalDAV, such as iCloud or Nextcloud, can't: delete
+  those in the calendar's own app). **+** adds an event to a calendar that takes new events (Local Calendar, CalDAV,
+  Google…). The week starts on the day set in your Home Assistant profile.
   **To-do**: a list's open items (late ones first, then by due date), ticked off with one tap; add an item (with a due
-  date where the list takes one); the done ones folded under *Done*, with *Clear done*.
-  Outside the tab: the header badge, a **Next up** and a **To-do** tile in At a glance, and a counter on the tab while
-  something is on today. Each opens the tab.
+  date where the list takes one), delete one (a second tap on its bin icon confirms); the done ones folded under
+  *Done*, with *Clear done*.
+  Outside the tab: the header badge, the **Today & tomorrow** card on the Home tab (today's and tomorrow's events, and
+  the to-do items due by tomorrow, late ones under Today), a **To-do** tile in At a glance, and a counter on the tab
+  while something is on today.
 
   Each event is coloured by its calendar's colour, or by a colour word in its name (*Yellow bin*, *Poubelle jaune*,
   *Gelber Sack*), or by what a bin collection takes (paper, garden waste, glass, plastic). A bin due tomorrow says

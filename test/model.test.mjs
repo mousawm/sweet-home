@@ -688,7 +688,10 @@ test('Calendar & To-do: config (panels.calendar) → model', () => {
   assert.deepEqual([Et.cal, Et.todo, Et.cals.length], [false, true, 0]);
   assert.deepEqual(buildModel({ panels: { calendar: false } }, H).E.calendar.cals, []);
   assert.deepEqual(CARD_ORDER.calendar, ['calendar', 'todo']);
-  assert.ok(!CARD_ORDER.home.includes('calendar'), 'no calendar card on the Home tab');
+  assert.ok(!CARD_ORDER.home.includes('calendar'), 'no Calendar card on the Home tab');
+  // the Today & tomorrow card on the Home tab, under At a glance: on unless home: false
+  assert.deepEqual(CARD_ORDER.home, ['glance', 'agenda', 'modes']);
+  assert.deepEqual([E0.home, E1.home, buildModel({ panels: { calendar: { entities: ['calendar.bins'], home: false } } }, H).E.calendar.home], [true, true, false]);
   // the tab's name and icon follow what it holds
   assert.deepEqual([calTab(true, true)[0], calTab(true, false)[0], calTab(false, true)[0]], ['Calendar & To-do', 'Calendar', 'To-do']);
   // the tab bar's order: tab keys only

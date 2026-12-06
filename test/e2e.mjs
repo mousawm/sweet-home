@@ -754,7 +754,15 @@ try {
       out.fetched = ['calendar.bins', 'calendar.family'].every(id => window.api.some(x => x.startsWith(`calendars/${id}?start=`))) && ['todo.shopping', 'todo.chores'].every(id => window.ws.some(m => m.type === 'todo/item/list' && m.entity_id === id));
       out.tab = tabName() === 'Calendar & To-do' && !tabBtn().querySelector('.bd') && !R.querySelector('[data-tab=home] #calendar');
       out.badge = chip()?.classList.contains('due') && /Yellow bin tomorrow/.test(chip().textContent) && chip().dataset.tab === 'calendar';
-      out.tile = /Yellow bin/.test(R.querySelector('#glance .gl[data-kind=cal]')?.textContent || '') && /3 to do/.test(R.querySelector('#glance .gl[data-kind=todo]')?.textContent || '') && /1 late/.test(R.querySelector('#glance .gl[data-kind=todo]')?.textContent || '');
+      out.tile = !R.querySelector('#glance .gl[data-kind=cal]') && /3 to do/.test(R.querySelector('#glance .gl[data-kind=todo]')?.textContent || '') && /1 late/.test(R.querySelector('#glance .gl[data-kind=todo]')?.textContent || '');
+      // the Today & tomorrow card on the Home tab (instead of the Next up tile): the late and today's to-do items under
+      // Today, tomorrow's bin under Tomorrow with "Put out tonight"
+      const A = () => R.getElementById('agenda'), agRows = () => [...A().querySelectorAll('.dsec,.calrow,.tdrow')].map(x => x.classList.contains('dsec') ? '#' + x.textContent : x.querySelector('.m2').firstChild.textContent);
+      out.agenda = shown(A()) && agRows().join() === '#Today,Bread,Vacuum,#Tomorrow,Yellow bin' && /Put out tonight/.test(A().querySelector('.calrow.due')?.textContent || '');
+      // Bins can't delete events (CalDAV-like): its pop-up says so, with no Delete
+      await click(A().querySelector('.calrow'), 200);
+      out.noDel = /Yellow bin/.test(R.querySelector('#sheet.open .sheet')?.textContent || '') && !!R.querySelector('#sheet.open .cwnodel') && !R.querySelector('#sheet.open [data-do=evdel]');
+      card._closeSheet(); await wait(300);
       // the badge opens the tab (no pop-up any more)
       await click(chip(), 400);
       out.opens = card._tab === 'calendar' && !R.querySelector('#sheet.open') && shown(C()) && shown(T());
@@ -814,12 +822,23 @@ try {
       const clr = T().querySelector('[data-do=clear]'); await click(clr); await click(T().querySelector('[data-do=clear]'), 200);
       out.clear = window.calls.some(x => x[0] === 'todo' && x[1] === 'remove_completed_items' && x[2].entity_id === 'todo.shopping');
       await click(T().querySelector('.tdlists .cwcal[data-id="todo.chores"]'));
-      out.list = rows().join() === 'Vacuum' && !T().querySelector('.tdclear') && !T().querySelector('[data-todof=due]'); // Chores: no due dates, no deleting
+      out.list = rows().join() === 'Vacuum' && !T().querySelector('.tdclear') && !T().querySelector('[data-todof=due]') && !T().querySelector('.tddel'); // Chores: no due dates, no deleting
+      // an item deleted (a second tap), where the list allows it
+      await click(T().querySelector('.tdlists .cwcal[data-id="todo.shopping"]'));
+      window.calls = []; const delBtn = () => T().querySelector('.tditems .tdrow .tddel');
+      await click(delBtn()); out.delArm = !window.calls.length; await click(delBtn(), 200);
+      out.tdDel = window.calls.some(x => x[0] === 'todo' && x[1] === 'remove_item' && x[2].entity_id === 'todo.shopping' && x[2].item === 's2');
       // the tab's counter: something on today
       const at = (n, h) => { const x = new Date(); x.setDate(x.getDate() + n); x.setHours(h, 0, 0, 0); return x.toISOString(); };
       window.calEvents['calendar.family'].push({ summary: 'Late show', start: { dateTime: at(0, 23) }, end: { dateTime: at(1, 0) } });
       await set({ entities: ['calendar.bins', 'calendar.family'], todo: ['todo.shopping'], badge: 'today' });
       out.counter = tabBtn()?.querySelector('.bd.info')?.textContent === '1' && /Late show today/.test(chip()?.textContent || '');
+      // something on today: tomorrow's bin is still on the Today & tomorrow card, with "Put out tonight"
+      card._setTab('home'); await wait(300);
+      out.agToday = /Late show/.test(A().textContent) && /Put out tonight/.test(A().querySelector('.calrow.due')?.textContent || '') && /Yellow bin/.test(A().querySelector('.calrow.due').textContent);
+      // home: false: no card, the Next up tile instead
+      await set({ entities: ['calendar.bins', 'calendar.family'], todo: ['todo.shopping'], home: false });
+      out.homeOff = A().style.display === 'none' && /Late show/.test(R.querySelector('#glance .gl[data-kind=cal]')?.textContent || '');
       window.calEvents['calendar.family'].pop();
       // calendars only / to-do only: the tab is named after it, and holds only that card; the view it opens on
       await set({ mode: 'calendar', entities: ['calendar.bins'], todo: ['todo.shopping'], view: 'week' });
