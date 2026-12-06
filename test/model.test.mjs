@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
-import { calItems, calDue, calGroups, eventColor, isWaste, dayOffset } from '../src/calendar.js';
+import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig } from '../src/model.js';
@@ -645,7 +645,7 @@ test('Calendar: events sorted by day, over ones left out, colours from the name'
   assert.equal(calItems(src, now, 1).length, 2, 'one day: today only');
 });
 
-test('Calendar: the badge (today / tomorrow / both / off) and the day groups', () => {
+test('Calendar: the badge (today / tomorrow / both / off)', () => {
   const now = new Date(2026, 11, 3, 19, 0);
   const items = calItems([{ id: 'calendar.x', name: 'X', events: [
     { summary: 'Blue bin', start: { date: '2026-12-03' }, end: { date: '2026-12-04' } },
@@ -656,7 +656,6 @@ test('Calendar: the badge (today / tomorrow / both / off) and the day groups', (
   assert.deepEqual(calDue(items, 'tomorrow').map(x => x.name), ['Black bin']);
   assert.deepEqual(calDue(items, 'both').map(x => x.name), ['Blue bin', 'Black bin']);
   assert.deepEqual(calDue(items, 'off'), []);
-  assert.deepEqual(calGroups(items).map(g => `${g.key}:${g.items.length}`), ['today:1', 'tomorrow:1', 'later:1']);
   assert.equal(items[2].end.getTime(), items[2].start.getTime(), 'no end: ends when it starts');
 });
 
@@ -672,17 +671,102 @@ test('Calendar: waste words and colours in other languages; whole days across a 
   assert.equal(dayOffset(new Date(2026, 2, 30, 0, 30), new Date(2026, 2, 28, 23, 30)), 2);
 });
 
-test('Calendar: config (panels.calendar) → model', () => {
-  const H = { states: { 'calendar.bins': st('off', { friendly_name: 'Bins' }), 'calendar.family': st('on', { friendly_name: 'Family' }) }, entities: {}, devices: {}, areas: {} };
+test('Calendar & To-do: config (panels.calendar) → model', () => {
+  const H = { states: { 'calendar.bins': st('off', { friendly_name: 'Bins' }), 'calendar.family': st('on', { friendly_name: 'Family' }), 'todo.shopping': st('3', { friendly_name: 'Shopping' }) }, entities: {}, devices: {}, areas: {} };
   const E0 = buildModel({}, H).E.calendar;
-  assert.deepEqual([E0.cals, E0.show, E0.badge, E0.days], [[], 'popup', 'both', 7], 'nothing picked: off, with the defaults');
-  const E1 = buildModel({ panels: { calendar: { entities: ['calendar.bins', { entity: 'calendar.family', name: 'Us', color: '#ff0000' }, 'sensor.no'], show: 'card', badge: 'tomorrow', days: 99 } } }, H).E.calendar;
-  assert.deepEqual(E1.cals.map(c => [c.id, c.name, c.ownColor]), [['calendar.bins', 'Bins', false], ['calendar.family', 'Us', true]]);
-  assert.deepEqual([E1.show, E1.badge, E1.days], ['card', 'tomorrow', 31]);
-  const E2 = buildModel({ panels: { calendar: { entities: ['calendar.bins'], show: 'nope', badge: 'nope' } } }, H).E.calendar;
-  assert.deepEqual([E2.show, E2.badge], ['popup', 'both']);
+  assert.deepEqual([E0.cals, E0.lists, E0.cal, E0.todo, E0.mode, E0.view, E0.badge, E0.days], [[], [], false, false, 'both', 'month', 'both', 7], 'nothing picked: off, with the defaults');
+  const E1 = buildModel({ panels: { calendar: { entities: ['calendar.bins', { entity: 'calendar.family', name: 'Us', color: '#ff0000' }, 'sensor.no'], todo: ['todo.shopping', 'calendar.bins'], view: 'week', badge: 'tomorrow', days: 99 } } }, H).E.calendar;
+  assert.deepEqual(E1.cals.map(c => [c.id, c.name, c.ownColor, c.color]), [['calendar.bins', 'Bins', false, '#a78bfa'], ['calendar.family', 'Us', true, '#ff0000']]);
+  assert.deepEqual(E1.lists.map(c => [c.id, c.name]), [['todo.shopping', 'Shopping']], 'to-do lists: todo.* only');
+  assert.deepEqual([E1.cal, E1.todo, E1.view, E1.badge, E1.days], [true, true, 'week', 'tomorrow', 31]);
+  const E2 = buildModel({ panels: { calendar: { entities: ['calendar.bins'], todo: ['todo.shopping'], view: 'nope', badge: 'nope', mode: 'nope' } } }, H).E.calendar;
+  assert.deepEqual([E2.mode, E2.view, E2.badge], ['both', 'month', 'both']);
+  // calendar only / to-do only: the other half is left out even when picked
+  const Ec = buildModel({ panels: { calendar: { mode: 'calendar', entities: ['calendar.bins'], todo: ['todo.shopping'] } } }, H).E.calendar;
+  assert.deepEqual([Ec.cal, Ec.todo, Ec.lists.length], [true, false, 0]);
+  const Et = buildModel({ panels: { calendar: { mode: 'todo', entities: ['calendar.bins'], todo: ['todo.shopping'] } } }, H).E.calendar;
+  assert.deepEqual([Et.cal, Et.todo, Et.cals.length], [false, true, 0]);
   assert.deepEqual(buildModel({ panels: { calendar: false } }, H).E.calendar.cals, []);
-  assert.ok(CARD_ORDER.home.includes('calendar'));
+  assert.deepEqual(CARD_ORDER.calendar, ['calendar', 'todo']);
+  assert.ok(!CARD_ORDER.home.includes('calendar'), 'no calendar card on the Home tab');
+  // the tab's name and icon follow what it holds
+  assert.deepEqual([calTab(true, true)[0], calTab(true, false)[0], calTab(false, true)[0]], ['Calendar & To-do', 'Calendar', 'To-do']);
+  // the tab bar's order: tab keys only
+  assert.deepEqual(buildModel({ tab_order: ['calendar', 'system', 3] }, H).tabOrder, ['calendar', 'system']);
+  assert.deepEqual(buildModel({}, H).tabOrder, []);
+});
+
+test('Calendar tab: month, week and day ranges, ‹ › steps, first day of the week', () => {
+  const d = new Date(2026, 11, 16); // Wednesday 16 December 2026
+  const W = monthWeeks(d, 1); // weeks from Monday
+  assert.equal(ymd(W[0][0]), '2026-11-30', 'the month starts on the Monday before the 1st');
+  assert.equal(ymd(W[W.length - 1][6]), '2027-01-03');
+  assert.equal(W.length, 5);
+  assert.equal(ymd(monthWeeks(d, 0)[0][0]), '2026-11-29', 'from Sunday');
+  assert.equal(ymd(monthWeeks(d, 6)[0][0]), '2026-11-28', 'from Saturday');
+  assert.equal(monthWeeks(new Date(2026, 7, 10), 1).length, 6, 'August 2026: six weeks');
+  const w = viewRange('week', d, 1), m = viewRange('month', d, 1), one = viewRange('day', new Date(2026, 11, 16, 15), 1);
+  assert.deepEqual([ymd(w.start), ymd(w.end)], ['2026-12-14', '2026-12-21']);
+  assert.deepEqual([ymd(m.start), ymd(m.end)], ['2026-11-30', '2027-01-04']);
+  assert.deepEqual([ymd(one.start), ymd(one.end)], ['2026-12-16', '2026-12-17']);
+  assert.equal(ymd(viewStep('month', new Date(2026, 0, 31), 1)), '2026-02-01', 'a month on, from the 31st');
+  assert.equal(ymd(viewStep('week', d, -1)), '2026-12-09');
+  assert.equal(ymd(viewStep('day', d, 1)), '2026-12-17');
+  assert.equal(firstWeekday({ first_weekday: 'sunday' }), 0);
+  assert.equal(firstWeekday({ first_weekday: 'saturday', language: 'en' }), 6);
+  assert.ok([0, 1, 6].includes(firstWeekday({ language: 'fr' })) && firstWeekday({ language: 'fr' }) === 1, 'French: Monday');
+});
+
+test('Calendar tab: events in a range, on a day, and laid out side by side on the hour grid', () => {
+  const t = (d, h, m = 0) => new Date(2026, 11, d, h, m).toISOString();
+  const src = [{ id: 'calendar.a', name: 'A', color: '#111111', ownColor: true, events: [
+    { summary: 'Trip', start: { date: '2026-12-14' }, end: { date: '2026-12-17' }, uid: 'u1' }, // 14, 15, 16
+    { summary: 'Standup', start: { dateTime: t(15, 9) }, end: { dateTime: t(15, 9, 15) } },
+    { summary: 'Meeting', start: { dateTime: t(15, 9) }, end: { dateTime: t(15, 11) }, uid: 'u2', recurrence_id: '20261215' },
+    { summary: 'Lunch', start: { dateTime: t(15, 10) }, end: { dateTime: t(15, 12) } },
+    { summary: 'Late', start: { dateTime: t(15, 14) }, end: { dateTime: t(15, 15) } },
+    { summary: 'Night', start: { dateTime: t(15, 23) }, end: { dateTime: t(16, 2) } },
+    { summary: 'Before', start: { date: '2026-12-01' }, end: { date: '2026-12-02' } },
+  ] }];
+  const evs = calRange(src, new Date(2026, 11, 14), new Date(2026, 11, 21));
+  assert.deepEqual(evs.map(x => x.name), ['Trip', 'Meeting', 'Standup', 'Lunch', 'Late', 'Night'], 'all-day first, then by start (longer first)');
+  assert.equal(evs[1].uid, 'u2'); assert.equal(evs[1].rid, '20261215');
+  assert.deepEqual(onDay(evs, new Date(2026, 11, 16)).map(x => x.name), ['Trip', 'Night'], 'over midnight: on both days');
+  assert.deepEqual(onDay(evs, new Date(2026, 11, 17)).map(x => x.name), [], 'an all-day end is the day after');
+  const L = dayLayout(evs, new Date(2026, 11, 15)), by = n => L.find(b => b.ev.name === n);
+  assert.deepEqual(['Meeting', 'Standup', 'Lunch'].map(n => [by(n).col, by(n).cols]), [[0, 2], [1, 2], [1, 2]], 'overlaps share the width');
+  assert.deepEqual([by('Late').col, by('Late').cols, by('Late').top], [0, 1, 840], 'alone: the whole width');
+  assert.equal(by('Standup').dur, 20, 'short events stay tappable');
+  assert.equal(by('Night').dur, 60, 'cut at midnight');
+  assert.equal(dayLayout(evs, new Date(2026, 11, 16)).find(b => b.ev.name === 'Night').top, 0, 'the next day: from midnight');
+});
+
+test('Calendar tab: the New event form → calendar.create_event', () => {
+  assert.deepEqual(eventData({ title: ' Dentist ', sd: '2026-12-16', st: '09:00', ed: '2026-12-16', et: '10:30', loc: 'Clinic', desc: '' }),
+    { summary: 'Dentist', start_date_time: '2026-12-16 09:00:00', end_date_time: '2026-12-16 10:30:00', location: 'Clinic' });
+  assert.deepEqual(eventData({ title: 'Trip', allDay: true, sd: '2026-12-30', ed: '2026-12-31' }), { summary: 'Trip', start_date: '2026-12-30', end_date: '2027-01-01' }, 'all day: the day after the last');
+  assert.deepEqual(eventData({ title: 'Bin', allDay: true, sd: '2026-12-16', ed: '' }), { summary: 'Bin', start_date: '2026-12-16', end_date: '2026-12-17' }, 'one day');
+  assert.equal(eventData({ title: '', sd: '2026-12-16', st: '09:00', et: '10:00' }), null, 'no title');
+  assert.equal(eventData({ title: 'X', sd: '2026-12-16', st: '10:00', ed: '2026-12-16', et: '10:00' }), null, 'the end must be after the start');
+  assert.equal(eventData({ title: 'X', allDay: true, sd: '2026-12-16', ed: '2026-12-15' }), null);
+});
+
+test('To-do: open items (late first, then by due), done ones, late count', () => {
+  const now = new Date(2026, 11, 16, 12);
+  const items = [
+    { uid: '1', summary: 'Milk', status: 'needs_action' },
+    { uid: '2', summary: 'Bills', status: 'needs_action', due: '2026-12-14' },
+    { uid: '3', summary: 'Call', status: 'needs_action', due: new Date(2026, 11, 16, 15).toISOString() },
+    { uid: '4', summary: 'Old', status: 'completed', due: '2026-12-01' },
+    { uid: '5', summary: 'Bread', status: 'needs_action' },
+    { uid: '6', summary: 'Today', status: 'needs_action', due: '2026-12-16' },
+  ];
+  const S = todoSort(items, now);
+  assert.deepEqual(S.open.map(x => x.summary), ['Bills', 'Today', 'Call', 'Milk', 'Bread']);
+  assert.deepEqual(S.done.map(x => x.summary), ['Old']);
+  assert.equal(S.late, 1, 'only Bills: a day today is not late, nor a time still to come');
+  assert.ok(todoLate({ status: 'needs_action', due: new Date(2026, 11, 16, 11).toISOString() }, now), 'a time gone by');
+  assert.ok(!todoLate(items[3], now), 'done: never late');
 });
 
 test('Online / Offline timeline: offline and back online per device, short drops left out', () => {

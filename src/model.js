@@ -6,7 +6,7 @@
  */
 
 import { zbConfig } from './zigbee.js';
-import { CAL_SHOW, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
+import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -25,7 +25,7 @@ export const tabLabels = v => (TAB_LABELS.includes(v) ? v : 'auto');
 export const tabBadge = v => (v === 'bottom' ? 'bottom' : 'top');
 // the cards that can be put in another order on each tab, in their usual order (config `card_order`; card editor:
 // Panels → Card order)
-export const CARD_ORDER = { home: ['glance', 'calendar', 'modes'], security: ['security', 'cams'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'devlog', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
+export const CARD_ORDER = { home: ['glance', 'modes'], calendar: ['calendar', 'todo'], security: ['security', 'cams'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'devlog', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
 export const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'room';
 export const arr = v => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
@@ -1077,16 +1077,19 @@ export function buildModel(cfg = {}, hass) {
       .map(m => [m.entity, m.name || null, m.icon || null, MODE_ICON[m.entity.split('.')[0]] || 'mdi:toggle-switch-outline']), // [id, own name, own icon, the domain's icon]
     face: sec.face || null,
     forecast,
-    // Calendar (`panels.calendar`): the picked calendars (`entity_id` or {entity, name, color, icon}; none picked: off),
-    // shown as a pop-up from the header badge or as a card on the Home tab (`show`), the events that light the badge
-    // (`badge`: tomorrow, today, both or off) and how many days ahead (`days`, today included)
-    calendar: {
-      cals: P.calendar === false ? [] : arr(CAL.entities).map(c => (typeof c === 'string' ? { entity: c } : c)).filter(c => typeof c?.entity === 'string' && c.entity.startsWith('calendar.'))
-        .map((c, i) => ({ id: c.entity, name: c.name || R.name(c.entity), color: c.color || CAL_PALETTE[i % CAL_PALETTE.length], ownColor: !!c.color, icon: c.icon || null })),
-      show: CAL_SHOW.includes(CAL.show) ? CAL.show : 'popup',
-      badge: CAL_BADGE.includes(CAL.badge) ? CAL.badge : 'both',
-      days: Math.min(31, Math.max(1, Math.round(num(CAL.days, CAL_DAYS)))),
-    },
+    // Calendar & To-do (`panels.calendar`): the picked calendars (`entity_id` or {entity, name, color, icon}) and to-do
+    // lists (`todo`, the same way), shown on their own tab; `mode` keeps only one of them (calendar / todo; both by
+    // default), `view` is the view the tab opens on (month, week, day), `badge` the events that light the header badge
+    // (tomorrow, today, both or off) and `days` how many days ahead the badge and the At a glance tile look (today included).
+    // Nothing picked: no tab.
+    calendar: (() => {
+      const mode = CAL_MODES.includes(CAL.mode) ? CAL.mode : 'both';
+      const pick = (list, dom) => (P.calendar === false ? [] : arr(list)).map(c => (typeof c === 'string' ? { entity: c } : c)).filter(c => typeof c?.entity === 'string' && c.entity.startsWith(dom + '.'))
+        .map((c, i) => ({ id: c.entity, name: c.name || R.name(c.entity), color: c.color || CAL_PALETTE[i % CAL_PALETTE.length], ownColor: !!c.color, icon: c.icon || null }));
+      const cals = mode === 'todo' ? [] : pick(CAL.entities, 'calendar'), lists = mode === 'calendar' ? [] : pick(CAL.todo, 'todo');
+      return { mode, cals, lists, cal: cals.length > 0, todo: lists.length > 0, view: CAL_VIEWS.includes(CAL.view) ? CAL.view : 'month',
+        badge: CAL_BADGE.includes(CAL.badge) ? CAL.badge : 'both', days: Math.min(31, Math.max(1, Math.round(num(CAL.days, CAL_DAYS)))) };
+    })(),
     tvLight: { light: P.tv_light?.light || null, selects: arr(P.tv_light?.selects).map(s => typeof s === 'string' ? [s, R.name(s), 'mdi:tune'] : [s.entity, s.name || R.name(s.entity), s.icon || 'mdi:tune']) },
   };
   if (!E.devices.length && (P.devices === undefined || P.devices === true || (typeof P.devices === 'object' && !arr(P.devices.entities).length))) {
@@ -1110,7 +1113,8 @@ export function buildModel(cfg = {}, hass) {
     wallH: num(house.wall_height, 1.35),
     title: cfg.title || 'My Home', auto, has, hasMS,
     gltf: house.type === 'gltf' ? { url: house.url, scale: num(house.scale, 1), rotation: num(house.rotation, 0), offset: house.offset || [0, 0, 0], rooms: house.mesh_rooms || {} } : null,
-    tabsOrder: arr(cfg.tabs),
+    // the tab bar's order (`tab_order`: tab keys; the tabs it doesn't name keep their place after the named ones)
+    tabOrder: arr(cfg.tab_order).filter(x => typeof x === 'string'),
     // the 3D view's mode buttons (`view_modes`; not set: all of them) and the order of the cards on each tab
     // (`card_order`: { tab: [card ids] }; cards it doesn't name keep their place after the named ones)
     headerChips: cfg.header_chips == null ? [...HEADER_CHIPS] : arr(cfg.header_chips).filter(c => HEADER_CHIPS.includes(c)),

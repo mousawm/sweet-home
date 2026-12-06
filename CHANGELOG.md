@@ -11,6 +11,18 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.75-beta.2 — 2026-12-06
+
+### Changed
+
+- Calendar: the events now have their own tab instead of the pop-up and the Upcoming card on the Home tab (`show` is no longer used); the header badge and the Next up tile open the tab, and the tab shows a counter while something is on today.
+
+### Added
+
+- Calendar & To-do tab: browse your calendars by month, week or day (‹ › and Today), show or hide each calendar with its chip, see an event's details and delete it, and add new events. To-do lists (`todo`) on the same tab: tick items off, add them (with a due date), clear the done ones; a To-do tile in At a glance. Set it up in the card editor under Panels → Calendar & To-do.
+- Calendar & To-do: `mode` keeps the tab to calendars only or to-do lists only (the tab is named and drawn after what it holds), `view` picks the view it opens on, and each calendar and list can get its own colour and name in the card editor.
+- Tab order (`tab_order`): put the tabs in the order you like, in the card editor under Panels → Tab order.
+
 ## v0.6.75-beta.1 — 2026-12-05
 
 ### Added
