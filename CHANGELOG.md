@@ -9,6 +9,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+### Added
+
+## v0.6.75-beta.6 — 2026-12-06
+
+### Changed
+
 - Calendar: on the Today & tomorrow card, tapping the icon or the title now opens the Calendar tab, and the arrow folds the list away or brings it back (remembered on each device).
 
 ### Added
