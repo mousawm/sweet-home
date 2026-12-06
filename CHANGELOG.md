@@ -7,13 +7,19 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.75-beta.3 — 2026-12-06
+
+### Fixed
+
 - Download queue: Sonarr / Radarr states read as words ("Import pending", not "Importpending").
 
 ### Changed
 
 - Media Server: the Downloads list shows the first 4 downloads, with Show more for the rest.
-
-### Added
 
 ## v0.6.75-beta.2 — 2026-12-06
 
