@@ -1057,6 +1057,7 @@ export class SweetHomeCard extends HTMLElement {
       case 'vocancel': this._voCancel(); break;
       case 'vounlock': this._gate('system-unlock', () => true); break;
       case 'volock': this._unlockUntil = 0; this._rerender('hdr'); this._toast(tr('Locked')); break;
+      case 'mqmore': this._mqMore = !this._mqMore; this._rerender('mserver'); break; // Media Server: the download queue past its first 4
       case 'labmore': this._labMore = !this._labMore; this._rerender('lab'); break;
       case 'labnode': this._labNode = t.dataset.node === E.lab.node ? null : t.dataset.node; this._rerender('lab'); break; // Home Lab: another Proxmox node
       case 'labgrip': break; // dragged, see _labDragSetup
