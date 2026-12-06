@@ -760,6 +760,13 @@ try {
       const A = () => R.getElementById('agenda'), agRows = () => [...A().querySelectorAll('.dsec,.calrow,.tdrow')].map(x => x.classList.contains('dsec') ? '#' + x.textContent : x.querySelector('.m2').firstChild.textContent);
       out.agenda = shown(A()) && agRows().join() === '#Today,Bread,Vacuum,#Tomorrow,Yellow bin' && /Put out tonight/.test(A().querySelector('.calrow.due')?.textContent || '');
       // Bins can't delete events (CalDAV-like): its pop-up says so, with no Delete
+      // its icon and title open the tab; its arrow folds the list away (and back)
+      await click(A().querySelector('.aglink'), 400);
+      out.agLink = card._tab === 'calendar'; card._setTab('home'); await wait(300);
+      await click(A().querySelector('.agfold'), 150);
+      out.agFold = !A().querySelector('.calrow,.tdrow') && A().querySelector('.agcount')?.textContent === '3' && A().querySelector('.agfold').getAttribute('aria-expanded') === 'false' && localStorage.getItem('sweet-home-agenda-folded') === '1';
+      await click(A().querySelector('.agfold'), 150);
+      out.agUnfold = agRows().join() === '#Today,Bread,Vacuum,#Tomorrow,Yellow bin' && !A().querySelector('.agcount');
       await click(A().querySelector('.calrow'), 200);
       out.noDel = /Yellow bin/.test(R.querySelector('#sheet.open .sheet')?.textContent || '') && !!R.querySelector('#sheet.open .cwnodel') && !R.querySelector('#sheet.open [data-do=evdel]');
       card._closeSheet(); await wait(300);
@@ -793,6 +800,10 @@ try {
       await click(fb, 200);
       const sh = () => R.querySelector('#sheet.open .sheet');
       out.details = /Football/.test(sh()?.textContent || '') && /Stadium/.test(sh().textContent) && /Family/.test(sh().textContent);
+      // its place: opened on a map
+      const wo = window.open; let opened = ''; window.open = u => { opened = u; return null; };
+      await click(sh().querySelector('[data-do=evmap]')); window.open = wo;
+      out.map = /^https:\/\/(maps\.apple\.com\/\?q=|www\.google\.com\/maps\/search\/\?api=1&query=)Stadium$/.test(opened);
       window.ws = []; await click(sh().querySelector('[data-do=evdel]')); await click(sh().querySelector('[data-do=evdel]'), 300);
       out.del = window.ws.some(m => m.type === 'calendar/event/delete' && m.entity_id === 'calendar.family' && m.uid === 'fb1') && !R.querySelector('#sheet.open');
       // New event: on the day shown, saved to the calendar that takes new events
@@ -816,13 +827,19 @@ try {
       out.tick = window.calls.some(x => x[0] === 'todo' && x[1] === 'update_item' && x[2].entity_id === 'todo.shopping' && x[2].item === 's1' && x[2].status === 'completed');
       const inp = T().querySelector('[data-todof=text]'); inp.value = 'Butter'; inp.dispatchEvent(new Event('input', { bubbles: true }));
       inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(200);
-      out.add = window.calls.some(x => x[0] === 'todo' && x[1] === 'add_item' && x[2].item === 'Butter' && x[2].entity_id === 'todo.shopping') && T().querySelector('[data-todof=text]').value === '';
+      out.add = window.calls.some(x => x[0] === 'todo' && x[1] === 'add_item' && x[2].item === 'Butter' && x[2].entity_id === 'todo.shopping' && !x[2].due_date && !x[2].due_datetime) && T().querySelector('[data-todof=text]').value === '';
+      // with a date: due_date; with a date and a time: due_datetime (the fields emptied after)
+      const tf = (k, v) => { const el = T().querySelector(`[data-todof=${k}]`); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      window.calls = []; tf('text', 'Jam'); tf('due', '2030-05-04'); await click(T().querySelector('.tdadd [data-do=add]'), 200);
+      out.addDate = window.calls.some(x => x[1] === 'add_item' && x[2].item === 'Jam' && x[2].due_date === '2030-05-04' && !x[2].due_datetime);
+      window.calls = []; tf('text', 'Tea'); tf('due', '2030-05-04'); tf('time', '18:30'); await click(T().querySelector('.tdadd [data-do=add]'), 200);
+      out.addTime = window.calls.some(x => x[1] === 'add_item' && x[2].item === 'Tea' && x[2].due_datetime === '2030-05-04 18:30:00' && !x[2].due_date) && T().querySelector('[data-todof=time]').value === '' && T().querySelector('[data-todof=due]').value === '';
       await click(T().querySelector('[data-do=done]'));
       out.done = /Eggs/.test(T().textContent) && !!T().querySelector('.tdrow.done');
       const clr = T().querySelector('[data-do=clear]'); await click(clr); await click(T().querySelector('[data-do=clear]'), 200);
       out.clear = window.calls.some(x => x[0] === 'todo' && x[1] === 'remove_completed_items' && x[2].entity_id === 'todo.shopping');
       await click(T().querySelector('.tdlists .cwcal[data-id="todo.chores"]'));
-      out.list = rows().join() === 'Vacuum' && !T().querySelector('.tdclear') && !T().querySelector('[data-todof=due]') && !T().querySelector('.tddel'); // Chores: no due dates, no deleting
+      out.list = rows().join() === 'Vacuum' && !T().querySelector('.tdclear') && !T().querySelector('[data-todof=due]') && !T().querySelector('[data-todof=time]') && !T().querySelector('.tddel'); // Chores: no due dates, no deleting
       // an item deleted (a second tap), where the list allows it
       await click(T().querySelector('.tdlists .cwcal[data-id="todo.shopping"]'));
       window.calls = []; const delBtn = () => T().querySelector('.tditems .tdrow .tddel');

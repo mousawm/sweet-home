@@ -11,6 +11,17 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.75-beta.6 — 2026-12-06
+
+### Changed
+
+- Calendar: on the Today & tomorrow card, tapping the icon or the title now opens the Calendar tab, and the arrow folds the list away or brings it back (remembered on each device).
+
+### Added
+
+- To-do: a new item can have a due time as well as a date, on lists that support it.
+- Calendar: tap an event's location in its pop-up to open it in your maps app.
+
 ## v0.6.75-beta.5 — 2026-12-06
 
 ### Changed

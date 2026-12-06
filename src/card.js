@@ -394,7 +394,7 @@ export class SweetHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-rename]')) e.target.blur(); });
     // Calendar & To-do: the New event form and the Add a task field keep what is typed (Enter adds it)
     this.shadowRoot.addEventListener('input', e => { const f = e.target.dataset; if (f?.calf) this._cfInput(f.calf, e.target.value); else if (f?.todof) (this._tdNew ||= {})[f.todof] = e.target.value; });
-    this.shadowRoot.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.matches?.('[data-todof]')) { e.preventDefault(); this._tdAdd(); } else if (e.target.matches?.('[data-calf]')) { e.preventDefault(); this._cfSave(); } else if (e.target.matches?.('.cwev[role=button]')) { e.preventDefault(); e.target.click(); } });
+    this.shadowRoot.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.matches?.('[data-todof]')) { e.preventDefault(); this._tdAdd(); } else if (e.target.matches?.('[data-calf]')) { e.preventDefault(); this._cfSave(); } else if (e.target.matches?.('.cwev[role=button],.cwloc')) { e.preventDefault(); e.target.click(); } });
     // a field being typed in (a name, an event, a task) is left alone when its card or pop-up redraws
     const typing = '[data-rename],[data-calf],[data-todof]';
     this.shadowRoot.addEventListener('focusin', e => { if (e.target.matches?.(typing)) this._dragging = e.target; });
