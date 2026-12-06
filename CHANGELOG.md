@@ -7,6 +7,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.75-beta.4 — 2026-12-06
+
+### Fixed
+
 - Calendar: tomorrow's bin collection ("Put out tonight") no longer disappears from the Home tab when something is on today.
 - Calendar: where Home Assistant can't delete a calendar's events (CalDAV, such as iCloud or Nextcloud), the event's pop-up now says so instead of just showing no Delete button.
 
