@@ -357,8 +357,9 @@ export class MediaPanels {
       const tv = cur === 'tv', po = x.images?.poster;
       const title = tv ? (x.series_title || x.series?.title || x.title || x._key) : (x.title || x.movie?.title || x._key);
       const sub = tv ? [ep(x), x.episode_title || x.episode?.title].filter(Boolean).join(' · ') : [x.year, x.quality?.name || x.quality].filter(v => v && typeof v !== 'object').join(' · ');
-      const st = String(x.tracked_download_state || x.status || '').toLowerCase(), warn = /warn|fail|error|stalled/.test(`${st} ${x.tracked_download_status || ''}`);
-      const info = [p != null ? `${p.toFixed(0)}%` : '', st ? tc(pretty(st)) : '', left(x.time_left || x.timeleft), x.size ? gb(x.size) : ''].filter(Boolean).join(' · ');
+      // Sonarr / Radarr name states in camelCase (importPending): keep the case so pretty() splits the words
+      const raw = String(x.tracked_download_state || x.status || ''), st = raw.toLowerCase(), warn = /warn|fail|error|stalled/.test(`${st} ${x.tracked_download_status || ''}`);
+      const info = [p != null ? `${p.toFixed(0)}%` : '', raw ? pretty(raw.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()) : '', left(x.time_left || x.timeleft), x.size ? gb(x.size) : ''].filter(Boolean).join(' · ');
       return `<div class="mqi ${warn ? 'warn' : ''}"><div class="muppo jfimg">${ic(tv ? 'mdi:television-classic' : 'mdi:movie-open')}${po ? `<img src="${esc(this._img(po, 154))}" alt="" loading="lazy">` : ''}</div>
         <div><b>${esc(title || '')}</b>${sub ? `<span>${esc(sub)}</span>` : ''}<div class="jfbar"><i style="width:${(p ?? 0).toFixed(1)}%"></i></div><em>${esc(info)}</em></div></div>`;
     }).join('') || `<div class="mempty">${ic('mdi:information-outline')}${tr('{0} in the queue, but Home Assistant does not list them.', cur === 'mv' ? nMv : nTv)}</div>`;
@@ -634,7 +635,7 @@ export class MediaPanels {
         <div data-act="info" data-kind="torrents" data-id="${Q.active}" role="button" aria-label="${tr('Torrents')}">${ic(err ? 'mdi:alert-circle' : 'mdi:magnet')}<b>${esc(sum(Q, 'active') ?? '—')}<small>/ ${esc(sum(Q, 'all') ?? '—')}</small></b><span>${err ? tr('{0} errored', err) : tr('Active torrents')}</span></div>
         <button class="${alt ? 'on' : ''}" data-act="toggle" data-id="${Q.alt}">${ic(alt ? 'mdi:speedometer-slow' : 'mdi:speedometer')}<b>${alt ? tr("Slow") : tr("Full")}</b><span>${tr("Speed limit")}</span></button>
       </div>`}
-      ${queue.length ? `<div class="mq">${queue.join('')}</div>` : ''}
+      ${queue.length ? `<div class="mq">${(this._mqMore ? queue : queue.slice(0, 4)).join('')}${queue.length > 4 ? `<button class="vmmore" data-act="mqmore" aria-expanded="${!!this._mqMore}">${this._mqMore ? tr('Show less') : tr('Show more · {0} downloads', queue.length - 4)}${ic(this._mqMore ? 'mdi:chevron-up' : 'mdi:chevron-down')}</button>` : ''}</div>` : ''}
       ${disks.length ? `<div class="dsec">${tr("Storage")}</div><div class="mdks">${disks.join('')}</div>` : ''}`;
   }
 

@@ -1122,7 +1122,7 @@ try {
     const svc = { 'sonarr.get_wanted': () => ({ episodes: { a: { series_title: 'Show A', episode_identifier: 'S01E01', title: 'Pilot', season_number: 1, episode_number: 1 }, b: { series_title: 'Show B', episode_identifier: 'S02E03', title: 'Three', season_number: 2, episode_number: 3 } } }),
       'radarr.get_movies': () => ({ movies: wantedMovies }),
       'sonarr.get_queue': () => ({ shows: { 'Show A S01E02': { title: 'Show A', episode_identifier: 'S01E02', episode_title: 'Second', progress: '40.00%', status: 'downloading', time_left: '00:12:00', size: 2e9 } } }),
-      'radarr.get_queue': () => ({ movies: { 'Film 1': { title: 'Film 1', year: 2024, progress: '75%', status: 'downloading', images: img }, 'Film 2': { title: 'Film 2', progress: '10%', status: 'paused' } } }) };
+      'radarr.get_queue': () => ({ movies: { 'Film 1': { title: 'Film 1', year: 2024, progress: '75%', status: 'downloading', images: img }, 'Film 2': { title: 'Film 2', progress: '10%', status: 'paused', tracked_download_state: 'importPending' } } }) };
     const calls = [];
     const fake = { ...h, states: { ...h.states }, entities: { ...h.entities },
       callWS: async m => m.type === 'config_entries/get' ? [{ entry_id: m.domain + '1', state: 'loaded' }] : h.callWS(m),
@@ -1136,6 +1136,7 @@ try {
     card._openInfo('queue:mv'); await wait(); await wait();
     const tabs = () => [...R.querySelectorAll('#sheet .mtabs button')].map(b => b.dataset.k + (b.classList.contains('on') ? '*' : ''));
     out.qTabs = tabs().join() === 'tv,mv*' && R.querySelectorAll('#sheet .mqi').length === 2 && /Film 1/.test(R.querySelector('#sheet .mqi b').textContent);
+    out.camel = [...R.querySelectorAll('#sheet .mqi em')].some(e => /^10% · Import pending$/.test(e.textContent)) || [...R.querySelectorAll('#sheet .mqi em')].map(e => e.textContent).join('|'); // importPending → two words
     R.querySelector('#sheet .mtabs [data-k=tv]')?.click(); await wait();
     out.qTv = R.querySelectorAll('#sheet .mqi').length === 1 && /S01E02 · Second/.test(R.querySelector('#sheet .mqi span').textContent) && /40% · Downloading · 12 min left · 2\.0 GB/.test(R.querySelector('#sheet .mqi em').textContent);
     card._closeSheet();
@@ -1145,6 +1146,14 @@ try {
     out.wMv = R.querySelectorAll('#sheet .wtg').length === 1 && /Old Film/.test(R.querySelector('#sheet .wtg b').textContent);
     card._closeSheet();
     out.count = /<b>3<\/b><span>Wanted ›/.test(card._rMServer()); // 2 episodes + 1 movie
+    // more than 4 downloads: the first 4, then Show more for the rest (and Show less back)
+    const hs = card._hass.states; hs['sensor.sonarr_queue'] = { ...hs['sensor.sonarr_queue'], attributes: Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`Show A S01E0${i + 1}`, '100%'])) };
+    const qrows = () => R.querySelectorAll('#mserver .mqr').length, mb = () => R.querySelector('#mserver [data-act=mqmore]');
+    const tab0 = card._tab; card._setTab('media'); card._rerender('mserver'); await wait();
+    out.four = (qrows() === 4 && /Show more · 3 downloads/.test(mb()?.textContent)) || `${qrows()} ${mb()?.textContent}`;
+    mb()?.click(); await wait();
+    out.all = qrows() === 7 && /Show less/.test(mb()?.textContent);
+    mb()?.click(); await wait(); out.back = qrows() === 4; card._mqMore = false; card._setTab(tab0 || 'home');
     // nothing missing in Radarr: no Movies tab, no tab bar
     wantedMovies = {}; card._wanted = null; card._openInfo('wanted'); await wait(); await wait();
     out.noMvTab = !R.querySelector('#sheet .mtabs') && R.querySelectorAll('#sheet .wtg').length === 2;
