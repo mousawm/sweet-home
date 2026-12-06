@@ -82,6 +82,96 @@ main{scroll-margin-top:84px}
 .calrow .cali{font-style:normal;width:30px;height:30px;flex:none;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,transparent)}.calrow .cali ha-icon{--mdc-icon-size:17px;color:var(--c)}
 .calrow.due{border-color:color-mix(in srgb,var(--c) 50%,transparent);background:color-mix(in srgb,var(--c) 9%,transparent)}.calrow.due b{color:var(--c)}
 :host([look=light]) :is(.calrow.due b,.gl.due em,.calrow .cali ha-icon,.chip.calchip>ha-icon,#calendar .ch .pill){color:color-mix(in srgb,var(--c) 60%,#000)}
+/* the Calendar tab: the Calendar card (wider) beside the To-do card; one of them alone takes the whole width */
+.calg{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.calg>#calendar{flex:2 1 560px;container:cw/inline-size}.calg>#todo{flex:1 1 320px}
+/* ‹ › Today · the month / week / day · Month | Week | Day · + */
+.cwbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.cwnav{display:flex;align-items:center;gap:6px}.cwnav .ibtn{width:34px;height:34px}[dir=rtl] .cwnav ha-icon{transform:scaleX(-1)}
+.cwtoday{height:34px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-size:12.5px;font-weight:600}
+.cwtitle{flex:1;margin:0;font-size:16px;font-weight:700;min-width:140px;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cwtitle .spin{--mdc-icon-size:16px;color:var(--mu);animation:spin 1s linear infinite}
+.seg.cwseg button{padding:6px 10px}.seg.cwseg button ha-icon{--mdc-icon-size:16px}
+.cwadd{background:color-mix(in srgb,var(--teal) 18%,transparent);border-color:color-mix(in srgb,var(--teal) 45%,transparent);color:var(--teal)}
+@container cw (max-width:560px){.cwtitle{order:-1;flex-basis:100%;font-size:15px}.cwbar{gap:8px}.seg.cwseg{margin-inline-start:auto}.seg.cwseg button span{display:none}}
+/* the calendars, each shown / hidden with its chip (also the calendar picked in the New event form, and the to-do lists) */
+.cwcals{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.cwcal{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:12px;color:var(--mu);max-width:100%}
+.cwcal span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cwcal i{width:10px;height:10px;border-radius:50%;flex:none;border:2px solid var(--c);box-sizing:border-box}
+.cwcal.on{color:var(--tx);border-color:color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 13%,transparent)}.cwcal.on i{background:var(--c)}
+.cwcal b{font-size:11px;padding:0 6px;border-radius:999px;background:rgba(var(--ink),.08);font-variant-numeric:tabular-nums}
+/* the month: 7 columns, a few events per day (dots on narrow cards), the day picked and today marked */
+.cwmonth{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel2)}
+.cwwd,.cwwk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.cwwd span{padding:8px 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--mu);text-align:center;border-bottom:1px solid var(--line)}
+.cwwk+.cwwk{border-top:1px solid var(--line)}
+.cwd{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-height:88px;padding:5px 4px 6px;text-align:start;min-width:0;transition:background .15s}
+.cwd+.cwd{border-inline-start:1px solid var(--line)}
+@media (hover:hover){.cwd:hover{background:rgba(var(--ink),.04)}}
+.cwd>b{align-self:flex-start;min-width:24px;height:24px;padding:0 5px;border-radius:12px;display:grid;place-items:center;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.cwd.out>b,.cwd.out .cwevs{opacity:.4}
+.cwd.today>b{background:var(--teal);color:#04342c}
+.cwd.chosen{background:color-mix(in srgb,var(--teal) 9%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--teal) 55%,transparent)}
+.cwevs{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cwe{display:block;font-style:normal;font-size:10.5px;line-height:1.35;padding:1px 5px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx);min-width:0;text-align:start}
+.cwe em{font-style:normal;color:var(--c);font-weight:600}
+.cwe:not(.ad){padding-inline-start:12px;position:relative}.cwe:not(.ad)::before{content:'';position:absolute;inset-inline-start:4px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:var(--c)}
+.cwe.ad{background:color-mix(in srgb,var(--c) 26%,transparent);border-inline-start:3px solid var(--c)}
+.cwmore{font-style:normal;font-size:10px;color:var(--mu);padding:0 5px}
+@container cw (max-width:560px){
+  .cwd{min-height:58px;align-items:center;padding:4px 2px}.cwd>b{align-self:center}
+  .cwevs{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3px}
+  .cwevs .cwe{width:6px;height:6px;padding:0;border:0;border-radius:50%;font-size:0;background:var(--c)}.cwevs .cwe::before{display:none}
+  .cwmore{font-size:9px;padding:0}
+}
+.cwsel{margin-top:14px}
+.cwdesc{white-space:pre-wrap;font-size:12.5px;line-height:1.5;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px;overflow-wrap:anywhere}
+.cwdel{color:var(--rose);margin-top:8px;justify-content:center}.cwdel ha-icon{color:var(--rose)}.cwdel span{flex:none}
+/* the week / day: an hour grid that scrolls, all-day events on top, today's column and the time now marked */
+.cwtg{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel2)}
+.cwrow{display:grid;grid-template-columns:46px repeat(var(--n),minmax(0,1fr))}
+.cwth{border-bottom:1px solid var(--line)}
+.cwhd{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-width:0}.cwhd span{font-size:10.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.6px}
+.cwhd b{min-width:26px;height:26px;border-radius:13px;display:grid;place-items:center;font-size:13px;font-variant-numeric:tabular-nums}.cwhd.today b{background:var(--teal);color:#04342c}
+.cwad{border-bottom:1px solid var(--line)}.cwgut{font-size:9.5px;color:var(--mu);padding:6px 4px;text-align:center;line-height:1.2}
+.cwadc{display:flex;flex-direction:column;gap:2px;padding:4px 2px;min-width:0;border-inline-start:1px solid var(--line)}
+.cwscroll{max-height:540px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.cwgrid{position:relative;height:calc(24 * var(--hr));background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--hr) - 1px),var(--line) calc(var(--hr) - 1px) var(--hr))}
+.cwhours{position:relative}.cwhours span{position:absolute;inset-inline-end:6px;transform:translateY(-50%);font-size:10px;color:var(--mu);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cwcol{position:relative;border-inline-start:1px solid var(--line);min-width:0}.cwcol.today{background:color-mix(in srgb,var(--teal) 5%,transparent)}
+.cwev{position:absolute;cursor:pointer;inset-inline-start:calc(var(--l) * 100% + 1px);width:calc(var(--w) * 100% - 3px);display:flex;flex-direction:column;gap:1px;padding:3px 5px;border-radius:7px;overflow:hidden;text-align:start;
+  background:color-mix(in srgb,var(--c) 28%,var(--sheet));border-inline-start:3px solid var(--c);font-size:11px;line-height:1.25;z-index:1}
+.cwev b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cwev span{font-size:10px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cwtg .cwev.short{padding-block:0;justify-content:center}
+@media (hover:hover){.cwev:hover{filter:brightness(1.15);z-index:2}}
+.cwnow{position:absolute;left:0;right:0;height:2px;background:var(--rose);z-index:3;pointer-events:none}.cwnow::before{content:'';position:absolute;inset-inline-start:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--rose)}
+.cwtg.one .cwev{font-size:12.5px;padding:5px 9px}.cwtg.one .cwev span{font-size:11.5px}
+@media (max-width:860px){.cwscroll{max-height:62vh}}
+/* the New event form */
+.cfl{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;font-size:11.5px;color:var(--mu)}
+.cfl input,.cfrow input{width:100%;min-width:0;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--hi);font:inherit;font-size:14px;color-scheme:dark}
+:host([look=light]) :is(.cfl,.cfrow,.tdadd) input{color-scheme:light}
+.cfl input:focus,.cfrow input:focus,.tdadd input:focus{outline:2px solid color-mix(in srgb,var(--teal) 55%,transparent);outline-offset:0}
+.cfcals{margin-bottom:10px}
+.cftog{margin-bottom:10px}.cftog.on{background:color-mix(in srgb,var(--teal) 12%,transparent);border-color:color-mix(in srgb,var(--teal) 45%,transparent)}.cftog ha-icon{--mdc-icon-size:26px;color:var(--mu)}.cftog.on ha-icon{color:var(--teal);filter:none}
+.cfrow{display:grid;grid-template-columns:64px minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:8px;margin-bottom:10px}.cfrow>span{font-size:11.5px;color:var(--mu)}
+.cfrow input:only-of-type{grid-column:2 / -1}
+/* the To-do card */
+.tdadd{display:flex;gap:8px;margin-bottom:12px}
+.tdadd input{flex:1;min-width:0;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--hi);font:inherit;font-size:13.5px;color-scheme:dark}
+.tdadd input[type=date]{flex:0 1 150px}.tdadd .ibtn{flex:none;background:color-mix(in srgb,var(--teal) 18%,transparent);border-color:color-mix(in srgb,var(--teal) 45%,transparent);color:var(--teal)}
+.tdrow{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 6px;padding-inline:6px 10px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px;font-size:13px}
+.tdrow .m2{flex:1;min-width:0;overflow-wrap:anywhere}.tdrow .m2 small{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--mu);margin:2px 0 0;opacity:1}.tdrow .m2 small ha-icon{--mdc-icon-size:13px}
+.tdck{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--c)}.tdck ha-icon{--mdc-icon-size:24px}.tdck[disabled]{opacity:.4;cursor:default}
+.tdrow.late{border-color:color-mix(in srgb,var(--rose) 45%,transparent);background:color-mix(in srgb,var(--rose) 7%,transparent)}.tdrow.late .m2 small{color:var(--rose)}
+.tdrow.today .m2 small{color:var(--amber)}
+.tdrow.done .m2{color:var(--mu);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--mu) 60%,transparent)}.tdrow.done .tdck{color:var(--green)}
+.tddh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}
+.tddone,.tdclear{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mu);padding:4px 6px;border-radius:10px}.tddone ha-icon,.tdclear ha-icon{--mdc-icon-size:17px}[dir=rtl] .tddone ha-icon[icon$=right]{transform:scaleX(-1)}
+.tdclear{position:relative;border:1px solid var(--line);background:var(--panel2);padding:4px 10px}
+:host([look=light]) :is(.cwe em,.cwcal.on,.tdck){color:color-mix(in srgb,var(--c) 60%,#000)}:host([look=light]) .cwcal.on span{color:var(--tx)}
+:host([look=light]) .cwev{background:color-mix(in srgb,var(--c) 22%,#fff)}:host([look=light]) .cwd.today>b,:host([look=light]) .cwhd.today b{color:#fff}
 .gl{display:flex;align-items:center;gap:10px;padding:11px;border-radius:16px;background:var(--panel2);border:1px solid var(--line);text-align:start;min-width:0;transition:transform .2s,border-color .2s,background .2s}
 @media (hover:hover){.gl:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 8%,transparent)}}
 .gl .gi{width:34px;height:34px;flex:none;border-radius:11px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}

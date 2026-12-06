@@ -36,6 +36,8 @@
 - `src/kiosk.js`: kiosk mode (Home Assistant's header / sidebar hidden): `kioskDecide` (pure, unit-tested) and the styles put into
   Home Assistant's page; `src/panels/kiosk.js` runs it on the card (and the held-title way back).
 - `src/zigbee.js`: Zigbee2MQTT / ZHA devices → one list (pure, unit-tested); `src/panels/zigbee.js` draws it.
+- `src/calendar.js`: calendar events and to-do items → what the Calendar & To-do tab shows (month / week / day ranges, the hour
+  grid's layout, the New event form's data, to-do sorting; pure, unit-tested); `src/panels/calendar.js` loads and draws them.
 - `src/model.js`: config + Home Assistant → model (pure, unit-tested). `src/editor.js`: the card editor. `src/i18n.js`:
   translations (`t()`).
 - Tests: `test/model.test.mjs` (model), `test/e2e.mjs` (card and editor in a browser, fake WebGL), `test/visual.mjs`

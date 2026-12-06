@@ -29,9 +29,11 @@ panels:
         name: Front Lawn
         duration: number.garden_valve_1_duration
     tomorrow: input_boolean.water_tomorrow
-  calendar:
-    entities: [calendar.bin_collection, calendar.family]
-    show: popup                 # or card: an Upcoming card on the Home tab
+  calendar:                     # its own tab: Calendar & To-do
+    entities: [calendar.bin_collection, {entity: calendar.family, color: '#f472b6'}]
+    todo: [todo.shopping_list]  # to-do lists
+    mode: both                  # or calendar / todo: only one of them (the tab is named after it)
+    view: month                 # the view it opens on (also week, day)
     badge: tomorrow             # the header badge lights up for tomorrow's events (also today, both, off)
   media:
     player: media_player.living_room_tv

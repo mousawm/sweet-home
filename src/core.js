@@ -23,7 +23,7 @@ export function useModel(m) {
 // sections shown on each tab
 // panels whose entities can be renamed for this dashboard (pencil in edit mode)
 export const RN_SECS = ['glance', 'modes', 'security', 'cams', 'climate', 'energy', 'car', 'ehist', 'water', 'irrigation', 'media', 'mserver', 'tvlight', 'alerts', 'lab', 'devices'];
-export const TAB_SECS = { home: ['glance'], security: ['security', 'cams'], climate: ['climate'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
+export const TAB_SECS = { home: ['glance'], calendar: ['calendar', 'todo'], security: ['security', 'cams'], climate: ['climate'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
 
 /* ------------------------------------------------------------------ */
 /* helpers                                                             */
@@ -294,7 +294,7 @@ export const domIcon = (d, v, a = {}) => {
 export const furnName = f => f.name || tr(FURN_TYPES[f.type]?.[0] || pretty(f.type));
 export const furnIcon = f => f.icon || FURN_TYPES[f.type]?.[1] || 'mdi:shape-outline';
 export const ALL_TABS = [
-  ['home', 'Home', 'mdi:home-modern'], ['security', 'Security', 'mdi:shield-home'], ['climate', 'Climate', 'mdi:air-conditioner'],
+  ['home', 'Home', 'mdi:home-modern'], ['calendar', 'Calendar', 'mdi:calendar-month'], ['security', 'Security', 'mdi:shield-home'], ['climate', 'Climate', 'mdi:air-conditioner'],
   ['energy', 'Energy', 'mdi:lightning-bolt'], ['water', 'Water & Garden', 'mdi:water'], ['media', 'Media', 'mdi:television-play'], ['system', 'System', 'mdi:server'],
 ];
 // a value shown inside text (numbers with units, English option names): <bdi> lays it out by its own direction, so in

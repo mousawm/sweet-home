@@ -744,34 +744,97 @@ try {
   { const r = await p.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), R = card.shadowRoot, c0 = card._config, out = {};
       const chip = () => R.querySelector('#hdr .calchip'), shown = el => !!el && el.style.display !== 'none' && el.offsetParent !== null;
-      // nothing picked: no badge, no card, no tile, nothing fetched
-      out.off = !chip() && !shown(R.getElementById('calendar')) && !R.querySelector('#glance .gl[data-kind=cal]') && !(window.api || []).some(x => x.startsWith('calendars/'));
-      // picked, pop-up (default), badge for today and tomorrow (default): the yellow bin tomorrow lights the badge
-      card.setConfig({ ...c0, panels: { ...(c0.panels || {}), calendar: { entities: ['calendar.bins', 'calendar.family'] } } }); await wait(900);
-      out.fetched = ['calendar.bins', 'calendar.family'].every(id => window.api.some(x => x.startsWith(`calendars/${id}?start=`)));
-      out.badge = chip()?.classList.contains('due') && /Yellow bin tomorrow/.test(chip().textContent) && chip().dataset.kind === 'cal';
-      out.noCard = !shown(R.getElementById('calendar'));
-      out.tile = /Yellow bin/.test(R.querySelector('#glance .gl[data-kind=cal]')?.textContent || '');
-      chip().click(); await wait(150);
-      const sh = R.querySelector('#sheet.open .sheet');
-      out.popup = !!sh && [...sh.querySelectorAll('.calrow')].map(x => x.querySelector('.m2').firstChild.textContent).join() === 'Yellow bin,Football,Paper'
-        && /Put out tonight/.test(sh.querySelector('.calrow.due')?.textContent || '') && /Stadium/.test(sh.textContent);
-      R.querySelector('#sheet [data-act=sheetclose]').click(); await wait(50);
-      // the badge for today only: nothing today, so it shows the next event, not lit
-      card.setConfig({ ...c0, panels: { ...(c0.panels || {}), calendar: { entities: ['calendar.bins', 'calendar.family'], badge: 'today' } } }); await wait(900);
-      out.today = !!chip() && !chip().classList.contains('due') && /Next: Yellow bin/.test(chip().textContent);
-      // as a card on the Home tab: the Upcoming card under At a glance; the badge only while something is due, and it goes to the card
-      card.setConfig({ ...c0, panels: { ...(c0.panels || {}), calendar: { entities: ['calendar.bins'], show: 'card', badge: 'tomorrow' } } }); await wait(900);
-      const cd = R.getElementById('calendar');
-      out.card = shown(cd) && /Upcoming/.test(cd.textContent) && cd.querySelectorAll('.calrow').length === 2 && /1 due tomorrow/.test(cd.querySelector('.pill')?.textContent || '')
-        && cd.compareDocumentPosition(R.getElementById('glance')) & Node.DOCUMENT_POSITION_PRECEDING;
-      out.cardBadge = chip()?.dataset.to === 'calendar';
-      card.setConfig({ ...c0, panels: { ...(c0.panels || {}), calendar: { entities: ['calendar.bins'], show: 'card', badge: 'off' } } }); await wait(900);
-      out.badgeOff = !chip();
+      const tabBtn = () => R.querySelector('#tabs .tb[data-tab=calendar]'), tabName = () => tabBtn()?.querySelector('.tl')?.textContent;
+      const set = async cal => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), calendar: cal } }); await wait(900); };
+      const C = () => R.getElementById('calendar'), T = () => R.getElementById('todo'), click = async (el, ms = 120) => { el.click(); await wait(ms); };
+      // nothing picked: no badge, no tab, no tile, nothing fetched
+      out.off = !chip() && !tabBtn() && !R.querySelector('#glance .gl[data-kind=cal],#glance .gl[data-kind=todo]') && !(window.api || []).some(x => x.startsWith('calendars/'));
+      // calendars and to-do lists: their own tab, named after both; nothing on the Home tab but the tiles
+      await set({ entities: ['calendar.bins', 'calendar.family'], todo: ['todo.shopping', 'todo.chores'] });
+      out.fetched = ['calendar.bins', 'calendar.family'].every(id => window.api.some(x => x.startsWith(`calendars/${id}?start=`))) && ['todo.shopping', 'todo.chores'].every(id => window.ws.some(m => m.type === 'todo/item/list' && m.entity_id === id));
+      out.tab = tabName() === 'Calendar & To-do' && !tabBtn().querySelector('.bd') && !R.querySelector('[data-tab=home] #calendar');
+      out.badge = chip()?.classList.contains('due') && /Yellow bin tomorrow/.test(chip().textContent) && chip().dataset.tab === 'calendar';
+      out.tile = /Yellow bin/.test(R.querySelector('#glance .gl[data-kind=cal]')?.textContent || '') && /3 to do/.test(R.querySelector('#glance .gl[data-kind=todo]')?.textContent || '') && /1 late/.test(R.querySelector('#glance .gl[data-kind=todo]')?.textContent || '');
+      // the badge opens the tab (no pop-up any more)
+      await click(chip(), 400);
+      out.opens = card._tab === 'calendar' && !R.querySelector('#sheet.open') && shown(C()) && shown(T());
+      // the month: today marked, tomorrow's bin in its cell, today picked with its events under the month
+      const tom = new Date(); tom.setDate(tom.getDate() + 1); const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const cell = d => C().querySelector(`.cwd[data-day="${ymd(d)}"]`);
+      out.month = !!C().querySelector('.cwmonth') && cell(new Date()).classList.contains('today') && cell(new Date()).classList.contains('chosen') && /Yellow bin/.test(cell(tom).textContent) && /Nothing on this day/.test(C().textContent);
+      await click(cell(tom));
+      out.pick = cell(tom).classList.contains('chosen') && [...C().querySelectorAll('.calrow')].map(x => x.querySelector('.m2').firstChild.textContent).join() === 'Yellow bin';
+      // a calendar hidden with its chip: its events go (remembered on this device), and come back
+      const bins = C().querySelector('.cwcal[data-id="calendar.bins"]'); await click(bins);
+      out.hide = !/Yellow bin/.test(C().querySelector('.cwmonth').textContent) && JSON.parse(localStorage.getItem('sweet-home-cal-hidden')).includes('calendar.bins');
+      await click(C().querySelector('.cwcal[data-id="calendar.bins"]'));
+      out.show = /Yellow bin/.test(C().querySelector('.cwmonth').textContent) && JSON.parse(localStorage.getItem('sweet-home-cal-hidden')).length === 0;
+      // week and day: an hour grid; ‹ › move, Today comes back
+      await click(C().querySelector('[data-do=view][data-v=week]'), 500);
+      const t0 = C().querySelector('.cwtitle').textContent;
+      out.week = C().querySelectorAll('.cwtg .cwcol').length === 7 && !C().querySelector('.cwmonth') && C().querySelectorAll('.cwcol.today .cwnow').length === 1;
+      await click(C().querySelector('[data-do=nav][data-d="1"]'), 500);
+      out.nav = C().querySelector('.cwtitle').textContent !== t0 && !C().querySelector('.cwcol.today');
+      await click(C().querySelector('[data-do=today]'), 300);
+      out.today = C().querySelector('.cwtitle').textContent === t0;
+      await click(C().querySelector('[data-do=view][data-v=day]'), 500);
+      out.day = C().querySelectorAll('.cwtg.one .cwcol').length === 1;
+      // three days on: Football at 6 pm on the grid; tapped, its details; Family deletes events: a second tap deletes it
+      for (let i = 0; i < 3; i++) await click(C().querySelector('[data-do=nav][data-d="1"]'), 400);
+      const fb = C().querySelector('.cwev'); out.grid = /Football/.test(fb?.textContent || '') && Math.abs(parseFloat(fb.style.top) - 18 * 44) < 1;
+      await click(fb, 200);
+      const sh = () => R.querySelector('#sheet.open .sheet');
+      out.details = /Football/.test(sh()?.textContent || '') && /Stadium/.test(sh().textContent) && /Family/.test(sh().textContent);
+      window.ws = []; await click(sh().querySelector('[data-do=evdel]')); await click(sh().querySelector('[data-do=evdel]'), 300);
+      out.del = window.ws.some(m => m.type === 'calendar/event/delete' && m.entity_id === 'calendar.family' && m.uid === 'fb1') && !R.querySelector('#sheet.open');
+      // New event: on the day shown, saved to the calendar that takes new events
+      window.calls = []; await click(C().querySelector('[data-do=add]'), 200);
+      const f = sh(), put = (k, v) => { const el = f.querySelector(`[data-calf=${k}]`); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      const d3 = new Date(); d3.setDate(d3.getDate() + 3);
+      out.form = !!f && f.querySelector('[data-calf=sd]').value === ymd(d3) && f.querySelector('[data-calf=st]').value === '09:00';
+      await click(f.querySelector('[data-do=save]'));
+      out.needsTitle = !window.calls.length && R.getElementById('toast').classList.contains('bad');
+      put('title', 'Dentist'); put('st', '09:00'); put('et', '08:00');
+      await click(f.querySelector('[data-do=save]'));
+      out.endAfter = !window.calls.length;
+      put('et', '10:00'); put('loc', 'Clinic');
+      await click(f.querySelector('[data-do=save]'), 300);
+      const c = window.calls.find(x => x[0] === 'calendar');
+      out.created = !!c && c[1] === 'create_event' && c[2].entity_id === 'calendar.family' && c[2].summary === 'Dentist' && / 09:00:00$/.test(c[2].start_date_time) && / 10:00:00$/.test(c[2].end_date_time) && c[2].location === 'Clinic' && !R.querySelector('#sheet.open');
+      // To-do: the late item first, ticked off at once; a new one with Enter; the done ones folded, then cleared
+      const rows = () => [...T().querySelectorAll('.tditems .tdrow')].map(x => x.querySelector('.m2').firstChild.textContent);
+      out.todo = rows().join() === 'Bread,Milk' && T().querySelector('.tdrow.late') && /1 late/.test(T().querySelector('.ch .pill').textContent) && T().querySelectorAll('.tdlists .cwcal').length === 2;
+      window.calls = []; await click(T().querySelectorAll('.tdck')[1], 200);
+      out.tick = window.calls.some(x => x[0] === 'todo' && x[1] === 'update_item' && x[2].entity_id === 'todo.shopping' && x[2].item === 's1' && x[2].status === 'completed');
+      const inp = T().querySelector('[data-todof=text]'); inp.value = 'Butter'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(200);
+      out.add = window.calls.some(x => x[0] === 'todo' && x[1] === 'add_item' && x[2].item === 'Butter' && x[2].entity_id === 'todo.shopping') && T().querySelector('[data-todof=text]').value === '';
+      await click(T().querySelector('[data-do=done]'));
+      out.done = /Eggs/.test(T().textContent) && !!T().querySelector('.tdrow.done');
+      const clr = T().querySelector('[data-do=clear]'); await click(clr); await click(T().querySelector('[data-do=clear]'), 200);
+      out.clear = window.calls.some(x => x[0] === 'todo' && x[1] === 'remove_completed_items' && x[2].entity_id === 'todo.shopping');
+      await click(T().querySelector('.tdlists .cwcal[data-id="todo.chores"]'));
+      out.list = rows().join() === 'Vacuum' && !T().querySelector('.tdclear') && !T().querySelector('[data-todof=due]'); // Chores: no due dates, no deleting
+      // the tab's counter: something on today
+      const at = (n, h) => { const x = new Date(); x.setDate(x.getDate() + n); x.setHours(h, 0, 0, 0); return x.toISOString(); };
+      window.calEvents['calendar.family'].push({ summary: 'Late show', start: { dateTime: at(0, 23) }, end: { dateTime: at(1, 0) } });
+      await set({ entities: ['calendar.bins', 'calendar.family'], todo: ['todo.shopping'], badge: 'today' });
+      out.counter = tabBtn()?.querySelector('.bd.info')?.textContent === '1' && /Late show today/.test(chip()?.textContent || '');
+      window.calEvents['calendar.family'].pop();
+      // calendars only / to-do only: the tab is named after it, and holds only that card; the view it opens on
+      await set({ mode: 'calendar', entities: ['calendar.bins'], todo: ['todo.shopping'], view: 'week' });
+      out.calOnly = tabName() === 'Calendar' && !R.querySelector('#glance .gl[data-kind=todo]') && T().style.display === 'none';
+      await click(tabBtn(), 500);
+      out.view = !!C().querySelector('.cwtg') && C().querySelectorAll('.cwcol').length === 7;
+      await set({ mode: 'todo', entities: ['calendar.bins'], todo: ['todo.shopping'] });
+      out.todoOnly = tabName() === 'To-do' && !chip() && C().style.display === 'none' && !R.querySelector('#glance .gl[data-kind=cal]');
+      // the tab bar's order
+      card.setConfig({ ...c0, tab_order: ['system', 'calendar'], panels: { ...(c0.panels || {}), calendar: { entities: ['calendar.bins'] } } }); await wait(900);
+      out.order = [...R.querySelectorAll('#tabs .tb')].map(b => b.dataset.tab).slice(0, 3).join() === 'system,calendar,home';
       card.setConfig(c0); await wait(900);
-      out.offAgain = !chip() && !shown(R.getElementById('calendar'));
+      out.offAgain = !chip() && !tabBtn();
       return Object.values(out).every(Boolean) || JSON.stringify(out);
-    }); check('calendar: badge (today / tomorrow), pop-up or Home card, tile, events fetched for the picked calendars', r === true, r); }
+    }); check('calendar & to-do: own tab (name by mode, order), badge and tiles open it, month / week / day, hide a calendar, event details, add / delete, to-do tick / add / clear', r === true, r); }
   check('no page errors (calendar)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 

@@ -240,7 +240,8 @@ Each 3D view uses the device's graphics. One or two on a dashboard is fine; it p
 | `room` | Sweet Home 3D only: zoom on one room, by its area, id or name (its floor buttons are hidden) |
 | `height` | Sweet Home 3D only: the height of the 3D view in pixels (default `420`; in a Sections view the card's size is used) |
 | `appearance` | The full card's look: `dark` (default), `light`, or `auto` (light or dark with your Home Assistant theme). The 3D view stays dark in both. Card editor: Look → Appearance. Sweet Home 3D always follows the theme. |
-| `start_tab` | `home` / `security` / `climate` / `energy` / `water` / `media` / `system` |
+| `start_tab` | `home` / `calendar` / `security` / `climate` / `energy` / `water` / `media` / `system` |
+| `tab_order` | The order of the tabs, e.g. `[home, calendar, security]` (named tabs first, the rest after them as usual). Card editor: Panels → Tab order. |
 | `tab_labels` | The tab bar: `auto` (default: icons and labels; icons only when the card is 760 px wide or less), `always` (labels everywhere; the bar scrolls if they don't fit), `icons` (icons only, everywhere), `stacked` (on phones, a small label under each icon). A red counter on a tab's icon means something needs attention (doors open, water tank low, alerts); a glowing icon means something is running (AC, car charging, TV playing). Card editor: Look → Tab bar labels. |
 | `tab_badge` | Where a tab's counter sits on its icon: `top` (default, top corner) or `bottom` (bottom corner). Card editor: Look → Tab counters. |
 | `header_chips` | The chips at the top of the card, any of `weather`, `alarm`, `doors`, `locks`, `lights`, `temperature`, `power`, `people` (default: all). A chip is also hidden with its panel switched off: alarm, doors and locks with Security, temperature with Climate, power with Energy. Card editor: Look → Header chips |
@@ -250,7 +251,7 @@ Each 3D view uses the device's graphics. One or two on a dashboard is fine; it p
 | `view_allow` | What they can still control, by kind: `lights`, `switches`, `climate`, `media`, `covers`, `locks`, `alarm`, `scenes`, `buttons`, `other`, `system` (restart, updates, reboots, Zigbee scan) |
 | `view_pin` | A PIN (digits) that unlocks everything else: touching a control they may not use shows a PIN pad. Once the PIN is right, the controls stay unlocked until nobody has touched the card for `view_pin_seconds` (default 30), and the PIN pad closes by itself after `view_pin_close_seconds` (default 15) without a key. Five wrong PINs in a row wait 30 s. Without a PIN, such controls just say "View only". **Not a password:** the dashboard's settings (with the PIN) can be read by any signed-in user, and Home Assistant still lets them control their devices from its app or other dashboards (it has no per-device permissions). |
 | `kiosk` | Kiosk mode: hides Home Assistant's top bar and/or sidebar around the card, for a wall tablet. `true` (everyone), `non_admins` (everyone but the admins), or settings per person, described [below](#kiosk-mode). Card editor: Look → Kiosk mode. |
-| `card_order` | The order of the cards on each tab, e.g. `system: [zigbee, alerts, devices]` (named cards first, the rest after them as usual). Tabs and cards: `home` (`glance`, `modes`), `security` (`security`, `cams`), `energy` (`energy`, `car`, `ehist`), `water` (`water`, `irrigation`), `media` (`media`, `mserver`, `tvlight`), `system` (`alerts`, `zigbee`, `zblist`, `zbmap`, `lab`, `devices`). Card editor: Panels → Card order |
+| `card_order` | The order of the cards on each tab, e.g. `system: [zigbee, alerts, devices]` (named cards first, the rest after them as usual). Tabs and cards: `home` (`glance`, `modes`), `calendar` (`calendar`, `todo`), `security` (`security`, `cams`), `energy` (`energy`, `car`, `ehist`), `water` (`water`, `irrigation`), `media` (`media`, `mserver`, `tvlight`), `system` (`alerts`, `zigbee`, `zblist`, `zbmap`, `lab`, `devices`). Card editor: Panels → Card order |
 | `default_view` | where the 3D view starts, per kind of device: `{phone: top, tablet: top, pc: 3d}` (`top` = floor plan from above, `3d` = angled view; not set: 3D on a computer, the floor plan on phones and tablets) |
 | `default_floor` | the floor shown first, per kind of device: `{phone: 0, tablet: 1, pc: 0}` (the floor's level; not set: the ground floor) |
 | `names` | Names for this dashboard only, for any entity: `{sensor.ev_power: Car charging}`. They replace the entity's name on every panel of the card (Home Assistant is not changed). Room names (`names` inside a room) work the same way. |
@@ -438,24 +439,37 @@ listed below).
   Turning it off is always one tap. Both are set per pump in the card editor under Panels → Water.
   `trend_hours`: how much tank history the trend pill (rate and “empty in / full in”) uses: 2, 6 (default), 12 or 24.
 - **irrigation**: `zones` (the valves: `valve`, `switch` or `input_boolean` entities, or `{entity, name, duration}`, where `duration` is a number entity in seconds shown in minutes; pick them, and each zone's name and watering time, in the card editor under Panels → Irrigation; not given: every `valve` entity), `interval`, `weekday`, `tomorrow`, `next`, `notification`, `time`. A zone starts and stops with a second tap (a valve opens / closes, a switch turns on / off).
-- **calendar** (card editor → Panels → Calendar): upcoming events from your `calendar.*` entities, such as bin
-  collection or a family calendar. Nothing shows until you pick at least one calendar.
-  - `entities`: the calendars (`entity_id` or `{entity, name, color, icon}`)
-  - `show`: `popup` (default: tap the header badge to see the events) or `card` (an **Upcoming** card on the Home tab,
-    under At a glance)
+- **calendar** (card editor → Panels → Calendar & To-do): your `calendar.*` entities (bin collection, a family
+  calendar…) and `todo.*` lists on their own **Calendar & To-do** tab. The tab shows once you pick at least one calendar
+  or list, and is named after what it holds: *Calendar & To-do*, *Calendar* or *To-do*.
+  - `mode`: `both` (default), `calendar` (calendars only) or `todo` (to-do lists only)
+  - `entities`: the calendars (`entity_id` or `{entity, name, color, icon}`; `color` is the colour of its events and
+    its chip, set per calendar in the card editor)
+  - `todo`: the to-do lists (`entity_id` or `{entity, name, color}`)
+  - `view`: the view the calendar opens on: `month` (default), `week` or `day`
   - `badge`: which events light up the header badge: `tomorrow` (handy for putting the bin out the evening before),
-    `today`, `both` (default) or `off`. With the pop-up, the badge shows the next event when nothing is due; with the
-    card, it shows only while something is due and jumps to the card
-  - `days`: how far ahead to look, today included (1–31; default 7)
+    `today`, `both` (default) or `off`. When nothing is due the badge shows the next event. It opens the tab.
+  - `days`: how far ahead the header badge and the Next up tile look, today included (1–31; default 7)
 
-  Each event is coloured by a colour word in its name (*Yellow bin*, *Poubelle jaune*, *Gelber Sack*), or by what a
-  bin collection takes (paper, garden waste, glass, plastic), or by its calendar. A bin due tomorrow says *Put out
-  tonight*. At a glance gets a **Next up** tile.
+  **Calendar**: Month (a tap on a day lists its events under the month; on a phone the days show coloured dots), Week
+  and Day (an hour grid, events side by side when they overlap, a line at the time now), with ‹ › and Today. Each
+  calendar has a chip to show or hide its events (remembered on that device). Tap an event for its details, and to
+  delete it where the calendar allows it. **+** adds an event to a calendar that takes new events (Local Calendar,
+  CalDAV, Google…). The week starts on the day set in your Home Assistant profile.
+  **To-do**: a list's open items (late ones first, then by due date), ticked off with one tap; add an item (with a due
+  date where the list takes one); the done ones folded under *Done*, with *Clear done*.
+  Outside the tab: the header badge, a **Next up** and a **To-do** tile in At a glance, and a counter on the tab while
+  something is on today. Each opens the tab.
+
+  Each event is coloured by its calendar's colour, or by a colour word in its name (*Yellow bin*, *Poubelle jaune*,
+  *Gelber Sack*), or by what a bin collection takes (paper, garden waste, glass, plastic). A bin due tomorrow says
+  *Put out tonight*.
   ```yaml
   panels:
     calendar:
-      entities: [calendar.bin_collection, calendar.family]
-      show: popup
+      entities: [calendar.bin_collection, {entity: calendar.family, color: '#f472b6'}]
+      todo: [todo.shopping_list]
+      view: month
       badge: tomorrow
   ```
 - **car** (electric car on the Energy tab; card editor → Panels → Electric car): `name`, `color` (the car drawing's

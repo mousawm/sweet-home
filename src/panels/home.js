@@ -120,13 +120,14 @@ export class HomePanels {
     if (this.on(E.car.charging)) { glow.energy = '#fbbf24'; say.energy = tr('Charging'); }
     const tank = this.n(E.water.tank); if (tank != null && tank < 25) { badge.water = '!'; say.water = tr('Water tank low'); }
     if (this.v(E.media.tv) === 'playing') { glow.media = '#f472b6'; say.media = tr('Playing'); }
+    const today = this._calToday(); if (today) { badge.calendar = today; say.calendar = tr(today === 1 ? '1 event today' : '{0} events today', today); } // a calm counter: something is on today
     if (this._alertCount == null) this._alertCount = this._alertSections().reduce((n, x) => n + x[3].length, 0);
     if (E.lab.status && this.s(E.lab.status) && !this.on(E.lab.status)) { badge.system = '!'; say.system = tr('Offline'); }
     else if (this._alertCount) { badge.system = this._alertCount; say.system = tr('{0} alerts', this._alertCount); }
     return this._tabList().map(([k, n, i]) => {
       const name = esc(tr(n) + (say[k] ? ' · ' + say[k] : ''));
       return `<button class="tb${this._tab === k ? ' on' : ''}${glow[k] ? ' glow' : ''}" data-act="tab" data-tab="${k}" role="tab" aria-selected="${this._tab === k}" aria-label="${name}" title="${name}"${glow[k] ? ` style="--g:${glow[k]}"` : ''}>
-      <span class="ti">${ic(i)}${badge[k] != null ? `<i class="bd warn" aria-hidden="true">${badge[k]}</i>` : ''}</span><span class="tl">${tr(n)}</span></button>`;
+      <span class="ti">${ic(i)}${badge[k] != null ? `<i class="bd ${k === 'calendar' ? 'info' : 'warn'}" aria-hidden="true">${badge[k]}</i>` : ''}</span><span class="tl">${tr(n)}</span></button>`;
     }).join('');
   }
 

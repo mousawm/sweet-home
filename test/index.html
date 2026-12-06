@@ -51,13 +51,20 @@ const states = Object.fromEntries(S.map(s => [s.entity_id, s]));
 states['cover.living_room_blinds'].attributes.current_position = 40;
 // two made-up calendars (Calendar panel: shown once picked in panels.calendar); their events come from callApi below,
 // counted from today: the yellow bin tomorrow, paper in 4 days, football in 3 days at 6 pm
-states['calendar.bins'] = st('calendar.bins', 'off', { friendly_name: 'Bins' }); states['calendar.family'] = st('calendar.family', 'off', { friendly_name: 'Family' });
+// (Family takes new events and deletes them: supported_features 3; Bins does not). Two to-do lists too (To-do card): their items come from callWS below.
+states['calendar.bins'] = st('calendar.bins', 'off', { friendly_name: 'Bins' }); states['calendar.family'] = st('calendar.family', 'off', { friendly_name: 'Family', supported_features: 3 });
+states['todo.shopping'] = st('todo.shopping', '2', { friendly_name: 'Shopping', supported_features: 1 | 2 | 4 | 16 }); states['todo.chores'] = st('todo.chores', '1', { friendly_name: 'Chores', supported_features: 1 | 4 });
 {
   const day = n => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
   const at = (n, h) => { const x = new Date(); x.setDate(x.getDate() + n); x.setHours(h, 0, 0, 0); return x.toISOString(); };
   window.calEvents = {
     'calendar.bins': [{ summary: 'Yellow bin', start: { date: day(1) }, end: { date: day(2) } }, { summary: 'Paper', start: { date: day(4) }, end: { date: day(5) } }],
-    'calendar.family': [{ summary: 'Football', start: { dateTime: at(3, 18) }, end: { dateTime: at(3, 19) }, location: 'Stadium' }],
+    'calendar.family': [{ summary: 'Football', start: { dateTime: at(3, 18) }, end: { dateTime: at(3, 19) }, location: 'Stadium', uid: 'fb1' }],
+  };
+  // shopping: Bread was due yesterday (late), Milk has no date, Eggs is done; chores: vacuum today
+  window.todoItems = {
+    'todo.shopping': [{ uid: 's1', summary: 'Milk', status: 'needs_action' }, { uid: 's2', summary: 'Bread', status: 'needs_action', due: day(-1) }, { uid: 's3', summary: 'Eggs', status: 'completed' }],
+    'todo.chores': [{ uid: 'c1', summary: 'Vacuum', status: 'needs_action', due: day(0) }],
   };
 }
 const areas = { living_room: { area_id: 'living_room', name: 'Living Room', floor_id: 'ground' }, kitchen: { area_id: 'kitchen', name: 'Kitchen', floor_id: 'ground' }, bedroom: { area_id: 'bedroom', name: 'Bedroom', floor_id: 'ground' }, balcony: { area_id: 'balcony', name: 'Balcony', floor_id: 'ground' }, office: { area_id: 'office', name: 'Office', floor_id: 'first' } };
@@ -73,7 +80,7 @@ const entities = Object.fromEntries([
 const floors = { ground: { floor_id: 'ground', name: 'Ground floor', level: 0 }, first: { floor_id: 'first', name: 'First floor', level: 1 } };
 const lang = new URLSearchParams(location.search).get('lang') || 'en';
 const hass = { states, entities, devices: { ac1: { id: 'ac1', name: 'Bedroom AC' }, ds1: { id: 'ds1', name: 'Door Sensor' }, pump1: { id: 'pump1', name: 'Well Pump' }, ipad1: { id: 'ipad1', name: 'Mousa’s iPad', model: 'iPad Air' }, px1: { id: 'px1', name: 'Pixel 8', model: 'Pixel 8' }, gw1: { id: 'gw1', name: 'Galaxy Watch', model: 'Galaxy Watch6' } }, areas, floors, locale: { language: lang }, language: lang, user: { name: 'Test', is_admin: true }, themes: { darkMode: true },
-  callService: async () => {}, callWS: async m => { (window.ws ||= []).push(m); return m.type === 'energy/get_prefs' ? { energy_sources: [], device_consumption: [] } : []; }, callApi: async (m, path) => { (window.api ||= []).push(path); const id = /^calendars\/([^?]+)/.exec(path)?.[1]; return (id && window.calEvents?.[id]) || []; },
+  callService: async () => {}, callWS: async m => { (window.ws ||= []).push(m); return m.type === 'energy/get_prefs' ? { energy_sources: [], device_consumption: [] } : m.type === 'todo/item/list' ? { items: (window.todoItems?.[m.entity_id] || []).map(x => ({ ...x })) } : []; }, callApi: async (m, path) => { (window.api ||= []).push(path); const id = /^calendars\/([^?]+)/.exec(path)?.[1]; return (id && window.calEvents?.[id]) || []; },
   connection: { subscribeEvents: async () => () => {}, subscribeMessage: async () => () => {} }, formatEntityState: s => s.state };
 // ?zigbee=1: a small made-up Zigbee2MQTT network (a bridge, two routers, two battery sensors: one offline, one weak).
 // MQTT is faked too: the card's mqtt/subscribe calls are kept in window.mqttSubs and window.mqttSend(topic, payload) plays a message.

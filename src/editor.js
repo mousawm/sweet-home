@@ -54,10 +54,12 @@ const PANELS = [
   ['timeline', 'Online / offline timeline', 'When devices went offline and came back (System tab)'],
   ['zigbee', 'Zigbee', 'Zigbee2MQTT or ZHA: offline devices, weak signal, last seen (System tab)'],
   ['modes', 'Modes', 'One-tap buttons on the Home tab: guests, holiday, scenes, scripts'],
-  ['calendar', 'Calendar', 'Upcoming events (bin collection, family…): a badge in the header, and a pop-up or a card on the Home tab'],
+  ['calendar', 'Calendar & To-do', 'Calendars (bin collection, family…) and to-do lists on their own tab, with a badge in the header and tiles in At a glance'],
   ['devices', 'Devices', 'Batteries of phones, tablets, watches and other devices (System tab)'],
   ['people', 'People', 'Who shows at the top, and each person’s phone panel (long press their picture)'],
 ];
+// the tabs, in their usual order (Look → First tab, Panels → Tab order)
+const TAB_KEYS = [['home', 'Home'], ['calendar', 'Calendar & To-do'], ['security', 'Security'], ['climate', 'Climate'], ['energy', 'Energy'], ['water', 'Water & Garden'], ['media', 'Media'], ['system', 'System']];
 // room settings that hold entities, as the Entities mode shows them: [YAML key, title, key in the discovered set, icon]
 const ROLES = [
   ['lights', 'Lights', 'lights', 'mdi:lightbulb-group'], ['climate', 'Air conditioner / thermostat', 'climate', 'mdi:air-conditioner'],
@@ -1424,6 +1426,34 @@ class SweetHomeCardEditor extends HTMLElement {
       box.appendChild(row);
     });
   }
+  // Calendar & To-do: each calendar's and list's own name and colour (calendars: an icon too). The colour is the one its
+  // events, chip and list take on the Calendar tab (empty: one of the card's own, in order).
+  _calOptions(det, P) {
+    const C = typeof P.calendar === 'object' && P.calendar ? P.calendar : null; if (!C) return;
+    const mode = ['calendar', 'todo'].includes(C.mode) ? C.mode : 'both';
+    const groups = [['entities', 'Calendars', mode !== 'todo'], ['todo', 'To-do lists', mode !== 'calendar']].filter(([kk, , on]) => on && arr(C[kk]).length);
+    if (!groups.length) return;
+    const box = document.createElement('div'); box.className = 'sh-ed'; box.style.marginTop = '10px';
+    box.innerHTML = `<div style="font-weight:600;margin-bottom:4px">${t('Names and colours')}</div><div class="sh-hint">${t('Leave a field empty for the default: the entity’s name, and a colour of its own.')}</div>`;
+    det.appendChild(box);
+    for (const [kk, title] of groups) {
+      box.insertAdjacentHTML('beforeend', `<div class="sh-co-tab"><b>${esc(t(title))}</b></div>`);
+      arr(C[kk]).forEach((e, i) => {
+        const id = entityId(e); if (!id) return;
+        const o = typeof e === 'object' && e ? e : { entity: id };
+        const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
+        row.innerHTML = `<span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
+        row.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'color', selector: { color_rgb: {} } }, ...(kk === 'entities' ? [{ name: 'icon', selector: { icon: {} } }] : [])] }],
+          { name: o.name || '', color: hex2rgb(o.color), icon: o.icon || '' }, (v, typing) => {
+            const x = C[kk][i], obj = { ...(typeof x === 'object' && x ? x : {}), entity: id };
+            for (const f of ['name', 'icon']) { if (v[f]) obj[f] = v[f]; else delete obj[f]; }
+            const hx = rgb2hex(v.color); if (hx) obj.color = hx; else delete obj.color;
+            C[kk][i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
+          }, { name: 'Name (empty: the entity’s name)', color: 'Colour', icon: 'Icon (empty: from the event)' }, true));
+        box.appendChild(row);
+      });
+    }
+  }
   _pumpOptions(det, P) {
     const W = typeof P.water === 'object' && P.water ? P.water : null, list = arr(W?.pumps);
     if (!list.length) return;
@@ -1754,7 +1784,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const P = this._config.panels = this._config.panels || {};
     body.innerHTML = `<div class="sh-ed"><div class="sh-hint">Panels show up when Home Assistant has something for them (found by integration and device class). Switch off what you don't want, or pick the entities yourself.</div><div class="sh-pl sh-ed"></div></div>`;
     const list = body.querySelector('.sh-pl');
-    if (!this.solo) this._cardOrder(list);
+    if (!this.solo) { this._tabOrder(list); this._cardOrder(list); }
     const set = (k, v) => { if (v === undefined || (typeof v === 'object' && !Object.keys(v).length)) delete P[k]; else P[k] = v; if (!Object.keys(P).length) delete this._config.panels; this._emit(); };
     const schemas = {
       security: [{ name: 'alarm', selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'locks', selector: { entity: { domain: 'lock', multiple: true } } }, { name: 'entrances', selector: { entity: { domain: ['cover', 'switch', 'button', 'input_button', 'input_boolean', 'script'], multiple: true } } }, { name: 'doors', selector: { entity: { domain: 'binary_sensor', device_class: ['door', 'garage_door'], multiple: true } } }, { name: 'doors_view', selector: { select: { mode: 'dropdown', options: [['both', 'Timeline, Show details opens more'], ['timeline', 'Timeline only (last 24 h)'], ['list', 'List only (last opened)']].map(([value, label]) => ({ value, label: t(label) })) } } }, { name: 'doors_timeline', selector: { select: { mode: 'dropdown', options: [['fill', 'Fill each row'], ['aligned', 'Aligned, with hour labels']].map(([value, label]) => ({ value, label: t(label) })) } } },
@@ -1788,9 +1818,12 @@ class SweetHomeCardEditor extends HTMLElement {
         { name: 'node', selector: { select: { mode: 'dropdown', options: [] } } }, { name: 'auto_guests', selector: { boolean: {} } }, { name: 'pinned', selector: { select: { multiple: true, mode: 'list', options: [] } } }],
       people: [{ name: 'persons', selector: { entity: { domain: 'person', multiple: true } } }],
       devices: [{ name: 'entities', selector: { entity: { domain: 'sensor', device_class: 'battery', multiple: true } } }],
-      // Calendar: the calendars, where the events show (pop-up from the header badge, or a card on Home), what lights the badge, how far ahead
-      calendar: [{ name: 'entities', selector: { entity: { domain: 'calendar', multiple: true } } },
-        { name: 'show', selector: sel([['popup', 'In a pop-up (tap the header badge)'], ['card', 'As a card on the Home tab (under At a glance)']]) },
+      // Calendar & To-do: what the tab holds, the calendars and to-do lists, the view it opens on, what lights the header
+      // badge, how far ahead the badge and the Next up tile look (the fields of what the tab does not hold are left out below)
+      calendar: [{ name: 'mode', selector: sel([['both', 'Calendars and to-do lists'], ['calendar', 'Calendars only'], ['todo', 'To-do lists only']]) },
+        { name: 'entities', selector: { entity: { domain: 'calendar', multiple: true } } },
+        { name: 'todo', selector: { entity: { domain: 'todo', multiple: true } } },
+        { name: 'view', selector: sel([['month', 'Month'], ['week', 'Week'], ['day', 'Day']]) },
         { name: 'badge', selector: sel([['tomorrow', 'Tomorrow’s events (e.g. put the bin out the evening before)'], ['today', 'Today’s events'], ['both', 'Today’s and tomorrow’s events'], ['off', 'Never']]) },
         { name: 'days', selector: { number: { min: 1, max: 31, step: 1, mode: 'box' } } }],
       modes: [{ name: 'modes', selector: { entity: { domain: ['input_boolean', 'switch', 'scene', 'script', 'automation', 'input_button', 'button', 'light', 'fan'], multiple: true } } }],
@@ -1840,7 +1873,7 @@ class SweetHomeCardEditor extends HTMLElement {
         if (k === 'energy' && cur.extra) data.extra = arr(cur.extra).map(entityId).filter(Boolean);
         if (k === 'tv_light' && cur.selects) data.selects = arr(cur.selects).map(entityId).filter(Boolean);
         if (k === 'devices') data.entities = arr(cur.entities).map(d => (typeof d === 'string' ? d : d?.battery)).filter(Boolean);
-        if (k === 'calendar') Object.assign(data, { entities: arr(cur.entities).map(entityId).filter(Boolean), show: cur.show === 'card' ? 'card' : 'popup', badge: ['tomorrow', 'today', 'off'].includes(cur.badge) ? cur.badge : 'both', days: cur.days ?? 7 }); // shown with their defaults
+        if (k === 'calendar') { delete data.show; Object.assign(data, { mode: ['calendar', 'todo'].includes(cur.mode) ? cur.mode : 'both', entities: arr(cur.entities).map(entityId).filter(Boolean), todo: arr(cur.todo).map(entityId).filter(Boolean), view: ['week', 'day'].includes(cur.view) ? cur.view : 'month', badge: ['tomorrow', 'today', 'off'].includes(cur.badge) ? cur.badge : 'both', days: cur.days ?? 7 }); } // shown with their defaults
         this._integrations(det, k, cur, set);
         if (k === 'people') { this._mPeople(det); list.appendChild(det); continue; }
         // Energy: Month / Year from Home Assistant's Energy data (on by default) hide the Month / Year sensor fields
@@ -1913,6 +1946,7 @@ class SweetHomeCardEditor extends HTMLElement {
         if (k === 'irrigation' && (cur.zones || cur.valves)) { data.zones = arr(cur.zones ?? cur.valves).map(entityId).filter(Boolean); delete data.valves; }
         if (k === 'car' && cur.color) data.color = hex2rgb(cur.color);
         let schema = enStats ? schemas[k].filter(f => !['month_sensor', 'year_sensor'].includes(f.name)) : schemas[k];
+        if (k === 'calendar') { const m = data.mode; schema = schema.filter(f => !(m === 'todo' && ['entities', 'view', 'badge', 'days'].includes(f.name)) && !(m === 'calendar' && f.name === 'todo')); } // only what the tab holds
         if (k === 'security' && cur.doors_view === 'list') schema = schema.filter(f => !['doors_timeline', 'doors_hours'].includes(f.name)); // the bars' layout and span are for the timeline
         if (k === 'security') data.doors_hours = String(cur.doors_hours || 24); // shown as the default (24 h) when not set
         if (k === 'water') data.trend_hours = String(cur.trend_hours || 6); // shown as the default (6 h) when not set
@@ -1974,9 +2008,14 @@ class SweetHomeCardEditor extends HTMLElement {
             }
             if (k === 'water' && (kk === 'pumps' || kk === 'entities')) val = arr(vv).map(id => arr(next[kk]).find(o => typeof o === 'object' && entityId(o) === id) || id);
             if (k === 'devices' && kk === 'entities') val = arr(vv).map(id => arr(next.entities).find(o => typeof o === 'object' && o.battery === id) || id); // a device's name / icon stay
-            if (k === 'calendar') { // a calendar's own name / colour / icon stay; the defaults are not stored (pop-up, today and tomorrow, 7 days)
-              if (kk === 'entities') val = arr(vv).map(id => arr(next.entities).find(o => typeof o === 'object' && entityId(o) === id) || id);
-              if (kk === 'show') val = vv === 'card' ? 'card' : null;
+            if (k === 'calendar') { // a calendar's / list's own name / colour / icon stay; the defaults are not stored (both, month, today and tomorrow, 7 days)
+              if (kk === 'mode' && (vv || 'both') !== (next.mode || 'both')) { if (['calendar', 'todo'].includes(vv)) next.mode = vv; else delete next.mode; delete next.show; set(k, next); this._render(); return; } // its fields come and go
+              if (kk === 'mode') { delete next.show; continue; }
+              if (kk === 'entities' || kk === 'todo') { // a list picked or removed: its row of options below comes or goes
+                val = arr(vv).map(id => arr(next[kk]).find(o => typeof o === 'object' && entityId(o) === id) || id);
+                if (arr(next[kk]).map(entityId).join() !== val.map(entityId).join()) { if (val.length) next[kk] = val; else delete next[kk]; set(k, next); this._render(); return; }
+              }
+              if (kk === 'view') val = ['week', 'day'].includes(vv) ? vv : null;
               if (kk === 'badge') val = ['tomorrow', 'today', 'off'].includes(vv) ? vv : null;
               if (kk === 'days') { const n = Math.round(Number(vv)); val = vv === '' || vv == null || !isFinite(n) || n === 7 ? null : Math.min(31, Math.max(1, n)); }
             }
@@ -2037,8 +2076,8 @@ class SweetHomeCardEditor extends HTMLElement {
           zigbee: 'Include Zigbee devices (every kind: sensors and buttons too)',
           integrations: 'Integrations: watch every device of these', integrations_only: 'Only these integrations (leave out the kinds Needs Attention watches)',
           ignore_windows: 'Ignore windows: drops that start and end inside these times (e.g. 03:00-03:30, 23:55-00:10 for a nightly reboot)',
-          ranking: 'Stability ranking', ranking_sort: 'Ranking order', ranking_rows: 'Ranking: devices shown before Show all (0: every one)', badge: 'The header badge lights up for', days: 'Days ahead (today included)', fold_events: 'Events shown before Show more (0: every one)',
-          hours: 'Timeline span', layout: 'Layout', show: k === 'calendar' ? 'Show the upcoming events' : 'Events to show', min_offline: 'Leave out drops shorter than', max_events: 'Events shown at most',
+          ranking: 'Stability ranking', ranking_sort: 'Ranking order', ranking_rows: 'Ranking: devices shown before Show all (0: every one)', badge: 'The header badge lights up for', mode: k === 'calendar' ? 'The tab shows' : undefined, todo: 'To-do lists', view: k === 'calendar' ? 'The calendar opens on' : undefined, days: 'Days ahead (today included)', fold_events: 'Events shown before Show more (0: every one)',
+          hours: 'Timeline span', layout: 'Layout', show: 'Events to show', min_offline: 'Leave out drops shorter than', max_events: 'Events shown at most',
           devices: k === 'timeline' ? 'Only these devices (empty: the ones Needs Attention watches)' : undefined,
           node: 'Node shown first', battery_exclude: 'Batteries hidden from low batteries',
           unavailable_domains: 'Unavailable: list these kinds of entities', unavailable_integrations: 'Unavailable: also list everything from these integrations',
@@ -2052,19 +2091,39 @@ class SweetHomeCardEditor extends HTMLElement {
         if (k === 'irrigation') this._zoneOptions(det, P);
         if (k === 'water') this._pumpOptions(det, P);
         if (k === 'devices') this._deviceOptions(det, P);
-        if (k === 'calendar' && !arr(cur.entities).length) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Pick one or more calendars: nothing shows until you do.')}</div>`);
+        if (k === 'calendar') this._calOptions(det, P);
+        if (k === 'calendar' && !arr(cur.entities).length && !arr(cur.todo).length) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Pick one or more calendars or to-do lists: the tab shows once you do.')}</div>`);
       } else if (on) det.insertAdjacentHTML('beforeend', '<div class="sh-hint">Found automatically from the integrations.</div>');
       list.appendChild(det);
     }
   }
 
+  // Panels → Tab order: the tabs with ↑ / ↓ (config `tab_order`: tab keys; the usual order is not stored, and Reset goes
+  // back to it). Every tab is listed, also one that shows only once its panel has something.
+  _tabOrder(list) {
+    const C = this._config, det = document.createElement('details'); det.className = 'sh-panel';
+    det.open = !!this._toOpen; det.addEventListener('toggle', () => { this._toOpen = det.open; });
+    const keys = TAB_KEYS.map(x => x[0]), name = Object.fromEntries(TAB_KEYS);
+    const cur = () => { const o = arr(C.tab_order).filter(x => keys.includes(x)); return [...o, ...keys.filter(x => !o.includes(x))]; };
+    const L0 = cur(), custom = Array.isArray(C.tab_order);
+    det.innerHTML = `<summary><span><b>${t('Tab order')}</b><br><small>${t('The order of the tabs in the tab bar')}</small></span></summary>`
+      + (custom ? `<div class="sh-co-tab"><b></b><button class="sh-chip" data-to-reset="1">${t('Reset')}</button></div>` : '')
+      + L0.map((k, i) => `<div class="sh-co"><span>${esc(t(name[k]))}</span><button class="sh-chip" data-to="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${t('Move up')}">↑</button><button class="sh-chip" data-to="${i}" data-d="1" ${i < L0.length - 1 ? '' : 'disabled'} aria-label="${t('Move down')}">↓</button></div>`).join('');
+    const save = L => { if (!L || L.join() === keys.join()) delete C.tab_order; else C.tab_order = L; this._emit(); this._render(); };
+    det.querySelectorAll('[data-to]').forEach(b => b.addEventListener('click', e => {
+      e.preventDefault(); const i = Number(b.dataset.to), j = i + Number(b.dataset.d), L = cur();
+      if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; save(L);
+    }));
+    det.querySelector('[data-to-reset]')?.addEventListener('click', e => { e.preventDefault(); save(null); });
+    list.appendChild(det);
+  }
   // Panels → Card order: the cards of each tab with ↑ / ↓ (config `card_order`: { tab: [card ids] }; the usual order is
   // not stored, and Reset goes back to it)
   _cardOrder(list) {
     const C = this._config, det = document.createElement('details'); det.className = 'sh-panel';
     det.open = !!this._coOpen; det.addEventListener('toggle', () => { this._coOpen = det.open; });
-    const TAB = { home: 'Home', security: 'Security', energy: 'Energy', water: 'Water & Garden', media: 'Media', system: 'System' };
-    const NAME = { glance: 'At a glance', calendar: 'Upcoming', modes: 'Modes', security: 'Security', cams: 'Cameras', energy: 'Energy', car: 'Electric car', ehist: 'Energy history', water: 'Water',
+    const TAB = { home: 'Home', calendar: 'Calendar & To-do', security: 'Security', energy: 'Energy', water: 'Water & Garden', media: 'Media', system: 'System' };
+    const NAME = { glance: 'At a glance', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', energy: 'Energy', car: 'Electric car', ehist: 'Energy history', water: 'Water',
       irrigation: 'Irrigation', media: 'Media', mserver: 'Media Server', tvlight: 'TV light', alerts: 'Needs Attention', devlog: 'Online / offline timeline', zigbee: 'Zigbee', zblist: 'Zigbee Devices', zbmap: 'Zigbee Network', lab: 'Home Lab', devices: 'Devices' };
     const cur = tab => { const ids = CARD_ORDER[tab], o = arr(C.card_order?.[tab]).filter(x => ids.includes(x)); return [...o, ...ids.filter(x => !o.includes(x))]; };
     det.innerHTML = `<summary><span><b>${t('Card order')}</b><br><small>${t('The order of the cards on each tab')}</small></span></summary>`
@@ -2117,7 +2176,7 @@ class SweetHomeCardEditor extends HTMLElement {
       // Sweet Home 3D: the height of its 3D view (in a sections view, the size picked there wins); the full card: its first tab
       ...(this.solo ? [{ name: 'height', selector: { number: { min: 0, max: 1200, step: 10, unit_of_measurement: 'px', mode: 'box' } } },
         { name: 'room', selector: { select: { mode: 'dropdown', options: [{ value: '', label: t('Whole house') }, ...this._rooms.map((r, i) => ({ value: String(r.area || r.name || ''), label: this._roomName(r, i) })).filter(o => o.value)] } } }]
-        : [{ name: 'appearance', selector: { select: { mode: 'dropdown', options: [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Follow Home Assistant (light or dark theme)']].map(([value, label]) => ({ value, label: t(label) })) } } }, { name: 'start_tab', selector: { select: { mode: 'dropdown', options: ['home', 'security', 'climate', 'energy', 'water', 'media', 'system'].map(v => ({ value: v, label: v[0].toUpperCase() + v.slice(1) })) } } },
+        : [{ name: 'appearance', selector: { select: { mode: 'dropdown', options: [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Follow Home Assistant (light or dark theme)']].map(([value, label]) => ({ value, label: t(label) })) } } }, { name: 'start_tab', selector: { select: { mode: 'dropdown', options: TAB_KEYS.map(([value, label]) => ({ value, label: t(label) })) } } },
         // the tab bar: labels beside the icons, or icons only on phones / everywhere, or small labels under them on phones
         { name: 'tab_labels', selector: { select: { mode: 'dropdown', options: [['auto', 'Icons and labels; icons only on phones'], ['always', 'Icons and labels everywhere'], ['icons', 'Icons only'], ['stacked', 'Icons and labels; on phones, small labels under the icons']].map(([value, label]) => ({ value, label: t(label) })) } } },
         { name: 'tab_badge', selector: { select: { mode: 'dropdown', options: [['top', 'Top corner of the icon'], ['bottom', 'Bottom corner of the icon']].map(([value, label]) => ({ value, label: t(label) })) } } }]),

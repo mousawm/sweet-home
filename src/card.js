@@ -22,6 +22,7 @@ import { AccessPanels } from './panels/access.js';
 import { TimelinePanels } from './panels/timeline.js';
 import { KioskPanels } from './panels/kiosk.js';
 import { CalendarPanels } from './panels/calendar.js';
+import { calTab } from './calendar.js';
 import './strategy.js';
 
 // The card editor is its own file (sweet-home-editor.js, next to this one): only someone editing the card downloads it.
@@ -118,9 +119,13 @@ export class SweetHomeCard extends HTMLElement {
   // which tabs have at least one card to show
   _secOff(id) { const sec = this._sections?.find(x => x.el.id === id); return !sec || !!sec.off; }
   _tabOn(k) { return k === 'home' || (TAB_SECS[k] || []).some(id => !this._secOff(id)); }
-  // the Water tab is named after what it holds: "Water & Garden" (both cards), "Water" (no irrigation) or "Garden" (irrigation only)
+  // in the order picked (`tab_order`: the tabs it names first, then the rest as usual). The Water tab is named after what
+  // it holds: "Water & Garden" (both cards), "Water" (no irrigation) or "Garden" (irrigation only); the Calendar tab too:
+  // "Calendar & To-do", "Calendar" or "To-do"
   _tabList() {
-    return ALL_TABS.filter(([k]) => this._tabOn(k)).map(t => {
+    const o = MODEL?.tabOrder || [], at = k => (o.includes(k) ? o.indexOf(k) : o.length + ALL_TABS.findIndex(t => t[0] === k));
+    return ALL_TABS.filter(([k]) => this._tabOn(k)).sort((a, b) => at(a[0]) - at(b[0])).map(t => {
+      if (t[0] === 'calendar') return ['calendar', ...calTab(!this._secOff('calendar'), !this._secOff('todo'))];
       if (t[0] !== 'water') return t;
       const w = !this._secOff('water'), g = !this._secOff('irrigation');
       return w && g ? t : w ? ['water', 'Water', 'mdi:water'] : ['water', 'Garden', 'mdi:sprinkler-variant'];
@@ -334,11 +339,11 @@ export class SweetHomeCard extends HTMLElement {
         </section>
         <aside class="col">
           <div class="card" id="glance"></div>
-          <div class="card" id="calendar"></div>
           <div class="card" id="modes"></div>
         </aside>
        </div>
       </section>
+      <section class="tab" data-tab="calendar"><div class="calg"><div class="card" id="calendar"></div><div class="card" id="todo"></div></div></section>
       <section class="tab" data-tab="security"><div class="tgrid sec"><div class="card" id="security"></div><div class="card cams" id="cams"></div></div></section>
       <section class="tab" data-tab="climate"><div class="card" id="climate"></div></section>
       <section class="tab" data-tab="energy"><div class="tgrid wide1"><div class="card" id="energy"></div><div class="card" id="car"></div><div class="card" id="ehist"></div></div></section>
@@ -386,9 +391,13 @@ export class SweetHomeCard extends HTMLElement {
     });
     this.shadowRoot.addEventListener('change', e => { const k = e.target.dataset?.zbsel; if (k && this._zbF) { this._zbF[k] = e.target.value; this._zbF.open = null; this._renderInfo(); } });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-rename]')) e.target.blur(); });
-    // a name field being typed in is left alone when the popup redraws
-    this.shadowRoot.addEventListener('focusin', e => { if (e.target.matches?.('[data-rename]')) this._dragging = e.target; });
-    this.shadowRoot.addEventListener('focusout', e => { if (e.target.matches?.('[data-rename]') && this._dragging === e.target) this._dragging = null; });
+    // Calendar & To-do: the New event form and the Add a task field keep what is typed (Enter adds it)
+    this.shadowRoot.addEventListener('input', e => { const f = e.target.dataset; if (f?.calf) this._cfInput(f.calf, e.target.value); else if (f?.todof) (this._tdNew ||= {})[f.todof] = e.target.value; });
+    this.shadowRoot.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.matches?.('[data-todof]')) { e.preventDefault(); this._tdAdd(); } else if (e.target.matches?.('[data-calf]')) { e.preventDefault(); this._cfSave(); } else if (e.target.matches?.('.cwev[role=button]')) { e.preventDefault(); e.target.click(); } });
+    // a field being typed in (a name, an event, a task) is left alone when its card or pop-up redraws
+    const typing = '[data-rename],[data-calf],[data-todof]';
+    this.shadowRoot.addEventListener('focusin', e => { if (e.target.matches?.(typing)) this._dragging = e.target; });
+    this.shadowRoot.addEventListener('focusout', e => { if (e.target.matches?.(typing) && this._dragging === e.target) this._dragging = null; });
     this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-rename]')) return; if (e.target.matches?.('input[type=range]')) this.haptic('light'); this._onSlide(e, true); this._dragging = null; });
     }
 
@@ -400,10 +409,12 @@ export class SweetHomeCard extends HTMLElement {
     const zbEnts = this._zbEnts();
     this._sections = [
       // + the gates / garage doors: the Security tab's counter counts them too
-      { el: $('tabs'), deps: all(glanceEnts, E.entrances.flatMap(g => [g.id, ...(g.sensors || []), g.sensor])), render: () => this._rTabs() },
-      { el: $('glance'), deps: all(glanceEnts, E.calendar.cals.map(c => c.id)), render: () => this._rGlance() },
-      // Calendar: the Upcoming card (Home tab, when picked over the pop-up); the header badge and the tile also follow the calendars
-      { el: $('calendar'), deps: E.calendar.cals.map(c => c.id), render: () => this._rCalendar() },
+      // the Calendar tab's counter (today's events) follows the calendars too
+      { el: $('tabs'), deps: all(glanceEnts, E.entrances.flatMap(g => [g.id, ...(g.sensors || []), g.sensor]), E.calendar.cals.map(c => c.id)), render: () => this._rTabs() },
+      { el: $('glance'), deps: all(glanceEnts, E.calendar.cals.map(c => c.id), E.calendar.lists.map(c => c.id)), render: () => this._rGlance() },
+      // the Calendar tab: the month / week / day of the calendars, and the to-do lists (the header badge and the tiles also follow them)
+      { el: $('calendar'), deps: E.calendar.cals.map(c => c.id), render: () => this._rCalendar(), after: () => this._cwScroll() },
+      { el: $('todo'), deps: E.calendar.lists.map(c => c.id), render: () => this._rTodo() },
       { el: $('hdr'), deps: all(E.calendar.cals.map(c => c.id), E.weather, E.persons, E.alarm, E.doors.map(d => d.id), roomEnts, E.energy.grid, E.energy.solar, E.face, E.car.parking, E.locks.map(l => l.id)), render: () => this._rHeader() },
       { el: $('security'), deps: all(E.alarm, E.locks.map(l => l.id), E.doors.map(d => d.id), E.entrances.flatMap(g => [g.id, ...(g.sensors || [])])), render: () => this._rSecurity() },
       { el: $('climate'), deps: all(acEnts, roomEnts), render: () => this._rClimate() },
@@ -431,7 +442,7 @@ export class SweetHomeCard extends HTMLElement {
     const offP = k => this._config?.panels?.[k] === false; // a panel switched off in the card editor
     const off = {
       security: offP('security') || !(E.alarm || E.locks.length || E.doors.length || E.entrances.length), cams: offP('security') || offP('cameras') || !E.cameras.length, climate: offP('climate') || !MODEL.has.climate,
-      modes: offP('modes') || !E.modes.length, calendar: offP('calendar') || !E.calendar.cals.length || E.calendar.show !== 'card', tvlight: offP('tv_light') || !(E.tvLight.light || E.media.echoes.length), car: !(E.car.charging || E.car.power || E.car.battery) || this._config?.panels?.car === false,
+      modes: offP('modes') || !E.modes.length, calendar: offP('calendar') || !E.calendar.cal, todo: offP('calendar') || !E.calendar.todo, tvlight: offP('tv_light') || !(E.tvLight.light || E.media.echoes.length), car: !(E.car.charging || E.car.power || E.car.battery) || this._config?.panels?.car === false,
       water: offP('water') || !(E.water.tank || E.water.pumps.length || E.water.entities.length), irrigation: offP('irrigation') || !(E.irrigation.valves.length || E.irrigation.every || E.irrigation.day || E.irrigation.tomorrow || E.irrigation.next), media: !E.media.tv || MODEL.E && this._config?.panels?.media === false,
       mserver: !MODEL.hasMS || this._config?.panels?.media_server === false, lab: !E.lab.cpu || this._config?.panels?.homelab === false, devices: offP('devices') || !E.devices.length,
       energy: true, ehist: true, alerts: this._config?.panels?.attention === false, devlog: offP('timeline'),
@@ -568,7 +579,7 @@ export class SweetHomeCard extends HTMLElement {
   _openInfo(kind) {
     this._closeSheet();
     this._info = kind;
-    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind === 'cal' ? tr('Upcoming') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : tr("Phone")}"></div>`;
+    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : tr("Phone")}"></div>`;
     sh.classList.add('open');
     if (kind === 'weather') this._wxSub();
     if (kind.startsWith('wanted') && (!this._wanted || Date.now() - this._wanted.at > 5 * 60e3 || this._wanted.n !== String(this._wantedCount().tv))) this._loadWanted();
@@ -585,7 +596,8 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._info.startsWith('rnbadge:')) html = this._rnBadgeSheet(head, Number(this._info.slice(8)));
     else if (this._info.startsWith('upd:')) html = this._updSheet(head, this._info.slice(4));
     else if (this._info === 'torrents') html = this._torrentsHTML(head);
-    else if (this._info === 'cal') html = this._calSheet(head);
+    else if (this._info === 'calev') html = this._calEvSheet(head);
+    else if (this._info === 'caladd') html = this._calAddSheet(head);
     else if (this._info === 'lights') {
       const rooms = ROOMS.filter(r => (r.lights || []).some(l => this.s(l)));
       const all = rooms.flatMap(r => r.lights.filter(l => this.s(l))), on = all.filter(l => this.v(l) === 'on').length;
@@ -986,6 +998,8 @@ export class SweetHomeCard extends HTMLElement {
         const o = p.opts[Number(t.dataset.i)]; const [d, svc, data] = PICK[p.kind].call(p.id, o, this.hass);
         this.call(d, svc, { entity_id: p.id, ...data }); this._closeSheet(); break;
       }
+      case 'cal': this._cwAct(t, e); break; // the Calendar tab and its sheets: views, days, calendars, events (panels/calendar.js)
+      case 'todo': this._todoAct(t, e); break; // the to-do lists: tick, add, clear
       case 'info': this._openInfo(t.dataset.kind); { const sh = this.$('sheet')?.querySelector('.sheet'); if (sh && t.closest('.sheet')) sh.scrollTop = 0; } break;
       case 'jfplay': this._jfPlay(t.dataset.item, t.dataset.mk, t.dataset.title); break;
       case 'jfreconnect': this._jfReconnect?.(); break;
