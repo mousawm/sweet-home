@@ -10,6 +10,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Changed
 
 - Calendar: the event pop-up no longer repeats the calendar's name as a separate row (it's already shown under the title).
+- Calendar: the Today & tomorrow card on the Home tab now keeps today's finished events, greyed out, instead of dropping them.
 
 ### Added
 
