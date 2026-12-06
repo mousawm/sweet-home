@@ -1,7 +1,8 @@
 // Sweet Home — Calendar & To-do (`panels.calendar`): the picked calendars and to-do lists, on their own tab.
 // - The Calendar card: a month (with the picked day's events under it), a week or a day (hour grid), ‹ › and Today,
 //   each calendar shown / hidden with its chip, an event's details in a pop-up, and new events (calendar.create_event).
-// - The To-do card: a list's open items (late ones first), tick them off, add one, the done ones folded, Clear done.
+// - The To-do card: a list's open items (late ones first), tick them off, add one (with a due date, and a time where the
+//   list takes one), the done ones folded, Clear done.
 // - Outside the tab: a header badge lit while something is on today and / or tomorrow (as picked), the Today & tomorrow
 //   card on the Home tab (`home`, on by default: today's and tomorrow's events, "Put out tonight" for a bin due tomorrow,
 //   and the to-do items due by then), a Next up tile (when that card is off) and a To-do tile in At a glance, and a
@@ -17,10 +18,13 @@ const FRESH = 15 * 60e3; // the events are fetched again after 15 min (and when 
 const TD_FRESH = 5 * 60e3; // a to-do list: after 5 min (and when its count changes, and after each change made here)
 const HOUR = 44; // px per hour in the week / day grid
 const HIDE_KEY = 'sweet-home-cal-hidden'; // the calendars hidden with their chip, on this device
+const AG_FOLD_KEY = 'sweet-home-agenda-folded'; // the Today & tomorrow card folded with its arrow, on this device
 // Home Assistant's feature bits: calendars (create, delete) and to-do lists (create, delete, update, due date, due time, description)
 const CAL_CREATE = 1, CAL_DELETE = 2;
 const TD_CREATE = 1, TD_DELETE = 2, TD_UPDATE = 4, TD_DUE_DATE = 16, TD_DUE_TIME = 32;
 const feat = (st, bit) => !!((Number(st?.attributes?.supported_features) || 0) & bit);
+// a place on a map: Apple Maps on Apple devices, Google Maps elsewhere (both open the maps app on a phone)
+const mapUrl = q => (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent || '') ? 'https://maps.apple.com/?q=' : 'https://www.google.com/maps/search/?api=1&query=') + encodeURIComponent(q);
 const parseYmd = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
 
 export class CalendarPanels {
@@ -127,7 +131,12 @@ export class CalendarPanels {
     const tasks = Ls.flatMap(l => (this._td?.[l.id]?.items ? todoSort(this._td[l.id].items).open : []).map(it => ({ l, it, d: todoDue(it) })))
       .filter(x => x.d && dayOffset(x.d.at, now) <= 1);
     const loading = (cal && !all) || Ls.some(l => !this._td?.[l.id]?.items);
-    const head = `<div class="ch">${ic('mdi:calendar-today-outline')}<h3>${tr('Today & tomorrow')}</h3><button class="ibtn agopen" ${this._calAct(cal ? 'calendar' : 'todo')} aria-label="${esc(tr('Open the calendar'))}" title="${esc(tr('Open the calendar'))}">${ic('mdi:chevron-right')}</button></div>`;
+    // its icon and name open the Calendar tab; the arrow folds / unfolds the list (remembered on this device)
+    const folded = this._agFolded();
+    const head = n => `<div class="ch"><button class="aglink" ${this._calAct(cal ? 'calendar' : 'todo')} title="${esc(tr('Open the calendar'))}">${ic('mdi:calendar-today-outline')}<h3>${tr('Today & tomorrow')}</h3></button>`
+      + (folded && n ? `<span class="pill agcount">${n}</span>` : '')
+      + `<button class="ibtn agfold" data-act="cal" data-do="agfold" aria-expanded="${!folded}" aria-label="${esc(tr(folded ? 'Show the list' : 'Hide the list'))}" title="${esc(tr(folded ? 'Show the list' : 'Hide the list'))}">${ic(folded ? 'mdi:chevron-down' : 'mdi:chevron-up')}</button></div>`;
+    if (folded) return head(evs.filter(x => !x.done).length + tasks.length);
     const evRow = x => {
       const tonight = x.waste && x.day === 1; // a bin due tomorrow: the evening before is when it goes out
       const t = x.allDay ? tr('All day') : x.done ? `${this._calTime(x.start)} – ${this._calTime(x.end)}` : x.start < now ? tr('Until {0}', this._calTime(x.end)) : this._calTime(x.start);
@@ -140,11 +149,16 @@ export class CalendarPanels {
       return `<div class="dsec">${tr(n === 0 ? 'Today' : 'Tomorrow')}</div>` + e.map(evRow).join('') + k.map(x => this._tdRow(x.l, x.it)).join('');
     };
     const body = day(0) + day(1);
-    if (evs.some(x => !x.done) || tasks.length) return head + body;
-    if (loading) return head + body + `<div class="empty">${ic('mdi:loading', 'spin')} ${tr('Loading…')}</div>`;
+    if (evs.some(x => !x.done) || tasks.length) return head() + body;
+    if (loading) return head() + body + `<div class="empty">${ic('mdi:loading', 'spin')} ${tr('Loading…')}</div>`;
     const next = (all || []).find(x => x.day > 1);
-    return head + body + `<div class="empty">${ic('mdi:calendar-check-outline')} ${tr(body ? 'Nothing else on today or tomorrow.' : 'Nothing on today or tomorrow.')}</div>`
+    return head() + body + `<div class="empty">${ic('mdi:calendar-check-outline')} ${tr(body ? 'Nothing else on today or tomorrow.' : 'Nothing on today or tomorrow.')}</div>`
       + (next ? `<div class="mrow calrow" style="--c:${next.color}" ${this._calAct()}><i class="cali">${ic(next.icon)}</i><span class="m2">${esc(next.name)}<small>${tr('Next up')}</small></span><b>${bidi(esc(this._calDay(next)))}</b></div>` : '');
+  }
+
+  _agFolded() {
+    if (this._agFold == null) { try { this._agFold = localStorage.getItem(AG_FOLD_KEY) === '1'; } catch (e) { this._agFold = false; } }
+    return this._agFold;
   }
 
   /* ---------- the Calendar card: month, week, day ---------- */
@@ -286,6 +300,12 @@ export class CalendarPanels {
       }
       case 'ev': { const x = this._cwEvs?.[Number(t.dataset.k)]; if (!x) break; this._cwSel = x; this._openInfo('calev'); break; }
       case 'agev': { const x = this._agEvs?.[Number(t.dataset.k)]; if (!x) break; this._cwSel = x; this._openInfo('calev'); break; } // from the Today & tomorrow card
+      case 'agfold': { // the Today & tomorrow card's arrow: the list folded / unfolded
+        this._agFold = !this._agFolded();
+        try { localStorage.setItem(AG_FOLD_KEY, this._agFold ? '1' : '0'); } catch (e) { /* private mode */ }
+        this._rerender('agenda'); break;
+      }
+      case 'evmap': { const x = this._cwSel; if (x?.location) window.open(mapUrl(x.location), '_blank', 'noopener'); break; } // an event's place, on a map
       case 'add': this._cfOpen(); break;
       case 'fcal': this._cf.cal = t.dataset.id; this._renderInfo(); break;
       case 'fallday': this._cf.allDay = !this._cf.allDay; this._renderInfo(); break;
@@ -310,7 +330,7 @@ export class CalendarPanels {
     const canDel = x.uid && feat(this.s(x.cal), CAL_DELETE);
     return head(x.icon, x.name, x.calName)
       + `<div class="mrow calrow" style="--c:${x.color}"><i class="cali">${ic('mdi:clock-outline')}</i><span class="m2">${bidi(esc(when))}${x.rrule || x.rid ? `<small>${tr('Repeats')}</small>` : ''}</span></div>`
-      + (x.location ? `<div class="mrow calrow" style="--c:${x.color}"><i class="cali">${ic('mdi:map-marker-outline')}</i><span class="m2">${esc(x.location)}</span></div>` : '')
+      + (x.location ? `<div class="mrow calrow cwloc" role="button" tabindex="0" style="--c:${x.color}" data-act="cal" data-do="evmap" title="${esc(tr('Open on a map'))}"><i class="cali">${ic('mdi:map-marker-outline')}</i><span class="m2">${esc(x.location)}</span>${ic('mdi:open-in-new', 'cwgo')}</div>` : '')
       + (x.description ? `<div class="cwdesc">${esc(x.description)}</div>` : '')
       + (canDel ? `<button class="lrow cwdel" data-act="cal" data-do="evdel">${ic('mdi:trash-can-outline')}<span>${x.rid ? tr('Delete this occurrence') : tr('Delete event')}</span></button>`
         // e.g. CalDAV (iCloud, Nextcloud…): Home Assistant can add events there but not delete them
@@ -400,8 +420,9 @@ export class CalendarPanels {
     const count = x => { const y = this._td?.[x.id]; return y?.items ? todoSort(y.items).open.length : Number(this.v(x.id)) || 0; };
     const head = `<div class="ch">${ic('mdi:clipboard-check-outline')}<h3>${tr('To-do')}</h3>${S ? `<span class="pill" style="--c:${S.late ? '#fb7185' : l.color}">${S.late ? tr('{0} late', S.late) : S.open.length ? tr('{0} to do', S.open.length) : tr('All done')}</span>` : ''}</div>`;
     const lists = Ls.length > 1 ? `<div class="cwcals tdlists">${Ls.map(x => `<button class="cwcal${x.id === l.id ? ' on' : ''}" style="--c:${x.color}" data-act="todo" data-do="list" data-id="${x.id}" aria-pressed="${x.id === l.id}"><i></i><span>${esc(x.name)}</span><b>${count(x)}</b></button>`).join('')}</div>` : '';
-    const N = this._tdNew || {}, canDate = feat(st, TD_DUE_DATE) || feat(st, TD_DUE_TIME);
-    const add = feat(st, TD_CREATE) ? `<div class="tdadd"><input data-todof="text" value="${esc(N.text || '')}" placeholder="${esc(tr('Add to {0}…', l.name))}" aria-label="${esc(tr('Add to {0}…', l.name))}" enterkeyhint="done" autocomplete="off">${canDate ? `<input type="date" data-todof="due" value="${esc(N.due || '')}" aria-label="${tr('Due date')}" title="${tr('Due date')}">` : ''}<button class="ibtn" data-act="todo" data-do="add" aria-label="${tr('Add')}" title="${tr('Add')}">${ic('mdi:plus')}</button></div>` : '';
+    const N = this._tdNew || {}, canDate = feat(st, TD_DUE_DATE) || feat(st, TD_DUE_TIME), canTime = feat(st, TD_DUE_TIME);
+    const when = canDate ? `<span class="tdwhen"><input type="date" data-todof="due" value="${esc(N.due || '')}" aria-label="${tr('Due date')}" title="${tr('Due date')}">${canTime ? `<input type="time" data-todof="time" value="${esc(N.time || '')}" aria-label="${tr('Due time')}" title="${tr('Due time')}">` : ''}</span>` : '';
+    const add = feat(st, TD_CREATE) ? `<div class="tdadd"><input data-todof="text" value="${esc(N.text || '')}" placeholder="${esc(tr('Add to {0}…', l.name))}" aria-label="${esc(tr('Add to {0}…', l.name))}" enterkeyhint="done" autocomplete="off">${when}<button class="ibtn" data-act="todo" data-do="add" aria-label="${tr('Add')}" title="${tr('Add')}">${ic('mdi:plus')}</button></div>` : '';
     if (!S) return head + lists + add + `<div class="empty">${ic('mdi:loading', 'spin')} ${tr('Loading…')}</div>`;
     const open = S.open.length ? S.open.map(it => this._tdRow(l, it)).join('') : `<div class="empty">${ic('mdi:check-all')} ${tr('Nothing to do on {0}.', l.name)}</div>`;
     const showDone = this._tdDone?.has(l.id);
@@ -445,12 +466,16 @@ export class CalendarPanels {
     box?.querySelectorAll('[data-todof]').forEach(el => { N[el.dataset.todof] = el.value; });
     const item = String(N.text || '').trim(); if (!item) { box?.querySelector('[data-todof=text]')?.focus(); return; }
     const data = { entity_id: l.id, item };
-    if (/^\d{4}-\d{2}-\d{2}$/.test(N.due || '')) { if (feat(this.s(l.id), TD_DUE_DATE)) data.due_date = N.due; else data.due_datetime = `${N.due} 09:00:00`; }
+    // a date (and a time, where the list takes one: a time with no date is today's); a list that only takes a date and
+    // time: 9:00 when no time is given
+    const st = this.s(l.id), time = /^\d{2}:\d{2}$/.test(N.time || '') && feat(st, TD_DUE_TIME) ? N.time : '';
+    const due = /^\d{4}-\d{2}-\d{2}$/.test(N.due || '') ? N.due : time ? ymd(new Date()) : '';
+    if (due) { if (!time && feat(st, TD_DUE_DATE)) data.due_date = due; else data.due_datetime = `${due} ${time || '09:00'}:00`; }
     // the fields emptied at once (the card is not drawn again when its HTML is the same, so not through a redraw)
-    const fill = (text, due) => box?.querySelectorAll('[data-todof]').forEach(el => { el.value = el.dataset.todof === 'text' ? text : due; });
-    this._tdNew = {}; fill('', ''); this._rerender('todo');
+    const fill = v => box?.querySelectorAll('[data-todof]').forEach(el => { el.value = v[el.dataset.todof] || ''; });
+    this._tdNew = {}; fill({}); this._rerender('todo');
     this.call('todo', 'add_item', data).then(ok => {
-      if (!ok) { this._tdNew = { text: item, due: N.due }; fill(item, N.due || ''); this._rerender('todo'); return; }
+      if (!ok) { this._tdNew = { text: item, due: N.due, time: N.time }; fill(this._tdNew); this._rerender('todo'); return; }
       this.haptic('success'); this._tdFresh(l.id, true);
       setTimeout(() => this.$('todo')?.querySelector('[data-todof=text]')?.focus(), 30); // ready for the next one
     });

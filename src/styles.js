@@ -158,9 +158,9 @@ main{scroll-margin-top:84px}
 .cfrow{display:grid;grid-template-columns:64px minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:8px;margin-bottom:10px}.cfrow>span{font-size:11.5px;color:var(--mu)}
 .cfrow input:only-of-type{grid-column:2 / -1}
 /* the To-do card */
-.tdadd{display:flex;gap:8px;margin-bottom:12px}
+.tdadd{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.tdadd>input[data-todof=text]{flex:1 1 180px}.tdwhen{display:flex;gap:8px;flex:1 1 230px;min-width:0}
 .tdadd input{flex:1;min-width:0;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--hi);font:inherit;font-size:13.5px;color-scheme:dark}
-.tdadd input[type=date]{flex:0 1 150px}.tdadd .ibtn{flex:none;background:color-mix(in srgb,var(--teal) 18%,transparent);border-color:color-mix(in srgb,var(--teal) 45%,transparent);color:var(--teal)}
+.tdadd input[type=date]{flex:1 1 140px}.tdadd input[type=time]{flex:1 1 96px}.tdadd .ibtn{flex:none;background:color-mix(in srgb,var(--teal) 18%,transparent);border-color:color-mix(in srgb,var(--teal) 45%,transparent);color:var(--teal)}
 .tdrow{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 6px;padding-inline:6px 10px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px;font-size:13px}
 .tdrow .m2{flex:1;min-width:0;overflow-wrap:anywhere}.tdrow .m2 small{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--mu);margin:2px 0 0;opacity:1}.tdrow .m2 small ha-icon{--mdc-icon-size:13px}
 .tdck{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--c)}.tdck ha-icon{--mdc-icon-size:24px}.tdck[disabled]{opacity:.4;cursor:default}
@@ -171,7 +171,8 @@ main{scroll-margin-top:84px}
 @media (hover:hover){.tddel{opacity:0}.tdrow:hover .tddel,.tddel:focus-visible{opacity:.8}.tddel:hover{color:var(--rose);opacity:1}}
 .tddel.confirm{opacity:1;color:var(--rose);background:rgba(244,63,94,.15)}.tddel.confirm::after{left:auto;right:0;transform:none}
 /* the Today & tomorrow card (Home tab) and the event pop-up's note where Home Assistant can't delete */
-#agenda .ch .agopen{margin-inline-start:auto;width:32px;height:32px}[dir=rtl] #agenda .agopen ha-icon{transform:scaleX(-1)}#agenda .dsec:first-of-type{margin-top:0}
+#agenda .aglink{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}#agenda .aglink>ha-icon{--mdc-icon-size:20px;color:var(--teal);background:rgba(45,212,191,.12);padding:7px;border-radius:12px;flex:none}#agenda .aglink:focus-visible{outline:2px solid color-mix(in srgb,var(--teal) 55%,transparent);outline-offset:3px;border-radius:12px}#agenda .ch .agfold{width:32px;height:32px;flex:none}#agenda .ch:last-child{margin-bottom:0}#agenda .agcount{--c:var(--teal)}
+.cwloc{cursor:pointer}.cwloc .cwgo{--mdc-icon-size:16px;color:var(--mu);flex:none}#agenda .dsec:first-of-type{margin-top:0}
 #agenda .tdrow,#agenda .calrow{margin-bottom:6px}
 #agenda .calrow.done{opacity:.5}#agenda .calrow.done .cali{filter:grayscale(1)}
 .cwnodel{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:12px;line-height:1.4;color:var(--mu)}.cwnodel ha-icon{--mdc-icon-size:16px;flex:none;margin-top:1px}

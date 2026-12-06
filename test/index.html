@@ -53,7 +53,7 @@ states['cover.living_room_blinds'].attributes.current_position = 40;
 // counted from today: the yellow bin tomorrow, paper in 4 days, football in 3 days at 6 pm
 // (Family takes new events and deletes them: supported_features 3; Bins does not). Two to-do lists too (To-do card): their items come from callWS below.
 states['calendar.bins'] = st('calendar.bins', 'off', { friendly_name: 'Bins' }); states['calendar.family'] = st('calendar.family', 'off', { friendly_name: 'Family', supported_features: 3 });
-states['todo.shopping'] = st('todo.shopping', '2', { friendly_name: 'Shopping', supported_features: 1 | 2 | 4 | 16 }); states['todo.chores'] = st('todo.chores', '1', { friendly_name: 'Chores', supported_features: 1 | 4 });
+states['todo.shopping'] = st('todo.shopping', '2', { friendly_name: 'Shopping', supported_features: 1 | 2 | 4 | 16 | 32 }); states['todo.chores'] = st('todo.chores', '1', { friendly_name: 'Chores', supported_features: 1 | 4 });
 {
   const day = n => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
   const at = (n, h) => { const x = new Date(); x.setDate(x.getDate() + n); x.setHours(h, 0, 0, 0); return x.toISOString(); };
