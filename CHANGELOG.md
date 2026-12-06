@@ -9,6 +9,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+### Added
+
+## v0.6.75-beta.2 — 2026-12-06
+
+### Changed
+
 - Calendar: the events now have their own tab instead of the pop-up and the Upcoming card on the Home tab (`show` is no longer used); the header badge and the Next up tile open the tab, and the tab shows a counter while something is on today.
 
 ### Added
