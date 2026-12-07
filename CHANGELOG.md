@@ -7,7 +7,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Media Server: the Active torrents tile now counts from qBittorrent's own Active and All lists (refreshed every 30 s), so it matches the Torrents sheet instead of lagging behind Home Assistant's sensor.
+
 ### Changed
+
+- Media Server: the Sonarr / Radarr rows under Downloads now sit under their own "Download queue" title, and each row says what is happening (Downloading, Waiting to import, Importing, Queued, Paused, Failed…).
+- Editor: the Calendar & To-do options are grouped: what the tab shows first, then a Calendars box (calendars, view, badge, days ahead, names and colours) and a To-do lists box (lists, names and colours).
 
 ### Added
 

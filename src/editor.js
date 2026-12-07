@@ -346,6 +346,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-intr{display:flex;align-items:center;gap:10px;min-height:40px}.sh-intr ha-icon{--mdc-icon-size:20px;color:#22c55e}.sh-intr.no ha-icon{color:var(--disabled-text-color,#9ca3af)}
       .sh-intr>span{flex:1;display:flex;flex-direction:column;font-size:14px}.sh-intr>span small{font-size:12px;color:var(--secondary-text-color)}.sh-intr.no>span b{color:var(--secondary-text-color);font-weight:500}
       .sh-rooms{display:flex;flex-wrap:wrap;gap:6px}
+      .sh-calg{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding:10px 12px 12px;border:1px solid var(--divider-color);border-radius:12px}.sh-calg-h{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}.sh-calg-h ha-icon{--mdc-icon-size:20px;color:var(--primary-color)}
       .sh-co-tab{display:flex;align-items:center;justify-content:space-between;margin:12px 0 4px;font-size:13px}.sh-co{display:flex;align-items:center;gap:6px;padding:5px 8px;margin:4px 0;border:1px solid var(--divider-color);border-radius:10px;font-size:13px}.sh-co span{flex:1}.sh-co .sh-chip{padding:3px 10px}.sh-co .sh-chip[disabled]{opacity:.35;cursor:default}
       .sh-rooms button,.sh-chip{padding:6px 10px;border-radius:999px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:34px}
       .sh-rooms button.on{border-color:var(--primary-color);box-shadow:0 0 0 1px var(--primary-color) inset}
@@ -1426,33 +1427,40 @@ class SweetHomeCardEditor extends HTMLElement {
       box.appendChild(row);
     });
   }
-  // Calendar & To-do: each calendar's and list's own name and colour (calendars: an icon too). The colour is the one its
-  // events, chip and list take on the Calendar tab (empty: one of the card's own, in order).
-  _calOptions(det, P) {
-    const C = typeof P.calendar === 'object' && P.calendar ? P.calendar : null; if (!C) return;
-    const mode = ['calendar', 'todo'].includes(C.mode) ? C.mode : 'both';
-    const groups = [['entities', 'Calendars', mode !== 'todo'], ['todo', 'To-do lists', mode !== 'calendar']].filter(([kk, , on]) => on && arr(C[kk]).length);
-    if (!groups.length) return;
-    const box = document.createElement('div'); box.className = 'sh-ed'; box.style.marginTop = '10px';
-    box.innerHTML = `<div style="font-weight:600;margin-bottom:4px">${t('Names and colours')}</div><div class="sh-hint">${t('Leave a field empty for the default: the entity’s name, and a colour of its own.')}</div>`;
-    det.appendChild(box);
-    for (const [kk, title] of groups) {
-      box.insertAdjacentHTML('beforeend', `<div class="sh-co-tab"><b>${esc(t(title))}</b></div>`);
-      arr(C[kk]).forEach((e, i) => {
-        const id = entityId(e); if (!id) return;
-        const o = typeof e === 'object' && e ? e : { entity: id };
-        const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
-        row.innerHTML = `<span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
-        row.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'color', selector: { color_rgb: {} } }, ...(kk === 'entities' ? [{ name: 'icon', selector: { icon: {} } }] : [])] }],
-          { name: o.name || '', color: hex2rgb(o.color), icon: o.icon || '' }, (v, typing) => {
-            const x = C[kk][i], obj = { ...(typeof x === 'object' && x ? x : {}), entity: id };
-            for (const f of ['name', 'icon']) { if (v[f]) obj[f] = v[f]; else delete obj[f]; }
-            const hx = rgb2hex(v.color); if (hx) obj.color = hx; else delete obj.color;
-            C[kk][i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
-          }, { name: 'Name (empty: the entity’s name)', color: 'Colour', icon: 'Icon (empty: from the event)' }, true));
-        box.appendChild(row);
-      });
+  // Calendar & To-do, grouped: what the tab shows and the Home tab card first, then a Calendars box (the calendars, the view
+  // it opens on, the header badge, days ahead, each calendar's name / colour / icon), then a To-do lists box (the lists and
+  // each list's name / colour). Each form gets only its own fields, so one form never writes another's stale values back.
+  _calForms(det, P, schema, data, onForm, labels) {
+    const C = typeof P.calendar === 'object' && P.calendar ? P.calendar : {};
+    const form = names => { const sc = schema.filter(f => names.includes(f.name)); if (!sc.length) return null;
+      const dt = {}; for (const f of sc) dt[f.name] = data[f.name]; return this._form(sc, dt, onForm, labels); };
+    const top = form(['mode', 'home']); if (top) det.appendChild(top);
+    for (const [kk, title, icon, names] of [['entities', 'Calendars', 'mdi:calendar-month', ['entities', 'view', 'badge', 'days']], ['todo', 'To-do lists', 'mdi:format-list-checks', ['todo']]]) {
+      const f = form(names); if (!f) continue; // the mode leaves this group out
+      const box = document.createElement('div'); box.className = 'sh-calg';
+      box.innerHTML = `<div class="sh-calg-h"><ha-icon icon="${icon}"></ha-icon>${esc(t(title))}</div>`;
+      box.appendChild(f); this._calOptions(box, C, kk); det.appendChild(box);
     }
+  }
+  // a calendar's or list's own name and colour (calendars: an icon too). The colour is the one its events, chip and list
+  // take on the Calendar tab (empty: one of the card's own, in order).
+  _calOptions(box, C, kk) {
+    const list = arr(C[kk]); if (!list.length) return;
+    box.insertAdjacentHTML('beforeend', `<div class="sh-co-tab"><b>${t('Names and colours')}</b></div><div class="sh-hint">${t('Leave a field empty for the default: the entity’s name, and a colour of its own.')}</div>`);
+    list.forEach((e, i) => {
+      const id = entityId(e); if (!id) return;
+      const o = typeof e === 'object' && e ? e : { entity: id };
+      const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
+      row.innerHTML = `<span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
+      row.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'color', selector: { color_rgb: {} } }, ...(kk === 'entities' ? [{ name: 'icon', selector: { icon: {} } }] : [])] }],
+        { name: o.name || '', color: hex2rgb(o.color), icon: o.icon || '' }, (v, typing) => {
+          const x = C[kk][i], obj = { ...(typeof x === 'object' && x ? x : {}), entity: id };
+          for (const f of ['name', 'icon']) { if (v[f]) obj[f] = v[f]; else delete obj[f]; }
+          const hx = rgb2hex(v.color); if (hx) obj.color = hx; else delete obj.color;
+          C[kk][i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
+        }, { name: 'Name (empty: the entity’s name)', color: 'Colour', icon: 'Icon (empty: from the event)' }, true));
+      box.appendChild(row);
+    });
   }
   _pumpOptions(det, P) {
     const W = typeof P.water === 'object' && P.water ? P.water : null, list = arr(W?.pumps);
@@ -1988,7 +1996,7 @@ class SweetHomeCardEditor extends HTMLElement {
           const options = [...new Set([...keys, ...data.pinned])].map(g => ({ value: g, label: nm(g) })).sort((a, b) => a.label.localeCompare(b.label));
           schema = schema.map(f => (f.name === 'pinned' ? { ...f, selector: { select: { multiple: true, mode: 'list', options } } } : f));
         }
-        det.appendChild(this._form(schema, data, v => {
+        const onForm = v => {
           const next = { ...(typeof P[k] === 'object' && P[k] ? P[k] : {}) };
           for (const [kk, vv] of Object.entries(v)) {
             let val = vv;
@@ -2066,7 +2074,8 @@ class SweetHomeCardEditor extends HTMLElement {
             if (val === '' || val == null || (Array.isArray(val) && !val.length)) delete next[kk]; else next[kk] = val;
           }
           set(k, next);
-        }, { exclude_devices: 'Hidden devices', exclude_entities: 'Hidden entities', battery_exclude_devices: 'Hidden from low batteries only', battery_threshold: 'Battery alert below', wifi_threshold: 'Weak Wi-Fi below', tunnels: k === 'timeline' ? 'Include Cloudflare tunnels (down while not healthy)' : 'Cloudflare tunnels', device_pulse: 'Include Device Pulse devices (offline while their pings fail)',
+        };
+        const formLabels = { exclude_devices: 'Hidden devices', exclude_entities: 'Hidden entities', battery_exclude_devices: 'Hidden from low batteries only', battery_threshold: 'Battery alert below', wifi_threshold: 'Weak Wi-Fi below', tunnels: k === 'timeline' ? 'Include Cloudflare tunnels (down while not healthy)' : 'Cloudflare tunnels', device_pulse: 'Include Device Pulse devices (offline while their pings fail)',
           name: k === 'car' ? 'Name' : undefined, color: 'Colour', charging: 'Charging (on while it charges)', power: 'Charging power', battery: 'Battery level', range: 'Range',
           status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
           cost_month: 'This month: cost', energy_year: 'This year: energy', cost_year: 'This year: cost',
@@ -2087,13 +2096,14 @@ class SweetHomeCardEditor extends HTMLElement {
           pinned: k === 'homelab' && cur.auto_guests === false ? 'Servers to show' : 'Servers pinned at the top',
           player: 'TV', speakers: 'Speakers', watch_timer: 'Screen time: watched today (H:MM:SS)', watch_limit: 'Screen time: daily limit (H:MM:SS)', limit_select: 'Screen time: daily limit picker',
           block_switch: 'Screen time: Block switch', unblock_switch: 'Screen time: Force Unblock switch', light: k === 'tv_light' ? 'TV backlight' : undefined, selects: 'Backlight modes / effects (selectors)',
-          pumps: 'Pumps', entities: k === 'calendar' ? 'Calendars' : k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition: the last recognised face (badge on the Cameras card; empty: the cameras’ own face sensors)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' }));
+          pumps: 'Pumps', entities: k === 'calendar' ? 'Calendars' : k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition: the last recognised face (badge on the Cameras card; empty: the cameras’ own face sensors)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' };
+        if (k === 'calendar') this._calForms(det, P, schema, data, onForm, formLabels); // grouped: the tab, then Calendars, then To-do lists
+        else det.appendChild(this._form(schema, data, onForm, formLabels));
         if (['security', 'media', 'irrigation', 'energy'].includes(k)) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Leave every field empty and they are found on their own. Once you pick one, only what you pick shows.')}</div>`);
         if (k === 'security') { this._lockOptions(det, P); this._entranceSensors(det, P); }
         if (k === 'irrigation') this._zoneOptions(det, P);
         if (k === 'water') this._pumpOptions(det, P);
         if (k === 'devices') this._deviceOptions(det, P);
-        if (k === 'calendar') this._calOptions(det, P);
         if (k === 'calendar' && !arr(cur.entities).length && !arr(cur.todo).length) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Pick one or more calendars or to-do lists: the tab shows once you do.')}</div>`);
       } else if (on) det.insertAdjacentHTML('beforeend', '<div class="sh-hint">Found automatically from the integrations.</div>');
       list.appendChild(det);

@@ -335,7 +335,22 @@ export class MediaPanels {
     ]);
     this._mq = { at: Date.now(), tv: tv ? this._arrItems(tv) : fromSensor(S.sonarr), mv: mv ? this._arrItems(mv) : fromSensor(S.radarr), live: { tv: !!tv, mv: !!mv } };
     this._mqBusy = false;
+    this._rerender('mserver'); // the card's queue rows show each download's state from it
     if (this._info?.startsWith('queue')) this._renderInfo();
+  }
+  // a Sonarr / Radarr queue item's state → [label, colour]: tracked_download_state (downloading, importPending, importing,
+  // imported, failedPending, failed) first, then status (queued, paused, delay, completed, warning…); with no item, from the bar
+  _qState(x, pct) {
+    const td = String(x?.tracked_download_state || '').toLowerCase(), st = String(x?.status || '').toLowerCase(), ts = String(x?.tracked_download_status || '').toLowerCase();
+    if (/fail/.test(td) || /fail|error/.test(st) || ts === 'error') return ['Failed', '#f87171'];
+    if (td === 'importpending') return [ts === 'warning' ? 'Needs attention' : 'Waiting to import', '#fbbf24'];
+    if (td === 'importing') return ['Importing', '#a78bfa'];
+    if (td === 'imported') return ['Imported', '#34d399'];
+    if (/warn/.test(st) || ts === 'warning') return ['Needs attention', '#fbbf24'];
+    if (st === 'paused') return ['Paused', '#94a3b8'];
+    if (/queued|delay|downloadclientunavailable/.test(st)) return ['Queued', '#94a3b8'];
+    if (st === 'completed' || (!x && pct != null && pct >= 100)) return ['Downloaded', '#34d399'];
+    return ['Downloading', '#60a5fa'];
   }
   _queueHTML(head) {
     const S = E.mserver, Q = this._mq, pick = this._info.split(':')[1];
@@ -387,6 +402,7 @@ export class MediaPanels {
     }
     this._qt = { at: Date.now(), active, all, none: !has || !devs.length, failed, multi: devs.length > 1 };
     this._qtBusy = false;
+    this._rerender('mserver'); // the card's Active torrents tile counts from the same list
     if (this._info?.startsWith('torrents')) this._renderInfo();
   }
   _torrentsHTML(head) {
@@ -566,13 +582,30 @@ export class MediaPanels {
     const sum = (o, k) => { const v = each(o, k).map(id => this.n(id)).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
     const down = sum(Q, 'down') ?? 0, up = sum(Q, 'up') ?? 0, alt = this.on(Q.alt), err = sum(Q, 'errored') ?? 0;
     const qOK = each(Q, 'conn').some(id => this.v(id) === 'connected');
+    // Active torrents: Home Assistant's active sensor counts only torrents in the downloading / uploading states, polled every
+    // 30 s, while qBittorrent's own Active list (the Torrents sheet) also has those that moved data a moment ago. The tile
+    // counts from that list (read again every 30 s while the card shows, every 10 s while the sheet is open), so both agree;
+    // the sensors stand in until it loads or when it can't be read (no qbittorrent.get_torrents).
+    const qtOK = !!Q.active && !!this._hass?.services?.qbittorrent?.get_torrents;
+    if (qtOK && !this._qtBusy && (!this._qt || Date.now() - this._qt.at > 30e3)) setTimeout(() => this._loadTorrents());
+    const QT = qtOK && this._qt && !this._qt.none && !this._qt.failed && Date.now() - this._qt.at < 120e3 ? this._qt : null;
+    const nAct = QT ? QT.active.length : sum(Q, 'active'), nAll = QT ? QT.all.length : sum(Q, 'all');
+    // the queue rows: what Sonarr / Radarr are fetching, each with its state (Downloading, Importing…) from sonarr.get_queue
+    // (read every 60 s while there is a queue); before that loads, a full bar reads Downloaded
+    const sq = sum(SO, 'queue') ?? 0, rq = sum(RA, 'queue') ?? 0;
+    if ((sq > 0 || rq > 0) && !this._mqBusy && (!this._mq || Date.now() - this._mq.at > 60e3)) setTimeout(() => this._loadQueue());
+    const qState = (k, pct) => {
+      const lc = String(k).toLowerCase(), live = this._mq?.live?.tv ? this._mq.tv : [];
+      const ep = x => x.episode_identifier || (x.season_number != null && x.episode_number != null ? `S${String(x.season_number).padStart(2, '0')}E${String(x.episode_number).padStart(2, '0')}` : '');
+      const x = live.find(x => String(x._key).toLowerCase() === lc) || live.find(x => `${x.series_title || x.series?.title || ''} ${ep(x)}`.trim().toLowerCase() === lc);
+      return this._qState(x, pct);
+    };
     const queue = [];
     for (const qid of each(SO, 'queue')) for (const [k, v] of Object.entries(this.s(qid)?.attributes || {})) if (!['unit_of_measurement', 'friendly_name', 'icon', 'state_class', 'device_class'].includes(k)) {
-      const pct = parseFloat(v); queue.push(`<div class="mqr" data-act="info" data-kind="queue:tv" data-id="${qid}">${ic('mdi:television-classic')}<span>${esc(k)}</span><b>${isNaN(pct) ? esc(String(v)) : pct.toFixed(0) + '%'}</b><div class="jfbar"><i style="width:${isNaN(pct) ? 0 : pct}%"></i></div></div>`);
+      const pct = parseFloat(v), [lab, col] = qState(k, isNaN(pct) ? null : pct);
+      queue.push(`<div class="mqr" data-act="info" data-kind="queue:tv" data-id="${qid}" style="--c:${col}">${ic('mdi:television-classic')}<span>${esc(k)}<small>${tr(lab)}</small></span><b>${isNaN(pct) ? esc(String(v)) : pct.toFixed(0) + '%'}</b><div class="jfbar"><i style="width:${isNaN(pct) ? 0 : pct}%"></i></div></div>`);
     }
-    const sq = sum(SO, 'queue') ?? 0;
     if (sq > 0 && !queue.length) queue.push(`<div class="mqr" data-act="info" data-kind="queue:tv" data-id="${SO.queue}">${ic('mdi:television-classic')}<span>${sq === 1 ? tr('1 episode in the Sonarr queue') : tr('{0} episodes in the Sonarr queue', sq)}</span><b>${ic('mdi:chevron-right')}</b></div>`);
-    const rq = sum(RA, 'queue') ?? 0;
     if (rq > 0) queue.push(`<div class="mqr" data-act="info" data-kind="queue:mv" data-id="${RA.queue}">${ic('mdi:movie-open')}<span>${rq === 1 ? tr('1 movie in the Radarr queue') : tr('{0} movies in the Radarr queue', rq)}</span><b>${ic('mdi:chevron-right')}</b></div>`);
     // --- coming up
     const items = (this._mcal?.items || []).slice(0, 6);
@@ -632,10 +665,10 @@ export class MediaPanels {
       <div class="mdl">
         <div data-act="more" data-id="${Q.down}" class="${down > 0.05 ? 'act' : ''}">${ic('mdi:arrow-down-bold')}<b>${down.toFixed(1)}<small>MB/s</small></b><span>${tr("Download")}</span></div>
         <div data-act="more" data-id="${Q.up}" class="${up > 0.05 ? 'act up' : ''}">${ic('mdi:arrow-up-bold')}<b>${up.toFixed(1)}<small>MB/s</small></b><span>${tr("Upload")}</span></div>
-        <div data-act="info" data-kind="torrents" data-id="${Q.active}" role="button" aria-label="${tr('Torrents')}">${ic(err ? 'mdi:alert-circle' : 'mdi:magnet')}<b>${esc(sum(Q, 'active') ?? '—')}<small>/ ${esc(sum(Q, 'all') ?? '—')}</small></b><span>${err ? tr('{0} errored', err) : tr('Active torrents')}</span></div>
+        <div data-act="info" data-kind="torrents" data-id="${Q.active}" role="button" aria-label="${tr('Torrents')}">${ic(err ? 'mdi:alert-circle' : 'mdi:magnet')}<b>${esc(nAct ?? '—')}<small>/ ${esc(nAll ?? '—')}</small></b><span>${err ? tr('{0} errored', err) : tr('Active torrents')}</span></div>
         <button class="${alt ? 'on' : ''}" data-act="toggle" data-id="${Q.alt}">${ic(alt ? 'mdi:speedometer-slow' : 'mdi:speedometer')}<b>${alt ? tr("Slow") : tr("Full")}</b><span>${tr("Speed limit")}</span></button>
       </div>`}
-      ${queue.length ? `<div class="mq">${(this._mqMore ? queue : queue.slice(0, 4)).join('')}${queue.length > 4 ? `<button class="vmmore" data-act="mqmore" aria-expanded="${!!this._mqMore}">${this._mqMore ? tr('Show less') : tr('Show more · {0} downloads', queue.length - 4)}${ic(this._mqMore ? 'mdi:chevron-up' : 'mdi:chevron-down')}</button>` : ''}</div>` : ''}
+      ${queue.length ? `<div class="dsec">${tr('Download queue')} · ${[sq ? 'Sonarr' : '', rq ? 'Radarr' : ''].filter(Boolean).join(' &amp; ') || 'Sonarr'}</div><div class="mq">${(this._mqMore ? queue : queue.slice(0, 4)).join('')}${queue.length > 4 ? `<button class="vmmore" data-act="mqmore" aria-expanded="${!!this._mqMore}">${this._mqMore ? tr('Show less') : tr('Show more · {0} downloads', queue.length - 4)}${ic(this._mqMore ? 'mdi:chevron-up' : 'mdi:chevron-down')}</button>` : ''}</div>` : ''}
       ${disks.length ? `<div class="dsec">${tr("Storage")}</div><div class="mdks">${disks.join('')}</div>` : ''}`;
   }
 
