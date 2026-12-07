@@ -11,6 +11,27 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.75 — 2026-12-07
+
+### Fixed
+
+- Media Server: the Active torrents tile now counts from qBittorrent's own Active and All lists (refreshed every 30 s), so it matches the Torrents sheet instead of lagging behind Home Assistant's sensor.
+- Download queue: Sonarr / Radarr states read as words ("Import pending", not "Importpending").
+
+### Changed
+
+- Media Server: the Sonarr / Radarr rows under Downloads sit under their own "Download queue" title, each row says what is happening (Downloading, Waiting to import, Importing, Queued, Paused, Failed…), and the list shows the first 4 downloads, with Show more for the rest.
+
+### Added
+
+- Calendar & To-do tab: browse your calendars by month, week or day (‹ › and Today), show or hide each calendar with its chip, add events, and tap an event for its details: delete it (where Home Assistant allows it; CalDAV calendars such as iCloud or Nextcloud say they can't) or open its location in your maps app. A header badge for today's and/or tomorrow's events opens the tab, and the tab shows a counter while something is on today. Set it up in the card editor under Panels → Calendar & To-do (#154).
+- To-do lists (`todo`) on the same tab: tick items off, add them with a due date (and time, on lists that support it), delete them with their bin icon (tap twice), clear the done ones; a To-do tile in At a glance.
+- Today & tomorrow card on the Home tab, under At a glance: today's events (finished ones greyed out), tomorrow's ("Put out tonight" for a bin due tomorrow) and the to-do items due by then. Tap its icon or title to open the Calendar tab; the arrow folds it away (remembered on each device). `home: false` shows a Next up tile instead.
+- Calendar & To-do options: `mode` keeps the tab to calendars only or to-do lists only (the tab is named and drawn after what it holds), `view` picks the view it opens on, and each calendar and list can get its own colour and name. In the card editor they are grouped into a Calendars box and a To-do lists box.
+- Tab order (`tab_order`): put the tabs in the order you like, in the card editor under Panels → Tab order.
+
+Thanks to [@MoaClem45](https://github.com/MoaClem45) for suggesting the calendar and for helping to test and debug it (#154).
+
 ## v0.6.75-beta.7 — 2026-12-07
 
 ### Fixed
