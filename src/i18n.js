@@ -366,6 +366,7 @@ const AR = {
   'Calendars and to-do lists': 'التقاويم وقوائم المهام', 'Calendars only': 'التقاويم فقط', 'To-do lists only': 'قوائم المهام فقط', 'The tab shows': 'يعرض التبويب',
   'To-do lists': 'قوائم المهام', 'The calendar opens on': 'يفتح التقويم على عرض', 'Icon (empty: from the event)': 'الأيقونة (فارغ: حسب الموعد)',
   'Calendars (bin collection, family…) and to-do lists on their own tab, with a badge in the header and tiles in At a glance': 'التقاويم (جمع النفايات، العائلة…) وقوائم المهام في تبويب خاص، مع شارة في الترويسة وبطاقات في «نظرة سريعة»',
+  'Waiting to import': 'بانتظار الاستيراد', 'Needs attention': 'يحتاج إلى مراجعة', Failed: 'فشل',
 };
 const FR = {
   'Shows and Movies count': 'Nombre de séries et de films', 'All in {0}, unreleased included': 'Tout dans {0}, non sortis compris', 'Only what is in {0}': 'Seulement ce qui est dans {0}', 'In {0} / all in {1}': 'Dans {0} / tout dans {1}', 'Only downloaded movies': 'Seulement les films téléchargés', 'Downloaded / all movies': 'Téléchargés / tous les films',
@@ -731,6 +732,7 @@ const FR = {
   'To-do lists only': 'Listes de tâches seulement', 'The tab shows': 'L’onglet affiche', 'To-do lists': 'Listes de tâches', 'The calendar opens on': 'Le calendrier s’ouvre sur',
   'Icon (empty: from the event)': 'Icône (vide : selon l’événement)',
   'Calendars (bin collection, family…) and to-do lists on their own tab, with a badge in the header and tiles in At a glance': 'Les calendriers (collecte des déchets, famille…) et les listes de tâches dans leur propre onglet, avec un badge dans l’en-tête et des tuiles dans En un coup d’œil',
+  'Waiting to import': 'En attente d’import', 'Needs attention': 'À vérifier', Failed: 'Échec',
 };
 export const DICTS = { ar: AR, fr: FR };
 let DICT = null, LANG = 'en';

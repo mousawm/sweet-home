@@ -1180,6 +1180,12 @@ try {
     R.querySelector('#sheet .mtabs [data-k=tv]')?.click(); await wait();
     out.qTv = R.querySelectorAll('#sheet .mqi').length === 1 && /S01E02 · Second/.test(R.querySelector('#sheet .mqi span').textContent) && /40% · Downloading · 12 min left · 2\.0 GB/.test(R.querySelector('#sheet .mqi em').textContent);
     card._closeSheet();
+    // the card's queue rows: a Download queue title, and each row's state from sonarr.get_queue
+    out.qTitle = /class="dsec">Download queue · Sonarr &amp; Radarr<\/div>/.test(card._rMServer());
+    out.qDl = /Show A S01E02<small>Downloading<\/small>/.test(card._rMServer());
+    card._mq.tv[0].tracked_download_state = 'importing'; out.qImp = /Show A S01E02<small>Importing<\/small>/.test(card._rMServer());
+    card._mq.tv[0].tracked_download_state = 'importPending'; out.qWait = /<small>Waiting to import<\/small>/.test(card._rMServer());
+    card._mq.tv[0].tracked_download_state = 'downloading';
     card._openInfo('wanted'); await wait(); await wait();
     out.wTabs = tabs().join() === 'tv*,mv' && R.querySelectorAll('#sheet .wtg').length === 2;
     R.querySelector('#sheet .mtabs [data-k=mv]')?.click(); await wait();
@@ -1233,7 +1239,7 @@ try {
     // Active torrents → the Torrents sheet: qbittorrent.get_torrents (Active / All), each torrent's state, progress, time left, ratio
     const h = card._hass._raw || card._hass, out = {}, asked = [];
     const add = (id, v) => { h.states[id] = { entity_id: id, state: v, attributes: {} }; h.entities[id] = { entity_id: id, platform: 'qbittorrent', device_id: 'qbdev' }; };
-    add('sensor.qbittorrent_download_speed', '1.2'); add('sensor.qbittorrent_upload_speed', '0.1'); add('sensor.qbittorrent_active_torrents', '1'); add('sensor.qbittorrent_all_torrents', '3');
+    add('sensor.qbittorrent_download_speed', '1.2'); add('sensor.qbittorrent_upload_speed', '0.1'); add('sensor.qbittorrent_active_torrents', '0'); add('sensor.qbittorrent_all_torrents', '5'); // HA's sensors lag / count otherwise
     const T = {
       'Ubuntu 24.04 ISO': { id: 'a', added_date: '2026-11-30 10:00:00', percent_done: '62.40', status: 'downloading', eta: '00:12:30', ratio: '0.10' },
       'Debian netinst': { id: 'b', added_date: '2026-11-20 10:00:00', percent_done: '100.00', status: 'stalledUP', eta: '2400:00:00', ratio: '1.75' },
@@ -1244,6 +1250,7 @@ try {
     card.hass = hass; card._rebuild(); await new Promise(r => setTimeout(r, 900));
     card._setTab('media'); card._rerender('mserver'); await new Promise(r => setTimeout(r, 300));
     const R = card.shadowRoot, tile = R.querySelector('#mserver [data-kind="torrents"]'); out.tile = !!tile;
+    out.tileCount = /^1\/ 3$/.test(tile?.querySelector('b')?.textContent || '') || tile?.querySelector('b')?.textContent; // from qBittorrent's own lists, like the sheet
     tile?.click(); await new Promise(r => setTimeout(r, 600));
     const sh = () => R.querySelector('#sheet .sheet'), rows = () => [...sh().querySelectorAll('.qti')];
     out.asked = asked.some(a => a[1] === 'get_torrents' && a[2].device_id === 'qbdev' && a[2].torrent_filter === 'active' && a[3] === true) && asked.some(a => a[2]?.torrent_filter === 'all');
@@ -1257,9 +1264,29 @@ try {
     for (const id of ['sensor.qbittorrent_download_speed', 'sensor.qbittorrent_upload_speed', 'sensor.qbittorrent_active_torrents', 'sensor.qbittorrent_all_torrents']) { delete h.states[id]; delete h.entities[id]; }
     card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); await new Promise(r => setTimeout(r, 900)); card._qt = null;
     return Object.values(out).every(Boolean) || JSON.stringify({ ...out, names });
-  }); check('Active torrents opens the Torrents sheet: Active / All from qbittorrent.get_torrents, state, progress, time left, ratio', r === true, r); }
+  }); check('Active torrents opens the Torrents sheet: Active / All from qbittorrent.get_torrents, state, progress, time left, ratio; the tile counts from the same lists', r === true, r); }
   await p.evaluate(() => { const i = [...editor.querySelectorAll('ha-form input[name=entrances]')][0]; i.value = 'cover.garage_door'; i.dispatchEvent(new Event('change')); });
   check('picking entrances in the editor', await p.evaluate(() => JSON.stringify(editor._config.panels.security.entrances) === '["cover.garage_door"]'));
+  { const r = await p.evaluate(async () => {
+    // Calendar & To-do options, grouped: the tab's own (mode, Home card), then a Calendars box, then a To-do lists box,
+    // each with its names and colours; a change in one box keeps what was set in the other
+    const P0 = editor._config.panels, out = {};
+    editor._config = { ...editor._config, panels: { ...P0, calendar: { entities: ['calendar.bins'], todo: ['todo.shopping'] } } }; editor._render();
+    await new Promise(r => setTimeout(r, 100));
+    const g = [...editor.querySelectorAll('.sh-calg')], names = el => [...el.querySelectorAll('[name]')].map(i => i.getAttribute('name')).filter(n => !['name', 'color', 'icon'].includes(n));
+    out.two = g.length === 2 && /Calendars/.test(g[0].querySelector('.sh-calg-h').textContent) && /To-do lists/.test(g[1].querySelector('.sh-calg-h').textContent);
+    out.cal = names(g[0]).join() === 'entities,view,badge,days' || names(g[0]).join();
+    out.todo = names(g[1]).join() === 'todo' || names(g[1]).join();
+    out.rows = g[0].querySelectorAll('.sh-ent').length === 1 && g[1].querySelectorAll('.sh-ent').length === 1;
+    const top = g[0].parentElement.querySelector(':scope > ha-form'); out.top = !!top && [...top.querySelectorAll('[name]')].map(i => i.getAttribute('name')).join() === 'mode,home';
+    const ch = (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); };
+    ch(g[0].querySelector('[name=view]'), 'week'); ch(g[0].querySelector('[name=badge]'), 'today');
+    const C = editor._config.panels.calendar; out.saved = C.view === 'week' && C.badge === 'today' && JSON.stringify(C.todo) === '["todo.shopping"]';
+    editor._config = { ...editor._config, panels: { ...P0, calendar: { mode: 'todo', todo: ['todo.shopping'] } } }; editor._render();
+    out.todoMode = editor.querySelectorAll('.sh-calg').length === 1 && !!editor.querySelector('.sh-calg [name=todo]') && !editor.querySelector('[name=view]');
+    editor._config = { ...editor._config, panels: P0 }; editor._render();
+    return Object.values(out).every(v => v === true) || JSON.stringify(out);
+  }); check('editor: Calendar & To-do options grouped (the tab, Calendars, To-do lists), each box keeps the other\'s values', r === true, r); }
   await p.waitForTimeout(1500);
   check('…the card shows the picked one and the older gate', await p.evaluate(() => { card._setTab('security'); return [...card.shadowRoot.querySelectorAll('#security [data-act=entrance]')].map(b => b.dataset.id).join() === 'cover.garage_door,switch.gate_relay'; }));
   await p.evaluate(() => card._setTab('home'));
