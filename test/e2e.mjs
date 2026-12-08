@@ -884,6 +884,18 @@ try {
   const drag = async (a, c) => { const A = await pt(...a), C = await pt(...c); await p.mouse.move(...A); await p.mouse.down(); await p.mouse.move(...C, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(150); };
   const rooms = () => p.evaluate(() => JSON.stringify(editor._config.house.rooms.map(r => r.rects)));
   { const r = await p.evaluate(async () => {
+    // a choice redraws the editor while Home Assistant's forms fill in a moment later: the popup must not jump
+    const wait = ms => new Promise(r => setTimeout(r, ms)), P = customElements.get('ha-form').prototype, r0 = P._r;
+    P._r = function () { this.innerHTML = ''; this.updateComplete = new Promise(res => setTimeout(() => { r0.call(this); res(); }, 80)); };
+    const home = editor.parentNode, next = editor.nextSibling, box = document.createElement('div');
+    box.style.cssText = 'height:400px;overflow:auto'; document.body.appendChild(box); box.appendChild(editor);
+    editor._step = 'look'; editor._render(); await wait(300);
+    box.scrollTop = Math.min(600, box.scrollHeight - 400); const top = box.scrollTop; const seen = [];
+    editor._render(); seen.push(box.scrollTop); for (let i = 0; i < 8; i++) { await wait(40); seen.push(box.scrollTop); }
+    P._r = r0; home.insertBefore(editor, next); box.remove(); editor._step = 'rooms'; editor._render(); await wait(700);
+    return (top > 100 && seen.every(x => Math.abs(x - top) <= 1) && !editor.style.minHeight) || JSON.stringify({ top, seen, mh: editor.style.minHeight });
+  }); check('a redraw of the editor keeps the popup where it was scrolled (no jump)', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // the editor in Home Assistant's popup: the dashboard's card behind it stops drawing its 3D view until the popup closes
     const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, home = editor.parentNode, next = editor.nextSibling;
     out.free = !card._three.held;

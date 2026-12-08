@@ -326,8 +326,38 @@ class SweetHomeCardEditor extends HTMLElement {
     return f;
   }
 
+  // Every redraw rebuilds the editor, and Home Assistant's form fields fill in a moment later: in between the editor is
+  // shorter, the popup's scroll is clamped and the list jumps (a box ticked, a choice made). Its height is held and the
+  // scroll of every scrolling box around it put back until the fields have drawn.
+  _keepScroll() {
+    if (!this.isConnected) return () => {};
+    const tok = this._ksTok = (this._ksTok || 0) + 1, sc = [], se = document.scrollingElement;
+    for (let n = this.assignedSlot || this.parentNode || this.getRootNode()?.host, i = 0; n && i < 80; i++) {
+      if (n.nodeType === 1 && n !== se && n.scrollHeight > n.clientHeight + 1 && /auto|scroll|overlay/.test(getComputedStyle(n).overflowY)) sc.push([n, n.scrollTop]);
+      n = n.assignedSlot || n.parentNode || n.host;
+    }
+    if (se) sc.push([se, se.scrollTop]);
+    if (!this.style.minHeight) { // an inline element takes no height: block while it is held
+      const h = this.getBoundingClientRect().height; if (getComputedStyle(this).display === 'inline') { this.style.display = 'block'; this._ksDisp = true; }
+      this.style.minHeight = h + 'px';
+    }
+    const put = () => { for (const [n, top] of sc) if (Math.abs(n.scrollTop - top) > 1) n.scrollTop = top; };
+    return () => {
+      put();
+      const forms = [...this.querySelectorAll('ha-form')].map(f => f.updateComplete).filter(Boolean);
+      const frame = () => new Promise(r => requestAnimationFrame(r));
+      Promise.race([Promise.all(forms), new Promise(r => setTimeout(r, 500))]).catch(() => {}).then(async () => {
+        if (tok !== this._ksTok) return; put(); await frame(); if (tok !== this._ksTok) return; put(); await frame();
+        if (tok !== this._ksTok) return; this.style.minHeight = ''; if (this._ksDisp) { this.style.display = ''; this._ksDisp = false; } put();
+      });
+    };
+  }
   _render() {
     if (!this._config || !this._hass) return;
+    const kept = this._keepScroll();
+    try { this._render0(); } finally { kept(); }
+  }
+  _render0() {
     this._R = null;
     this.innerHTML = `<style>
       .sh-ed{display:flex;flex-direction:column;gap:14px}
