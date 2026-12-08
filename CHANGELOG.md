@@ -11,6 +11,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+- Rooms with two or more ceiling lights, spot groups or LED strips: each one now has its own place in the room (a half, a quarter or the middle; a strip picks its walls), chosen next to the light in the card editor's Entities tab. Places another light of the same kind already has are greyed out, and lights left on Auto spread out on their own, so they never overlap.
+
 ## v0.6.77-beta.1 — 2026-12-08
 
 ### Added

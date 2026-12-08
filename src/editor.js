@@ -11,7 +11,7 @@
 import { t, setLang, isRTL } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
-import { movePiece, buildModel, registry, roomWords, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
+import { movePiece, buildModel, registry, roomWords, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, zonesClash, LIGHT_ZONES, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // a room's shape as the card sees it: its outline (from `points`, bends cut into pieces) or null, and its rectangles
 const shapeOf = r => { const poly = roomOutline(r); return { poly, rects: poly ? polyRects(poly) : arr(r.rects).map(q => q.map(Number)) }; };
@@ -1256,6 +1256,8 @@ class SweetHomeCardEditor extends HTMLElement {
     const R = this._reg, found = r.area ? discoverRoom(R, r.area) : {};
     const lists = Object.fromEntries(ROLES.map(([key, , fkey]) => [key, this._roleList(r, key, fkey, found)]));
     const assigned = new Set(Object.values(lists).flatMap(([l]) => l));
+    const poly = roomOutline(r); // where each light goes when the room has two or more of one kind
+    this._places = lightPlaces(lists.lights[0], r.light_fx, r.light_place, poly ? polyRects(poly) : arr(r.rects || (r.rect ? [r.rect] : [])));
     const nm = id => esc(R.name(id));
     const html = [];
     if (!r.area) html.push(`<div class="sh-hint">This room isn't linked to an area, so nothing is found on its own. Link one in Shape mode, or add entities here.</div>`);
@@ -1289,7 +1291,8 @@ class SweetHomeCardEditor extends HTMLElement {
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
       inp.addEventListener('change', () => this._rename(inp, r));
     });
-    box.querySelectorAll('[data-lfx]').forEach(s => s.addEventListener('change', () => { this._lightOpt(r, s.dataset.lfx, { fx: s.value }); this._emit(); this._render(); }));
+    box.querySelectorAll('[data-lfx]').forEach(s => s.addEventListener('change', () => { this._lightOpt(r, s.dataset.lfx, { fx: s.value, place: '' }); this._emit(); this._render(); }));
+    box.querySelectorAll('[data-lplace]').forEach(s => s.addEventListener('change', () => { this._lightOpt(r, s.dataset.lplace, { place: s.value }); this._emit(); this._render(); }));
     box.querySelectorAll('[data-sside]').forEach(c => c.addEventListener('change', () => {
       const v = [...box.querySelectorAll('[data-sside]')].filter(x => x.checked).map(x => x.dataset.sside).join('');
       if (v === 'nesw') delete r.strip_sides; else r.strip_sides = v; this._emit();
@@ -1312,17 +1315,31 @@ class SweetHomeCardEditor extends HTMLElement {
   // where a wall is missing (an opening, a door): keep going along the whole side, or stop at the gap
   _stripHtml(r) {
     if (!Object.values(r.light_fx || {}).includes('strip')) return '';
+    if (this._places?.strip) return `<div class="sh-hint">${t('Each LED strip has its own walls (set next to it above).')}</div>`;
     if (Array.isArray(r.strip_sides)) return `<div class="sh-hint">${t('Strip on more than one rectangle: set its sides in YAML (strip_sides)')}</div>`;
     const sides = r.strip_sides ?? 'nesw', mode = r.strip_mode === 'walls' ? 'walls' : 'full';
     return `<div class="sh-ent"><span class="nm">${t('LED strip on')}</span>${[['n', 'North'], ['e', 'East'], ['s', 'South'], ['w', 'West']].map(([k, n]) => `<label><input type="checkbox" data-sside="${k}" ${sides.includes(k) ? 'checked' : ''}>${t(n)}</label>`).join('')}</div>
       <div class="sh-ent"><span class="nm">${t('Where there is no wall')}</span><select data-smode><option value="full" ${mode === 'full' ? 'selected' : ''}>${t('Keep going')}</option><option value="walls" ${mode === 'walls' ? 'selected' : ''}>${t('Stop at the gap')}</option></select></div>`;
+  }
+  // two or more lights of one kind in the room: where this one is (a zone of the room; for a strip, its walls). A place
+  // another light of that kind has chosen is greyed out, so two lights never end up on the same spot or wall.
+  _placeHtml(r, id, kind) {
+    const list = this._places?.[kind], me = list?.find(p => p.id === id); if (!me) return '';
+    const D = { n: 'North', s: 'South', e: 'East', w: 'West', nw: 'North-west', ne: 'North-east', sw: 'South-west', se: 'South-east' };
+    const label = z => z === 'c' ? t(kind === 'center' ? 'Middle' : kind === 'spots' ? 'Whole room' : 'All walls')
+      : kind !== 'strip' ? t(D[z]) : z.length === 1 ? t('{0} wall', t(D[z])) : t('{0} + {1} walls', t(D[z[0]]), t(D[z[1]]));
+    const others = list.filter(p => p.id !== id && !p.auto), cur = me.auto ? '' : me.zone;
+    return `<select data-lplace="${id}" title="${esc(t('Place in the room'))}" aria-label="${esc(t('Place in the room'))}"><option value="" ${cur ? '' : 'selected'}>${esc(t('Auto: {0}', label(me.zone)))}</option>${LIGHT_ZONES.map(z => {
+      const taken = others.some(p => zonesClash(kind, p.zone, z));
+      return `<option value="${z}" ${z === cur ? 'selected' : ''} ${taken ? 'disabled' : ''}>${esc(taken ? t('{0} · taken', label(z)) : label(z))}</option>`;
+    }).join('')}</select>`;
   }
   _entRowHtml(r, key, id) {
     const R = this._reg, ok = !!this._hass.states[id];
     let opts = '';
     if (key === 'lights') {
       const fx = (r.light_fx || {})[id] || '', col = arr(r.color_lights).includes(id), simple = arr(r.simple_lights).includes(id);
-      opts = `<select data-lfx="${id}" title="How it is drawn in 3D">${LIGHT_FX.map(([v, n]) => `<option value="${v}" ${v === fx ? 'selected' : ''}>${t(n)}</option>`).join('')}</select>
+      opts = `<select data-lfx="${id}" title="How it is drawn in 3D">${LIGHT_FX.map(([v, n]) => `<option value="${v}" ${v === fx ? 'selected' : ''}>${t(n)}</option>`).join('')}</select>${this._placeHtml(r, id, fx || 'center')}
         <label><input type="checkbox" data-lcol="${id}" ${col ? 'checked' : ''}>${t('Colours')}</label><label><input type="checkbox" data-lsim="${id}" ${simple ? 'checked' : ''}>${t('On / off only')}</label>`;
     }
     // The name can be changed right here, for this dashboard only (room `names`); Home Assistant is not changed.
@@ -1630,14 +1647,16 @@ class SweetHomeCardEditor extends HTMLElement {
     this._emit(); this._render();
   }
   _lightOpt(r, id, o) {
-    const fx = { ...(r.light_fx || {}) }, col = new Set(arr(r.color_lights)), sim = new Set(arr(r.simple_lights));
-    if (o === null) { delete fx[id]; col.delete(id); sim.delete(id); }
+    const fx = { ...(r.light_fx || {}) }, col = new Set(arr(r.color_lights)), sim = new Set(arr(r.simple_lights)), pl = { ...(r.light_place || {}) };
+    if (o === null) { delete fx[id]; col.delete(id); sim.delete(id); delete pl[id]; }
     else {
+      if ('place' in o) { if (o.place) pl[id] = o.place; else delete pl[id]; }
       if ('fx' in o) { if (o.fx) fx[id] = o.fx; else delete fx[id]; }
       if ('color' in o) o.color ? col.add(id) : col.delete(id);
       if ('simple' in o) o.simple ? sim.add(id) : sim.delete(id);
     }
     if (Object.keys(fx).length) r.light_fx = fx; else delete r.light_fx;
+    if (Object.keys(pl).length) r.light_place = pl; else delete r.light_place;
     if (col.size) r.color_lights = [...col]; else delete r.color_lights;
     if (sim.size) r.simple_lights = [...sim]; else delete r.simple_lights;
   }

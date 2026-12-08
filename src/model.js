@@ -296,6 +296,53 @@ export function autoFurnitureConfig(rc, name) {
 // which can have slanted edges. A third number on a point bends the edge that starts there into an arc: how many metres
 // the middle of the edge bows out of the room (negative: into it).
 const rnd4 = v => Math.round(v * 1e4) / 1e4;
+// Where each light of a room goes when the room has two or more of one kind (ceiling lights, spots, LED strips):
+// `light_place: {light.x: zone}`. A zone is the middle / whole room ('c'), a half ('n', 's', 'e', 'w': north is the
+// plan's top) or a quarter ('nw', 'ne', 'sw', 'se'); for an LED strip it names the walls it runs along ('c': all of them).
+// Lights of one kind never share a place: a ceiling light not on another's spot, spots not in an area another light's
+// spots cover, a strip not on a wall another strip has. A light with no place (or one that clashes) gets the first free
+// one, in an order that fits the room's shape. One light of a kind keeps the room-wide drawing (no zone).
+export const LIGHT_ZONES = ['c', 'n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'];
+export const LIGHT_KINDS = ['center', 'spots', 'strip'];
+export function zoneBox(z) { // [u0, v0, u1, v1]: the zone as fractions of the room's width (x) and depth (z)
+  const u = z.includes('w') ? [0, 0.5] : z.includes('e') ? [0.5, 1] : [0, 1], v = z.includes('n') ? [0, 0.5] : z.includes('s') ? [0.5, 1] : [0, 1];
+  return z === 'c' ? [0, 0, 1, 1] : [u[0], v[0], u[1], v[1]];
+}
+export const zoneWalls = z => (z === 'c' ? 'nesw' : z);
+export function zonesClash(kind, a, b) {
+  if (kind === 'center') return a === b;
+  if (kind === 'strip') return [...zoneWalls(a)].some(k => zoneWalls(b).includes(k));
+  const p = zoneBox(a), q = zoneBox(b);
+  return Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 1e-6 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 1e-6;
+}
+export function lightPlaces(lights, fx, place, rects) {
+  fx = fx || {}; place = place && typeof place === 'object' ? place : {};
+  const bb = arr(rects).reduce((b, [x1, z1, x2, z2]) => [Math.min(b[0], x1), Math.min(b[1], z1), Math.max(b[2], x2), Math.max(b[3], z2)], [Infinity, Infinity, -Infinity, -Infinity]);
+  const wide = !(bb[3] - bb[1] > bb[2] - bb[0]);
+  const out = {};
+  for (const kind of LIGHT_KINDS) {
+    const ids = arr(lights).filter(l => (fx[l] || 'center') === kind);
+    if (ids.length < 2) continue;
+    const halves = wide ? ['w', 'e', 'n', 's'] : ['n', 's', 'w', 'e'], quarters = ['nw', 'ne', 'sw', 'se'];
+    const order = kind === 'strip' ? (ids.length === 2 ? (wide ? ['nw', 'se', 'ne', 'sw'] : ['ne', 'sw', 'nw', 'se']) : []).concat(wide ? ['n', 's', 'w', 'e'] : ['w', 'e', 'n', 's'])
+      : kind === 'center' ? (ids.length === 2 ? [...halves, 'c'] : [...quarters, ...halves, 'c'])
+      : ids.length === 2 ? [...halves, ...quarters, 'c'] : [...quarters, ...halves, 'c'];
+    const got = {}, taken = [];
+    for (const id of ids) { const z = place[id]; if (LIGHT_ZONES.includes(z) && !taken.some(t => zonesClash(kind, t, z))) { got[id] = z; taken.push(z); } }
+    // a ceiling light goes as far as it can from the others (in metres), so the lamps spread over the room
+    const W = isFinite(bb[0]) ? bb[2] - bb[0] : 1, D = isFinite(bb[0]) ? bb[3] - bb[1] : 1;
+    const pt = z => { const [a, b, c, d] = zoneBox(z); return [(a + c) / 2 * W, (b + d) / 2 * D]; };
+    const gap = z => Math.min(...taken.map(t => Math.hypot(pt(t)[0] - pt(z)[0], pt(t)[1] - pt(z)[1])));
+    for (const id of ids) {
+      if (got[id]) continue;
+      const free = order.filter(o => !taken.some(t => zonesClash(kind, t, o)));
+      const z = kind === 'center' && taken.length ? free.reduce((b, o) => (b == null || gap(o) > gap(b) + 1e-6 ? o : b), null) : free[0];
+      got[id] = z || 'c'; if (z) taken.push(z); // no free place left: it shares the whole room
+    }
+    out[kind] = ids.map(id => ({ id, zone: got[id], auto: got[id] !== place[id] }));
+  }
+  return out;
+}
 export function polyArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const [x1, z1] = p[i], [x2, z2] = p[(i + 1) % p.length]; a += x1 * z2 - x2 * z1; } return a / 2; }
 // the points between a and b on an arc whose middle is `bow` metres off the straight line, towards the unit normal n
 export function bendEdge(a, b, bow, n) {
@@ -536,7 +583,7 @@ export function cleanConfig(cfg) {
     if (o.rects !== undefined) o.rects = arr(o.rects).filter(segOk);
     if (o.points !== undefined) o.points = arr(o.points).filter(ptOk);
     if (Array.isArray(o.furniture)) o.furniture = o.furniture.filter(f => isObj(f) && typeof (f.type ?? 'box') === 'string');
-    for (const k of ['names', 'light_names', 'motion_names', 'light_fx']) if (o[k] !== undefined && !isObj(o[k])) delete o[k];
+    for (const k of ['names', 'light_names', 'motion_names', 'light_fx', 'light_place']) if (o[k] !== undefined && !isObj(o[k])) delete o[k];
     for (const k of ['lights', 'motion', 'doors', 'locks', 'plugs', 'entities', 'color_lights', 'simple_lights']) if (o[k] != null) o[k] = arr(o[k]).filter(entOk);
     for (const k of ['temperature', 'humidity', 'climate', 'fan', 'media']) if (o[k] != null && o[k] !== false && typeof o[k] !== 'string') delete o[k];
     if (o.level != null && !isNum(o.level)) delete o.level;
@@ -580,6 +627,7 @@ export function buildModel(cfg = {}, hass) {
       names: { ...(rc.light_names || rc.lightNames || {}), ...(rc.names || {}) },
       lightFx: lightFx || undefined, lightNames: { ...(rc.light_names || rc.lightNames || {}), ...(rc.names || {}) },
       motionNames: { ...(rc.names || {}), ...(rc.motion_names || rc.motionNames || {}) }, stripSides: rc.strip_sides ?? rc.stripSides, stripMode: rc.strip_mode || rc.stripMode || 'full',
+      lightPlace: rc.light_place || undefined,
       tvGlow: rc.tv_glow || rc.tvGlow || undefined, colorLights: arr(rc.color_lights || rc.colorLights),
       simpleLights: arr(rc.simple_lights || rc.simpleLights), labelY: rc.label_height, zoom: rc.zoom,
       ac: rc.ac, auto: !!rc.auto, furniture: rc.furniture,
@@ -591,6 +639,7 @@ export function buildModel(cfg = {}, hass) {
       if (!r.plugs.some(p => (p.id || p.entity) === e.id)) r.plugs.push({ id: e.id, name: e.name || r.names[e.id] || R.name(e.id), icon: e.icon || R.plugIcon(e.id), power: R.powerOf(e.id) });
     }
     r.entities = r.entities.filter(e => !R.isPlug(e.id));
+    r.places = lightPlaces(r.lights, r.lightFx, r.lightPlace, rects);
     return r;
   }).filter(r => r.rects.length);
   // every room needs its own id: two rooms on the same area or with the same name get "_2", "_3"… (otherwise the second

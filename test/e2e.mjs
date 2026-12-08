@@ -984,6 +984,16 @@ try {
   await p.waitForTimeout(1500);
   check('the card follows the editor', await p.evaluate(() => card._model.doors.length === 8));
   await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'entities'; editor._render(); });
+  { // two spot lights in one room: each picks its place, a place the other has is greyed out, the other moves on its own
+    const keep = await p.evaluate(() => { const r = editor._config.house.rooms[0], k = JSON.stringify(r); r.lights = ['light.living_room', 'light.kitchen', 'light.office']; r.light_fx = { 'light.living_room': 'spots', 'light.kitchen': 'spots' }; editor._render(); return k; });
+    const opts = id => p.evaluate(id => { const s = editor.querySelector(`[data-lplace="${id}"]`); return s && [...s.options].map(o => o.value + (o.disabled ? '!' : '') + (o.selected ? '*' : '')).join(); }, id);
+    check('two spot lights: each has a place picker (a single ceiling light has none)', (await opts('light.kitchen'))?.startsWith('*,c,') && !(await opts('light.office')));
+    await p.evaluate(() => { const s = editor.querySelector('[data-lplace="light.living_room"]'); s.value = 'n'; s.dispatchEvent(new Event('change')); });
+    check('a chosen place goes into light_place', await p.evaluate(() => JSON.stringify(editor._config.house.rooms[0].light_place) === '{"light.living_room":"n"}'));
+    check('places that overlap it are greyed out for the other light', await opts('light.kitchen') === '*,c!,n!,s,w!,e!,nw!,ne!,sw,se');
+    check('the other light shows where Auto puts it', await p.evaluate(() => editor.querySelector('[data-lplace="light.kitchen"]').options[0].textContent.includes('South')));
+    await p.evaluate(k => { editor._config.house.rooms[0] = JSON.parse(k); editor._emit(); editor._render(); }, keep);
+  }
   await p.evaluate(() => { const i = editor.querySelector('[data-rename="light.living_room"]'); i.value = 'Ceiling strip'; i.dispatchEvent(new Event('change')); });
   await p.waitForTimeout(100);
   check('renaming in the editor list: a name on this dashboard only', await p.evaluate(() => editor._config.house.rooms[0].names?.['light.living_room'] === 'Ceiling strip' && !(window.ws || []).some(m => m.type === 'config/entity_registry/update')));

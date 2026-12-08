@@ -328,6 +328,10 @@ shifted so that it starts at 0.
   simple_lights: [light.tv_backlight]    # on/off only
   strip_sides: nes                       # walls that have the LED strip (an outline room: all of its walls)
   strip_mode: walls                      # stop the strip where a wall is missing (doors, openings); default: full side
+  light_place: {light.spots_a: w, light.spots_b: e}   # two or more lights of one kind (ceiling, spots, strip): where
+                                         # each goes: c (middle / whole room / all walls), n, s, e, w (a half; a strip:
+                                         # that wall) or nw, ne, sw, se (a quarter; a strip: those two walls). Two lights of
+                                         # a kind never share a place; one with none gets a free place on its own
   ac: {x: 0.2, z: 6, dx: 1, dz: 0}       # where the AC unit hangs and which way it blows
   anchor: [2.5, 7]                       # label position
 ```
