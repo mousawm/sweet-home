@@ -7,11 +7,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
-- 3D view: on some Android phones (Pixel 10, Imagination PowerVR graphics) the Home Assistant app turned the 3D view white when it was moved or a room tapped, and then said WebGL could not start. Those phones now get light graphics (no shadows or edge smoothing, normal resolution), as does any device whose 3D view crashed once; a crashed view is built again, keeping its angle, floor, tab and open room, and the WebGL message says to reopen the app (#164).
-
 ### Changed
 
 ### Added
+
+## v0.6.76-beta.2 — 2026-12-08
+
+### Fixed
+
+- 3D view: on some Android phones (Pixel 10, Imagination PowerVR graphics) the Home Assistant app turned the 3D view white when it was moved or a room tapped, and then said WebGL could not start. Those phones now get light graphics (no shadows or edge smoothing, normal resolution), as does any device whose 3D view crashed once; a crashed view is built again, keeping its angle, floor, tab and open room, and the WebGL message says to reopen the app (#164).
 
 ## v0.6.76-beta.1 — 2026-12-08
 
