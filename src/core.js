@@ -323,21 +323,27 @@ export const setFahr = v => { FAHR = v; };
 export const setShared = v => { SHARED = v; };
 export const setSmart = v => { SMART = v; };
 
-// Light graphics for the 3D view: no edge smoothing, normal resolution, no shadows. Some phone GPUs (Imagination
-// PowerVR, as in the Pixel 10) crash while the full view is drawn: the view turns white, and Chrome may then refuse
-// WebGL until the app is restarted. Light graphics are used on those GPUs and, from then on, on any device whose 3D
-// view lost its WebGL context once. localStorage 'sweet-home-gl-lite': '1' always light, '0' never.
+// Light graphics for the 3D view, in two steps. Some phone GPUs (Imagination PowerVR, as in the Pixel 10) crash while
+// the full view is drawn: the view turns white, and Chrome may then refuse WebGL until the app is restarted.
+//   0: full graphics
+//   1: no shadows (edge smoothing and the phone's usual resolution stay): PowerVR GPUs start here
+//   2: no shadows and no edge smoothing, drawn at a higher resolution instead so edges stay soft
+// Every crash of the 3D view moves the device one step down, remembered on it. localStorage 'sweet-home-gl-lite':
+// '0', '1' or '2' (a step set by hand or by a crash).
 let GL_LITE = null;
 export const liteGL = () => {
   if (GL_LITE != null) return GL_LITE;
   let v = null; try { v = localStorage.getItem('sweet-home-gl-lite'); } catch (e) { /* storage off */ }
-  if (v === '1' || v === '0') return (GL_LITE = v === '1');
+  if (/^[012]$/.test(v || '')) return (GL_LITE = Number(v));
   let gpu = '';
   try {
     const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl');
     const x = g?.getExtension('WEBGL_debug_renderer_info'); gpu = String((g && (x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER))) || '');
     g?.getExtension('WEBGL_lose_context')?.loseContext(); // only asked: given back at once
   } catch (e) { /* no WebGL */ }
-  return (GL_LITE = /PowerVR|Imagination/i.test(gpu));
+  return (GL_LITE = /PowerVR|Imagination/i.test(gpu) ? 1 : 0);
 };
-export const setLiteGL = () => { GL_LITE = true; try { if (localStorage.getItem('sweet-home-gl-lite') !== '0') localStorage.setItem('sweet-home-gl-lite', '1'); } catch (e) { /* storage off */ } };
+// the 3D view crashed: one step lighter from now on (on this device). Once per page load: a crash is often followed by
+// Chrome refusing WebGL for a while, which must not count as a second one
+let GL_STEPPED = false;
+export const setLiteGL = () => { if (GL_STEPPED) return; GL_STEPPED = true; GL_LITE = Math.min(2, liteGL() + 1); try { localStorage.setItem('sweet-home-gl-lite', String(GL_LITE)); } catch (e) { /* storage off */ } };

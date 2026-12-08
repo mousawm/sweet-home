@@ -69,8 +69,8 @@ try {
   // blank; the card builds it again, on the same tab
   { const old = await p.evaluate(async () => { const T3 = card._three; window.__old3 = T3; T3.renderer.getContext().getExtension('WEBGL_lose_context').loseContext(); await new Promise(r => setTimeout(r, 300)); return T3.lost; });
     await p.waitForFunction(() => card._three && card._three !== window.__old3, null, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(3000);
-    const back = await pixels(p, vp), renewed = await p.evaluate(() => !!card._three && card._three !== window.__old3 && !card._three.lost && card._three.lite === true && localStorage.getItem('sweet-home-gl-lite') === '1');
-    check('a lost WebGL context: the 3D view is built again, with light graphics, and drawn', old === true && renewed && back.colours > 150, JSON.stringify({ old, renewed, back })); }
+    const back = await pixels(p, vp), renewed = await p.evaluate(() => !!card._three && card._three !== window.__old3 && !card._three.lost && card._three.lite === 1 && card._three.renderer.shadowMap.enabled === false && localStorage.getItem('sweet-home-gl-lite') === '1');
+    check('a lost WebGL context: the 3D view is built again, one step lighter (no shadows), and drawn', old === true && renewed && back.colours > 150, JSON.stringify({ old, renewed, back })); }
   check('no page errors (3D view)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
@@ -116,6 +116,18 @@ try {
     check(`${name}: the room pop-up uses the theme's card colour`, near(pop, card, 16), JSON.stringify(pop));
     check(`no page errors (${name})`, !p.errors.length, p.errors.join(' | '));
     await p.close();
+  }
+
+  console.log('light graphics steps');
+  for (const step of ['1', '2']) {
+    const q = await browser.newPage({ viewport: { width: 1100, height: 700 }, deviceScaleFactor: 1 }); q.errors = []; q.on('pageerror', e => q.errors.push(e.message));
+    await q.addInitScript(s => localStorage.setItem('sweet-home-gl-lite', s), step);
+    await q.goto(base + '?config=demo&gl=real'); await q.waitForFunction(() => window.ready && window.card._three, null, { timeout: 30000 }); await q.waitForTimeout(2500);
+    const st = await q.evaluate(() => ({ lite: card._three.lite, aa: card._three.renderer.getContext().getContextAttributes().antialias, shadows: card._three.renderer.shadowMap.enabled }));
+    const pic = await pixels(q, await rectOf(q, '#viewport'));
+    const want = step === '1' ? st.lite === 1 && st.aa === true && !st.shadows : st.lite === 2 && st.aa === false && !st.shadows;
+    check(`light graphics step ${step}: ${step === '1' ? 'no shadows, edges still smoothed' : 'no shadows, no edge smoothing'}, and the house is drawn`, want && pic.colours > 150 && !q.errors.length, JSON.stringify({ st, pic, errors: q.errors }));
+    await q.close();
   }
 
   console.log('Sweet Home 3D: room zoom');
