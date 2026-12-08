@@ -69,8 +69,8 @@ try {
   // blank; the card builds it again, on the same tab
   { const old = await p.evaluate(async () => { const T3 = card._three; window.__old3 = T3; T3.renderer.getContext().getExtension('WEBGL_lose_context').loseContext(); await new Promise(r => setTimeout(r, 300)); return T3.lost; });
     await p.waitForFunction(() => card._three && card._three !== window.__old3, null, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(3000);
-    const back = await pixels(p, vp), renewed = await p.evaluate(() => !!card._three && card._three !== window.__old3 && !card._three.lost);
-    check('a lost WebGL context: the 3D view is built again and drawn', old === true && renewed && back.colours > 150, JSON.stringify({ old, renewed, back })); }
+    const back = await pixels(p, vp), renewed = await p.evaluate(() => !!card._three && card._three !== window.__old3 && !card._three.lost && card._three.lite === true && localStorage.getItem('sweet-home-gl-lite') === '1');
+    check('a lost WebGL context: the 3D view is built again, with light graphics, and drawn', old === true && renewed && back.colours > 150, JSON.stringify({ old, renewed, back })); }
   check('no page errors (3D view)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 

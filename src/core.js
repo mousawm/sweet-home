@@ -322,3 +322,22 @@ export const alarmInfo = st => { const a = ALARM[st] || [st || '—', 'mdi:shiel
 export const setFahr = v => { FAHR = v; };
 export const setShared = v => { SHARED = v; };
 export const setSmart = v => { SMART = v; };
+
+// Light graphics for the 3D view: no edge smoothing, normal resolution, no shadows. Some phone GPUs (Imagination
+// PowerVR, as in the Pixel 10) crash while the full view is drawn: the view turns white, and Chrome may then refuse
+// WebGL until the app is restarted. Light graphics are used on those GPUs and, from then on, on any device whose 3D
+// view lost its WebGL context once. localStorage 'sweet-home-gl-lite': '1' always light, '0' never.
+let GL_LITE = null;
+export const liteGL = () => {
+  if (GL_LITE != null) return GL_LITE;
+  let v = null; try { v = localStorage.getItem('sweet-home-gl-lite'); } catch (e) { /* storage off */ }
+  if (v === '1' || v === '0') return (GL_LITE = v === '1');
+  let gpu = '';
+  try {
+    const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl');
+    const x = g?.getExtension('WEBGL_debug_renderer_info'); gpu = String((g && (x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER))) || '');
+    g?.getExtension('WEBGL_lose_context')?.loseContext(); // only asked: given back at once
+  } catch (e) { /* no WebGL */ }
+  return (GL_LITE = /PowerVR|Imagination/i.test(gpu));
+};
+export const setLiteGL = () => { GL_LITE = true; try { if (localStorage.getItem('sweet-home-gl-lite') !== '0') localStorage.setItem('sweet-home-gl-lite', '1'); } catch (e) { /* storage off */ } };

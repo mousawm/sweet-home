@@ -7,7 +7,7 @@ import { THREE_LIB } from './three.js'; // the parts of three.js the scene uses
 import INTER from './fonts/inter-latin-wght-normal.woff2'; // Inter (SIL Open Font License 1.1, see src/fonts/OFL-Inter.txt)
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge } from './model.js';
 import { t as tr, setLang, isRTL } from './i18n.js';
-import { VERSION, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi } from './core.js';
+import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi } from './core.js';
 import { HouseScene } from './scene.js';
 import { CSS } from './styles.js';
 import { MediaPanels } from './panels/media.js';
@@ -119,7 +119,7 @@ export class SweetHomeCard extends HTMLElement {
       if (document.hidden) { this._glT = setTimeout(renew, 1000); return; } // in the background: when it is back
       const now = Date.now(); this._glTimes = (this._glTimes || []).filter(t => now - t < 60e3);
       if (this._glTimes.length >= 3) return;
-      this._glTimes.push(now); this._rebuild(false);
+      this._glTimes.push(now); setLiteGL(); this._rebuild(false); // built again with light graphics (on this device from now on)
     };
     this._glT = setTimeout(renew, restored ? 0 : 1500); // a restore usually follows within a second: either way, built again
   }
@@ -1298,7 +1298,7 @@ export class SweetHomeCard extends HTMLElement {
     THREE = this._THREE || THREE_LIB; // tests swap in a renderer stub
     let scene;
     try { scene = new HouseScene(THREE, this); scene.arrange = !!this._arrange; await scene.ready; }
-    catch (e) { console.warn('sweet-home: 3D view', e); this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")}</span>`; return; }
+    catch (e) { console.warn('sweet-home: 3D view', e); setLiteGL(); /* the GPU may have crashed: light graphics next time */ this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")} ${tr('Close and reopen the app (or reload the page) to try again.')}</span>`; return; }
     this._three = scene; scene._key = this._houseJSON; // the house it shows
     scene._focusWas = this._focus;
     const V = this._view; this._view = null;

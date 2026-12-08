@@ -7,7 +7,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
-- 3D view: in the Home Assistant app on Android it could turn white after the app was in the background or short of memory (the phone dropped the 3D graphics); the card now builds the 3D view again, from the same angle, floor, tab and open room (#164).
+- 3D view: on some Android phones (Pixel 10, Imagination PowerVR graphics) the Home Assistant app turned the 3D view white when it was moved or a room tapped, and then said WebGL could not start. Those phones now get light graphics (no shadows or edge smoothing, normal resolution), as does any device whose 3D view crashed once; a crashed view is built again, keeping its angle, floor, tab and open room, and the WebGL message says to reopen the app (#164).
 
 ### Changed
 

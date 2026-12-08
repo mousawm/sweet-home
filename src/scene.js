@@ -2,17 +2,18 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { toColor, lineOf, inPoly, polyArea } from './model.js';
 import { t as tr } from './i18n.js';
-import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon } from './core.js';
+import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL } from './core.js';
 
 export class HouseScene {
   constructor(THREE, card) {
     this.T = THREE; this.card = card;
     const T = THREE;
     this.vp = card.$('viewport'); this.cv = card.$('cv'); this.lblLayer = card.$('labels');
-    const r = this.renderer = new T.WebGLRenderer({ canvas: this.cv, antialias: true, alpha: true, powerPreference: 'high-performance', stencil: true }); // stencil: stairwells
-    // battery: 1.5× resolution on touch devices (phones / tablets), 2× on a PC
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
-    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+    const lite = this.lite = liteGL(); // light graphics on GPUs that crash with the full view (see core.js)
+    const r = this.renderer = new T.WebGLRenderer({ canvas: this.cv, antialias: !lite, alpha: true, powerPreference: lite ? 'default' : 'high-performance', stencil: true }); // stencil: stairwells
+    // battery: 1.5× resolution on touch devices (phones / tablets), 2× on a PC; 1× with light graphics
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1 : matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
+    r.shadowMap.enabled = !lite; r.shadowMap.type = T.PCFSoftShadowMap;
     // battery: the sun and the furniture never move, so shadows are drawn once and only redrawn while a door moves
     r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;
     r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
