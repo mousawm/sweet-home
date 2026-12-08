@@ -13,14 +13,15 @@ export const KIOSK_DEVICES = ['phone', 'tablet', 'pc'];
 const hideOf = v => (v === true ? 'both' : v === false ? 'none' : KIOSK_HIDE.includes(v) ? v : null);
 const lc = s => String(s ?? '').trim().toLowerCase();
 
-// the card's `kiosk` option in one shape: { admins, others, users: {name or id: hide}, devices, entity } or null (off).
+// the card's `kiosk` option in one shape: { admins, others, users: {name or id: hide}, devices, entity, tile } or null (off).
+// `tile: false`: the entity is not shown in the Modes card (for admins) — see kioskTile.
 // Shorthands: `kiosk: true` (everyone: header and sidebar), `kiosk: non_admins` (everyone but the admins),
 // `kiosk: header` / `sidebar` / `both` (everyone, that part).
 export function kioskConfig(v) {
   if (v == null || v === false || v === 'off' || v === 'none' || v === '') return null;
-  if (v === true || v === 'all' || v === 'on') return { admins: 'both', others: 'both', users: {}, devices: [], entity: '' };
-  if (v === 'non_admins') return { admins: 'none', others: 'both', users: {}, devices: [], entity: '' };
-  if (typeof v === 'string' && hideOf(v)) return { admins: hideOf(v), others: hideOf(v), users: {}, devices: [], entity: '' };
+  if (v === true || v === 'all' || v === 'on') return { admins: 'both', others: 'both', users: {}, devices: [], entity: '', tile: true };
+  if (v === 'non_admins') return { admins: 'none', others: 'both', users: {}, devices: [], entity: '', tile: true };
+  if (typeof v === 'string' && hideOf(v)) return { admins: hideOf(v), others: hideOf(v), users: {}, devices: [], entity: '', tile: true };
   if (typeof v !== 'object' || Array.isArray(v)) return null;
   const users = {};
   // `users` as a map ({ Wall tablet: both }) or a list ([{ user: Wall tablet, hide: both }] / [Wall tablet] = both)
@@ -31,8 +32,22 @@ export function kioskConfig(v) {
     }
   } else if (v.users && typeof v.users === 'object') for (const [k, h] of Object.entries(v.users)) if (k.trim() && hideOf(h)) users[k.trim()] = hideOf(h);
   const devices = (Array.isArray(v.devices) ? v.devices : v.devices ? [v.devices] : []).map(lc).filter(d => KIOSK_DEVICES.includes(d));
-  return { admins: hideOf(v.admins) || 'none', others: hideOf(v.others) || 'both', users, devices, entity: typeof v.entity === 'string' ? v.entity.trim() : '' };
+  return { admins: hideOf(v.admins) || 'none', others: hideOf(v.others) || 'both', users, devices, entity: typeof v.entity === 'string' ? v.entity.trim() : '', tile: v.tile !== false };
 }
+
+// the entities the card can switch on and off itself (a binary_sensor or a schedule follows something else)
+export const KIOSK_TOGGLE = ['input_boolean', 'switch'];
+// the kiosk entity shown as a tile in the Modes card (to admins: a one-tap way back), or '' (none, not switchable, tile: false)
+export function kioskTile(v) {
+  const K = kioskConfig(v);
+  return K && K.tile && KIOSK_TOGGLE.includes(K.entity.split('.')[0]) && K.entity.includes('.') ? K.entity : '';
+}
+// do admins get something hidden (by the admins setting, or a person's own setting that names an admin)?
+export const kioskHidesAdmins = (v, admins = []) => {
+  const K = kioskConfig(v); if (!K) return false;
+  const keys = new Set(admins.flatMap(u => [lc(u.id), lc(u.name)]).filter(Boolean));
+  return K.admins !== 'none' || Object.entries(K.users).some(([k, h]) => h !== 'none' && keys.has(lc(k)));
+};
 
 // the URL's say for this page load: ?disable_km or ?kiosk=off (nothing hidden: the way back for an admin);
 // ?kiosk (both), ?hide_header, ?hide_sidebar (the same names as the plugin's)
@@ -76,6 +91,7 @@ export function kioskStore(K) {
   if (K.users && Object.keys(K.users).length) o.users = { ...K.users };
   if (K.devices?.length && K.devices.length < KIOSK_DEVICES.length) o.devices = [...K.devices];
   if (K.entity) o.entity = K.entity;
+  if (K.entity && K.tile === false) o.tile = false;
   // the plain cases keep their short forms
   if (Object.keys(o).length === 0) return 'non_admins';
   if (Object.keys(o).length === 1 && o.admins === 'both') return true;

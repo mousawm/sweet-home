@@ -211,7 +211,10 @@ export class HomePanels {
       const icon = i || (SMART && nameIcon(id, name)) || st.attributes.icon || di; // its own icon, else one that suits its name, else Home Assistant's
       return `<button class="tile ${!run && this.on(id) ? 'on' : ''} ${bad ? 'na' : ''}" data-act="${act}" data-id="${id}" title="${esc(name)}">${ic(icon, icon === 'mdi:fan' && this.on(id) ? 'spin' : '')}<span>${esc(name)}</span></button>`;
     }).join('');
-    return `<div class="ch">${ic('mdi:tune-variant')}<h3>${tr('Modes')}</h3></div><div class="tiles">${t}</div>`;
+    // kiosk mode's own switch (admins only): on, Home Assistant's bars are hidden; off, they are back (panels/kiosk.js)
+    const k = this._kioskTile(), ks = k && this.s(k);
+    const kt = ks ? `<button class="tile ${this.on(k) ? 'on' : ''} ${BAD.includes(ks.state) ? 'na' : ''}" data-act="toggle" data-id="${k}" data-kiosk title="${esc(tr('Kiosk mode: on, Home Assistant’s bars are hidden'))}">${ic(this.on(k) ? 'mdi:fullscreen' : 'mdi:fullscreen-exit')}<span>${esc(tr('Kiosk mode'))}</span></button>` : '';
+    return `<div class="ch">${ic('mdi:tune-variant')}<h3>${tr('Modes')}</h3></div><div class="tiles">${t}${kt}</div>`;
   }
 
   _rDrawer() {
