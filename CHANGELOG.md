@@ -7,7 +7,11 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Card editor: the popup on a PC no longer lags: the dashboard's card behind the popup pauses its 3D view while it is open, and dragging on the room plan draws once per frame.
+
 ### Changed
+
+- Media Server: the Download queue shows one summary row per app ("N episodes in the Sonarr queue", "N movies in the Radarr queue") instead of listing Sonarr's downloads on the card as well; tap a row for every download and its state.
 
 ### Added
 

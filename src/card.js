@@ -87,6 +87,13 @@ export class SweetHomeCard extends HTMLElement {
     }
     return false;
   }
+  // the card editor is open in Home Assistant's popup and this card is not the popup's preview (it is the one on the
+  // dashboard behind it): its 3D view stops drawing until the popup closes, so the editor and the preview stay smooth
+  _syncHold() {
+    const inDialog = el => { for (let n = el, i = 0; n && i < 80; i++) { if (/-dialog$|^dialog$|^hui-card-preview$/i.test(n.tagName || '')) return true; n = n.host || n.parentNode; } return false; };
+    const ed = window.__sweetHomeEditor, held = !!(ed?.isConnected && this.isConnected && inDialog(ed) && !inDialog(this));
+    this._three?.hold?.(held);
+  }
   _syncEditing() {
     const e = this._isEditing(); if (e === this._editing) return;
     this._editing = e; this.toggleAttribute('editing', e);
@@ -188,12 +195,16 @@ export class SweetHomeCard extends HTMLElement {
       document.addEventListener('visibilitychange', this._visH);
     }
     this._histT = setInterval(() => { this._loadHistory(); this._loadETotals(); if (this._eh?.off === 0 && (this._eh.p !== 'custom' || this._ehRange('custom', 0).e > new Date())) { this._ehCache = {}; this._rerender('ehist'); } }, 5 * 60 * 1000);
+    if (!this._edH) this._edH = () => this._syncHold();
+    window.addEventListener('sweet-home-editor', this._edH); this._syncHold();
     if (this._three) this._three.resume();
     else if (this._gaveAway && SHARED?.owner === this) { this._gaveAway = false; this._adoptShared(); }
     else if (this._gaveAway && this._built) { this._gaveAway = false; this._rebuild(false); } // its 3D view was handed over and is gone: build it again
   }
   disconnectedCallback() {
     this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
+    if (this._edH) window.removeEventListener('sweet-home-editor', this._edH);
+    this._three?.hold?.(false);
     if (this._popKey) { window.removeEventListener('keydown', this._popKey); this._popKey = null; }
     clearInterval(this._clockT); clearInterval(this._camT); clearInterval(this._histT);
     this._zbStop(); // Zigbee2MQTT's MQTT topics (subscribed again when the card is back)
@@ -1060,7 +1071,6 @@ export class SweetHomeCard extends HTMLElement {
       case 'vocancel': this._voCancel(); break;
       case 'vounlock': this._gate('system-unlock', () => true); break;
       case 'volock': this._unlockUntil = 0; this._rerender('hdr'); this._toast(tr('Locked')); break;
-      case 'mqmore': this._mqMore = !this._mqMore; this._rerender('mserver'); break; // Media Server: the download queue past its first 4
       case 'labmore': this._labMore = !this._labMore; this._rerender('lab'); break;
       case 'labnode': this._labNode = t.dataset.node === E.lab.node ? null : t.dataset.node; this._rerender('lab'); break; // Home Lab: another Proxmox node
       case 'labgrip': break; // dragged, see _labDragSetup
@@ -1238,6 +1248,7 @@ export class SweetHomeCard extends HTMLElement {
     clearTimeout(S.timer); setShared(null);
     this._moveViewport(vp, S.vp);
     const sc = this._three = S.scene; sc.card = this;
+    this._syncHold();
     const L = MODEL.levels || [{ level: 0 }];
     if (S.level != null && L.some(l => l.level === S.level) && S.level !== this._level) this._setLevel(S.level);
     if (S.mode && S.mode !== this._mode) this._setMode(S.mode); else this._renderLegend();
@@ -1272,6 +1283,7 @@ export class SweetHomeCard extends HTMLElement {
     if (V) { for (const k of ['orbit', 'goal']) { Object.assign(scene[k], { theta: V[k].theta, phi: V[k].phi, radius: V[k].radius }); scene[k].target.copy(V[k].target); } scene.vmode = V.vmode; scene._dirty = true; }
     if (V && this._focus) scene._goFocus(true); // zoomed on one room: framed again after the house changed
     if (!this.isConnected) scene.pause();
+    this._syncHold();
     this.$('loading').classList.add('gone');
     this._noRoomsMsg();
     this._renderLegend();

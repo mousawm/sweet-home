@@ -590,22 +590,14 @@ export class MediaPanels {
     if (qtOK && !this._qtBusy && (!this._qt || Date.now() - this._qt.at > 30e3)) setTimeout(() => this._loadTorrents());
     const QT = qtOK && this._qt && !this._qt.none && !this._qt.failed && Date.now() - this._qt.at < 120e3 ? this._qt : null;
     const nAct = QT ? QT.active.length : sum(Q, 'active'), nAll = QT ? QT.all.length : sum(Q, 'all');
-    // the queue rows: what Sonarr / Radarr are fetching, each with its state (Downloading, Importing…) from sonarr.get_queue
-    // (read every 60 s while there is a queue); before that loads, a full bar reads Downloaded
-    const sq = sum(SO, 'queue') ?? 0, rq = sum(RA, 'queue') ?? 0;
+    // the queue rows: one summary row per app ("N episodes in the Sonarr queue", "N movies in the Radarr queue"), each opening
+    // the Download queue sheet, which lists every download with its state; the queue is read every 60 s while there is one
+    const sq0 = sum(SO, 'queue') ?? 0, rq0 = sum(RA, 'queue') ?? 0;
+    const listed = o => each(o, 'queue').reduce((n, qid) => n + Object.keys(this.s(qid)?.attributes || {}).filter(k => !['unit_of_measurement', 'friendly_name', 'icon', 'state_class', 'device_class'].includes(k)).length, 0);
+    const sq = Math.max(sq0, listed(SO), this._mq?.live?.tv ? this._mq.tv.length : 0), rq = Math.max(rq0, listed(RA), this._mq?.live?.mv ? this._mq.mv.length : 0);
     if ((sq > 0 || rq > 0) && !this._mqBusy && (!this._mq || Date.now() - this._mq.at > 60e3)) setTimeout(() => this._loadQueue());
-    const qState = (k, pct) => {
-      const lc = String(k).toLowerCase(), live = this._mq?.live?.tv ? this._mq.tv : [];
-      const ep = x => x.episode_identifier || (x.season_number != null && x.episode_number != null ? `S${String(x.season_number).padStart(2, '0')}E${String(x.episode_number).padStart(2, '0')}` : '');
-      const x = live.find(x => String(x._key).toLowerCase() === lc) || live.find(x => `${x.series_title || x.series?.title || ''} ${ep(x)}`.trim().toLowerCase() === lc);
-      return this._qState(x, pct);
-    };
     const queue = [];
-    for (const qid of each(SO, 'queue')) for (const [k, v] of Object.entries(this.s(qid)?.attributes || {})) if (!['unit_of_measurement', 'friendly_name', 'icon', 'state_class', 'device_class'].includes(k)) {
-      const pct = parseFloat(v), [lab, col] = qState(k, isNaN(pct) ? null : pct);
-      queue.push(`<div class="mqr" data-act="info" data-kind="queue:tv" data-id="${qid}" style="--c:${col}">${ic('mdi:television-classic')}<span>${esc(k)}<small>${tr(lab)}</small></span><b>${isNaN(pct) ? esc(String(v)) : pct.toFixed(0) + '%'}</b><div class="jfbar"><i style="width:${isNaN(pct) ? 0 : pct}%"></i></div></div>`);
-    }
-    if (sq > 0 && !queue.length) queue.push(`<div class="mqr" data-act="info" data-kind="queue:tv" data-id="${SO.queue}">${ic('mdi:television-classic')}<span>${sq === 1 ? tr('1 episode in the Sonarr queue') : tr('{0} episodes in the Sonarr queue', sq)}</span><b>${ic('mdi:chevron-right')}</b></div>`);
+    if (sq > 0) queue.push(`<div class="mqr" data-act="info" data-kind="queue:tv" data-id="${SO.queue}">${ic('mdi:television-classic')}<span>${sq === 1 ? tr('1 episode in the Sonarr queue') : tr('{0} episodes in the Sonarr queue', sq)}</span><b>${ic('mdi:chevron-right')}</b></div>`);
     if (rq > 0) queue.push(`<div class="mqr" data-act="info" data-kind="queue:mv" data-id="${RA.queue}">${ic('mdi:movie-open')}<span>${rq === 1 ? tr('1 movie in the Radarr queue') : tr('{0} movies in the Radarr queue', rq)}</span><b>${ic('mdi:chevron-right')}</b></div>`);
     // --- coming up
     const items = (this._mcal?.items || []).slice(0, 6);
@@ -668,7 +660,7 @@ export class MediaPanels {
         <div data-act="info" data-kind="torrents" data-id="${Q.active}" role="button" aria-label="${tr('Torrents')}">${ic(err ? 'mdi:alert-circle' : 'mdi:magnet')}<b>${esc(nAct ?? '—')}<small>/ ${esc(nAll ?? '—')}</small></b><span>${err ? tr('{0} errored', err) : tr('Active torrents')}</span></div>
         <button class="${alt ? 'on' : ''}" data-act="toggle" data-id="${Q.alt}">${ic(alt ? 'mdi:speedometer-slow' : 'mdi:speedometer')}<b>${alt ? tr("Slow") : tr("Full")}</b><span>${tr("Speed limit")}</span></button>
       </div>`}
-      ${queue.length ? `<div class="dsec">${tr('Download queue')} · ${[sq ? 'Sonarr' : '', rq ? 'Radarr' : ''].filter(Boolean).join(' &amp; ') || 'Sonarr'}</div><div class="mq">${(this._mqMore ? queue : queue.slice(0, 4)).join('')}${queue.length > 4 ? `<button class="vmmore" data-act="mqmore" aria-expanded="${!!this._mqMore}">${this._mqMore ? tr('Show less') : tr('Show more · {0} downloads', queue.length - 4)}${ic(this._mqMore ? 'mdi:chevron-up' : 'mdi:chevron-down')}</button>` : ''}</div>` : ''}
+      ${queue.length ? `<div class="dsec">${tr('Download queue')} · ${[sq ? 'Sonarr' : '', rq ? 'Radarr' : ''].filter(Boolean).join(' &amp; ')}</div><div class="mq">${queue.join('')}</div>` : ''}
       ${disks.length ? `<div class="dsec">${tr("Storage")}</div><div class="mdks">${disks.join('')}</div>` : ''}`;
   }
 

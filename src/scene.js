@@ -63,7 +63,7 @@ export class HouseScene {
     const loop = () => {
       this.raf = null;
       const dt = this.clock.getDelta();
-      if (!this.running || !this.visible || document.hidden) { this.__dirty = true; return; } // asleep until woken
+      if (!this.running || this.held || !this.visible || document.hidden) { this.__dirty = true; return; } // asleep until woken
       acc += dt;
       const need = isActive() ? 0 : this._anim ? animDt : 0.5;
       if (acc >= need - (need ? 0.012 : 0)) { this.__dirty = false; this._frame(Math.min(acc, 0.1)); acc = 0; } // up to 12 ms early is fine
@@ -77,6 +77,8 @@ export class HouseScene {
   set lastInput(v) { this.__lastInput = v; this._wake?.(); }
   pause() { this.running = false; }
   resume() { this.running = true; this._wake?.(); }
+  // held: a card on the dashboard behind Home Assistant's card editor popup stops drawing (the popup's preview draws)
+  hold(v) { v = !!v; if (v === !!this.held) return; this.held = v; if (!v) { this.__dirty = true; this._wake?.(); } }
 
   w(x, z) { return [x - CX, z - CZ]; }
   // the group of the floor that is being built (`_cl`)
