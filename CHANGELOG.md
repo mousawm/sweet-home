@@ -11,6 +11,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+- Curtains: a new `curtain` furniture piece (card editor palette) whose pleated panels slide open and closed in 3D with the cover's position.
+- Room popup: covers and valves that support it get a position slider (0–100 %) and a stop button.
+
 ## v0.6.76-beta.3 — 2026-12-08
 
 ### Fixed
