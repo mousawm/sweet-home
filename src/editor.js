@@ -10,7 +10,7 @@
  */
 import { t, setLang, isRTL } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
-import { kioskConfig, kioskStore, kioskPageEnv, KIOSK_DEVICES } from './kiosk.js';
+import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
 import { movePiece, buildModel, registry, roomWords, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // a room's shape as the card sees it: its outline (from `points`, bends cut into pieces) or null, and its rectangles
@@ -2222,7 +2222,7 @@ class SweetHomeCardEditor extends HTMLElement {
         .finally(() => { this._usersBusy = false; if (this._step === 'look') this._render(); });
     }
     const data = { view_only: voMode, view_users: voMode === 'users' ? arr(C.view_only) : [], view_allow: arr(C.view_allow), view_pin: C.view_pin != null ? String(C.view_pin) : '', view_pin_seconds: Number(C.view_pin_seconds) || 30, view_pin_close_seconds: Number(C.view_pin_close_seconds) || 15,
-      kiosk: kOn ? 'on' : '', kiosk_admins: K.admins, kiosk_others: K.others, kiosk_people: Object.keys(K.users), kiosk_people_hide: Object.values(K.users)[0] || 'both', kiosk_devices: K.devices.length ? K.devices : KIOSK_DEVICES, kiosk_entity: K.entity, view_modes: arr(C.view_modes ?? VIEW_MODES), header_chips: arr(C.header_chips ?? HEADER_CHIPS), phone_badges: arr(C.phone_badges ?? PHONE_BADGES_DEFAULT), title: C.title || '', weather: C.weather || '', language: C.language || '', start_tab: C.start_tab || 'home', tab_labels: tabLabels(C.tab_labels), tab_badge: tabBadge(C.tab_badge), type: H.type === 'gltf' ? 'gltf' : 'floorplan', url: H.url || '', wall_height: H.wall_height ?? 1.35, auto_furniture: !!H.auto_furniture, hide_hint: C.hint === false, room_backdrop: C.room_backdrop !== false, smart_icons: C.smart_icons !== false, height: Number(C.height) || 0, room: C.room || '', appearance: C.appearance || 'dark' };
+      kiosk: kOn ? 'on' : '', kiosk_admins: K.admins, kiosk_others: K.others, kiosk_people: Object.keys(K.users), kiosk_people_hide: Object.values(K.users)[0] || 'both', kiosk_devices: K.devices.length ? K.devices : KIOSK_DEVICES, kiosk_entity: K.entity, kiosk_tile: K.tile, view_modes: arr(C.view_modes ?? VIEW_MODES), header_chips: arr(C.header_chips ?? HEADER_CHIPS), phone_badges: arr(C.phone_badges ?? PHONE_BADGES_DEFAULT), title: C.title || '', weather: C.weather || '', language: C.language || '', start_tab: C.start_tab || 'home', tab_labels: tabLabels(C.tab_labels), tab_badge: tabBadge(C.tab_badge), type: H.type === 'gltf' ? 'gltf' : 'floorplan', url: H.url || '', wall_height: H.wall_height ?? 1.35, auto_furniture: !!H.auto_furniture, hide_hint: C.hint === false, room_backdrop: C.room_backdrop !== false, smart_icons: C.smart_icons !== false, height: Number(C.height) || 0, room: C.room || '', appearance: C.appearance || 'dark' };
     for (const d of ['phone', 'tablet', 'pc']) { data['view_' + d] = C.default_view?.[d] || 'auto'; data['floor_' + d] = C.default_floor?.[d] != null ? String(C.default_floor[d]) : 'auto'; }
     // the floors to choose from: the ones the house has (Home Assistant floors, or the rooms' own levels)
     let floors = []; try { floors = buildModel(this._config, this._hass).levels || []; } catch (e) { /* not ready */ }
@@ -2261,7 +2261,9 @@ class SweetHomeCardEditor extends HTMLElement {
         ...(kMixed ? [] : [{ name: 'kiosk_people', selector: { select: { multiple: true, mode: 'list', options: [...(this._users || []), ...Object.keys(K.users).filter(x => !(this._users || []).some(u => u.value === x)).map(x => ({ value: x, label: x }))] } } },
           ...(Object.keys(K.users).length ? [{ name: 'kiosk_people_hide', selector: KIOSK_SEL }] : [])]),
         { name: 'kiosk_devices', selector: { select: { multiple: true, mode: 'list', options: [['phone', 'Phones'], ['tablet', 'Tablets'], ['pc', 'Computers']].map(([value, label]) => ({ value, label })) } } },
-        { name: 'kiosk_entity', selector: { entity: { domain: ['input_boolean', 'switch', 'binary_sensor', 'schedule'] } } }] : []),
+        { name: 'kiosk_entity', selector: { entity: { domain: ['input_boolean', 'switch', 'binary_sensor', 'schedule'] } } },
+        // the entity as a tile in the Modes card, for admins (only one the card can switch)
+        ...(KIOSK_TOGGLE.includes(K.entity.split('.')[0]) ? [{ name: 'kiosk_tile', selector: { boolean: {} } }] : [])] : []),
       ...(this.solo ? [] : [{ name: 'room_backdrop', selector: { boolean: {} } }]),
       { name: 'smart_icons', selector: { boolean: {} } },
       { type: 'grid', name: '', schema: ['phone', 'tablet', 'pc'].map(d => ({ name: 'view_' + d, selector: VIEW })) },
@@ -2298,10 +2300,11 @@ class SweetHomeCardEditor extends HTMLElement {
           const people = list(v.kiosk_people), devs = list(v.kiosk_devices).filter(d => KIOSK_DEVICES.includes(d));
           const hide = Object.keys(K.users).length ? v.kiosk_people_hide || 'both' : 'both'; // the people picked share one setting here
           const users = kMixed ? K.users : Object.fromEntries(people.map(u => [u, hide]));
-          C.kiosk = kioskStore({ admins: v.kiosk_admins, others: v.kiosk_others, users, devices: devs, entity: v.kiosk_entity || '' });
+          C.kiosk = kioskStore({ admins: v.kiosk_admins, others: v.kiosk_others, users, devices: devs, entity: v.kiosk_entity || '', tile: v.kiosk_tile !== false });
         }
         // the fields that come and go: on / off, the first person picked or the last one removed
-        if (on !== kOn || (!kMixed && !Object.keys(K.users).length !== !list(v.kiosk_people).length)) { this._emit(); this._render(); return; }
+        // also: another entity picked (the Modes switch and the Create helper button come and go)
+        if (on !== kOn || (on && kOn && (v.kiosk_entity || '') !== K.entity) || (!kMixed && !Object.keys(K.users).length !== !list(v.kiosk_people).length)) { this._emit(); this._render(); return; }
       }
       if (!this.solo) { const m = (Array.isArray(v.header_chips) ? v.header_chips : String(v.header_chips ?? '').split(',').map(x => x.trim())).filter(x => HEADER_CHIPS.includes(x)); // every chip: not stored
         const o = HEADER_CHIPS.filter(x => m.includes(x)); if (o.length === HEADER_CHIPS.length) delete C.header_chips; else C.header_chips = o; }
@@ -2319,7 +2322,7 @@ class SweetHomeCardEditor extends HTMLElement {
       if (!Object.keys(H).length) delete C.house;
       this._emit(typing);
       if (was !== H.type) this._render();
-    }, { appearance: 'Appearance', language: 'Language', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', header_chips: 'Header chips (also hidden with their panel: alarm, doors and locks with Security, temperature with Climate, power with Energy)', view_modes: 'Modes on the 3D view (it opens on the first one; with one, no buttons)', phone_badges: 'Phones: show the label of a room with no temperature while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_pin: 'PIN to unlock everything else (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode (hide Home Assistant’s top bar and sidebar)', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' }, true));
+    }, { appearance: 'Appearance', language: 'Language', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', header_chips: 'Header chips (also hidden with their panel: alarm, doors and locks with Security, temperature with Climate, power with Energy)', view_modes: 'Modes on the 3D view (it opens on the first one; with one, no buttons)', phone_badges: 'Phones: show the label of a room with no temperature while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_pin: 'PIN to unlock everything else (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode (hide Home Assistant’s top bar and sidebar)', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', kiosk_tile: 'Show this switch in the Modes card (admins only): one tap turns kiosk mode off', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' }, true));
     { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('One phone or tablet can start differently: long press a floor button, or the floor plan / 3D button, on the 3D view of that device. Long press it again to go back to these settings.'); body.appendChild(h); }
     if (kOn) { // kiosk mode: who decides (the kiosk-mode plugin's block in the dashboard's raw configuration wins), and the way back
       const env = kioskPageEnv(), lines = [];
@@ -2327,6 +2330,38 @@ class SweetHomeCardEditor extends HTMLElement {
       else if (env.plugin) lines.push(t('The kiosk-mode plugin is installed. This dashboard’s raw configuration has no kiosk_mode block, so these settings are used. Add one there to let the plugin decide instead.'));
       else lines.push(t('No plugin needed: the card hides Home Assistant’s bars itself. If you install the kiosk-mode plugin and give this dashboard a kiosk_mode block, that block decides instead.'));
       if (kMixed) lines.push(t('Some people have their own settings in the YAML: they are kept as written there.'));
+      // admins hidden too: on the Home Assistant app there is no address bar, so ?disable_km is out of reach
+      if (kioskHidesAdmins(C.kiosk, this._hass?.user ? [this._hass.user] : [])) {
+        const ent = KC.entity && (this._hass?.states?.[KC.entity]?.attributes?.friendly_name || KC.entity);
+        const w = document.createElement('div'); w.className = 'sh-hint'; w.style.color = 'var(--warning-color, #f59e0b)';
+        w.textContent = ent ? t('Admins are hidden too. On the Home Assistant app the way back is to hold the 3D view’s title, or to turn off {0} (in the Modes card, or from another device).', ent)
+          : t('Admins are hidden too. On the Home Assistant app the way back is to hold the 3D view’s title. A safer setup: create a helper below, so one tap in the Modes card (or another device) turns kiosk mode off.');
+        body.appendChild(w);
+      }
+      // no entity yet: one tap creates an on / off helper (switched on, so nothing changes) and picks it
+      if (!KC.entity && this._hass?.user?.is_admin && this._hass.callWS) {
+        const row = document.createElement('div'); row.className = 'sh-row'; row.style.marginTop = '6px';
+        row.innerHTML = `<button class="sh-btn" data-kcreate><ha-icon icon="mdi:toggle-switch-outline"></ha-icon>${t('Create a Kiosk mode helper')}</button>`;
+        const b = row.querySelector('button');
+        b.addEventListener('click', async () => {
+          b.disabled = true;
+          try {
+            const r = await this._hass.callWS({ type: 'input_boolean/create', name: 'Kiosk mode', icon: 'mdi:fullscreen' });
+            const id = `input_boolean.${r?.id || 'kiosk_mode'}`;
+            try { await this._hass.callService('input_boolean', 'turn_on', { entity_id: id }); } catch (e) { /* it shows as off: turn it on in Modes */ }
+            const K2 = kioskConfig(this._config.kiosk) || kioskConfig('non_admins');
+            this._config.kiosk = kioskStore({ ...K2, entity: id, tile: true });
+            this._emit(); this._render();
+          } catch (e) {
+            b.disabled = false;
+            const n = row.querySelector('.sh-err') || row.appendChild(Object.assign(document.createElement('span'), { className: 'sh-hint sh-err' }));
+            n.style.color = 'var(--error-color, #ef4444)'; n.textContent = t('The helper could not be created: {0}', e?.message || e);
+          }
+        });
+        body.appendChild(row);
+        const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('Creates an on / off helper, switched on, and puts it in the Modes card for admins: kiosk mode then works only while it is on.');
+        body.appendChild(h);
+      }
       lines.push(t('The way back: hold the title of the 3D view (admins get the bars back for a minute; anyone else needs the View only PIN), or open the dashboard with ?disable_km at the end of its address. While the dashboard is being edited, the bars are always shown.'));
       for (const l of lines) { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = l; body.appendChild(h); }
     }

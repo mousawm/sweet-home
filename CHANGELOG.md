@@ -11,6 +11,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+- Kiosk mode: the "Only while this is on" helper shows in the Modes card for admins only, so one tap brings Home Assistant's bars back (turn it off with `tile: false`).
+- Card editor: Kiosk mode has a "Create a Kiosk mode helper" button that makes an on / off helper (switched on) and picks it, and warns when admins are hidden too, naming the ways back on the Home Assistant app.
+
 ## v0.6.76 — 2026-12-08
 
 ### Fixed

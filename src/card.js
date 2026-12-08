@@ -23,6 +23,7 @@ import { TimelinePanels } from './panels/timeline.js';
 import { KioskPanels } from './panels/kiosk.js';
 import { CalendarPanels } from './panels/calendar.js';
 import { calTab } from './calendar.js';
+import { kioskTile } from './kiosk.js';
 import './strategy.js';
 
 // The card editor is its own file (sweet-home-editor.js, next to this one): only someone editing the card downloads it.
@@ -454,7 +455,7 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('hdr'), deps: all(E.calendar.cals.map(c => c.id), E.weather, E.persons, E.alarm, E.doors.map(d => d.id), roomEnts, E.energy.grid, E.energy.solar, E.face, E.car.parking, E.locks.map(l => l.id)), render: () => this._rHeader() },
       { el: $('security'), deps: all(E.alarm, E.locks.map(l => l.id), E.doors.map(d => d.id), E.entrances.flatMap(g => [g.id, ...(g.sensors || [])])), render: () => this._rSecurity() },
       { el: $('climate'), deps: all(acEnts, roomEnts), render: () => this._rClimate() },
-      { el: $('modes'), deps: all(E.modes.map(m => m[0])), render: () => this._rModes() },
+      { el: $('modes'), deps: all(E.modes.map(m => m[0]), kioskTile(this._config?.kiosk)), render: () => this._rModes() },
       { el: $('drawer'), deps: all(roomEnts, acEnts, E.media.tv), render: () => this._rDrawer() },
       { el: $('tvlight'), deps: all(E.tvLight.light, E.tvLight.selects.map(s => s[0]), E.media.echoes), render: () => this._rTvLight() },
       { el: $('energy'), deps: all(E.energy.grid, E.energy.solar, E.energy.current, E.energy.daily, E.energy.monthly, E.energy.yearly, E.energy.imported, E.energy.exported, E.energy.produced, E.energy.dad, E.energy.stored, E.energy.consumers.map(c => c[0]), Object.values(E.forecast)), render: () => this._rEnergy(), after: el => this._afterEnergy(el) },
@@ -478,7 +479,7 @@ export class SweetHomeCard extends HTMLElement {
     const offP = k => this._config?.panels?.[k] === false; // a panel switched off in the card editor
     const off = {
       security: offP('security') || !(E.alarm || E.locks.length || E.doors.length || E.entrances.length), cams: offP('security') || offP('cameras') || !E.cameras.length, climate: offP('climate') || !MODEL.has.climate,
-      modes: offP('modes') || !E.modes.length, calendar: offP('calendar') || !E.calendar.cal, agenda: offP('calendar') || !E.calendar.home || !(E.calendar.cal || E.calendar.todo), todo: offP('calendar') || !E.calendar.todo, tvlight: offP('tv_light') || !(E.tvLight.light || E.media.echoes.length), car: !(E.car.charging || E.car.power || E.car.battery) || this._config?.panels?.car === false,
+      modes: offP('modes') || !(E.modes.length || this._kioskTile()), calendar: offP('calendar') || !E.calendar.cal, agenda: offP('calendar') || !E.calendar.home || !(E.calendar.cal || E.calendar.todo), todo: offP('calendar') || !E.calendar.todo, tvlight: offP('tv_light') || !(E.tvLight.light || E.media.echoes.length), car: !(E.car.charging || E.car.power || E.car.battery) || this._config?.panels?.car === false,
       water: offP('water') || !(E.water.tank || E.water.pumps.length || E.water.entities.length), irrigation: offP('irrigation') || !(E.irrigation.valves.length || E.irrigation.every || E.irrigation.day || E.irrigation.tomorrow || E.irrigation.next), media: !E.media.tv || MODEL.E && this._config?.panels?.media === false,
       mserver: !MODEL.hasMS || this._config?.panels?.media_server === false, lab: !E.lab.cpu || this._config?.panels?.homelab === false, devices: offP('devices') || !E.devices.length,
       energy: true, ehist: true, alerts: this._config?.panels?.attention === false, devlog: offP('timeline'),

@@ -746,6 +746,14 @@ try {
       out.person = await as(kid, { others: 'none', users: { 'kids tablet': 'sidebar' } }) === 'SM'; // header shown: its menu button goes with the sidebar
       out.device = await as(kid, { devices: ['phone'] }) === '-'; // the test browser is a computer
       out.entity = await as(kid, { entity: 'input_boolean.nope' }) === '-';
+      // the kiosk entity as a tile in the Modes card: admins only (a one-tap way back); tile: false hides it
+      const KS = { ...H.states, 'input_boolean.kiosk': { entity_id: 'input_boolean.kiosk', state: 'on', attributes: { friendly_name: 'Kiosk' }, last_changed: new Date().toISOString() } };
+      const tileAs = async (user, kiosk) => { card._kioskEnvC = null; card.setConfig({ ...c0, kiosk }); card.hass = { ...H, states: KS, user }; await wait(150); card._setTab('home'); return card.shadowRoot.querySelector('#modes [data-kiosk]'); };
+      const kt = await tileAs(admin, { entity: 'input_boolean.kiosk' });
+      out.tileAdmin = !!kt && kt.classList.contains('on') && kt.dataset.act === 'toggle' && card.shadowRoot.getElementById('modes').style.display !== 'none' && bars() === '-';
+      out.tileKid = !(await tileAs(kid, { entity: 'input_boolean.kiosk' })) && bars() === 'HS';
+      out.tileOff = !(await tileAs(admin, { entity: 'input_boolean.kiosk', tile: false }));
+      out.tileSensor = !(await tileAs(admin, { entity: 'binary_sensor.nope' }));
       await as(kid, true); card.editMode = true; await wait(50); out.editing = bars() === '-'; card.editMode = false; await wait(50); out.back = bars() === 'HS';
       // the kiosk-mode plugin with its kiosk_mode block in the dashboard's raw config: it decides
       window.KioskMode = {}; panel.lovelace.config.kiosk_mode = { kiosk: true }; out.plugin = await as(kid, true) === '-';
@@ -2209,8 +2217,19 @@ try {
       out.mixed = !f('kiosk_people') && /kept as written/.test(editor.textContent); put('kiosk_others', 'header');
       out.kept = JSON.stringify(editor._config.kiosk) === '{"others":"header","users":{"a":"both","b":"none"}}';
       put('kiosk', ''); await wait(50); out.cleared = !('kiosk' in editor._config) && !f('kiosk_admins');
+      // the way back: admins hidden → a warning; no entity → a Create helper button (an input_boolean, switched on, picked)
+      const hass0 = editor._hass, calls = [];
+      editor._hass = { ...hass0, user: { id: 'a1', name: 'Mousa', is_admin: true }, callWS: async m => { calls.push(m); return m.type === 'input_boolean/create' ? { id: 'kiosk_mode' } : []; }, callService: async (...a) => { calls.push(a); } };
+      editor._config.kiosk = { admins: 'both' }; editor._render(); await wait(50);
+      out.warn = /Admins are hidden too/.test(editor.textContent) && /create a helper below/.test(editor.textContent) && !f('kiosk_tile');
+      editor.querySelector('[data-kcreate]').click(); await wait(80);
+      out.created = calls.some(m => m.type === 'input_boolean/create') && calls.some(c => Array.isArray(c) && c[1] === 'turn_on' && c[2].entity_id === 'input_boolean.kiosk_mode')
+        && JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode"}' && !editor.querySelector('[data-kcreate]') && !!f('kiosk_tile') && /or to turn off/.test(editor.textContent);
+      { const c = f('kiosk_tile'); c.checked = false; c.dispatchEvent(new Event('change')); } out.noTile = JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode","tile":false}';
+      editor._config.kiosk = 'non_admins'; editor._render(); await wait(50); out.noWarn = !/Admins are hidden too/.test(editor.textContent);
+      editor._hass = hass0; delete editor._config.kiosk; editor._render(); await wait(50);
       return Object.values(out).every(Boolean) || JSON.stringify(out);
-    }); check('card editor: Look → Kiosk mode (on, admins / others, devices, entity, per-person YAML kept, off)', r === true, r); }
+    }); check('card editor: Look → Kiosk mode (on, admins / others, devices, entity, per-person YAML kept, off, admin warning, Create helper, Modes switch)', r === true, r); }
   check('no page errors (zigbee editor)', !p.errors.length, p.errors.join(' | '));
   await p.close();
   // Zigbee network map: Scan network asks Zigbee2MQTT for the map over MQTT; its answer draws the links and routes

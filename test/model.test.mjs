@@ -890,6 +890,17 @@ test('Online / Offline timeline: pulse strip spans and Device Pulse ping sensors
     assert.deepEqual(kioskStore({ admins: 'both', others: 'both', users: {}, devices: ['tablet'], entity: 'input_boolean.k' }), { admins: 'both', devices: ['tablet'], entity: 'input_boolean.k' });
     for (const v of [true, 'non_admins', { others: 'header', users: { k1: 'both' } }, { admins: 'sidebar', devices: ['tablet'] }]) assert.deepEqual(kioskStore(kioskConfig(v)), v, JSON.stringify(v));
   });
+  test('kiosk: the Modes switch (admins) and admins hidden', async () => {
+    const { kioskTile, kioskHidesAdmins } = await import('../src/kiosk.js');
+    assert.equal(kioskTile({ entity: 'input_boolean.k' }), 'input_boolean.k'); assert.equal(kioskTile({ entity: 'switch.k' }), 'switch.k');
+    assert.equal(kioskTile({ entity: 'input_boolean.k', tile: false }), '', 'tile: false');
+    assert.equal(kioskTile({ entity: 'binary_sensor.k' }), '', 'not one the card can switch'); assert.equal(kioskTile(true), ''); assert.equal(kioskTile(null), '');
+    assert.deepEqual(kioskStore(kioskConfig({ entity: 'input_boolean.k', tile: false })), { entity: 'input_boolean.k', tile: false });
+    assert.equal(kioskStore(kioskConfig({ tile: false })), 'non_admins', 'tile: false means nothing without an entity');
+    assert.equal(kioskHidesAdmins('non_admins'), false); assert.equal(kioskHidesAdmins(true), true); assert.equal(kioskHidesAdmins({ admins: 'header' }), true);
+    assert.equal(kioskHidesAdmins({ users: { mousa: 'both' } }, [{ id: 'a1', name: 'Mousa' }]), true, 'an admin with their own setting');
+    assert.equal(kioskHidesAdmins({ users: { mousa: 'none' } }, [{ id: 'a1', name: 'Mousa' }]), false);
+  });
 }
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

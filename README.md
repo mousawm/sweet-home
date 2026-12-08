@@ -646,6 +646,7 @@ kiosk:
     Guest: header
   devices: [tablet]     # only on these: phone, tablet, pc (default: all)
   entity: input_boolean.kiosk   # only while this is on (default: always)
+  tile: true            # show the entity in the Modes card, for admins (default: true; input_boolean / switch)
 ```
 
 Short forms: `kiosk: true` (everyone, both bars), `kiosk: non_admins` (everyone but the admins, both bars),
@@ -667,6 +668,12 @@ What decides, first rule first:
 The card editor (Look → Kiosk mode) says whether the kiosk-mode plugin is installed and who decides. People given
 different settings in YAML are kept as written; the editor then shows the rest of the fields only.
 Kiosk mode applies on the views that show the card: open another view or dashboard and the bars come back.
+
+**Don't lock yourself out.** When `entity` is an `input_boolean` or a `switch`, admins get it as a **Kiosk mode** tile in
+the Modes card on the Home tab: one tap brings the bars back, the next hides them again. Nobody else sees the tile,
+so it is no way out for them (`tile: false` removes it). In the card editor, **Create a Kiosk mode helper** makes
+that `input_boolean` (switched on, so nothing changes until you turn it off) and picks it. When admins are hidden
+too, the editor warns that on the Home Assistant app there is no address bar for `?disable_km`, and names the ways back.
 
 ## Gestures
 

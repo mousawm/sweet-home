@@ -3,8 +3,8 @@
 // anyone else needs the View only PIN (view_pin), or can't. The URL ?disable_km (or ?kiosk=off) also turns it off.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
-import { devType } from '../core.js';
-import { kioskConfig, kioskDecide, kioskApply, kioskHosts, dashConfig, kioskPlugin } from '../kiosk.js';
+import { devType, E } from '../core.js';
+import { kioskConfig, kioskDecide, kioskApply, kioskHosts, dashConfig, kioskPlugin, kioskTile } from '../kiosk.js';
 
 const PEEK_SECS = 60;
 
@@ -34,6 +34,12 @@ export class KioskPanels {
     if ((d.header || d.sidebar) && !kioskHosts(this).root && (this._kioskTries = (this._kioskTries || 0) + 1) < 10) {
       clearTimeout(this._kioskT); this._kioskT = setTimeout(() => this._kiosk(), 500);
     }
+  }
+  // the kiosk entity as a tile in the Modes card: admins only (anyone else could tap their way out of kiosk mode), when
+  // it can be switched (input_boolean / switch), exists, and is not one of the Modes already. '' when not shown.
+  _kioskTile() {
+    const id = kioskTile(this._config?.kiosk);
+    return id && this._hass?.user?.is_admin && this._hass?.states?.[id] && !E.modes.some(m => m[0] === id) ? id : '';
   }
   _kioskOff() { clearTimeout(this._kioskT); clearTimeout(this._kioskPeekT); this._kioskTries = 0; kioskApply(this, null); }
   // is something hidden for this person (the title can be held to get the bars back)?
