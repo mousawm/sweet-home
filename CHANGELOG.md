@@ -11,6 +11,17 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.76-beta.1 — 2026-12-08
+
+### Fixed
+
+- Card editor: ticking a box or making a choice (such as People with their own setting) no longer makes the list jump; every change keeps the editor where it was scrolled.
+- Card editor: the popup on a PC no longer lags: the dashboard's card behind the popup pauses its 3D view while it is open, and dragging on the room plan draws once per frame.
+
+### Changed
+
+- Media Server: the Download queue shows one summary row per app ("N episodes in the Sonarr queue", "N movies in the Radarr queue") instead of listing Sonarr's downloads on the card as well; tap a row for every download and its state.
+
 ## v0.6.75 — 2026-12-07
 
 ### Fixed

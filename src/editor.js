@@ -221,8 +221,9 @@ class SweetHomeCardEditor extends HTMLElement {
     this._guideOff = store.get('sweet-home-guide-off') === '1';
     this.addEventListener('keydown', e => this._keys(e));
   }
-  connectedCallback() { window.__sweetHomeEditor = this; }
-  disconnectedCallback() { if (window.__sweetHomeEditor === this) delete window.__sweetHomeEditor; }
+  // the cards on the dashboard behind the editor popup stop drawing their 3D view while it is open (see the card's _syncHold)
+  connectedCallback() { window.__sweetHomeEditor = this; setTimeout(() => window.dispatchEvent(new Event('sweet-home-editor'))); }
+  disconnectedCallback() { if (window.__sweetHomeEditor === this) delete window.__sweetHomeEditor; window.dispatchEvent(new Event('sweet-home-editor')); }
   // a change made in the card's 3D view (furniture dragged in arrange mode): taken like an edit here, with undo
   applyExternal(config) { this._config = cleanConfig(clone(config)); this._emit(); this._render(); }
   setConfig(config) {
@@ -325,8 +326,38 @@ class SweetHomeCardEditor extends HTMLElement {
     return f;
   }
 
+  // Every redraw rebuilds the editor, and Home Assistant's form fields fill in a moment later: in between the editor is
+  // shorter, the popup's scroll is clamped and the list jumps (a box ticked, a choice made). Its height is held and the
+  // scroll of every scrolling box around it put back until the fields have drawn.
+  _keepScroll() {
+    if (!this.isConnected) return () => {};
+    const tok = this._ksTok = (this._ksTok || 0) + 1, sc = [], se = document.scrollingElement;
+    for (let n = this.assignedSlot || this.parentNode || this.getRootNode()?.host, i = 0; n && i < 80; i++) {
+      if (n.nodeType === 1 && n !== se && n.scrollHeight > n.clientHeight + 1 && /auto|scroll|overlay/.test(getComputedStyle(n).overflowY)) sc.push([n, n.scrollTop]);
+      n = n.assignedSlot || n.parentNode || n.host;
+    }
+    if (se) sc.push([se, se.scrollTop]);
+    if (!this.style.minHeight) { // an inline element takes no height: block while it is held
+      const h = this.getBoundingClientRect().height; if (getComputedStyle(this).display === 'inline') { this.style.display = 'block'; this._ksDisp = true; }
+      this.style.minHeight = h + 'px';
+    }
+    const put = () => { for (const [n, top] of sc) if (Math.abs(n.scrollTop - top) > 1) n.scrollTop = top; };
+    return () => {
+      put();
+      const forms = [...this.querySelectorAll('ha-form')].map(f => f.updateComplete).filter(Boolean);
+      const frame = () => new Promise(r => requestAnimationFrame(r));
+      Promise.race([Promise.all(forms), new Promise(r => setTimeout(r, 500))]).catch(() => {}).then(async () => {
+        if (tok !== this._ksTok) return; put(); await frame(); if (tok !== this._ksTok) return; put(); await frame();
+        if (tok !== this._ksTok) return; this.style.minHeight = ''; if (this._ksDisp) { this.style.display = ''; this._ksDisp = false; } put();
+      });
+    };
+  }
   _render() {
     if (!this._config || !this._hass) return;
+    const kept = this._keepScroll();
+    try { this._render0(); } finally { kept(); }
+  }
+  _render0() {
     this._R = null;
     this.innerHTML = `<style>
       .sh-ed{display:flex;flex-direction:column;gap:14px}
@@ -793,10 +824,11 @@ class SweetHomeCardEditor extends HTMLElement {
       }
       if (!op) return; const p = pt(e);
       if (!op.moved && Math.hypot(p[0] - op.p0[0], p[1] - op.p0[1]) < tol() * 0.5) return;
-      op.moved = true; op.move?.(p); this._drawPlan(svg);
+      // a fast mouse sends far more moves than the screen shows: the plan is drawn once per frame
+      op.moved = true; op.move?.(p); if (!this._moveRaf) this._moveRaf = requestAnimationFrame(() => { this._moveRaf = null; if (op && svg.isConnected) this._drawPlan(svg); });
     });
     const end = e => {
-      if (!op) return; const o = op; op = null; this._ghost = null;
+      if (!op) return; const o = op; op = null; this._ghost = null; if (this._moveRaf) { cancelAnimationFrame(this._moveRaf); this._moveRaf = null; }
       const changed = o.end ? o.end(o.moved, pt(e)) : o.moved;
       if (changed) this._emit();
       this._render();

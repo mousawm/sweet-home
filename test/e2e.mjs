@@ -883,6 +883,28 @@ try {
   const pt = (x, z) => p.evaluate(([x, z]) => { const s = editor.querySelector('.sh-plan'), b = s.getBoundingClientRect(), B = editor._B; return [b.left + (x - B.minX) / (B.maxX - B.minX) * b.width, b.top + (z - B.minZ) / (B.maxZ - B.minZ) * b.height]; }, [x, z]);
   const drag = async (a, c) => { const A = await pt(...a), C = await pt(...c); await p.mouse.move(...A); await p.mouse.down(); await p.mouse.move(...C, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(150); };
   const rooms = () => p.evaluate(() => JSON.stringify(editor._config.house.rooms.map(r => r.rects)));
+  { const r = await p.evaluate(async () => {
+    // a choice redraws the editor while Home Assistant's forms fill in a moment later: the popup must not jump
+    const wait = ms => new Promise(r => setTimeout(r, ms)), P = customElements.get('ha-form').prototype, r0 = P._r;
+    P._r = function () { this.innerHTML = ''; this.updateComplete = new Promise(res => setTimeout(() => { r0.call(this); res(); }, 80)); };
+    const home = editor.parentNode, next = editor.nextSibling, box = document.createElement('div');
+    box.style.cssText = 'height:400px;overflow:auto'; document.body.appendChild(box); box.appendChild(editor);
+    editor._step = 'look'; editor._render(); await wait(300);
+    box.scrollTop = Math.min(600, box.scrollHeight - 400); const top = box.scrollTop; const seen = [];
+    editor._render(); seen.push(box.scrollTop); for (let i = 0; i < 8; i++) { await wait(40); seen.push(box.scrollTop); }
+    P._r = r0; home.insertBefore(editor, next); box.remove(); editor._step = 'rooms'; editor._render(); await wait(700);
+    return (top > 100 && seen.every(x => Math.abs(x - top) <= 1) && !editor.style.minHeight) || JSON.stringify({ top, seen, mh: editor.style.minHeight });
+  }); check('a redraw of the editor keeps the popup where it was scrolled (no jump)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // the editor in Home Assistant's popup: the dashboard's card behind it stops drawing its 3D view until the popup closes
+    const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, home = editor.parentNode, next = editor.nextSibling;
+    out.free = !card._three.held;
+    const dlg = document.createElement('x-dialog'); document.body.appendChild(dlg); dlg.appendChild(editor); await wait(50);
+    out.held = card._three.held === true;
+    dlg.remove(); await wait(50); out.closed = !card._three.held;
+    home.insertBefore(editor, next); await wait(50); out.back = !card._three.held;
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('the card behind the editor popup stops drawing its 3D view while the popup is open', r === true, r); }
   const before = await rooms();
   await p.mouse.click(...await pt(8, 2)); await drag([8, 2], [8.5, 2]);
   check('dragging a room moves it', await p.evaluate(() => editor._config.house.rooms[1].rects[0][0] === 6.5));
@@ -1180,26 +1202,21 @@ try {
     R.querySelector('#sheet .mtabs [data-k=tv]')?.click(); await wait();
     out.qTv = R.querySelectorAll('#sheet .mqi').length === 1 && /S01E02 · Second/.test(R.querySelector('#sheet .mqi span').textContent) && /40% · Downloading · 12 min left · 2\.0 GB/.test(R.querySelector('#sheet .mqi em').textContent);
     card._closeSheet();
-    // the card's queue rows: a Download queue title, and each row's state from sonarr.get_queue
+    // the card's queue rows: a Download queue title, then one summary row per app (no per-download rows: the sheet lists them)
     out.qTitle = /class="dsec">Download queue · Sonarr &amp; Radarr<\/div>/.test(card._rMServer());
-    out.qDl = /Show A S01E02<small>Downloading<\/small>/.test(card._rMServer());
-    card._mq.tv[0].tracked_download_state = 'importing'; out.qImp = /Show A S01E02<small>Importing<\/small>/.test(card._rMServer());
-    card._mq.tv[0].tracked_download_state = 'importPending'; out.qWait = /<small>Waiting to import<\/small>/.test(card._rMServer());
-    card._mq.tv[0].tracked_download_state = 'downloading';
+    out.qSum = /1 episode in the Sonarr queue/.test(card._rMServer()) && !/Show A S01E02/.test(card._rMServer());
     card._openInfo('wanted'); await wait(); await wait();
     out.wTabs = tabs().join() === 'tv*,mv' && R.querySelectorAll('#sheet .wtg').length === 2;
     R.querySelector('#sheet .mtabs [data-k=mv]')?.click(); await wait();
     out.wMv = R.querySelectorAll('#sheet .wtg').length === 1 && /Old Film/.test(R.querySelector('#sheet .wtg b').textContent);
     card._closeSheet();
     out.count = /<b>3<\/b><span>Wanted ›/.test(card._rMServer()); // 2 episodes + 1 movie
-    // more than 4 downloads: the first 4, then Show more for the rest (and Show less back)
+    // six episodes downloading: still one Sonarr row, counting them all
     const hs = card._hass.states; hs['sensor.sonarr_queue'] = { ...hs['sensor.sonarr_queue'], attributes: Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`Show A S01E0${i + 1}`, '100%'])) };
-    const qrows = () => R.querySelectorAll('#mserver .mqr').length, mb = () => R.querySelector('#mserver [data-act=mqmore]');
     const tab0 = card._tab; card._setTab('media'); card._rerender('mserver'); await wait();
-    out.four = (qrows() === 4 && /Show more · 3 downloads/.test(mb()?.textContent)) || `${qrows()} ${mb()?.textContent}`;
-    mb()?.click(); await wait();
-    out.all = qrows() === 7 && /Show less/.test(mb()?.textContent);
-    mb()?.click(); await wait(); out.back = qrows() === 4; card._mqMore = false; card._setTab(tab0 || 'home');
+    const rows = [...R.querySelectorAll('#mserver .mqr')].map(e => e.textContent.trim());
+    out.six = (rows.length === 2 && /6 episodes in the Sonarr queue/.test(rows[0]) && /2 movies in the Radarr queue/.test(rows[1])) || rows.join('|');
+    card._setTab(tab0 || 'home');
     // nothing missing in Radarr: no Movies tab, no tab bar
     wantedMovies = {}; card._wanted = null; card._openInfo('wanted'); await wait(); await wait();
     out.noMvTab = !R.querySelector('#sheet .mtabs') && R.querySelectorAll('#sheet .wtg').length === 2;
