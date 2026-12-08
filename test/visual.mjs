@@ -65,6 +65,12 @@ try {
   await p.evaluate(() => card._three.view('top')); await p.waitForTimeout(2500);
   const top = await pixels(p, vp);
   check('the floor plan view looks different from the 3D view', Math.abs(top.lum - lit.lum) + Math.abs(top.colours - lit.colours) / 10 > 3, JSON.stringify({ top, lit }));
+  // the WebGL context is lost (Android's WebView in the Home Assistant app drops it in the background): the view went
+  // blank; the card builds it again, on the same tab
+  { const old = await p.evaluate(async () => { const T3 = card._three; window.__old3 = T3; T3.renderer.getContext().getExtension('WEBGL_lose_context').loseContext(); await new Promise(r => setTimeout(r, 300)); return T3.lost; });
+    await p.waitForFunction(() => card._three && card._three !== window.__old3, null, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(3000);
+    const back = await pixels(p, vp), renewed = await p.evaluate(() => !!card._three && card._three !== window.__old3 && !card._three.lost && card._three.lite === true && localStorage.getItem('sweet-home-gl-lite') === '1');
+    check('a lost WebGL context: the 3D view is built again, with light graphics, and drawn', old === true && renewed && back.colours > 150, JSON.stringify({ old, renewed, back })); }
   check('no page errors (3D view)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 

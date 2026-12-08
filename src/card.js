@@ -7,7 +7,7 @@ import { THREE_LIB } from './three.js'; // the parts of three.js the scene uses
 import INTER from './fonts/inter-latin-wght-normal.woff2'; // Inter (SIL Open Font License 1.1, see src/fonts/OFL-Inter.txt)
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge } from './model.js';
 import { t as tr, setLang, isRTL } from './i18n.js';
-import { VERSION, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi } from './core.js';
+import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi } from './core.js';
 import { HouseScene } from './scene.js';
 import { CSS } from './styles.js';
 import { MediaPanels } from './panels/media.js';
@@ -107,6 +107,27 @@ export class SweetHomeCard extends HTMLElement {
   }
   static async getConfigElement() { await loadEditor(); return document.createElement('sweet-home-card-editor'); }
   static getStubConfig() { return { title: 'My Home' }; }
+  // the 3D view's WebGL context was lost (Android's WebView, the Home Assistant app, drops it in the background or when
+  // short of memory, and the view turns white): once the card is on screen again, the 3D view is built again from where
+  // it was (angle, floor, tab, open room). At most 3 times a minute, so a device that keeps losing it is not kept busy.
+  _glLost(scene, restored = false) {
+    if (scene !== this._three) return;
+    clearTimeout(this._glT);
+    const renew = () => {
+      this._glT = null;
+      if (scene !== this._three || !this.isConnected) return;
+      if (document.hidden) { this._glT = setTimeout(renew, 1000); return; } // in the background: when it is back
+      const now = Date.now(); this._glTimes = (this._glTimes || []).filter(t => now - t < 60e3);
+      if (this._glTimes.length >= 3) return;
+      this._glTimes.push(now); setLiteGL(); this._rebuild(false); // built again with light graphics (on this device from now on)
+    };
+    this._glT = setTimeout(renew, restored ? 0 : 1500); // a restore usually follows within a second: either way, built again
+  }
+  _glCheck() {
+    const T3 = this._three; let lost = !!T3?.lost;
+    try { lost ||= !!T3?.renderer?.getContext()?.isContextLost(); } catch (e) { /* no context */ }
+    if (lost) this._glLost(T3, true);
+  }
   // a new config (card editor): throw the old house away and build again
   _rebuild(soft = false) {
     clearTimeout(this._rbT);
@@ -191,13 +212,14 @@ export class SweetHomeCard extends HTMLElement {
         if (document.hidden) { this._hiddenAt = Date.now(); this._unmountCams(); return; }
         if (this._hiddenAt && Date.now() - this._hiddenAt > 60e3 && this._tab !== 'home') { this._select?.(null); this._setTab(MODEL?.startTab && this._tabOn(MODEL.startTab) ? MODEL.startTab : 'home'); }
         this._hiddenAt = 0; this._refreshCams(true);
+        this._glCheck(); // back from the background: the 3D view may have lost its WebGL context on the way
       };
       document.addEventListener('visibilitychange', this._visH);
     }
     this._histT = setInterval(() => { this._loadHistory(); this._loadETotals(); if (this._eh?.off === 0 && (this._eh.p !== 'custom' || this._ehRange('custom', 0).e > new Date())) { this._ehCache = {}; this._rerender('ehist'); } }, 5 * 60 * 1000);
     if (!this._edH) this._edH = () => this._syncHold();
     window.addEventListener('sweet-home-editor', this._edH); this._syncHold();
-    if (this._three) this._three.resume();
+    if (this._three) { this._three.resume(); this._glCheck(); }
     else if (this._gaveAway && SHARED?.owner === this) { this._gaveAway = false; this._adoptShared(); }
     else if (this._gaveAway && this._built) { this._gaveAway = false; this._rebuild(false); } // its 3D view was handed over and is gone: build it again
   }
@@ -1276,7 +1298,7 @@ export class SweetHomeCard extends HTMLElement {
     THREE = this._THREE || THREE_LIB; // tests swap in a renderer stub
     let scene;
     try { scene = new HouseScene(THREE, this); scene.arrange = !!this._arrange; await scene.ready; }
-    catch (e) { console.warn('sweet-home: 3D view', e); this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")}</span>`; return; }
+    catch (e) { console.warn('sweet-home: 3D view', e); setLiteGL(); /* the GPU may have crashed: light graphics next time */ this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")} ${tr('Close and reopen the app (or reload the page) to try again.')}</span>`; return; }
     this._three = scene; scene._key = this._houseJSON; // the house it shows
     scene._focusWas = this._focus;
     const V = this._view; this._view = null;
