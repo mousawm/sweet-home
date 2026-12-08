@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- 3D view: light graphics on Pixel 10 / PowerVR phones look smooth again: they now only turn off shadows (edge smoothing and the usual sharpness stay). Only a phone that still crashes then also drops edge smoothing, drawn at a higher resolution so edges stay soft (#164).
+
 ### Changed
 
 ### Added

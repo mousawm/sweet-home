@@ -9,10 +9,11 @@ export class HouseScene {
     this.T = THREE; this.card = card;
     const T = THREE;
     this.vp = card.$('viewport'); this.cv = card.$('cv'); this.lblLayer = card.$('labels');
-    const lite = this.lite = liteGL(); // light graphics on GPUs that crash with the full view (see core.js)
-    const r = this.renderer = new T.WebGLRenderer({ canvas: this.cv, antialias: !lite, alpha: true, powerPreference: lite ? 'default' : 'high-performance', stencil: true }); // stencil: stairwells
-    // battery: 1.5× resolution on touch devices (phones / tablets), 2× on a PC; 1× with light graphics
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1 : matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
+    const lite = this.lite = liteGL(); // light graphics on GPUs that crash with the full view: 0 full, 1 or 2 (see core.js)
+    const r = this.renderer = new T.WebGLRenderer({ canvas: this.cv, antialias: lite < 2, alpha: true, powerPreference: lite ? 'default' : 'high-performance', stencil: true }); // stencil: stairwells
+    // battery: 1.5× resolution on touch devices (phones / tablets), 2× on a PC; with no edge smoothing (light step 2),
+    // 2× so the edges stay soft (cheap at a phone's size)
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite === 2 ? 2 : matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
     r.shadowMap.enabled = !lite; r.shadowMap.type = T.PCFSoftShadowMap;
     // battery: the sun and the furniture never move, so shadows are drawn once and only redrawn while a door moves
     r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;
