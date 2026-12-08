@@ -9,6 +9,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- Card editor: a light's own settings now sit in its card — an LED strip's walls and "Where there is no wall" under the strip, and a TV backlight says when the room has no TV to glow around yet.
+
 ### Added
 
 - Rooms with two or more ceiling lights, spot groups or LED strips: each one now has its own place in the room (a half, a quarter or the middle; a strip picks its walls), chosen next to the light in the card editor's Entities tab. Places another light of the same kind already has are greyed out, and lights left on Auto spread out on their own, so they never overlap.
