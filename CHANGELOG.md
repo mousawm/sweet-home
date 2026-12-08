@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- 3D view: in the Home Assistant app on Android it could turn white after the app was in the background or short of memory (the phone dropped the 3D graphics); the card now builds the 3D view again, from the same angle, floor, tab and open room (#164).
+
 ### Changed
 
 ### Added

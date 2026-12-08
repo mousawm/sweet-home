@@ -889,7 +889,7 @@ try {
     P._r = function () { this.innerHTML = ''; this.updateComplete = new Promise(res => setTimeout(() => { r0.call(this); res(); }, 80)); };
     const home = editor.parentNode, next = editor.nextSibling, box = document.createElement('div');
     box.style.cssText = 'height:400px;overflow:auto'; document.body.appendChild(box); box.appendChild(editor);
-    editor._step = 'look'; editor._render(); await wait(300);
+    editor._step = 'look'; editor._render(); for (let i = 0; i < 50 && editor.style.minHeight; i++) await wait(40); // the height hold of that redraw is gone
     box.scrollTop = Math.min(600, box.scrollHeight - 400); const top = box.scrollTop; const seen = [];
     editor._render(); seen.push(box.scrollTop); for (let i = 0; i < 8; i++) { await wait(40); seen.push(box.scrollTop); }
     P._r = r0; home.insertBefore(editor, next); box.remove(); editor._step = 'rooms'; editor._render(); await wait(700);

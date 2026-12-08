@@ -16,6 +16,11 @@ export class HouseScene {
     // battery: the sun and the furniture never move, so shadows are drawn once and only redrawn while a door moves
     r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;
     r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+    // Android's WebView (the Home Assistant app) drops the WebGL context when the app goes to the background or runs
+    // short of memory: the canvas goes blank (white). The card builds the 3D view again (see the card's _glLost)
+    this.lost = false;
+    this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; this.card?._glLost?.(this); });
+    this.cv.addEventListener('webglcontextrestored', () => { this.card?._glLost?.(this, true); });
     this.scene = new T.Scene();
     this.cam = new T.PerspectiveCamera(38, 1, 0.1, 200);
     this.mode = 'lights'; this.sel = null; this.hover = null;
