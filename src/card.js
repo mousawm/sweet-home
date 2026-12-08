@@ -598,6 +598,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!commit) return;
     if (el.dataset.bright) this.call('light', 'turn_on', { entity_id: el.dataset.bright, brightness_pct: v });
     if (el.dataset.vol) this.call('media_player', 'volume_set', { entity_id: el.dataset.vol, volume_level: v / 100 });
+    if (el.dataset.pos) { const d = el.dataset.pos.split('.')[0]; this.call(d, `set_${d}_position`, { entity_id: el.dataset.pos, position: v }); } // a cover or valve
   }
   _openPicker(id, kind) {
     const st = this.s(id), P = PICK[kind]; if (!st || !P) return;
@@ -760,10 +761,12 @@ export class SweetHomeCard extends HTMLElement {
   // the label that shows the slider's % while it moves; ownLabel false: the row above already shows it (a room's lights),
   // and that label (id: sliderLabel(id, kind)) is the one kept up to date
   sliderLabel(id, kind) { return `sl-${kind}-${id.replace(/\W/g, '_')}`; }
-  slider(id, kind, pct, color, ownLabel = true) {
-    const lid = this.sliderLabel(id, kind);
-    return `<div class="slrow">${ic(kind === 'vol' ? 'mdi:volume-high' : 'mdi:brightness-6')}<input type="range" class="sl" min="1" max="100" value="${pct}" style="--p:${pct}%;--c:${color}"
-      data-${kind === 'vol' ? 'vol' : 'bright'}="${id}" data-lbl="${lid}" aria-label="${kind === 'vol' ? tr("Volume") : tr("Brightness")}">${ownLabel ? `<em id="${lid}">${pct}%</em>` : ''}</div>`;
+  // kind: bright (a light), vol (a media player), pos (a cover or valve: 0 closed … 100 open; `after`: a stop button)
+  slider(id, kind, pct, color, ownLabel = true, after = '') {
+    const lid = this.sliderLabel(id, kind), K = { vol: ['mdi:volume-high', 'Volume', 1], pos: ['mdi:arrow-split-vertical', 'Position', 0] }[kind] || ['mdi:brightness-6', 'Brightness', 1];
+    const min = K[2], p = Math.round((pct - min) / (100 - min) * 100);
+    return `<div class="slrow">${ic(K[0])}<input type="range" class="sl" min="${min}" max="100" value="${pct}" style="--p:${p}%;--c:${color}"
+      data-${kind}="${id}" data-lbl="${lid}" aria-label="${tr(K[1])}">${ownLabel ? `<em id="${lid}">${pct}%</em>` : ''}${after}</div>`;
   }
 
   _update() {
@@ -930,6 +933,7 @@ export class SweetHomeCard extends HTMLElement {
     }
     switch (a) {
       case 'toggle': this.call('homeassistant', 'toggle', { entity_id: id }); break;
+      case 'posstop': { const d = id.split('.')[0]; this.call(d, `stop_${d}`, { entity_id: id }); break; } // a cover or valve stops where it is
       case 'color': this.call('light', 'turn_on', t.dataset.k ? { entity_id: id, color_temp_kelvin: Number(t.dataset.k) } : { entity_id: id, rgb_color: t.dataset.rgb.split(',').map(Number) }); break;
       case 'more': this.more(id); break;
       case 'doorsview': this._doorsFlip(); break;

@@ -318,6 +318,7 @@ export class HomePanels {
     const icon = o.icon || (SMART && !(a.device_class && DC_ICON[a.device_class]) && NAMED_DOMAINS.includes(d) && nameIcon(id, o.name || a.friendly_name)) || a.icon || domIcon(d, v, a);
     if (o.val != null) return `<div class="mrow ${o.on ? 'on' : ''}" data-act="more" data-id="${id}">${ic(icon)}<span>${name}</span><b>${esc(o.val)}</b></div>`;
     if (bad) return `<div class="mrow na" data-act="more" data-id="${id}">${ic(icon)}<span>${name}</span><b>${esc(pretty(v))}</b></div>`;
+    if ((d === 'cover' || d === 'valve') && (a.supported_features & 4 || a.supported_features & 8)) return this._posRow(id, d, a, v, name, icon);
     if (TOGGLE_DOMAINS.includes(d)) {
       const on = ['on', 'open', 'opening'].includes(v);
       const val = d === 'light' && on && a.brightness ? Math.round(a.brightness / 2.55) + '%' : d === 'cover' || d === 'valve' ? tr(pretty(v)) : on ? tr('On') : tr('Off');
@@ -335,5 +336,17 @@ export class HomePanels {
     else val = tr(pretty(v));
     const active = this.on(id) || (d === 'climate' && this.climOn(id));
     return `<div class="mrow ${active ? 'on' : ''}" data-act="more" data-id="${id}">${ic(icon)}<span>${name}</span><b>${bidi(esc(val))}</b></div>`; // "12.5 L/min" stays in its order in Arabic
+  }
+  // a cover (curtains, blinds, shutters) or valve that can be set to a position or stopped: its row opens / closes it with
+  // a tap, a slider under it sets how far open it is (0 closed … 100 open), and a stop button halts it where it is
+  _posRow(id, d, a, v, name, icon) {
+    const canPos = !!(a.supported_features & 4), canStop = !!(a.supported_features & 8);
+    const pos = a.current_position != null ? Math.max(0, Math.min(100, Math.round(Number(a.current_position)))) : null;
+    const on = ['open', 'opening'].includes(v), moving = ['opening', 'closing'].includes(v);
+    // the % shows on the row (the slider moves it); moving: "Opening" / "Closing" stays next to it
+    const val = pos != null && canPos ? (moving ? `${esc(tr(pretty(v)))} · ` : '') + `<span id="${this.sliderLabel(id, 'pos')}">${pos}%</span>` : esc(tr(pretty(v)));
+    const stop = canStop ? `<button class="ibtn posstop ${moving ? 'on' : ''}" data-act="posstop" data-id="${id}" title="${tr('Stop')}" aria-label="${tr('Stop')}">${ic('mdi:stop')}</button>` : '';
+    return `<div class="lwrap posw ${on ? 'on' : ''}"><button class="lrow ${on ? 'on' : ''} cool" data-act="toggle" data-id="${id}">${ic(icon)}<span>${name}</span><b>${val}</b></button>
+      ${canPos ? this.slider(id, 'pos', pos ?? (v === 'closed' ? 0 : 100), '#2dd4bf', false, stop) : stop ? `<div class="slrow posonly">${stop}</div>` : ''}</div>`;
   }
 }

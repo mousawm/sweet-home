@@ -241,6 +241,7 @@ main{scroll-margin-top:84px}
 .sl:focus-visible{box-shadow:0 0 0 3px rgba(45,212,191,.4)}
 .lwrap{border-radius:12px;margin-bottom:6px}.lwrap .lrow{margin-bottom:0}
 .lwrap.on{background:rgba(251,191,36,.06)}
+.lwrap.posw.on{background:rgba(45,212,191,.06)}.slrow .posstop{flex:none;width:30px;height:30px}.slrow .posstop ha-icon{--mdc-icon-size:18px;color:var(--tx)}.slrow .posstop.on ha-icon{color:#f43f5e}.slrow.posonly{justify-content:flex-end}
 .swrow{display:flex;align-items:center;gap:10px;padding:2px 12px 10px}.swrow>ha-icon{--mdc-icon-size:16px;color:var(--mu);flex:none}
 .sws{display:flex;flex-wrap:wrap;gap:7px}
 .sw{position:relative;width:26px;height:26px;border-radius:50%;border:2px solid rgba(var(--ink),.18);background:var(--sw);cursor:pointer;padding:0;flex:none;transition:transform .15s}

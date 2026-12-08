@@ -734,6 +734,31 @@ export class HouseScene {
             m.scale.y = 0.04; this.blinds.push({ m, entity: f.entities[0] || null, t: 0.04, c: 0.04 });
             break;
           }
+          case 'curtain': { // curtains on a rod over a window: the pleated panels slide to the sides as the cover opens (follows its position)
+            const ax = N(f.x0, 0), az = N(f.z0, 0), bx = N(f.x1, 1), bz = N(f.z1, 0), alongX = Math.abs(bx - ax) >= Math.abs(bz - az);
+            const lo = alongX ? Math.min(ax, bx) : Math.min(az, bz), hi = alongX ? Math.max(ax, bx) : Math.max(az, bz), len = Math.max(0.2, hi - lo);
+            const top = Math.min(WALL_H - 0.04, N(f.y, WALL_H - 0.12)), hh = Math.max(0.3, Math.min(top - 0.02, N(f.h, top - 0.02)));
+            // a little into the room (towards its middle), so the folds stay out of the wall
+            const rs = ROOM[rm]?.rects, line = alongX ? (az + bz) / 2 : (ax + bx) / 2;
+            const mid = rs?.length ? rs.reduce((s, q) => s + (alongX ? q[1] + q[3] : q[0] + q[2]) / 2, 0) / rs.length : line;
+            const at = line + (mid >= line ? 1 : -1) * N(f.inset, 0.08);
+            const P = (u, v) => (alongX ? [u, v] : [v, u]); // a point on the rod (u along it) → plan x, z
+            box(rm, ...P((lo + hi) / 2, at), alongX ? len + 0.12 : 0.03, alongX ? 0.03 : len + 0.12, 0.03, C(f.rod, 0x6b7280), top, { r: 0.4, m: 0.6 });
+            const side = ['start', 'end'].includes(f.side) ? f.side : 'both', each = side === 'both' ? len / 2 : len;
+            const folds = Math.max(3, Math.round(each / 0.11)), mat = new T.MeshStandardMaterial({ color: C(f.color, 0xd6c8b0), roughness: 0.95, side: T.DoubleSide });
+            const panel = (u, dir) => { // a panel hung from u, drawn towards dir (1 / −1): 0 … 1 along local x, folds in local z
+              const geo = new T.PlaneGeometry(1, hh, folds * 8, 1); geo.translate(0.5, -hh / 2, 0);
+              const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.035 * Math.sin(p.getX(i) * folds * Math.PI * 2));
+              geo.computeVertexNormals();
+              const m = add(rm, geo, mat, ...(([x, z]) => [x, top, z])(P(u, at)), true);
+              m.rotation.y = alongX ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? -Math.PI / 2 : Math.PI / 2);
+              return m;
+            };
+            const parts = side === 'end' ? [panel(hi, -1)] : side === 'start' ? [panel(lo, 1)] : [panel(lo, 1), panel(hi, -1)];
+            for (const m of parts) m.scale.x = each * 0.15; // open until its state is known
+            this.blinds.push({ parts, each, curtain: true, entity: f.entities[0] || null, t: 0.15, c: 0.15 });
+            break;
+          }
           case 'vacuum': { // a robot vacuum: drives around its room while it cleans, back to its dock after
             // `facing`: the side the robot leaves its dock to (s by default); the dock stands against the opposite side
             const x = N(f.x, 0), z = N(f.z, 0), fc = f.facing || 's', ns = fc === 'n' || fc === 's';
@@ -1249,7 +1274,8 @@ export class HouseScene {
       const rc = st?.attributes.rgb_color; L.col.setRGB(...(rc ? rc.map(x => x / 255) : [1, 0.76, 0.48]));
     }
     // blinds: how far down (0 open … 1 closed); robot vacuums: what they are doing
-    for (const B of this.blinds || []) { const st = c.s(B.entity); if (!st) continue; const p = st.attributes.current_position; B.t = Math.max(0.04, p != null ? 1 - p / 100 : st.state === 'closed' ? 1 : st.state === 'closing' ? 0.6 : 0.04); }
+    // curtains: how far across (0.15 drawn back … 1 closed)
+    for (const B of this.blinds || []) { const st = c.s(B.entity); if (!st) continue; const p = st.attributes.current_position, lo = B.curtain ? 0.15 : 0.04; B.t = Math.max(lo, p != null ? 1 - p / 100 : st.state === 'closed' ? 1 : st.state === 'closing' ? 0.6 : lo); }
     for (const V of this.vacuums || []) V.st = c.v(V.entity) || 'docked';
     for (const K of this.cars || []) { K.t = c.carParked(K.entity, K.state) ? 1 : 0; if (K.c == null) { K.c = K.t; K.g.visible = !!K.t; } }
     for (const S of this.sprinklers || []) S.onT = S.entity && ['on', 'open', 'opening'].includes(c.v(S.entity)) ? 1 : 0;
@@ -1460,7 +1486,7 @@ export class HouseScene {
         S.pts.geometry.attributes.position.needsUpdate = true;
       }
     }
-    for (const B of this.blinds || []) { const d = B.t - B.c; if (Math.abs(d) > 0.002) { B.c += d * Math.min(1, dt * 3); B.m.scale.y = B.c; mv += Math.abs(d); } }
+    for (const B of this.blinds || []) { const d = B.t - B.c; if (Math.abs(d) > 0.002) { B.c += d * Math.min(1, dt * 3); if (B.curtain) for (const m of B.parts) m.scale.x = B.each * B.c; else B.m.scale.y = B.c; mv += Math.abs(d); } }
     for (const V of this.vacuums || []) {
       const p = V.g.position, cleaning = V.st === 'cleaning';
       if (cleaning) { // wander: a new random spot in the room each time it gets there

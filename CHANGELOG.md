@@ -11,6 +11,26 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.76 — 2026-12-08
+
+### Fixed
+
+- 3D view: on some Android phones (Pixel 10, Imagination PowerVR graphics) the Home Assistant app turned the 3D view white when it was moved or a room tapped, and then said WebGL could not start. Those phones now get light graphics that only turn off shadows (edge smoothing and the usual sharpness stay); only a phone that still crashes also drops edge smoothing, drawn at a higher resolution so edges stay soft. A crashed view is built again, keeping its angle, floor, tab and open room, and the WebGL message says to reopen the app (#164).
+- Card editor: ticking a box or making a choice (such as People with their own setting) no longer makes the list jump; every change keeps the editor where it was scrolled.
+- Card editor: the popup on a PC no longer lags: the dashboard's card behind the popup pauses its 3D view while it is open, and dragging on the room plan draws once per frame.
+
+### Changed
+
+- Media Server: the Download queue shows one summary row per app ("N episodes in the Sonarr queue", "N movies in the Radarr queue") instead of listing Sonarr's downloads on the card as well; tap a row for every download and its state.
+
+### Added
+
+- Curtains: a new `curtain` furniture piece (card editor palette) whose pleated panels slide open and closed in 3D with the cover's position.
+- Card editor: curtains and blinds placed near a window fit it by themselves (curtains reach 15 cm past each side, so they cover it whole).
+- Room popup: covers and valves that support it get a position slider (0–100 %) and a stop button.
+
+Thanks to [@suprexus](https://github.com/suprexus) for reporting the white 3D view in the Android app (#164).
+
 ## v0.6.76-beta.3 — 2026-12-08
 
 ### Fixed

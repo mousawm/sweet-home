@@ -88,6 +88,31 @@ try {
     return icon(card._entRow('switch.bathroom_fan')) === 'mdi:fan' && /spin/.test(card._entRow('switch.bathroom_fan')) && icon(card._entRow('switch.boiler')) === 'mdi:water-boiler' && icon(card._entRow('switch.kettle_plug')) === 'mdi:kettle';
   }));
   check('scripts run from the popup', await p.evaluate(() => (window.calls || []).some(c => c[0] === 'homeassistant' && c[2].entity_id === 'script.movie_night')));
+  { const r = await p.evaluate(async () => { // curtains: a 3D piece that slides open with the cover; the popup sets its position and stops it
+    const h = window.hassObj, id = 'cover.living_room_curtains', wait = ms => new Promise(r => setTimeout(r, ms));
+    h.states[id] = { entity_id: id, state: 'open', attributes: { friendly_name: 'Living Room Curtains', current_position: 100, supported_features: 15 } }; h.entities[id] = { entity_id: id, area_id: 'living_room' };
+    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } };
+    const c = JSON.parse(JSON.stringify(card._config)), room = c.house.rooms.find(r => r.area === 'living_room');
+    room.furniture.push({ type: 'curtain', from: [3, 0], to: [5, 0], entity: id }); card.setConfig(c);
+    for (let i = 0; i < 60 && !card._three?.blinds?.some(B => B.curtain && B.entity === id); i++) await wait(100);
+    const B = card._three?.blinds?.find(x => x.curtain && x.entity === id); if (!B) return 'no curtain in 3D';
+    await wait(1200); const open = B.parts[0].scale.x;
+    h.states[id] = { ...h.states[id], state: 'closed', attributes: { ...h.states[id].attributes, current_position: 0 } }; card.hass = { ...h, states: { ...h.states } };
+    await wait(1500); const closed = B.parts[0].scale.x;
+    if (!(B.parts.length === 2 && open < B.each * 0.3 && closed > B.each * 0.9)) return { open, closed, each: B.each, n: B.parts.length };
+    card._select('living_room'); await wait(300);
+    const D = card.shadowRoot.querySelector('#drawer'), sl = D.querySelector(`input[data-pos="${id}"]`), stop = D.querySelector(`[data-act=posstop][data-id="${id}"]`);
+    if (!sl || !stop) return 'no slider / stop button';
+    if (D.querySelector(`#${card.sliderLabel(id, 'pos')}`)?.textContent !== '0%') return 'no % on the row';
+    sl.value = 35; sl.dispatchEvent(new Event('input', { bubbles: true, composed: true })); sl.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    const lbl = D.querySelector(`#${card.sliderLabel(id, 'pos')}`)?.textContent;
+    stop.click(); await wait(400);
+    const set = window.calls.some(x => x[0] === 'cover' && x[1] === 'set_cover_position' && x[2].entity_id === id && x[2].position === 35);
+    const stopped = window.calls.some(x => x[0] === 'cover' && x[1] === 'stop_cover' && x[2].entity_id === id);
+    // a cover that can only open / close keeps the plain row (no slider)
+    const plain = !/data-pos=/.test(card._entRow('cover.living_room_blinds'));
+    return set && stopped && lbl === '35%' && plain || { set, stopped, lbl, plain };
+  }); check('curtains: slide open / closed in 3D with the cover, the popup sets the position and stops it', r === true, r); }
   check('rename and move are hidden outside edit mode', await p.evaluate(() => !card.shadowRoot.querySelector('#drawer [data-act=names]') && !card.shadowRoot.querySelector('[data-act=rnsec]') && getComputedStyle(card.shadowRoot.getElementById('arrBtn')).display === 'none'));
   await p.evaluate(() => { card.editMode = true; }); await p.waitForTimeout(100);
   check('…and shown while the dashboard is edited', await p.evaluate(() => !!card.shadowRoot.querySelector('#drawer [data-act=names]') && !!card.shadowRoot.querySelector('#modes [data-act=rnsec]') && getComputedStyle(card.shadowRoot.getElementById('arrBtn')).display !== 'none'));
@@ -927,6 +952,15 @@ try {
   await p.evaluate(() => { editor._sel = 2; editor._mode = 'furniture'; editor._fsel = null; editor._render(); });
   await p.click('[data-pal="blinds"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
   check('placing blinds', await p.evaluate(() => editor._config.house.rooms[2].furniture.at(-1).type === 'blinds'));
+  await p.click('[data-pal="curtain"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
+  check('placing curtains: a line along the wall, with a cover picker', await p.evaluate(() => { const f = editor._config.house.rooms[2].furniture.at(-1); return f.type === 'curtain' && f.from && f.to && f.from[1] === f.to[1] && f.to[0] - f.from[0] > 1; }));
+  check('curtains and blinds placed by a window fit it (curtains 15 cm past each end)', await p.evaluate(() => {
+    const w = editor._walls().find(s => s[4] === 'win'); if (!w) return 'no window';
+    const mx = (w[0] + w[2]) / 2 + (w[1] === w[3] ? 0 : 0.3), mz = (w[1] + w[3]) / 2 + (w[1] === w[3] ? 0.3 : 0), len = Math.hypot(w[2] - w[0], w[3] - w[1]);
+    const put = type => { editor._addPiece(editor._sel, type, mx, mz); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1), l = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]); r.furniture.pop(); return l; };
+    const c = put('curtain'), b = put('blinds'); editor._fsel = null; editor._emit(); editor._render();
+    return Math.abs(c - len - 0.3) < 0.02 && Math.abs(b - len) < 0.02 || { w, c, b };
+  }));
   // (the card rebuilds after each editor change: wait until the System tab shows the row)
   await p.waitForFunction(() => { if (card._tab !== 'system') card._setTab('system'); return !!card.shadowRoot.querySelector('#alerts [data-act=exclude][data-id="sensor.door_sensor_battery"]'); }, null, { timeout: 10000, polling: 300 });
   // the first tap only arms it (after several rebuilds: a tap must still count once)
