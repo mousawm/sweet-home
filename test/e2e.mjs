@@ -954,6 +954,13 @@ try {
   check('placing blinds', await p.evaluate(() => editor._config.house.rooms[2].furniture.at(-1).type === 'blinds'));
   await p.click('[data-pal="curtain"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
   check('placing curtains: a line along the wall, with a cover picker', await p.evaluate(() => { const f = editor._config.house.rooms[2].furniture.at(-1); return f.type === 'curtain' && f.from && f.to && f.from[1] === f.to[1] && f.to[0] - f.from[0] > 1; }));
+  check('curtains and blinds placed by a window fit it (curtains 15 cm past each end)', await p.evaluate(() => {
+    const w = editor._walls().find(s => s[4] === 'win'); if (!w) return 'no window';
+    const mx = (w[0] + w[2]) / 2 + (w[1] === w[3] ? 0 : 0.3), mz = (w[1] + w[3]) / 2 + (w[1] === w[3] ? 0.3 : 0), len = Math.hypot(w[2] - w[0], w[3] - w[1]);
+    const put = type => { editor._addPiece(editor._sel, type, mx, mz); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1), l = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]); r.furniture.pop(); return l; };
+    const c = put('curtain'), b = put('blinds'); editor._fsel = null; editor._emit(); editor._render();
+    return Math.abs(c - len - 0.3) < 0.02 && Math.abs(b - len) < 0.02 || { w, c, b };
+  }));
   // (the card rebuilds after each editor change: wait until the System tab shows the row)
   await p.waitForFunction(() => { if (card._tab !== 'system') card._setTab('system'); return !!card.shadowRoot.querySelector('#alerts [data-act=exclude][data-id="sensor.door_sensor_battery"]'); }, null, { timeout: 10000, polling: 300 });
   // the first tap only arms it (after several rebuilds: a tap must still count once)

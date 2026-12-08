@@ -1669,6 +1669,22 @@ class SweetHomeCardEditor extends HTMLElement {
     const o = clone(NEW_PIECE[type] || {}), span = o._span; delete o._span;
     list.push(span ? { type, from: [r2(x - span[0]), r2(z - span[1])], to: [r2(x + span[0]), r2(z + span[1])], ...o } : { type, x, z, ...o });
     this._sel = i; this._fsel = list.length - 1; this._toWall(list[list.length - 1]);
+    if (type === 'blinds' || type === 'curtain') this._toWindow(list[list.length - 1], x, z);
+  }
+  // blinds or curtains placed near a window (up to 0.6 m from it) take its place and size: blinds fit the window,
+  // curtains run 15 cm past each end of it, so they cover it whole when closed
+  _toWindow(f, x, z) {
+    let best = null;
+    for (const w of this._walls()) {
+      if (w[4] !== 'win') continue;
+      const [x1, z1, x2, z2] = w, dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz); if (L < 0.1) continue;
+      const t = Math.max(0, Math.min(L, ((x - x1) * dx + (z - z1) * dz) / L)), d = Math.hypot(x1 + dx / L * t - x, z1 + dz / L * t - z);
+      if (d <= 0.6 && (!best || d < best.d)) best = { d, x1, z1, ux: dx / L, uz: dz / L, L };
+    }
+    if (!best) return false;
+    const { x1, z1, ux, uz, L } = best, m = f.type === 'curtain' ? 0.15 : 0;
+    f.from = [r2(x1 - ux * m), r2(z1 - uz * m)]; f.to = [r2(x1 + ux * (L + m)), r2(z1 + uz * (L + m))];
+    return true;
   }
   // A piece close to a wall (up to 35 cm) is pulled flat against it: counters, cabinets, sofas, beds… go where a wall
   // is, not a grid step away from it. It stops at the wall's inner face (walls are drawn on the room's edge lines).
