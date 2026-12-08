@@ -5,7 +5,7 @@ import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
-import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightPlaces, zonesClash } from '../src/model.js';
+import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightPlaces, zonesClash, placesClash, placePts } from '../src/model.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
 const wallBeside = (walls, [x1, z1, x2, z2], lvl = 0) => { const gx = x2 - x1, gz = z2 - z1, gl = Math.hypot(gx, gz); return [0.4, 0.5, 0.6].some(f => { const px = x1 + gx * f, pz = z1 + gz * f; return walls.some(w => { if ((w[5] ?? 0) !== lvl) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz); if (!L || Math.abs(dx * gx + dz * gz) / (L * gl) < 0.5) return false; const t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (pz - w[1]) * dz) / (L * L))); return Math.hypot(w[0] + t * dx - px, w[1] + t * dz - pz) < 0.2; }); }); };
 
@@ -417,6 +417,22 @@ test('light places: two or more lights of one kind each get their own place, and
   const m = buildModel({ house: { rooms: [{ area: 'living', rects: [[0, 0, 5, 4]], lights: ['light.a', 'light.b'], light_place: { 'light.b': 'nw' } }] } }, hass).rooms[0];
   assert.deepEqual(m.places.center.map(p => p.zone), ['e', 'nw'], 'the model gives the scene each light\'s place');
   assert.equal(cleanConfig({ house: { rooms: [{ light_place: 'x' }] } }).house.rooms[0].light_place, undefined, 'a light_place that is not a map is dropped');
+});
+
+test('light places: exact points for a ceiling light and for each spot of a spot group', () => {
+  const R = [[0, 0, 6, 4]], P = (lights, fx, place) => lightPlaces(lights, fx, place, R);
+  assert.deepEqual(placePts([1, 2]), [[1, 2]]); assert.deepEqual(placePts([[1, 2], [3, 'x'], [4, 1]]), [[1, 2], [4, 1]]); assert.equal(placePts('n'), null);
+  const one = P(['a'], {}, { a: [1.5, 1] }).center;
+  assert.deepEqual(one, [{ id: 'a', zone: 'pt', auto: false, pts: [[1.5, 1]] }], 'one ceiling light at an exact point');
+  assert.equal(P(['a'], {}, {}).center, undefined, 'one ceiling light, no place: the room-wide lamp');
+  const two = P(['a', 'b'], {}, { a: [1.5, 1], b: [1.8, 1.2] }).center;
+  assert.ok(two[1].auto && two[1].zone !== 'pt', 'a lamp within 0.6 m of another is moved to a free place');
+  const sp = P(['a', 'b'], { a: 'spots', b: 'spots' }, { a: [[1, 1], [2, 1]] }).spots;
+  assert.deepEqual(sp[0].pts, [[1, 1], [2, 1]]); assert.ok(sp[1].auto && !sp[1].pts.some(([x, z]) => x < 3 && z < 2), 'the other group keeps out of the quarter the spots are in');
+  assert.ok(placesClash('spots', { pts: [[1, 1]] }, { zone: 'nw' }, [0, 0, 6, 4]) && !placesClash('spots', { pts: [[1, 1]] }, { zone: 'se' }, [0, 0, 6, 4]));
+  assert.equal(P(['a', 'b'], { a: 'strip', b: 'strip' }, { a: [1, 1] }).strip[0].auto, true, 'a strip has no exact points');
+  const m = buildModel({ house: { rooms: [{ area: 'living', rects: [[2, 3, 7, 7]], lights: ['light.a'], light_place: { 'light.a': [4, 5] } }] } }, hass).rooms[0];
+  assert.deepEqual(m.places.center[0].pts, [[2, 2]], 'points move with the plan like everything else');
 });
 
 test('TV backlight: a light set as the TV backlight glows around the room\'s TV piece (its place and facing); tv_glow by hand is kept', () => {

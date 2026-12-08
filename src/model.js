@@ -296,14 +296,17 @@ export function autoFurnitureConfig(rc, name) {
 // which can have slanted edges. A third number on a point bends the edge that starts there into an arc: how many metres
 // the middle of the edge bows out of the room (negative: into it).
 const rnd4 = v => Math.round(v * 1e4) / 1e4;
-// Where each light of a room goes when the room has two or more of one kind (ceiling lights, spots, LED strips):
-// `light_place: {light.x: zone}`. A zone is the middle / whole room ('c'), a half ('n', 's', 'e', 'w': north is the
+// Where each light of a room goes (`light_place: {light.x: place}`), for ceiling lights, spot groups and LED strips.
+// A place is a zone or exact points. A zone is the middle / whole room ('c'), a half ('n', 's', 'e', 'w': north is the
 // plan's top) or a quarter ('nw', 'ne', 'sw', 'se'); for an LED strip it names the walls it runs along ('c': all of them).
-// Lights of one kind never share a place: a ceiling light not on another's spot, spots not in an area another light's
-// spots cover, a strip not on a wall another strip has. A light with no place (or one that clashes) gets the first free
-// one, in an order that fits the room's shape. One light of a kind keeps the room-wide drawing (no zone).
+// Exact points are plan coordinates in metres: [x, z] for a ceiling light, [[x, z], …] for each spot of a spot group.
+// Lights of one kind never share a place: a ceiling light not within 0.6 m of another, spots not in an area (or within
+// 0.35 m of a spot) another light has, a strip not on a wall another strip has. A light with no place (or one that
+// clashes) gets the first free one, in an order that fits the room's shape. A kind is placed when the room has two or
+// more of it, or (ceiling lights, spots) when one of them has a place; otherwise it keeps the room-wide drawing.
 export const LIGHT_ZONES = ['c', 'n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'];
 export const LIGHT_KINDS = ['center', 'spots', 'strip'];
+export const LAMP_GAP = 0.6, SPOT_GAP = 0.35;
 export function zoneBox(z) { // [u0, v0, u1, v1]: the zone as fractions of the room's width (x) and depth (z)
   const u = z.includes('w') ? [0, 0.5] : z.includes('e') ? [0.5, 1] : [0, 1], v = z.includes('n') ? [0, 0.5] : z.includes('s') ? [0.5, 1] : [0, 1];
   return z === 'c' ? [0, 0, 1, 1] : [u[0], v[0], u[1], v[1]];
@@ -315,31 +318,88 @@ export function zonesClash(kind, a, b) {
   const p = zoneBox(a), q = zoneBox(b);
   return Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 1e-6 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 1e-6;
 }
-export function lightPlaces(lights, fx, place, rects) {
+export const roomBox = (rects, poly) => (poly || arr(rects).flatMap(([a, b, c, d]) => [[a, b], [c, d]])).reduce((B, [x, z]) => [Math.min(B[0], x), Math.min(B[1], z), Math.max(B[2], x), Math.max(B[3], z)], [Infinity, Infinity, -Infinity, -Infinity]);
+export function zoneRect(bb, zone) { const [u0, v0, u1, v1] = zoneBox(zone), W = bb[2] - bb[0], D = bb[3] - bb[1]; return [bb[0] + u0 * W, bb[1] + v0 * D, bb[0] + u1 * W, bb[1] + v1 * D]; }
+const inRoom = (rects, poly, x, z) => (poly ? inPoly(x, z, poly) : arr(rects).some(([a, b, c, d]) => x > a && x < c && z > b && z < d));
+// the middle of a zone, moved into the room when it falls outside it (an L-shaped room): the nearest point of its rectangles
+export function zonePoint(rects, poly, zone) {
+  const [a, b, c, d] = zoneRect(roomBox(rects, poly), zone), x = (a + c) / 2, z = (b + d) / 2;
+  if (inRoom(rects, poly, x, z)) return [x, z];
+  let best = [x, z], bd = Infinity;
+  for (const [p, q, s, t] of arr(rects)) {
+    const i = Math.min(0.4, (s - p) / 2, (t - q) / 2), nx = Math.min(s - i, Math.max(p + i, x)), nz = Math.min(t - i, Math.max(q + i, z)), dd = (nx - x) ** 2 + (nz - z) ** 2;
+    if (dd < bd) { bd = dd; best = [nx, nz]; }
+  }
+  return best;
+}
+// ceiling spots over rectangles: a ring about a metre in from the edges of a wide one, a line down the middle of a narrow one
+export function spotLayout(rects) {
+  const pts = [];
+  for (const [x1, z1, x2, z2] of rects) {
+    const w = x2 - x1, d = z2 - z1;
+    if (Math.min(w, d) < 3) {
+      const alongX = w >= d, len = alongX ? w : d, n = Math.max(2, Math.round((len - 1.2) / 1.6) + 1);
+      for (let k = 0; k < n; k++) { const t = 0.6 + (len - 1.2) * k / (n - 1); pts.push(alongX ? [x1 + t, (z1 + z2) / 2] : [(x1 + x2) / 2, z1 + t]); }
+    } else {
+      const inset = 0.9, nx = Math.max(2, Math.round((w - 2 * inset) / 2.2) + 1), nz = Math.max(2, Math.round((d - 2 * inset) / 2.2) + 1);
+      for (let k = 0; k < nx; k++) { const x = x1 + inset + (w - 2 * inset) * k / (nx - 1); pts.push([x, z1 + inset], [x, z2 - inset]); }
+      for (let k = 1; k < nz - 1; k++) { const z = z1 + inset + (d - 2 * inset) * k / (nz - 1); pts.push([x1 + inset, z], [x2 - inset, z]); }
+    }
+  }
+  return pts.map(([x, z]) => [rnd4(x), rnd4(z)]);
+}
+// the spots of a group in one zone of the room
+export function zoneSpots(rects, poly, zone) {
+  const [a, b, c, d] = zoneRect(roomBox(rects, poly), zone);
+  const rs = poly ? [[a, b, c, d]] : arr(rects).map(([p, q, u, v]) => [Math.max(p, a), Math.max(q, b), Math.min(u, c), Math.min(v, d)]).filter(([p, q, u, v]) => u - p > 0.6 && v - q > 0.6);
+  return spotLayout(rs).filter(([x, z]) => !poly || inPoly(x, z, poly));
+}
+// exact points of a place: [x, z] or [[x, z], …] (anything else: null)
+export function placePts(v) {
+  if (!Array.isArray(v)) return null;
+  const ok = p => Array.isArray(p) && p.length >= 2 && isFinite(p[0]) && isFinite(p[1]) && p[0] !== null && p[1] !== null;
+  const pts = (ok(v) && typeof v[0] !== 'object' ? [v] : v.filter(ok)).map(p => [Number(p[0]), Number(p[1])]);
+  return pts.length ? pts : null;
+}
+// do two places of one kind clash? Each is {zone} or {pts} (exact points, in metres); bb is the room's box
+export function placesClash(kind, a, b, bb) {
+  if (kind === 'strip') return !a.pts && !b.pts && zonesClash(kind, a.zone, b.zone);
+  const ptOf = q => q.pts ? q.pts[0] : (([x0, z0, x1, z1]) => [(x0 + x1) / 2, (z0 + z1) / 2])(zoneRect(bb, q.zone));
+  if (kind === 'center') { const p = ptOf(a), q = ptOf(b); return Math.hypot(p[0] - q[0], p[1] - q[1]) < LAMP_GAP; }
+  if (!a.pts && !b.pts) return zonesClash(kind, a.zone, b.zone);
+  if (a.pts && b.pts) return a.pts.some(p => b.pts.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < SPOT_GAP));
+  const [P, Z] = a.pts ? [a, b] : [b, a], [x0, z0, x1, z1] = zoneRect(bb, Z.zone);
+  return P.pts.some(([x, z]) => x > x0 + 1e-6 && x < x1 - 1e-6 && z > z0 + 1e-6 && z < z1 - 1e-6);
+}
+// each light's place: {kind: [{id, zone, auto, pts}]}; zone 'pt' when it has exact points. `pts`: where its lamp
+// (ceiling light) or its spots (spot group) are, in plan coordinates.
+export function lightPlaces(lights, fx, place, rects, poly) {
   fx = fx || {}; place = place && typeof place === 'object' ? place : {};
-  const bb = arr(rects).reduce((b, [x1, z1, x2, z2]) => [Math.min(b[0], x1), Math.min(b[1], z1), Math.max(b[2], x2), Math.max(b[3], z2)], [Infinity, Infinity, -Infinity, -Infinity]);
-  const wide = !(bb[3] - bb[1] > bb[2] - bb[0]);
+  const bb0 = roomBox(rects, poly), bb = isFinite(bb0[0]) ? bb0 : [0, 0, 1, 1], wide = !(bb[3] - bb[1] > bb[2] - bb[0]);
   const out = {};
   for (const kind of LIGHT_KINDS) {
     const ids = arr(lights).filter(l => (fx[l] || 'center') === kind);
-    if (ids.length < 2) continue;
+    const given = id => { const v = place[id]; if (LIGHT_ZONES.includes(v)) return { zone: v }; const pts = kind !== 'strip' && placePts(v); return pts ? { zone: 'pt', pts: kind === 'center' ? pts.slice(0, 1) : pts } : null; };
+    if (!ids.length || (ids.length < 2 && (kind === 'strip' || !given(ids[0])))) continue;
     const halves = wide ? ['w', 'e', 'n', 's'] : ['n', 's', 'w', 'e'], quarters = ['nw', 'ne', 'sw', 'se'];
     const order = kind === 'strip' ? (ids.length === 2 ? (wide ? ['nw', 'se', 'ne', 'sw'] : ['ne', 'sw', 'nw', 'se']) : []).concat(wide ? ['n', 's', 'w', 'e'] : ['w', 'e', 'n', 's'])
-      : kind === 'center' ? (ids.length === 2 ? [...halves, 'c'] : [...quarters, ...halves, 'c'])
+      : ids.length === 1 ? ['c'] : kind === 'center' ? (ids.length === 2 ? [...halves, 'c'] : [...quarters, ...halves, 'c'])
       : ids.length === 2 ? [...halves, ...quarters, 'c'] : [...quarters, ...halves, 'c'];
-    const got = {}, taken = [];
-    for (const id of ids) { const z = place[id]; if (LIGHT_ZONES.includes(z) && !taken.some(t => zonesClash(kind, t, z))) { got[id] = z; taken.push(z); } }
+    const got = {}, taken = [], clash = (q, o) => placesClash(kind, q, o, bb);
+    for (const id of ids) { const q = given(id); if (q && !taken.some(t => clash(t, q))) { got[id] = q; taken.push(q); } }
     // a ceiling light goes as far as it can from the others (in metres), so the lamps spread over the room
-    const W = isFinite(bb[0]) ? bb[2] - bb[0] : 1, D = isFinite(bb[0]) ? bb[3] - bb[1] : 1;
-    const pt = z => { const [a, b, c, d] = zoneBox(z); return [(a + c) / 2 * W, (b + d) / 2 * D]; };
-    const gap = z => Math.min(...taken.map(t => Math.hypot(pt(t)[0] - pt(z)[0], pt(t)[1] - pt(z)[1])));
+    const mid = z => (([x0, z0, x1, z1]) => [(x0 + x1) / 2, (z0 + z1) / 2])(zoneRect(bb, z));
+    const gap = z => Math.min(...taken.map(t => { const p = t.pts ? t.pts[0] : mid(t.zone), q = mid(z); return Math.hypot(p[0] - q[0], p[1] - q[1]); }));
     for (const id of ids) {
       if (got[id]) continue;
-      const free = order.filter(o => !taken.some(t => zonesClash(kind, t, o)));
+      const free = order.filter(o => !taken.some(t => clash(t, { zone: o })));
       const z = kind === 'center' && taken.length ? free.reduce((b, o) => (b == null || gap(o) > gap(b) + 1e-6 ? o : b), null) : free[0];
-      got[id] = z || 'c'; if (z) taken.push(z); // no free place left: it shares the whole room
+      got[id] = { zone: z || 'c', auto: true }; if (z) taken.push(got[id]); // no free place left: it shares the whole room
     }
-    out[kind] = ids.map(id => ({ id, zone: got[id], auto: got[id] !== place[id] }));
+    out[kind] = ids.map(id => {
+      const q = got[id], pts = q.pts || (kind === 'center' ? [zonePoint(rects, poly, q.zone)] : kind === 'spots' ? zoneSpots(rects, poly, q.zone) : undefined);
+      return { id, zone: q.zone, auto: !!q.auto, ...(pts ? { pts } : {}) };
+    });
   }
   return out;
 }
@@ -639,7 +699,6 @@ export function buildModel(cfg = {}, hass) {
       if (!r.plugs.some(p => (p.id || p.entity) === e.id)) r.plugs.push({ id: e.id, name: e.name || r.names[e.id] || R.name(e.id), icon: e.icon || R.plugIcon(e.id), power: R.powerOf(e.id) });
     }
     r.entities = r.entities.filter(e => !R.isPlug(e.id));
-    r.places = lightPlaces(r.lights, r.lightFx, r.lightPlace, rects);
     return r;
   }).filter(r => r.rects.length);
   // every room needs its own id: two rooms on the same area or with the same name get "_2", "_3"… (otherwise the second
@@ -661,6 +720,9 @@ export function buildModel(cfg = {}, hass) {
     if (r.anchor) r.anchor = [sx(r.anchor[0]), sz(r.anchor[1])];
     if (r.tvGlow) r.tvGlow = { ...r.tvGlow, x: sx(r.tvGlow.x), z: sz(r.tvGlow.z) };
     if (r.ac && typeof r.ac === 'object') r.ac = { ...r.ac, x: sx(r.ac.x), z: sz(r.ac.z) };
+    // where each light goes (exact points shifted like the rest of the plan)
+    const lp = r.lightPlace ? Object.fromEntries(Object.entries(r.lightPlace).map(([k, v]) => { const pts = placePts(v); return [k, pts ? pts.map(([x, z]) => [sx(x), sz(z)]) : v]; })) : {};
+    r.places = lightPlaces(r.lights, r.lightFx, lp, r.rects, r.poly);
   }
   const W = maxx - minx, D = maxz - minz;
   const roomAt = (x, z, l) => rooms.find(r => (l == null || r.level === l) && (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x >= a - 0.05 && x <= c + 0.05 && z >= b - 0.05 && z <= d + 0.05)))?.id || null;

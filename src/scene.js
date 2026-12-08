@@ -1,6 +1,6 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { toColor, lineOf, inPoly, polyArea, zoneBox, zoneWalls } from './model.js';
+import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout } from './model.js';
 import { t as tr } from './i18n.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL } from './core.js';
 
@@ -226,8 +226,8 @@ export class HouseScene {
       const [bx0, bz0] = this.w(minx, minz), [bx1, bz1] = this.w(maxx, maxz);
       this.rooms[r.id] = { r, mats, outline, lamp, halo, pl, ring, cx: ccx, cz: ccz, box: [bx0, bz0, bx1, bz1], lit: 0, litT: 0, motion: 0, temp: null, col: new T.Color(1, 1, 1), hl: 0 };
       // two or more ceiling lights: each one has its own lamp, where its place (`light_place`) puts it
-      if (r.places?.center) this.rooms[r.id].cl = r.places.center.map(({ id: lid, zone }) => {
-        const [x, z] = zone === 'c' ? [ccx, ccz] : this.w(...this._zonePoint(r, zone));
+      if (r.places?.center) this.rooms[r.id].cl = r.places.center.map(({ id: lid, zone, pts }) => {
+        const [x, z] = zone === 'c' ? [ccx, ccz] : this.w(...pts[0]);
         const m = new T.Mesh(lamp.geometry, new T.MeshStandardMaterial({ color: 0x334155, emissive: 0xffc27a, emissiveIntensity: 0 })); m.position.set(x, 2.25, z); grp.add(m);
         const h = new T.Mesh(halo.geometry, new T.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); h.rotation.x = -Math.PI / 2; h.position.set(x, 2.22, z); grp.add(h);
         const p = new T.PointLight(0xffb86b, 0, Math.max(maxx - minx, maxz - minz) + 2, 1.4); p.position.set(x, 1.9, z); grp.add(p);
@@ -242,24 +242,6 @@ export class HouseScene {
   // Works per rectangle so L-shaped rooms get the effect on every arm; `stripSides` is a string, or one string per rect.
   // soft gradient textures for light effects: 'v' = bright top → clear bottom (wall wash, top 65 %),
   // 'h' / 'w' = bright centre line → clear edges across the short side (halo ribbons, horizontal / vertical in plan)
-  // a light's place in its room (plan coordinates): the zone as a rectangle of the room's bounding box, and a point in
-  // the middle of it that is inside the room (moved into the nearest part of an L-shaped room)
-  _zoneRect(r, zone) {
-    const P = r.poly || r.rects.flatMap(([a, b, c, d]) => [[a, b], [c, d]]), xs = P.map(p => p[0]), zs = P.map(p => p[1]);
-    const x0 = Math.min(...xs), z0 = Math.min(...zs), W = Math.max(...xs) - x0, D = Math.max(...zs) - z0, [u0, v0, u1, v1] = zoneBox(zone);
-    return [x0 + u0 * W, z0 + v0 * D, x0 + u1 * W, z0 + v1 * D];
-  }
-  _inRoom(r, x, z) { return r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x > a && x < c && z > b && z < d); }
-  _zonePoint(r, zone) {
-    const [a, b, c, d] = this._zoneRect(r, zone), x = (a + c) / 2, z = (b + d) / 2;
-    if (this._inRoom(r, x, z)) return [x, z];
-    let best = [x, z], bd = Infinity; // the nearest point of the room's rectangles, a little in from their edges
-    for (const [p, q, s, t] of r.rects) {
-      const i = Math.min(0.4, (s - p) / 2, (t - q) / 2), nx = clamp(x, p + i, s - i), nz = clamp(z, q + i, t - i), dd = (nx - x) ** 2 + (nz - z) ** 2;
-      if (dd < bd) { bd = dd; best = [nx, nz]; }
-    }
-    return best;
-  }
   _grad(kind) {
     const T = this.T, k = this._gradTex || (this._gradTex = {}); if (k[kind]) return k[kind];
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -275,15 +257,14 @@ export class HouseScene {
     R.stripL = 0; R.tvL = 0; R.stripT = 0; R.tvT = 0; R.spotT = 0; R.spotL = 0;
     if (r.places?.strip) R.strips = r.places.strip.map(({ id, zone }) => { // one strip per light, each on its own walls
       const col = new T.Color(0xffb86b), wl = zoneWalls(zone);
-      return { id, col, L: 0, T: 0, ...this._stripSet(R, col, () => wl, wl, this.w(...this._zonePoint(r, zone))) };
+      return { id, col, L: 0, T: 0, ...this._stripSet(R, col, () => wl, wl, this.w(...zonePoint(r.rects, r.poly, zone))) };
     });
     else if (types.includes('strip')) R.strip = this._stripSet(R, R.stripCol, i => Array.isArray(r.stripSides) ? (r.stripSides[i] || '') : (r.stripSides || 'nesw'), null, [R.cx, R.cz]);
-    if (r.places?.spots) R.spotSets = r.places.spots.map(({ id, zone }) => { // one set per light, each in its own part of the room
-      const [a, b, c, d] = this._zoneRect(r, zone);
-      const rects = r.poly ? [[a, b, c, d]] : r.rects.map(([p, q, u, v]) => [Math.max(p, a), Math.max(q, b), Math.min(u, c), Math.min(v, d)]).filter(([p, q, u, v]) => u - p > 0.6 && v - q > 0.6);
-      return { id, L: 0, T: 0, ...this._spotSet(R, rects, r.poly ? ([x, z]) => inPoly(x, z, r.poly) : null, this.w(...this._zonePoint(r, zone))) };
+    if (r.places?.spots) R.spotSets = r.places.spots.map(({ id, pts }) => { // one set per light, each where its place puts it
+      const mx = pts.reduce((a, p) => a + p[0], 0) / (pts.length || 1), mz = pts.reduce((a, p) => a + p[1], 0) / (pts.length || 1);
+      return { id, L: 0, T: 0, ...this._spotSet(R, pts, pts.length ? this.w(mx, mz) : [R.cx, R.cz]) };
     });
-    else if (types.includes('spots')) R.spots = this._spotSet(R, r.poly && r.rects.length > 4 ? r.rects.slice(0, 1) : r.rects, null, [R.cx, R.cz]);
+    else if (types.includes('spots')) R.spots = this._spotSet(R, spotLayout(r.poly && r.rects.length > 4 ? r.rects.slice(0, 1) : r.rects), [R.cx, R.cz]);
     // TV backlight: a glow on the wall behind the TV plus a little coloured light
     if (r.tvGlow) { // LED strip around the TV: a thin glowing frame on the TV's back edges + its wash on the wall
       const G = r.tvGlow, PW = G.w + 1.3, PH = G.h + 1.0;
@@ -392,21 +373,9 @@ export class HouseScene {
     const spl = new T.PointLight(col, 0, span * 1.1, 1.2); spl.position.set(at[0], WALL_H - 0.3, at[1]); this._at().add(spl);
     return { planes, washes, ribbons, lineMat, pl: spl };
   }
-  // ceiling spots over `rects` (a ring in a wide one, a line down a narrow one); `keep` drops the points it says no to
-  _spotSet(R, rects, keep, at) {
+  // ceiling spots at `pts` (plan coordinates), with one light at `at` (world coordinates)
+  _spotSet(R, pts, at) {
     const T = this.T, span = Math.max(...R.r.rects.map(([a, b, c, d]) => Math.max(c - a, d - b)));
-    const pts = [];
-    for (const [x1, z1, x2, z2] of rects) {
-      const w = x2 - x1, d = z2 - z1;
-      if (Math.min(w, d) < 3) { // narrow corridor: one line down the middle
-        const alongX = w >= d, len = alongX ? w : d, n = Math.max(2, Math.round((len - 1.2) / 1.6) + 1);
-        for (let k = 0; k < n; k++) { const t = 0.6 + (len - 1.2) * k / (n - 1); pts.push(alongX ? [x1 + t, (z1 + z2) / 2] : [(x1 + x2) / 2, z1 + t]); }
-      } else { // wide room: a ring about a metre in from the edges
-        const inset = 0.9, nx = Math.max(2, Math.round((w - 2 * inset) / 2.2) + 1), nz = Math.max(2, Math.round((d - 2 * inset) / 2.2) + 1);
-        for (let k = 0; k < nx; k++) { const x = x1 + inset + (w - 2 * inset) * k / (nx - 1); pts.push([x, z1 + inset], [x, z2 - inset]); }
-        for (let k = 1; k < nz - 1; k++) { const z = z1 + inset + (d - 2 * inset) * k / (nz - 1); pts.push([x1 + inset, z], [x2 - inset, z]); }
-      }
-    }
     const pc = document.createElement('canvas'); pc.width = pc.height = 128; const pg = pc.getContext('2d');
     const prg = pg.createRadialGradient(64, 64, 2, 64, 64, 64); prg.addColorStop(0, 'rgba(255,255,255,1)'); prg.addColorStop(0.5, 'rgba(255,255,255,0.35)'); prg.addColorStop(1, 'rgba(255,255,255,0)');
     pg.fillStyle = prg; pg.fillRect(0, 0, 128, 128);
@@ -414,7 +383,7 @@ export class HouseScene {
     const poolMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(pc), color: 0xffc98a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
     const beamMat = new T.MeshBasicMaterial({ color: 0xffd9a8, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
     const discGeo = new T.CylinderGeometry(0.11, 0.11, 0.03, 20), poolGeo = new T.CircleGeometry(0.75, 28), beamGeo = new T.ConeGeometry(0.55, 2.2, 24, 1, true);
-    for (const [x, z] of keep ? pts.filter(keep) : pts) {
+    for (const [x, z] of pts) {
       const [sx, sz] = this.w(x, z);
       const dsk = new T.Mesh(discGeo, discMat); dsk.position.set(sx, 2.25, sz); this._at().add(dsk);
       const pool = new T.Mesh(poolGeo, poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(sx, 0.03, sz); this._at().add(pool);

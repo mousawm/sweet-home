@@ -987,12 +987,24 @@ try {
   { // two spot lights in one room: each picks its place, a place the other has is greyed out, the other moves on its own
     const keep = await p.evaluate(() => { const r = editor._config.house.rooms[0], k = JSON.stringify(r); r.lights = ['light.living_room', 'light.kitchen', 'light.office']; r.light_fx = { 'light.living_room': 'spots', 'light.kitchen': 'spots' }; editor._render(); return k; });
     const opts = id => p.evaluate(id => { const s = editor.querySelector(`[data-lplace="${id}"]`); return s && [...s.options].map(o => o.value + (o.disabled ? '!' : '') + (o.selected ? '*' : '')).join(); }, id);
-    check('two spot lights: each has a place picker (a single ceiling light has none)', (await opts('light.kitchen'))?.startsWith('*,c,') && !(await opts('light.office')));
+    check('two spot lights: each has a place picker; a single ceiling light too (for an exact spot)', (await opts('light.kitchen'))?.startsWith('*,c,') && (await opts('light.office'))?.endsWith(',pt'));
     await p.evaluate(() => { const s = editor.querySelector('[data-lplace="light.living_room"]'); s.value = 'n'; s.dispatchEvent(new Event('change')); });
     check('a chosen place goes into light_place', await p.evaluate(() => JSON.stringify(editor._config.house.rooms[0].light_place) === '{"light.living_room":"n"}'));
-    check('places that overlap it are greyed out for the other light', await opts('light.kitchen') === '*,c!,n!,s,w!,e!,nw!,ne!,sw,se');
+    check('places that overlap it are greyed out for the other light', await opts('light.kitchen') === '*,c!,n!,s,w!,e!,nw!,ne!,sw,se,pt');
     check('the other light shows where Auto puts it', await p.evaluate(() => editor.querySelector('[data-lplace="light.kitchen"]').options[0].textContent.includes('South')));
-    await p.evaluate(k => { editor._config.house.rooms[0] = JSON.parse(k); editor._emit(); editor._render(); }, keep);
+    // exact spots on the plan: start from where they are, tap to add one, tap one to remove it, not outside the room
+    await p.evaluate(() => { const s = editor.querySelector('[data-lplace="light.living_room"]'); s.value = 'pt'; s.dispatchEvent(new Event('change')); });
+    const spots = () => p.evaluate(() => editor._config.house.rooms[0].light_place?.['light.living_room']);
+    const n0 = (await spots())?.length;
+    check('exact spots: the plan opens on the room, seeded with the spots it had', n0 > 0 && await p.evaluate(() => !!editor.querySelector('.sh-plan') && editor._B.maxX - editor._B.minX < 9));
+    const tapAt = async (x, z) => { const [cx, cy] = await p.evaluate(([x, z]) => { const b = editor.querySelector('.sh-plan').getBoundingClientRect(), B = editor._B; return [b.left + (x - B.minX) / (B.maxX - B.minX) * b.width, b.top + (z - B.minZ) / (B.maxZ - B.minZ) * b.height]; }, [x, z]); await p.mouse.click(cx, cy); await p.waitForTimeout(80); };
+    await tapAt(3, 2.5);
+    check('a tap adds a spot there', (await spots()).length === n0 + 1 && (await spots()).some(([x, z]) => x === 3 && z === 2.5));
+    await tapAt(3, 2.5);
+    check('tapping it again removes it', (await spots()).length === n0);
+    await tapAt(6.4, 2.5);
+    check('a spot outside the room is refused, with a reason', (await spots()).length === n0 && await p.evaluate(() => /Outside/.test(editor._lmsg)));
+    await p.evaluate(k => { editor._lpick = null; editor._config.house.rooms[0] = JSON.parse(k); editor._emit(); editor._render(); }, keep);
   }
   await p.evaluate(() => { const i = editor.querySelector('[data-rename="light.living_room"]'); i.value = 'Ceiling strip'; i.dispatchEvent(new Event('change')); });
   await p.waitForTimeout(100);
