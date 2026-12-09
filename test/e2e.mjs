@@ -1593,6 +1593,15 @@ try {
   check('…changing the cushions writes only the cushions', await p.evaluate(() => { const f = editor._config.house.rooms[0].furniture[0]; return f.cushion === '#7c3aed' && f.pillow === undefined; }));
   await p.waitForTimeout(1500);
   check('…and the 3D sofa uses it', await p.evaluate(() => card._model.furniture.find(f => f.type === 'sofa' && f.room === 'living_room')?.cushion === 0x7c3aed));
+  // colour codes: typed in, copied from one piece and pasted onto another
+  check('the sofa\'s colour codes are listed, the cushions with the new code', await p.evaluate(() => [...editor.querySelectorAll('.sh-cols [data-ci]')].map(i => i.value).join() === ',#7c3aed,#e2e8f0'));
+  await p.evaluate(() => { const i = editor.querySelector('.sh-cols [data-ci="0"]'); i.value = 'E2725B'; i.dispatchEvent(new Event('change')); });
+  check('…a typed code (no #, capitals) sets the main colour', await p.evaluate(() => editor._config.house.rooms[0].furniture[0].color === '#e2725b'));
+  await p.evaluate(() => { const i = editor.querySelector('.sh-cols [data-ci="0"]'); i.value = 'nope'; i.dispatchEvent(new Event('change')); });
+  check('…a bad code is refused and the old one put back', await p.evaluate(() => editor._config.house.rooms[0].furniture[0].color === '#e2725b' && editor.querySelector('.sh-cols [data-ci="0"]').value === '#e2725b'));
+  await p.evaluate(() => { const r = editor._config.house.rooms[0]; editor.querySelector('[data-ccopy]').click(); r.furniture.push({ type: 'sofa', x: 3, z: 4, w: 2, d: 0.9, back: 'n' }, { type: 'chair', x: 1, z: 4 }); editor._fsel = 1; editor._render(); editor.querySelector('[data-cpaste]').click(); editor._fsel = 2; editor._render(); editor.querySelector('[data-cpaste]').click(); });
+  check('…Copy colours / Paste colours gives another sofa the same colours, and a chair the main one', await p.evaluate(() => { const [, s, c] = editor._config.house.rooms[0].furniture; return s.color === '#e2725b' && s.cushion === '#7c3aed' && s.pillow === '#e2e8f0' && c.color === '#e2725b' && c.seat === undefined; }));
+  await p.evaluate(() => { editor._config.house.rooms[0].furniture.splice(1); editor._fsel = 0; editor._emit(); editor._render(); });
   // the same for a counter (written with corners, as the suggested kitchen set writes it) and a counter at its default size
   for (const piece of [{ type: 'block', from: [1, 1], to: [3.5, 1.6], h: 0.9 }, { type: 'block', x: 3, z: 3, w: 2, d: 0.6 }]) {
     await p.evaluate(pc => { const r = editor._config.house.rooms[0]; r.furniture = [pc]; editor._fsel = 0; editor._render(); editor.querySelector('[data-turn]').click(); }, piece);

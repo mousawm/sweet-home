@@ -221,6 +221,8 @@ const AR = {
   '{0} corners': '{0} زوايا', 'Straight walls (every 45°)': 'جدران مستقيمة (كل 45°)', 'Remove last corner': 'إزالة آخر زاوية', Cancel: 'إلغاء',
   'Drawing the walls of {0}: tap each corner on the plan (one square = {1} m).': 'رسم جدران {0}: اضغط على كل زاوية على المخطط (المربع الواحد = {1} م).',
   // furniture part colours
+  'Colour codes': 'رموز الألوان', "Copy all of this piece's colours": 'نسخ كل ألوان هذه القطعة', 'Copy colours': 'نسخ الألوان', 'Paste colours': 'لصق الألوان',
+  'Paste the copied colours ({0})': 'لصق الألوان المنسوخة ({0})', 'Copy the colours of another piece first': 'انسخ ألوان قطعة أخرى أولًا', 'Copy code': 'نسخ الرمز', Default: 'افتراضي',
   'Seat cushions': 'وسائد المقعد', Pillows: 'الوسائد', Frame: 'الهيكل', Headboard: 'لوح الرأس', Legs: 'الأرجل', Seat: 'المقعد', 'Colour (frame and back)': 'اللون (الهيكل والظهر)',
   // panels and sheets (text that used to be written straight into the page)
   'Aired, monitored episodes Sonarr hasn\'t downloaded yet. Sonarr keeps searching for them automatically.': 'حلقات مُراقَبة عُرضت ولم ينزّلها Sonarr بعد. يواصل Sonarr البحث عنها تلقائيًا.', 'Alarm armed': 'تم تفعيل الإنذار', 'Alarm turned off': 'تم إيقاف الإنذار',
@@ -603,6 +605,8 @@ const FR = {
   '{0} corners': '{0} coins', 'Straight walls (every 45°)': 'Murs droits (tous les 45°)', 'Remove last corner': 'Retirer le dernier coin', Cancel: 'Annuler',
   'Drawing the walls of {0}: tap each corner on the plan (one square = {1} m).': 'Tracé des murs de {0} : touchez chaque coin sur le plan (un carreau = {1} m).',
   // furniture part colours
+  'Colour codes': 'Codes couleur', "Copy all of this piece's colours": 'Copier toutes les couleurs de cet élément', 'Copy colours': 'Copier les couleurs', 'Paste colours': 'Coller les couleurs',
+  'Paste the copied colours ({0})': 'Coller les couleurs copiées ({0})', 'Copy the colours of another piece first': 'Copiez d’abord les couleurs d’un autre élément', 'Copy code': 'Copier le code', Default: 'Par défaut',
   'Seat cushions': 'Coussins d’assise', Pillows: 'Oreillers', Frame: 'Structure', Headboard: 'Tête de lit', Legs: 'Pieds', Seat: 'Assise', 'Colour (frame and back)': 'Couleur (structure et dossier)',
   // panels and sheets (text that used to be written straight into the page)
   'Aired, monitored episodes Sonarr hasn\'t downloaded yet. Sonarr keeps searching for them automatically.': 'Épisodes diffusés et suivis que Sonarr n’a pas encore téléchargés. Sonarr continue de les rechercher automatiquement.', 'Alarm armed': 'Alarme armée', 'Alarm turned off': 'Alarme désarmée',

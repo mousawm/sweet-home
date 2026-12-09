@@ -11,6 +11,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+- Card editor, Furniture: a piece's colours are now also shown as hex codes under its colour pickers. Type or paste a code (#e2725b), copy one code with a tap, or use Copy colours / Paste colours to give another piece the same colours (each part onto the part of the same name).
+
 ## v0.6.77-beta.3 — 2026-12-09
 
 ### Fixed
