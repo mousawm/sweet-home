@@ -5,7 +5,7 @@ import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
-import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightPlaces, zonesClash, placesClash, placePts } from '../src/model.js';
+import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts } from '../src/model.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
 const wallBeside = (walls, [x1, z1, x2, z2], lvl = 0) => { const gx = x2 - x1, gz = z2 - z1, gl = Math.hypot(gx, gz); return [0.4, 0.5, 0.6].some(f => { const px = x1 + gx * f, pz = z1 + gz * f; return walls.some(w => { if ((w[5] ?? 0) !== lvl) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz); if (!L || Math.abs(dx * gx + dz * gz) / (L * gl) < 0.5) return false; const t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (pz - w[1]) * dz) / (L * L))); return Math.hypot(w[0] + t * dx - px, w[1] + t * dz - pz) < 0.2; }); }); };
 
@@ -92,6 +92,30 @@ test('parking: asphalt floor, a car in the automatic set; cars and garden pieces
   assert.equal(m.furniture.find(f => f.room === 'driveway').type, 'car');
   const car = m.furniture.find(f => f.type === 'car' && f.room === 'garden');
   assert.deepEqual([car.entities, car.color], [['binary_sensor.door'], 0xff0000]);
+});
+test('room lights: they stay in their room behind a wall, reach the next room through a door, an opening or a glass wall', () => {
+  const rooms = [{ name: 'A', rects: [[0, 0, 4, 4]] }, { name: 'B', rects: [[4, 0, 8, 4]] }];
+  const at = (m, id, x, z) => lightRegions(m.rooms, m.walls, m.doors)[id].filter(g => x > g.clip[0] && x < g.clip[2] && z > g.clip[1] && z < g.clip[3]);
+  const id = (m, n) => m.rooms.find(r => r.name === n).id;
+  let m = buildModel({ house: { rooms } }, hass);
+  assert.equal(at(m, id(m, 'A'), 2, 2).length, 1, 'its own room');
+  assert.equal(at(m, id(m, 'A'), 5, 2).length, 0, 'not through the wall');
+  assert.equal(at(m, id(m, 'A'), -1, 2).length, 0, 'not outside through the outer wall');
+  m = buildModel({ house: { rooms, doors: [{ from: [4, 1], to: [4, 2] }] } }, hass);
+  let g = at(m, id(m, 'A'), 5, 1.5); assert.equal(g.length, 1, 'through the door'); assert.equal(g[0].door, 0, '…as far as the door is open');
+  assert.deepEqual(g[0].core.map(v => +v.toFixed(2)), [4, 1, 4, 2], 'it fades from the doorway');
+  assert.equal(at(m, id(m, 'A'), 9, 1.5).length, 0, 'only as far as the next room goes');
+  m = buildModel({ house: { rooms, openings: [[4, 1, 4, 3]] } }, hass);
+  assert.equal(at(m, id(m, 'B'), 3, 2)[0]?.door, -1, 'through an opening (always)');
+  m = buildModel({ house: { rooms, open_plan: [[id(m, 'A'), id(m, 'B')]] } }, hass);
+  assert.equal(at(m, id(m, 'A'), 6, 2)[0]?.door, -1, 'open plan: no wall between');
+  const glass = buildModel({ house: { rooms: [{ name: 'A', rects: [[0, 0, 8, 4]] }], walls: [{ from: [4, 0], to: [4, 4], type: 'glass' }] } }, hass);
+  assert.equal(at(glass, glass.rooms[0].id, 6, 2).length, 1, 'one room with a glass wall: still all lit');
+  // a gap to the outside spills outdoors, but never onto another room standing there
+  const out = buildModel({ house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 4]] }, { name: 'B', rects: [[4, 0, 8, 3]] }], openings: [[4, 3, 4, 4]] } }, hass);
+  const oa = id(out, 'A');
+  assert.ok(at(out, oa, 5, 3.5).length >= 1, 'outside the opening');
+  assert.equal(at(out, oa, 5, 2).length, 0, 'not into room B beside it');
 });
 test('an L made of two rectangles has no wall inside; a floor with no windows of its own keeps all its walls', () => {
   const l = buildModel({ house: { rooms: [{ name: 'L', rects: [[0, 0, 4, 2], [0, 2, 2, 4]] }] } }, hass);

@@ -481,6 +481,64 @@ const sameLine = (p, q, tol = 0.02) => Math.abs(p.ang - q.ang) < 2e-3 && Math.ab
 const lineKey = l => `${Math.round(l.ang * 1e3)}:${Math.round(l.c * 100)}`;
 const onLine = (l, t) => [rnd4(-l.c * l.dz + t * l.dx), rnd4(l.c * l.dx + t * l.dz)];
 
+// Where a room's lights reach (they never shine through a wall): the room's own rectangles, plus a "spill" through
+// every gap in its outline (a door, an opening, a missing / half / glass wall), into the room on the other side (only
+// as far as that room goes) or outside. A spill fades over `soft` metres from the gap; one through a door carries the
+// door's index (it opens and closes with the door). Plan coordinates, like `walls` and `doors`.
+// → { roomId: [{ clip: [x0, z0, x1, z1], core: [x0, z0, x1, z1], soft, door }] } (door -1: always open)
+export const LIGHT_BLOCK = t => !t || t === 'w' || t === 'win'; // full walls and windows stop light; half / glass / rail / fence walls don't
+export function lightRegions(rooms, walls, doors, soft = 3) {
+  const lvl = v => v ?? 0, out = {};
+  const inRoom = (r, x, z) => (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x > a && x < c && z > b && z < d));
+  const minus = (A, B) => { // A without B: up to four rectangles
+    if (B[0] >= A[2] || B[2] <= A[0] || B[1] >= A[3] || B[3] <= A[1]) return [A];
+    const y0 = Math.max(A[1], B[1]), y1 = Math.min(A[3], B[3]);
+    return [[A[0], A[1], A[2], B[1]], [A[0], B[3], A[2], A[3]], [A[0], y0, B[0], y1], [B[2], y0, A[2], y1]].filter(q => q[2] - q[0] > 0.02 && q[3] - q[1] > 0.02);
+  };
+  const cut = (A, B) => { const q = [Math.max(A[0], B[0]), Math.max(A[1], B[1]), Math.min(A[2], B[2]), Math.min(A[3], B[3])]; return q[2] - q[0] > 0.02 && q[3] - q[1] > 0.02 ? q : null; };
+  for (const r of rooms) {
+    const regs = out[r.id] = r.rects.map(q => ({ clip: [...q], core: [...q], soft: 0, door: -1 }));
+    const others = rooms.filter(o => o !== r && lvl(o.level) === lvl(r.level));
+    const blocks = walls.filter(q => lvl(q[5]) === lvl(r.level) && LIGHT_BLOCK(q[4])).map(q => lineOf(q[0], q[1], q[2], q[3])).filter(Boolean);
+    for (const [x1, z1, x2, z2] of roomEdges(r)) {
+      const l = lineOf(x1, z1, x2, z2); if (!l) continue;
+      // the stretches of this edge no wall covers (a wall within 30 cm of it, in the same direction, covers it)
+      let free = [[l.a, l.b]];
+      for (const w of blocks) {
+        if (Math.abs(Math.sin(w.ang - l.ang)) > 0.05 || Math.abs(w.c - l.c) > 0.3) continue;
+        free = free.flatMap(([a, b]) => (w.b <= a || w.a >= b ? [[a, b]] : [[a, Math.max(a, w.a)], [Math.min(b, w.b), b]]).filter(([p, q]) => q - p > 1e-3));
+      }
+      for (const [a, b] of free) {
+        if (b - a < 0.25) continue;
+        const t = (a + b) / 2, [mx, mz] = [-l.c * l.dz + t * l.dx, l.c * l.dx + t * l.dz];
+        let nx = -l.dz, nz = l.dx; // the side away from this room
+        const inA = inRoom(r, mx + nx * 0.05, mz + nz * 0.05), inB = inRoom(r, mx - nx * 0.05, mz - nz * 0.05);
+        if (inA === inB) continue; // inside the room (two of its parts meet here), or not an edge of it at all
+        if (inA) { nx = -nx; nz = -nz; }
+        const [ax, az] = [-l.c * l.dz + a * l.dx, l.c * l.dx + a * l.dz], [bx, bz] = [-l.c * l.dz + b * l.dx, l.c * l.dx + b * l.dz];
+        const core = [Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)];
+        const ext = [core[0] - soft, core[1] - soft, core[2] + soft, core[3] + soft];
+        // the door in this gap, if any (it covers most of the gap)
+        const door = doors.findIndex(d => {
+          if (lvl(d.level) !== lvl(r.level)) return false;
+          const [p1, q1, p2, q2] = d.seg, u1 = p1 * l.dx + q1 * l.dz, u2 = p2 * l.dx + q2 * l.dz;
+          if (Math.abs(-p1 * l.dz + q1 * l.dx - l.c) > 0.3 || Math.abs(-p2 * l.dz + q2 * l.dx - l.c) > 0.3) return false;
+          return Math.min(b, Math.max(u1, u2)) - Math.max(a, Math.min(u1, u2)) > 0.5 * Math.min(b - a, Math.abs(u2 - u1));
+        });
+        const px = mx + nx * 0.1, pz = mz + nz * 0.1, nb = others.filter(o => inRoom(o, px, pz));
+        if (nb.length) { for (const o of nb) for (const q of o.rects) { const c = cut(q, ext); if (c) regs.push({ clip: c, core, soft, door }); } continue; }
+        // outside: only on the far side of the edge
+        if (Math.abs(nx) > 0.9) { if (nx > 0) ext[0] = mx; else ext[2] = mx; } else if (Math.abs(nz) > 0.9) { if (nz > 0) ext[1] = mz; else ext[3] = mz; }
+        // …minus the rooms there (outdoor rooms too: they have their own edges and gaps)
+        let pieces = [ext];
+        for (const o of others) for (const q of o.rects) pieces = pieces.flatMap(P => minus(P, q));
+        for (const c of pieces) regs.push({ clip: c, core, soft, door });
+      }
+    }
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------ */
 /* walls from room shapes                                               */
 /* ------------------------------------------------------------------ */
