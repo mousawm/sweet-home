@@ -782,6 +782,7 @@ export class SweetHomeCard extends HTMLElement {
       if (sec.tab === undefined) sec.tab = sec.el.closest('.tab')?.dataset.tab || null;
       if (sec.tab && sec.tab !== this._tab) continue; // battery: cards on hidden tabs are rendered when their tab opens (_setTab)
       if (this._labDrag && sec.el.id === 'lab') continue; // a Home Lab row is being dragged
+      if (this._ordDrag && sec.el.id === 'drawer') continue; // a room's row is being dragged (Reorder)
       const prev = this._prev.get(sec.el);
       let changed = !prev || sec.force;
       if (!changed) for (let i = 0; i < sec.deps.length; i++) if (h.states[sec.deps[i]] !== prev[i]) { changed = true; break; }
@@ -808,7 +809,7 @@ export class SweetHomeCard extends HTMLElement {
     let g = null;
     const reset = () => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; };
     el.addEventListener('touchstart', e => {
-      if (e.touches.length !== 1 || !el.classList.contains('open') || e.target.closest('input')) { g = null; return; }
+      if (e.touches.length !== 1 || !el.classList.contains('open') || e.target.closest('input, .ordg')) { g = null; return; } // a row's drag grip (Reorder) moves the row, not the popup
       const t = e.touches[0];
       g = { x: t.clientX, y: t.clientY, t: performance.now(), head: !!e.target.closest('.dh'), top: el.scrollTop <= 0, drag: false, dy: 0 };
     }, { passive: true });
@@ -894,7 +895,7 @@ export class SweetHomeCard extends HTMLElement {
       if (el.dataset.lp) return el;
       const id = el.dataset.id; return id && id.includes('.') && this.s(id) ? el : null;
     };
-    this._labDragSetup(R);
+    this._labDragSetup(R); this._ordDragSetup(R);
     R.addEventListener('pointerdown', e => {
       clear(); if (e.button > 0 || e.target.closest('input')) return;
       const el = target(e.target); if (!el) return;
@@ -1110,6 +1111,7 @@ export class SweetHomeCard extends HTMLElement {
       case 'labmore': this._labMore = !this._labMore; this._rerender('lab'); break;
       case 'labnode': this._labNode = t.dataset.node === E.lab.node ? null : t.dataset.node; this._rerender('lab'); break; // Home Lab: another Proxmox node
       case 'labgrip': break; // dragged, see _labDragSetup
+      case 'ordgrip': break; // dragged, see _ordDragSetup (panels/home.js)
       case 'labreset': this._labSaveOrder(null); break;
       case 'tab': { // a tab bar button swaps tabs like a swipe (slides in, back to the top); a tile jumps to its card instead
         if (t.dataset.to) { this._setTab(t.dataset.tab); this._goCard(t.dataset.to); break; }

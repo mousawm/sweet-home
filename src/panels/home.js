@@ -298,7 +298,7 @@ export class HomePanels {
     const sorted = pairs => (O.length ? pairs.map((p, i) => [p, p[0] ? O.indexOf(p[0]) : -1, i]).sort((a, b) => (a[1] < 0) - (b[1] < 0) || a[1] - b[1] || a[2] - b[2]).map(x => x[0]) : pairs);
     if (ordering) this._ordSecs = {};
     const ordIcon = id => { const st = this.s(id), d = id.split('.')[0]; return id === r.count ? 'mdi:account-multiple' : d === 'lock' ? 'mdi:lock' : (r.doors || []).includes(id) ? 'mdi:door' : st?.attributes?.icon || domIcon(d, st?.state, st?.attributes || {}); };
-    const ordRow = (id, i, n, key) => `<div class="mrow ordrow">${ic(ordIcon(id))}<span>${esc(this._ordName(r, id))}</span>${n < 2 ? '' : `<span class="ordb">`
+    const ordRow = (id, i, n, key) => `<div class="mrow ordrow" data-ordk="${key}" data-ordid="${esc(id)}">${n < 2 ? '' : `<b class="ordg" data-act="ordgrip" title="${tr('Drag to reorder')}" aria-label="${tr('Drag to reorder')}">${ic('mdi:drag')}</b>`}${ic(ordIcon(id))}<span>${esc(this._ordName(r, id))}</span>${n < 2 ? '' : `<span class="ordb">`
       + `<button class="ibtn" data-act="ordmv" data-k="${key}" data-id="${id}" data-d="-1" ${i ? '' : 'disabled'} title="${tr('Move up')}" aria-label="${tr('Move up')}">${ic('mdi:chevron-up')}</button>`
       + `<button class="ibtn" data-act="ordmv" data-k="${key}" data-id="${id}" data-d="1" ${i < n - 1 ? '' : 'disabled'} title="${tr('Move down')}" aria-label="${tr('Move down')}">${ic('mdi:chevron-down')}</button></span>`}</div>`;
     const sec = (title, key, pairs) => {
@@ -310,7 +310,7 @@ export class HomePanels {
     };
     const empty = !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !pieces.length && !other.length && !sensors.length;
     return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}</h3>${this._hass?.user?.is_admin && this._editing ? `<button class="ibtn edit-only ${ordering ? 'on' : ''}" data-act="reorder" title="${tr(ordering ? 'Save the order' : 'Reorder')}" aria-label="${tr(ordering ? 'Save the order' : 'Reorder')}">${ic(ordering ? 'mdi:check' : 'mdi:swap-vertical')}</button>` : ''}${this._hass?.user?.is_admin && this._editing && !ordering && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
-      ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Move rows with the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
+      ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Drag rows by their grip or use the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
       ${focus && !ordering ? piece(focus, focus.entities, 'focus') : ''}
       ${!ordering && (t != null || h != null) ? `<div class="dstats">
         ${t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</b><span>${tr('Temperature')}</span></div>` : ''}
@@ -338,6 +338,34 @@ export class HomePanels {
     const i = ids.indexOf(id), j = i + d; if (i < 0 || j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
     (this._pendOrder ||= {})[r.id] = Object.values(S).flat(); this._rerender('drawer');
+  }
+  // Reorder: drag a row by its grip within its section (or use ▲ ▼); kept until ✓ like the arrows. Followed on the window, as
+  // the Home Lab rows are (moving the row in the page would drop a pointer capture on its grip); the popup is not redrawn meanwhile.
+  _ordDragSetup(R) {
+    R.addEventListener('pointerdown', e => {
+      const g = e.target.closest?.('[data-act="ordgrip"]'); if (!g || !this._editing || e.button > 0) return;
+      const row = g.closest('.ordrow'), box = row?.parentElement, k = row?.dataset.ordk; if (!box || !k) return;
+      e.preventDefault(); e.stopPropagation();
+      const rows = () => [...box.querySelectorAll(`.ordrow[data-ordk="${k}"]`)], ids = () => rows().map(r => r.dataset.ordid), start = ids().join();
+      this._ordDrag = true; row.classList.add('drag'); this.haptic('medium');
+      const pid = e.pointerId;
+      const move = ev => {
+        if (ev.pointerId !== pid) return; ev.preventDefault();
+        const others = rows().filter(r => r !== row);
+        const over = others.find(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+        const ref = over || others[others.length - 1]?.nextElementSibling || null; // past the section's last row: after it
+        if (ref !== row && row.nextElementSibling !== ref) { box.insertBefore(row, ref); this.haptic('selection'); }
+      };
+      const end = ev => {
+        if (ev.pointerId !== pid) return;
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+        row.classList.remove('drag'); this._ordDrag = false;
+        const r = ROOM[this._sel], S = this._ordSecs || {};
+        if (r && S[k] && ids().join() !== start) { S[k] = ids(); (this._pendOrder ||= {})[r.id] = Object.values(S).flat(); }
+        this._rerender('drawer'); // the arrows' on / off follow the new places
+      };
+      window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+    });
   }
   // the order saved: in the room's own config (`order`), or for a room found from an area in the card's `room_order`
   async _saveOrder(r) {

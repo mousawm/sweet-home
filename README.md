@@ -702,7 +702,7 @@ too, the editor warns that on the Home Assistant app there is no address bar for
 | Floors | The floor buttons on the 3D view switch floors; opening a room on another floor switches to it |
 | Hold the 3D view's title | Kiosk mode: Home Assistant's top bar and sidebar come back for a minute (admins; anyone else needs the View only PIN) |
 | Rename | While the dashboard is in edit mode (admins): the pencil in a room's popup renames its devices, and the pencil next to each panel's title (At a glance, Security, Climate, Energy, Water, Media, System…) renames what that panel shows. Names apply on this dashboard only (Done saves; Home Assistant is not changed) |
-| Reorder | While the dashboard is in edit mode (admins): the ⇅ button in a room's popup shows each section's rows (Lights, Entrance, Plugs, Devices, Sensors, Other) with ▲ ▼; ✓ saves the order on this dashboard: in the room's `order` (a list of entity IDs), or for rooms found from areas in the card's `room_order: {<room id>: [...]}`. Rows not in the list keep their usual place after the listed ones |
+| Reorder | While the dashboard is in edit mode (admins): the ⇅ button in a room's popup shows each section's rows (Lights, Entrance, Plugs, Devices, Sensors, Other): drag a row by its grip or use ▲ ▼; ✓ saves the order on this dashboard: in the room's `order` (a list of entity IDs), or for rooms found from areas in the card's `room_order: {<room id>: [...]}`. Rows not in the list keep their usual place after the listed ones |
 
 Locks, gate relays and other risky switches need a second tap to confirm.
 

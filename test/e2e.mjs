@@ -1058,6 +1058,25 @@ try {
       out.shown = card._sel === 'living_room' && !card._ordering && at(ids0[1]) >= 0 && at(ids0[1]) < at(ids0[0]);
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('Reorder in edit mode: ▲ ▼ move a room\'s rows in their section, ✓ saves the order and the popup follows it', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // …and by dragging a row's grip: it moves within its own section only, ✓ saves the order
+      const D = () => card.shadowRoot.getElementById('drawer'), wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      card._select('living_room'); await wait(150);
+      D().querySelector('[data-act=reorder]').click(); await wait(100);
+      const k = Object.keys(card._ordSecs || {}).find(x => card._ordSecs[x].length >= 2), rows = () => [...D().querySelectorAll(`.ordrow[data-ordk="${k}"]`)];
+      const ids0 = rows().map(x => x.dataset.ordid), first = rows()[0], last = rows().at(-1);
+      const ev = (type, el, y) => (el || window).dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, pointerId: 7, button: 0, clientX: 10, clientY: y }));
+      const g = first.querySelector('[data-act=ordgrip]'), y0 = g.getBoundingClientRect().top + 5, yEnd = last.getBoundingClientRect().bottom + 400; // far below: stays the section's last
+      ev('pointerdown', g, y0); out.dragging = card._ordDrag === true && first.classList.contains('drag');
+      ev('pointermove', null, yEnd); ev('pointerup', null, yEnd); await wait(150);
+      const ids1 = rows().map(x => x.dataset.ordid);
+      out.moved = ids1.at(-1) === ids0[0] && ids1.length === ids0.length && !card._ordDrag;
+      out.section = rows().at(-1).previousElementSibling?.dataset.ordk === k; // still inside its own section
+      D().querySelector('[data-act=reorder]').click(); await wait(1500);
+      const order = editor._config.house.rooms[0].order || [];
+      out.saved = ids1.every((id, i) => i === 0 || order.indexOf(ids1[i - 1]) < order.indexOf(id));
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('Reorder: drag a row by its grip within its section; ✓ saves the order', r === true, r); }
   // lock badges: their name floats above them in 3D; renamed there while editing, or in the editor
   await p.evaluate(() => { card.editMode = false; card._setTab('home'); }); await p.waitForTimeout(200);
   check('a lock badge shows its lock\'s name in 3D, no pencil outside edit mode', await p.evaluate(() => { const l = card.shadowRoot.querySelector('.blbl'); return !!l && l.textContent.includes('Front Door') && l.dataset.id === 'lock.front_door'; }));
