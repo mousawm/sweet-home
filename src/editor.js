@@ -419,6 +419,9 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-subrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.sh-subrow>span:first-child{color:var(--primary-text-color)}.sh-checks{display:flex;gap:10px;flex-wrap:wrap}
       .sh-x{border:0;background:none;color:var(--secondary-text-color);cursor:pointer;padding:6px;border-radius:50%;display:inline-flex}.sh-x ha-icon{--mdc-icon-size:18px}
       .sh-chip.on{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}.sh-lpick{align-items:center;gap:8px}
+      .sh-knote{border:1px solid var(--divider-color);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px}
+      .sh-kwarn{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:rgba(245,158,11,.12);color:var(--warning-color,#f59e0b);font-size:13px;line-height:1.45}.sh-kwarn ha-icon{--mdc-icon-size:18px;flex:none;margin-top:1px}
+      .sh-khead{font-size:13px;font-weight:600;color:var(--primary-text-color);margin-top:2px}.sh-klist ul{margin:0;padding-inline-start:18px;font-size:13px;line-height:1.45;color:var(--secondary-text-color)}.sh-klist li{margin:2px 0}.sh-klist code{font-size:12px;padding:1px 5px;border-radius:5px;background:var(--secondary-background-color);color:var(--primary-text-color)}
       .sh-sugg{display:flex;flex-wrap:wrap;gap:6px}.sh-sugg .sh-chip ha-icon{--mdc-icon-size:16px}
       .sh-pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
       .sh-pal button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:10px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;font-size:12px;cursor:pointer}
@@ -2419,21 +2422,30 @@ class SweetHomeCardEditor extends HTMLElement {
       this._emit(typing);
       if (was !== H.type) this._render();
     }, { appearance: 'Appearance', language: 'Language', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', header_chips: 'Header chips (also hidden with their panel: alarm, doors and locks with Security, temperature with Climate, power with Energy)', view_modes: 'Modes on the 3D view (it opens on the first one; with one, no buttons)', phone_badges: 'Phones: show the label of a room with no temperature while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_pin: 'PIN to unlock everything else (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode (hide Home Assistant’s top bar and sidebar)', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', kiosk_tile: 'Show this switch in the Modes card (admins only): one tap turns kiosk mode off', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' }, true));
-    { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('One phone or tablet can start differently: long press a floor button, or the floor plan / 3D button, on the 3D view of that device. Long press it again to go back to these settings.'); body.appendChild(h); }
-    if (kOn) { // kiosk mode: who decides (the kiosk-mode plugin's block in the dashboard's raw configuration wins), and the way back
-      const env = kioskPageEnv(), lines = [];
-      if (env.plugin && env.dashKiosk) lines.push(t('The kiosk-mode plugin is installed and this dashboard’s raw configuration has a kiosk_mode block: that block decides, and these kiosk settings are not used. Remove it to use them.'));
-      else if (env.plugin) lines.push(t('The kiosk-mode plugin is installed. This dashboard’s raw configuration has no kiosk_mode block, so these settings are used. Add one there to let the plugin decide instead.'));
-      else lines.push(t('No plugin needed: the card hides Home Assistant’s bars itself. If you install the kiosk-mode plugin and give this dashboard a kiosk_mode block, that block decides instead.'));
-      if (kMixed) lines.push(t('Some people have their own settings in the YAML: they are kept as written there.'));
+    { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('One phone or tablet can have its own start view or floor: on that device, long press a floor button (or the floor plan / 3D button) in the 3D view. Long press it again to follow these settings.'); body.appendChild(h); }
+    if (kOn) { // kiosk mode, in one panel: a warning when admins lose the bars too, the ways back, then who decides
+      const env = kioskPageEnv(), box = document.createElement('div'); box.className = 'sh-knote';
+      const ent = KC.entity && (this._hass?.states?.[KC.entity]?.attributes?.friendly_name || KC.entity);
+      const add = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; box.appendChild(d); return d; };
       // admins hidden too: on the Home Assistant app there is no address bar, so ?disable_km is out of reach
       if (kioskHidesAdmins(C.kiosk, this._hass?.user ? [this._hass.user] : [])) {
-        const ent = KC.entity && (this._hass?.states?.[KC.entity]?.attributes?.friendly_name || KC.entity);
-        const w = document.createElement('div'); w.className = 'sh-hint'; w.style.color = 'var(--warning-color, #f59e0b)';
-        w.textContent = ent ? t('Admins are hidden too. On the Home Assistant app the way back is to hold the 3D view’s title, or to turn off {0} (in the Modes card, or from another device).', ent)
-          : t('Admins are hidden too. On the Home Assistant app the way back is to hold the 3D view’s title. A safer setup: create a helper below, so one tap in the Modes card (or another device) turns kiosk mode off.');
-        body.appendChild(w);
+        add('sh-kwarn', `<ha-icon icon="mdi:alert-outline"></ha-icon><span><b>${esc(t('Admins are hidden too.'))}</b> ${esc(ent ? t('On the Home Assistant app, the only ways back are holding the 3D view’s title or turning off {0}.', ent)
+          : t('On the Home Assistant app, the only way back is holding the 3D view’s title. Safer: create a helper below, so one tap in the Modes card turns kiosk mode off.'))}</span>`);
       }
+      add('sh-khead', esc(t('Getting the bars back')));
+      const ways = [
+        t('Hold the title of the 3D view: admins get the bars for a minute; anyone else enters the View only PIN.'),
+        ...(ent ? [t('Turn off {0} in the Modes card, or from another device.', ent)] : []),
+        t('In a browser: add ?disable_km to the end of the dashboard’s address (the Home Assistant app has no address bar).'),
+        t('While you edit the dashboard, the bars are always shown.'),
+      ];
+      add('sh-klist', `<ul>${ways.map(w => `<li>${esc(w).replace('?disable_km', '<code dir="ltr">?disable_km</code>')}</li>`).join('')}</ul>`); // the address part stays left to right (Arabic)
+      add('sh-khead', esc(t('Kiosk-mode plugin')));
+      add('sh-hint', esc(env.plugin && env.dashKiosk ? t('Installed, and this dashboard’s raw configuration has a kiosk_mode block: the plugin decides and these settings are ignored. Remove the block to use them.')
+        : env.plugin ? t('Installed, but this dashboard’s raw configuration has no kiosk_mode block, so these settings apply. Add one there to let the plugin decide instead.')
+        : t('Not needed: the card hides Home Assistant’s bars itself. If you install it and add a kiosk_mode block to this dashboard, that block decides instead.')));
+      if (kMixed) add('sh-hint', esc(t('Some people have their own settings in the YAML: they are kept as written there.')));
+      body.appendChild(box);
       // no entity yet: one tap creates an on / off helper (switched on, so nothing changes) and picks it
       if (!KC.entity && this._hass?.user?.is_admin && this._hass.callWS) {
         const row = document.createElement('div'); row.className = 'sh-row'; row.style.marginTop = '6px';
@@ -2458,8 +2470,6 @@ class SweetHomeCardEditor extends HTMLElement {
         const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('Creates an on / off helper, switched on, and puts it in the Modes card for admins: kiosk mode then works only while it is on.');
         body.appendChild(h);
       }
-      lines.push(t('The way back: hold the title of the 3D view (admins get the bars back for a minute; anyone else needs the View only PIN), or open the dashboard with ?disable_km at the end of its address. While the dashboard is being edited, the bars are always shown.'));
-      for (const l of lines) { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = l; body.appendChild(h); }
     }
     if (C.view_only != null) { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('View only locks the controls of this card only: those people can still control their devices from the Home Assistant app or another dashboard. The PIN is kept in the dashboard’s settings, which any signed-in user can read, so use it to keep little hands off, not as a password.'); body.appendChild(h); }
     this._mNames(body);

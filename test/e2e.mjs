@@ -2244,7 +2244,7 @@ try {
       editor._step = 'look'; editor._render(); await wait(50);
       out.off = !!f('kiosk') && !f('kiosk_admins');
       put('kiosk', 'on'); await wait(50); out.on = editor._config.kiosk === 'non_admins' && !!f('kiosk_admins') && !!f('kiosk_others') && !!f('kiosk_devices') && !!f('kiosk_entity');
-      out.hint = /No plugin needed/.test(editor.textContent) && /disable_km/.test(editor.textContent);
+      out.hint = /Not needed: the card hides/.test(editor.textContent) && /disable_km/.test(editor.textContent);
       put('kiosk_admins', 'header'); out.admins = JSON.stringify(editor._config.kiosk) === '{"admins":"header"}';
       put('kiosk_devices', 'tablet'); put('kiosk_entity', 'input_boolean.kiosk'); out.more = JSON.stringify(editor._config.kiosk) === '{"admins":"header","devices":["tablet"],"entity":"input_boolean.kiosk"}';
       editor._config.kiosk = { users: { a: 'both', b: 'none' } }; editor._render(); await wait(50);
@@ -2258,7 +2258,7 @@ try {
       out.warn = /Admins are hidden too/.test(editor.textContent) && /create a helper below/.test(editor.textContent) && !f('kiosk_tile');
       editor.querySelector('[data-kcreate]').click(); await wait(80);
       out.created = calls.some(m => m.type === 'input_boolean/create') && calls.some(c => Array.isArray(c) && c[1] === 'turn_on' && c[2].entity_id === 'input_boolean.kiosk_mode')
-        && JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode"}' && !editor.querySelector('[data-kcreate]') && !!f('kiosk_tile') && /or to turn off/.test(editor.textContent);
+        && JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode"}' && !editor.querySelector('[data-kcreate]') && !!f('kiosk_tile') && /or turning off/.test(editor.textContent);
       { const c = f('kiosk_tile'); c.checked = false; c.dispatchEvent(new Event('change')); } out.noTile = JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode","tile":false}';
       editor._config.kiosk = 'non_admins'; editor._render(); await wait(50); out.noWarn = !/Admins are hidden too/.test(editor.textContent);
       editor._hass = hass0; delete editor._config.kiosk; editor._render(); await wait(50);

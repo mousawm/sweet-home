@@ -9,6 +9,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- Card editor, Look → Kiosk mode: the notes are now one clear panel: a warning when admins lose the bars too, a list of the ways to get the bars back, and a short note on the kiosk-mode plugin. The per-device start view tip is shorter.
 - Card editor: a light's own settings now sit in its card — an LED strip's walls and "Where there is no wall" under the strip, and a TV backlight says when the room has no TV to glow around yet.
 
 ### Added
