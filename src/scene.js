@@ -1,6 +1,6 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout } from './model.js';
+import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
 import { t as tr } from './i18n.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL } from './core.js';
 
@@ -43,6 +43,7 @@ export class HouseScene {
     const breathe = () => new Promise(res => setTimeout(res, 0));
     const steps = MODEL.gltf ? ['_lights', '_ground', '_buildRooms', '_buildGltf', '_buildDoors', '_buildACs', '_labels', '_input'] : ['_lights', '_ground', '_buildRooms', '_buildWalls', '_buildFurniture', '_buildDoors', '_buildACs', '_labels', '_input'];
     for (const step of steps) { await this[step](); await breathe(); }
+    this._rlInit();
     this.ro = new ResizeObserver(() => this._resize()); this.ro.observe(this.vp);
     this._resize();
     try { await this.renderer.compileAsync(this.scene, this.cam); } catch (e) { /* compiled on the first frame instead */ }
@@ -100,6 +101,115 @@ export class HouseScene {
   }
   // a hit counts only when everything above it is shown (the other floors are hidden, not removed)
   _shown(o) { for (let n = o; n; n = n.parent) if (!n.visible) return false; return true; }
+
+  // Room lights. three.js lights shine through walls (no shadows from lamps: too costly), so a lamp in one room lit the
+  // rooms around it. These lights are drawn by our own code in every lit material: each one lights only its room and
+  // what can see into it (`lightRegions`: through doors as far as they are open, openings, missing / half / glass
+  // walls). `_rl` gives an object with the same fields the animation sets on a PointLight (intensity, color, position).
+  _rl(room, color, distance, decay) {
+    const T = this.T, o = new T.Group();
+    Object.assign(o, { isRoomLight: true, room, color: new T.Color(color), intensity: 0, distance, decay });
+    (this.rls ||= []).push(o); return o;
+  }
+  // after the build: where each room's light reaches, and the lit materials taught to draw these lights
+  _rlInit() {
+    const T = this.T;
+    const big = [-1e4, -1e4, 1e4, 1e4];
+    const regs = MODEL.gltf ? Object.fromEntries(ROOMS.map(r => [r.id, [{ clip: big, core: big, soft: 0, door: -1 }]])) : lightRegions(ROOMS, WALLS, DOORS);
+    const wr = q => { const [a, b] = this.w(q[0], q[1]), [c, d] = this.w(q[2], q[3]); return [a, b, c, d]; };
+    this.rlReg = {};
+    for (const id in regs) this.rlReg[id] = regs[id].map(g => ({ clip: g.clip === big ? big : wr(g.clip), core: g.core === big ? big : wr(g.core), soft: g.soft, D: g.door >= 0 ? this.doors.find(D => D.d === DOORS[g.door]) || null : null }));
+    this.rlU = { rlTex: { value: null }, rlN: { value: 0 } };
+    this._rlData(64);
+    this._rlPatch();
+  }
+  _rlData(n) { // room for n texels (4 floats each), 256 a row
+    const T = this.T, h = Math.ceil(n / 256), tex = new T.DataTexture(new Float32Array(256 * h * 4), 256, h, T.RGBAFormat, T.FloatType);
+    tex.magFilter = tex.minFilter = T.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+    this.rlU.rlTex.value?.dispose?.(); this.rlU.rlTex.value = tex; this.rlCap = 256 * h;
+  }
+  // every lit material (new ones too: checked again now and then) draws the room lights
+  _rlPatch() {
+    const U = this.rlU, seen = this._rlSeen ||= new WeakSet(); if (!U) return;
+    this.scene.traverse(o => {
+      if (!o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m.isMeshStandardMaterial || seen.has(m)) continue;
+        seen.add(m);
+        m.onBeforeCompile = sh => {
+          Object.assign(sh.uniforms, U);
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRlPos;')
+            .replace('#include <project_vertex>', `#include <project_vertex>
+  vec4 rlW = vec4( transformed, 1.0 );
+  #ifdef USE_BATCHING
+    rlW = batchingMatrix * rlW;
+  #endif
+  #ifdef USE_INSTANCING
+    rlW = instanceMatrix * rlW;
+  #endif
+  vRlPos = ( modelMatrix * rlW ).xyz;`);
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vRlPos;
+uniform highp sampler2D rlTex;
+uniform int rlN;
+vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }`)
+            .replace('#include <lights_fragment_end>', `#if defined( RE_Direct )
+  for ( int i = 0; i < rlN; i ++ ) {
+    vec4 rC = rlAt( 4 * i + 2 ), rX = rlAt( 4 * i + 3 ); // where its regions are / the box around them
+    if ( vRlPos.x < rX.x || vRlPos.x > rX.z || vRlPos.z < rX.y || vRlPos.z > rX.w ) continue;
+    vec4 rA = rlAt( 4 * i ), rB = rlAt( 4 * i + 1 );
+    vec3 rlL = ( viewMatrix * vec4( rA.xyz, 1.0 ) ).xyz - geometryPosition;
+    float rlD = length( rlL );
+    if ( rlD >= rA.w ) continue;
+    float rlF = 0.0;
+    int rs = int( rC.x ), rn = int( rC.y );
+    for ( int j = 0; j < rn; j ++ ) {
+      vec4 cl = rlAt( rs + 3 * j );
+      if ( vRlPos.x < cl.x || vRlPos.x > cl.z || vRlPos.z < cl.y || vRlPos.z > cl.w ) continue;
+      vec4 co = rlAt( rs + 3 * j + 1 ), fs = rlAt( rs + 3 * j + 2 );
+      vec2 rq = max( max( co.xy - vRlPos.xz, vRlPos.xz - co.zw ), 0.0 );
+      float rw = fs.y > 0.0 ? fs.x * ( 1.0 - smoothstep( 0.0, fs.y, length( rq ) ) ) : fs.x;
+      rlF = max( rlF, rw );
+    }
+    if ( rlF <= 0.0 ) continue;
+    IncidentLight rlLight;
+    rlLight.direction = rlL / rlD;
+    rlLight.color = rB.rgb * ( rlF * getDistanceAttenuation( rlD, rA.w, rB.w ) );
+    rlLight.visible = true;
+    RE_Direct( rlLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  }
+#endif
+#include <lights_fragment_end>`);
+        };
+        m.customProgramCacheKey = () => 'sh-rl';
+        m.needsUpdate = true;
+      }
+    });
+  }
+  // before each frame: the lights that are on (on the shown floor) and where each one reaches
+  _rlUpdate() {
+    const U = this.rlU; if (!U) return;
+    if (((this._rlTick = (this._rlTick || 0) + 1) % 90) === 0) this._rlPatch();
+    const on = (this.rls || []).filter(l => l.intensity > 1e-3 && this.rlReg[l.room] && this._shown(l));
+    const rooms = [...new Set(on.map(l => l.room))];
+    const n = on.length * 4 + rooms.reduce((a, id) => a + this.rlReg[id].length * 3, 0);
+    if (n > this.rlCap) this._rlData(n);
+    const tex = U.rlTex.value, d = tex.image.data, at = {}, box = {}, v = new this.T.Vector3();
+    let k = on.length * 4;
+    for (const id of rooms) {
+      const rs = this.rlReg[id], bb = box[id] = [Infinity, Infinity, -Infinity, -Infinity]; at[id] = k;
+      for (const g of rs) {
+        const f = g.D ? clamp(g.D.a, 0, 1) : 1;
+        if (f > 0) { bb[0] = Math.min(bb[0], g.clip[0]); bb[1] = Math.min(bb[1], g.clip[1]); bb[2] = Math.max(bb[2], g.clip[2]); bb[3] = Math.max(bb[3], g.clip[3]); }
+        d.set([...g.clip, ...g.core, f, g.soft, 0, 0], k * 4); k += 3;
+      }
+    }
+    on.forEach((l, i) => {
+      l.updateWorldMatrix(true, false); v.setFromMatrixPosition(l.matrixWorld);
+      d.set([v.x, v.y, v.z, l.distance, l.color.r * l.intensity, l.color.g * l.intensity, l.color.b * l.intensity, l.decay, at[l.room], this.rlReg[l.room].length, 0, 0, ...box[l.room]], i * 16);
+    });
+    U.rlN.value = on.length; if (n || this._rlWas) tex.needsUpdate = true; this._rlWas = n;
+  }
 
   _lights() {
     const T = this.T;
@@ -218,7 +328,7 @@ export class HouseScene {
       lamp.position.set(ccx, 2.25, ccz); grp.add(lamp);
       const halo = new T.Mesh(new T.CircleGeometry(0.9, 32), new T.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
       halo.rotation.x = -Math.PI / 2; halo.position.set(ccx, 2.22, ccz); grp.add(halo);
-      const pl = new T.PointLight(0xffb86b, 0, Math.max(maxx - minx, maxz - minz) * 1.3 + 2, 1.4);
+      const pl = this._rl(r.id, 0xffb86b, Math.max(maxx - minx, maxz - minz) * 1.3 + 2, 1.4);
       pl.position.set(ccx, 1.9, ccz); grp.add(pl);
       // presence ring
       const ring = new T.Mesh(new T.RingGeometry(0.55, 0.7, 48), new T.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false }));
@@ -230,7 +340,7 @@ export class HouseScene {
         const [x, z] = zone === 'c' ? [ccx, ccz] : this.w(...pts[0]);
         const m = new T.Mesh(lamp.geometry, new T.MeshStandardMaterial({ color: 0x334155, emissive: 0xffc27a, emissiveIntensity: 0 })); m.position.set(x, 2.25, z); grp.add(m);
         const h = new T.Mesh(halo.geometry, new T.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); h.rotation.x = -Math.PI / 2; h.position.set(x, 2.22, z); grp.add(h);
-        const p = new T.PointLight(0xffb86b, 0, Math.max(maxx - minx, maxz - minz) + 2, 1.4); p.position.set(x, 1.9, z); grp.add(p);
+        const p = this._rl(r.id, 0xffb86b, Math.max(maxx - minx, maxz - minz) + 2, 1.4); p.position.set(x, 1.9, z); grp.add(p);
         return { id: lid, lamp: m, halo: h, pl: p, t: 0, l: 0 };
       });
       // the room's own flush lamp in the middle only when a ceiling light uses it: not when its lights are all placed
@@ -290,7 +400,7 @@ export class HouseScene {
         const m = new T.Mesh(ew ? new T.BoxGeometry(0.02, h, w) : new T.BoxGeometry(w, h, 0.02), sm);
         if (ew) m.position.set(tx, cy + oy, tz + ox); else m.position.set(tx + ox, cy + oy, tz); this._at().add(m); return m;
       });
-      const tpl = new T.PointLight(R.tvCol, 0, 6, 1.2);
+      const tpl = this._rl(r.id, R.tvCol, 6, 1.2);
       if (back) tpl.position.set(tx + back[0] * 0.35, cy, tz + back[1] * 0.35); else tpl.position.set(tx, cy, tz - 0.35);
       this._at().add(tpl);
       R.tv = { plane: tvPlane, pl: tpl, sm };
@@ -375,7 +485,7 @@ export class HouseScene {
         ribbon.rotation.x = -Math.PI / 2; ribbon.position.set(rx, WALL_H - 0.14, rz); this._at().add(ribbon); ribbons.push(ribbon);
       }
     });
-    const spl = new T.PointLight(col, 0, span * 1.1, 1.2); spl.position.set(at[0], WALL_H - 0.3, at[1]); this._at().add(spl);
+    const spl = this._rl(R.r.id, col, span * 1.1, 1.2); spl.position.set(at[0], WALL_H - 0.3, at[1]); this._at().add(spl);
     return { planes, washes, ribbons, lineMat, pl: spl };
   }
   // a hanging (pendant) light at plan point [x, z]: a canopy on the ceiling, a thin cord, a dome shade (stone white
@@ -406,7 +516,7 @@ export class HouseScene {
     pg.fillStyle = prg; pg.fillRect(0, 0, 128, 128);
     const poolMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(pc), color: 0xffc98a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
     const pool = new T.Mesh(new T.CircleGeometry(1.1, 32), poolMat); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.035; g.add(pool);
-    const pl = new T.PointLight(0xffc27a, 0, 5, 1.4); pl.position.y = low * 0.55; g.add(pl); // under the shade: it lights the table and floor, not the shade
+    const pl = this._rl(R.r.id, 0xffc27a, 5, 1.4); pl.position.y = low * 0.55; g.add(pl); // under the shade: it lights the table and floor, not the shade
     return { inner, bulbMat, beamMat, poolMat, pl };
   }
   // ceiling spots at `pts` (plan coordinates), with one light at `at` (world coordinates)
@@ -425,7 +535,7 @@ export class HouseScene {
       const pool = new T.Mesh(poolGeo, poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(sx, 0.03, sz); this._at().add(pool);
       const beam = new T.Mesh(beamGeo, beamMat); beam.position.set(sx, 1.14, sz); this._at().add(beam); // apex at the spot, widening to the floor
     }
-    const spotPl = new T.PointLight(0xffd2a0, 0, span * 1.2, 1.1); spotPl.position.set(at[0], 2.0, at[1]); this._at().add(spotPl);
+    const spotPl = this._rl(R.r.id, 0xffd2a0, span * 1.2, 1.1); spotPl.position.set(at[0], 2.0, at[1]); this._at().add(spotPl);
     return { discMat, poolMat, beamMat, pl: spotPl, n: pts.length };
   }
 
@@ -1590,6 +1700,7 @@ export class HouseScene {
 
     const zbOn = this.mode === 'zigbee';
     for (const L of this.zbLines || []) L.line.visible = zbOn && L.lvl === this.level; // Zigbee mode: the arcs
+    this._rlUpdate();
     this.renderer.render(this.scene, this.cam);
     // labels
     const W = this.vp.clientWidth, H = this.vp.clientHeight; const v = new T.Vector3();

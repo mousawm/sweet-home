@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- 3D view: a room's lights no longer shine through walls and closed doors into the rooms next to it; light reaches a neighbouring room only through an open door, an opening, a missing wall, or a half / glass wall, and follows the door as it opens and closes.
 
 ### Changed
 

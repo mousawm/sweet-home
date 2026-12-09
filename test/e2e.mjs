@@ -331,6 +331,15 @@ try {
     return (out.glow && out.on === 'on' && out.target > 0) || JSON.stringify(out);
   }); check('TV backlight: a light set as the TV backlight gets its glow on the room\'s TV in 3D (no tv_glow needed)', r === true, r); }
   { const r = await p.evaluate(async () => {
+    // room lights stay in their room: each lamp is one of ours (not a three.js light, which shines through walls),
+    // known by its room, and what is lit is sent to the materials for the next frame
+    const S = card._three; if (!S?.rls) return 'no room lights';
+    const l0 = S.rls[0], was = l0.intensity; l0.intensity = 5; S._rlUpdate(); const n = S.rlU?.rlN.value; l0.intensity = was; S._rlUpdate();
+    const out = { pointLights: 0, rooms: S.rls.every(l => S.rlReg[l.room]), patched: 0, n };
+    S.scene.traverse(o => { if (o.isPointLight) out.pointLights++; if (o.material?.isMeshStandardMaterial && o.material.onBeforeCompile && o.material.customProgramCacheKey() === 'sh-rl') out.patched++; });
+    return (out.pointLights === 0 && out.rooms && out.patched > 10 && out.n > 0) || JSON.stringify(out);
+  }); check('room lights: no three.js point lights; every lamp knows its room and lit materials draw them', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // hanging lights: built in 3D (each its own shade and light), the first over the room's table, lit with its light;
     // a ceiling light at an exact point gets its own lamp, and the room's flush lamp in the middle goes
     const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config)), c2 = JSON.parse(JSON.stringify(cfg));
