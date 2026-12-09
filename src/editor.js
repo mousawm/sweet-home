@@ -2058,7 +2058,7 @@ class SweetHomeCardEditor extends HTMLElement {
         { name: 'battery_exclude_devices', selector: { device: { multiple: true } } }, { name: 'battery_exclude', selector: { entity: { domain: 'sensor', device_class: 'battery', multiple: true } } },
         { name: 'unavailable_domains', selector: { select: { multiple: true, mode: 'list', options: UNAVAIL_DOMAINS.map(d => ({ value: d, label: d })) } } },
         { name: 'unavailable_integrations', selector: { select: { multiple: true, mode: 'dropdown', custom_value: true, options: [] } } },
-        { name: 'battery_threshold', selector: { number: { min: 1, max: 50, unit_of_measurement: '%', mode: 'slider' } } }, { name: 'wifi_threshold', selector: { number: { min: -95, max: -50, unit_of_measurement: 'dBm', mode: 'slider' } } }, { name: 'tunnels', selector: { boolean: {} } }],
+        { name: 'battery_threshold', selector: { number: { min: 1, max: 50, unit_of_measurement: '%', mode: 'slider' } } }, { name: 'wifi_threshold', selector: { number: { min: -95, max: -50, unit_of_measurement: 'dBm', mode: 'slider' } } }, { name: 'tunnels', selector: { boolean: {} } }, { name: 'ha_repairs', selector: { boolean: {} } }],
     };
     for (const [k, n, d] of PANELS) {
       const det = document.createElement('details'); det.className = 'sh-panel';
@@ -2265,6 +2265,7 @@ class SweetHomeCardEditor extends HTMLElement {
               if (kk === 'ignore_windows') { const w = String(vv || '').trim(); if (w) next[kk] = w; else delete next[kk]; continue; }
               if (kk in D) { const n = typeof D[kk] === 'number' ? Number(vv) : vv; if (vv === '' || vv == null || n === D[kk] || (typeof D[kk] === 'number' && !isFinite(n))) delete next[kk]; else next[kk] = n; continue; }
             }
+            if (k === 'attention' && kk === 'ha_repairs') { if (vv === true) next[kk] = true; else delete next[kk]; continue; } // off by default: stored only when on
             if (k === 'attention' && /^unavailable_/.test(kk)) { // a multiple select (a comma list in plain forms); the default domains are not stored
               val = Array.isArray(vv) ? vv : String(vv || '').split(',').map(x => x.trim()).filter(Boolean);
               if (kk === 'unavailable_domains') { if ([...val].sort().join() === [...UNAVAIL_DEFAULT].sort().join()) { delete next[kk]; continue; } if (!val.length) { next[kk] = []; continue; } } // none picked: no domain is listed
@@ -2290,6 +2291,7 @@ class SweetHomeCardEditor extends HTMLElement {
           hours: 'Timeline span', layout: 'Layout', show: 'Events to show', min_offline: 'Leave out drops shorter than', max_events: 'Events shown at most',
           devices: k === 'timeline' ? 'Only these devices (empty: the ones Needs Attention watches)' : undefined,
           node: 'Node shown first', battery_exclude: 'Batteries hidden from low batteries',
+          ha_repairs: 'Report problems to Home Assistant Repairs (entities this card uses that are missing or unavailable for 10 minutes)',
           unavailable_domains: 'Unavailable: list these kinds of entities', unavailable_integrations: 'Unavailable: also list everything from these integrations',
           auto_guests: 'Show every container and VM automatically (off: only the servers picked below)',
           pinned: k === 'homelab' && cur.auto_guests === false ? 'Servers to show' : 'Servers pinned at the top',
@@ -2300,6 +2302,9 @@ class SweetHomeCardEditor extends HTMLElement {
         else det.appendChild(this._form(schema, data, onForm, formLabels));
         if (['security', 'media', 'irrigation', 'energy'].includes(k)) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Leave every field empty and they are found on their own. Once you pick one, only what you pick shows.')}</div>`);
         if (k === 'security') { this._lockOptions(det, P); this._entranceSensors(det, P); }
+        if (k === 'attention' && cur.ha_repairs === true) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${this._hass?.services?.repairs?.create
+          ? t('Issues are raised through Spook while a dashboard with this card is open (by an admin). They clear by themselves once the entity is back, and when Home Assistant restarts.')
+          : t('This needs Spook (a free integration from HACS): a card cannot raise a repair itself. Install Spook, restart Home Assistant, and issues start to show.')}</div>`);
         if (k === 'irrigation') this._zoneOptions(det, P);
         if (k === 'water') this._pumpOptions(det, P);
         if (k === 'devices') this._deviceOptions(det, P);

@@ -756,6 +756,9 @@ export function buildModel(cfg = {}, hass) {
       media: rc.media !== undefined ? rc.media : found.media || null,
       // names for this card only (`names`, and the older `light_names` for lights)
       names: { ...(rc.light_names || rc.lightNames || {}), ...(rc.names || {}) },
+      // the order of the room sheet's rows (set with Reorder in edit mode): the room's `order`, or for a room found from an area
+      // the card's `room_order: { <room id>: [...] }`; rows not listed keep their place after the listed ones
+      order: arr(rc.order ?? (isObj(cfg.room_order) ? cfg.room_order[roomIdOf(rc, i, R)] : null)).filter(x => typeof x === 'string'),
       lightFx: lightFx || undefined, lightNames: { ...(rc.light_names || rc.lightNames || {}), ...(rc.names || {}) },
       motionNames: { ...(rc.names || {}), ...(rc.motion_names || rc.motionNames || {}) }, stripSides: rc.strip_sides ?? rc.stripSides, stripMode: rc.strip_mode || rc.stripMode || 'full',
       lightPlace: rc.light_place || undefined,
@@ -1211,6 +1214,7 @@ export function buildModel(cfg = {}, hass) {
       unavailPlatforms: arr(AT.unavailable_integrations), excludeDevices: arr(AT.exclude_devices), excludeEntities: arr(AT.exclude_entities),
       batteryMax: num(AT.battery_threshold, 15), batteryExcludeDevices: arr(AT.battery_exclude_devices), batteryExclude: arr(AT.battery_exclude),
       batteryExtra: AT.battery_extra || {}, rssiMin: num(AT.wifi_threshold, -75), tunnels: AT.tunnels !== false,
+      haRepairs: AT.ha_repairs === true, // report broken entities to Home Assistant's Repairs (through Spook: panels/system.js)
     },
     ehist: { gridIn: null, gridOut: null, solar: null, devices: arr(EN.devices).map(d => [d.entity, d.name, d.icon || 'mdi:flash', d.color || '#38bdf8', d.max_kwh_per_hour]) },
     energy: {

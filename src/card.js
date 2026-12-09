@@ -101,6 +101,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!e) { // left edit mode: stop moving furniture and renaming
       if (this._arrange) { this._arrange = false; if (this._three) this._three.arrange = false; this.$?.('arrBtn')?.classList.remove('on'); }
       if (this._naming) { this._naming = null; this._pendNames = null; }
+      if (this._ordering) { this._ordering = null; this._pendOrder = null; }
       if (this._info?.startsWith('rename:')) this._closeSheet();
     }
     this._kiosk(); // kiosk mode: Home Assistant's bars come back while the dashboard is edited
@@ -781,6 +782,7 @@ export class SweetHomeCard extends HTMLElement {
       if (sec.tab === undefined) sec.tab = sec.el.closest('.tab')?.dataset.tab || null;
       if (sec.tab && sec.tab !== this._tab) continue; // battery: cards on hidden tabs are rendered when their tab opens (_setTab)
       if (this._labDrag && sec.el.id === 'lab') continue; // a Home Lab row is being dragged
+      if (this._ordDrag && sec.el.id === 'drawer') continue; // a room's row is being dragged (Reorder)
       const prev = this._prev.get(sec.el);
       let changed = !prev || sec.force;
       if (!changed) for (let i = 0; i < sec.deps.length; i++) if (h.states[sec.deps[i]] !== prev[i]) { changed = true; break; }
@@ -807,7 +809,7 @@ export class SweetHomeCard extends HTMLElement {
     let g = null;
     const reset = () => { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; };
     el.addEventListener('touchstart', e => {
-      if (e.touches.length !== 1 || !el.classList.contains('open') || e.target.closest('input')) { g = null; return; }
+      if (e.touches.length !== 1 || !el.classList.contains('open') || e.target.closest('input, .ordg')) { g = null; return; } // a row's drag grip (Reorder) moves the row, not the popup
       const t = e.touches[0];
       g = { x: t.clientX, y: t.clientY, t: performance.now(), head: !!e.target.closest('.dh'), top: el.scrollTop <= 0, drag: false, dy: 0 };
     }, { passive: true });
@@ -873,6 +875,7 @@ export class SweetHomeCard extends HTMLElement {
     // Needs Attention and the System tab's counter: redrawn within a second of a change to an entity they watch (an update's
     // progress, a battery, a device going offline…: _update marks it), at most once a second; and every 30 s (repairs, times)
     if (d.getSeconds() % 30 === 0 || this._alDirty) { this._alDirty = false; this._alertCount = null; this._rerender('alerts', 'tabs'); }
+    if (d.getSeconds() % 30 === 20) this._syncHaRepairs(); // broken entities → Home Assistant's Repairs (through Spook), when turned on
     if (d.getSeconds() === 0) { this._doorsTick(); this._calTick(); } // the 24-hour strips move with the clock; events that are over go
     this._voTick(); // view only: the unlocked countdown in the header
     if (d.getSeconds() % 15 === 0) this.shadowRoot.querySelectorAll('[data-ago]').forEach(el => { el.textContent = el.dataset.short ? `${el.dataset.pre ? `${el.dataset.pre} · ` : ''}${agoShort(el.dataset.ago, lang)}` : `${el.dataset.pre} ${ago(el.dataset.ago, lang)}`; });
@@ -892,7 +895,7 @@ export class SweetHomeCard extends HTMLElement {
       if (el.dataset.lp) return el;
       const id = el.dataset.id; return id && id.includes('.') && this.s(id) ? el : null;
     };
-    this._labDragSetup(R);
+    this._labDragSetup(R); this._ordDragSetup(R);
     R.addEventListener('pointerdown', e => {
       clear(); if (e.button > 0 || e.target.closest('input')) return;
       const el = target(e.target); if (!el) return;
@@ -965,6 +968,13 @@ export class SweetHomeCard extends HTMLElement {
         if (!this._armConfirm(t, id, tr('Tap again to hide it'))) return;
         this._excludeDevice(id, t.dataset.kind, t.dataset.dev); break;
       }
+      case 'reorder': { // edit mode: the room's rows get ▲ ▼; ✓ saves the order (panels/home.js)
+        if (!this._editing) break;
+        if (this._ordering === this._sel) { this._ordering = null; this._rerender('drawer'); this._saveOrder(ROOM[this._sel]); }
+        else { this._ordering = this._sel; this._naming = null; this._pendOrder = null; this._rerender('drawer'); }
+        break;
+      }
+      case 'ordmv': this._ordMove(id, t.dataset.k, Number(t.dataset.d)); break;
       case 'names': {
         if (!this._editing) break;
         if (this._naming === this._sel) { this._naming = null; this._rerender('drawer'); this._saveNames(ROOM[this._sel]); } // ✓ Done
@@ -1101,6 +1111,7 @@ export class SweetHomeCard extends HTMLElement {
       case 'labmore': this._labMore = !this._labMore; this._rerender('lab'); break;
       case 'labnode': this._labNode = t.dataset.node === E.lab.node ? null : t.dataset.node; this._rerender('lab'); break; // Home Lab: another Proxmox node
       case 'labgrip': break; // dragged, see _labDragSetup
+      case 'ordgrip': break; // dragged, see _ordDragSetup (panels/home.js)
       case 'labreset': this._labSaveOrder(null); break;
       case 'tab': { // a tab bar button swaps tabs like a swipe (slides in, back to the top); a tile jumps to its card instead
         if (t.dataset.to) { this._setTab(t.dataset.tab); this._goCard(t.dataset.to); break; }
@@ -1179,7 +1190,7 @@ export class SweetHomeCard extends HTMLElement {
     if (id && ROOM[id] && ROOM[id].level !== this._level) this._setLevel(ROOM[id].level);
     if (id !== this._sel) this._acOpen = null;
     if (!keepFurn) this._fsel = null;
-    if (id !== this._sel) this._naming = null;
+    if (id !== this._sel) { this._naming = null; this._ordering = null; this._pendOrder = null; }
     if (id) this._hintDone();
     this._sel = id;
     this.$('drawer').classList.toggle('open', !!id);

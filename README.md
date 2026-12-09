@@ -568,6 +568,13 @@ listed below).
     lists; the card editor (Panels → Needs Attention) shows them and puts a device back.
   - An update being installed shows its progress ("Updating to 2026.12.0", a bar and its percentage, or a moving bar
     when Home Assistant reports no percentage).
+  - `ha_repairs: true` (card editor: *Report problems to Home Assistant Repairs*): every entity the card's config names
+    (rooms, doors, panels…) that is missing (removed or renamed), disabled, not loaded or unavailable for 10 minutes gets
+    an issue in **Settings → System → Repairs**, saying where the card uses it. The issue clears by itself once the entity
+    is back or no longer in the card. Needs [Spook](https://github.com/frenck/spook) (HACS): a dashboard card cannot raise
+    a repair itself, so the card calls Spook's `repairs.create` / `repairs.remove`. It runs while a dashboard with the card
+    is open by an admin; the issues are not kept across a Home Assistant restart (they come back once the card runs again).
+    With several Sweet Home cards, turn it on in one of them.
 - **timeline** (System tab → Online / Offline; card editor: Panels → Online / offline timeline): when each device
   dropped off the network and when it came back, from Home Assistant's history. Tap an event to follow that device.
   - `hours`: `6`, `12`, `24` (default), `48`, `72` or `168`. `layout`: `split` (default: offline on one side of the
@@ -695,6 +702,7 @@ too, the editor warns that on the Home Assistant app there is no address bar for
 | Floors | The floor buttons on the 3D view switch floors; opening a room on another floor switches to it |
 | Hold the 3D view's title | Kiosk mode: Home Assistant's top bar and sidebar come back for a minute (admins; anyone else needs the View only PIN) |
 | Rename | While the dashboard is in edit mode (admins): the pencil in a room's popup renames its devices, and the pencil next to each panel's title (At a glance, Security, Climate, Energy, Water, Media, System…) renames what that panel shows. Names apply on this dashboard only (Done saves; Home Assistant is not changed) |
+| Reorder | While the dashboard is in edit mode (admins): the ⇅ button in a room's popup shows each section's rows (Lights, Entrance, Plugs, Devices, Sensors, Other): drag a row by its grip or use ▲ ▼; ✓ saves the order on this dashboard: in the room's `order` (a list of entity IDs), or for rooms found from areas in the card's `room_order: {<room id>: [...]}`. Rows not in the list keep their usual place after the listed ones |
 
 Locks, gate relays and other risky switches need a second tap to confirm.
 

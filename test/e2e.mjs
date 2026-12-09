@@ -1039,6 +1039,44 @@ try {
   await p.evaluate(() => { const i = card.shadowRoot.querySelector('[data-rename="sensor.living_room_temperature"]'); i.value = 'Room Temp'; i.dispatchEvent(new Event('change', { bubbles: true })); card.shadowRoot.querySelector('#drawer [data-act=names]').click(); });
   await p.waitForTimeout(400);
   check('renaming from the popup (editor open): saved with Done, the room opens again', await p.evaluate(() => editor._config.house.rooms[0].names?.['sensor.living_room_temperature'] === 'Room Temp' && card._sel === 'living_room' && card._hass.states['sensor.living_room_temperature'].attributes.friendly_name === 'Room Temp'));
+  { const r = await p.evaluate(async () => {
+      // Reorder (edit mode): the room's rows get ▲ ▼ in each section; ✓ saves the order in the room's config, the room opens again
+      const D = () => card.shadowRoot.getElementById('drawer'), wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      card._select('living_room'); await wait(150);
+      D().querySelector('[data-act=reorder]').click(); await wait(100);
+      const k = Object.keys(card._ordSecs || {}).find(x => card._ordSecs[x].length >= 2), q = (d, id) => `[data-act=ordmv][data-k=${k}][data-d="${d}"]${id ? `[data-id="${id}"]` : ''}`;
+      const ids0 = [...D().querySelectorAll(q(1))].map(b => b.dataset.id);
+      out.rows = !!k && ids0.length >= 2 && !D().querySelector('.dac') && !D().querySelector('[data-act=names]');
+      out.firstUpOff = D().querySelector(q(-1, ids0[0]))?.disabled === true && D().querySelector(q(1, ids0.at(-1)))?.disabled === true;
+      D().querySelector(q(1, ids0[0])).click(); await wait(100);
+      const ids1 = [...D().querySelectorAll(q(1))].map(b => b.dataset.id);
+      out.moved = ids1[0] === ids0[1] && ids1[1] === ids0[0];
+      D().querySelector('[data-act=reorder]').click(); await wait(1500);
+      const order = editor._config.house.rooms[0].order || [];
+      out.saved = order.indexOf(ids0[1]) >= 0 && order.indexOf(ids0[1]) < order.indexOf(ids0[0]);
+      const html = D().innerHTML, at = id => html.indexOf(`data-id="${id}"`);
+      out.shown = card._sel === 'living_room' && !card._ordering && at(ids0[1]) >= 0 && at(ids0[1]) < at(ids0[0]);
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('Reorder in edit mode: ▲ ▼ move a room\'s rows in their section, ✓ saves the order and the popup follows it', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // …and by dragging a row's grip: it moves within its own section only, ✓ saves the order
+      const D = () => card.shadowRoot.getElementById('drawer'), wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      card._select('living_room'); await wait(150);
+      D().querySelector('[data-act=reorder]').click(); await wait(100);
+      const k = Object.keys(card._ordSecs || {}).find(x => card._ordSecs[x].length >= 2), rows = () => [...D().querySelectorAll(`.ordrow[data-ordk="${k}"]`)];
+      const ids0 = rows().map(x => x.dataset.ordid), first = rows()[0], last = rows().at(-1);
+      const ev = (type, el, y) => (el || window).dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, pointerId: 7, button: 0, clientX: 10, clientY: y }));
+      const g = first.querySelector('[data-act=ordgrip]'), y0 = g.getBoundingClientRect().top + 5, yEnd = last.getBoundingClientRect().bottom + 400; // far below: stays the section's last
+      ev('pointerdown', g, y0); out.dragging = card._ordDrag === true && first.classList.contains('drag');
+      ev('pointermove', null, yEnd); ev('pointerup', null, yEnd); await wait(150);
+      const ids1 = rows().map(x => x.dataset.ordid);
+      out.moved = ids1.at(-1) === ids0[0] && ids1.length === ids0.length && !card._ordDrag;
+      out.section = rows().at(-1).previousElementSibling?.dataset.ordk === k; // still inside its own section
+      D().querySelector('[data-act=reorder]').click(); await wait(1500);
+      const order = editor._config.house.rooms[0].order || [];
+      out.saved = ids1.every((id, i) => i === 0 || order.indexOf(ids1[i - 1]) < order.indexOf(id));
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('Reorder: drag a row by its grip within its section; ✓ saves the order', r === true, r); }
   // lock badges: their name floats above them in 3D; renamed there while editing, or in the editor
   await p.evaluate(() => { card.editMode = false; card._setTab('home'); }); await p.waitForTimeout(200);
   check('a lock badge shows its lock\'s name in 3D, no pencil outside edit mode', await p.evaluate(() => { const l = card.shadowRoot.querySelector('.blbl'); return !!l && l.textContent.includes('Front Door') && l.dataset.id === 'lock.front_door'; }));
@@ -2073,6 +2111,27 @@ try {
       card.hass = h; card._repairs = null; card._repAt = Date.now(); card._alertCount = null; card._rerender('tabs');
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('the System tab counts repairs on load, before the System tab is opened', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // Report problems to Home Assistant Repairs: through Spook's repairs.create / repairs.remove, admins only, after 10 minutes
+      const h = card._hass._raw || card._hass, c0 = card._config, out = {}, calls = [], wait = ms => new Promise(r => setTimeout(r, ms));
+      const light = Object.keys(h.states).find(id => id.startsWith('light.'));
+      const long = new Date(Date.now() - 30 * 60e3).toISOString();
+      const issues = [{ issue_id: 'user_sweet_home_switch__x_back', domain: 'spook', ignored: false }, { issue_id: 'user_battery_low', domain: 'spook', ignored: false }];
+      const fake = (admin, spook = true) => ({ ...h, user: { ...(h.user || {}), is_admin: admin }, services: spook ? { ...(h.services || {}), repairs: { create: {}, remove: {} } } : h.services,
+        states: { ...h.states, [light]: { ...h.states[light], state: 'unavailable', last_changed: long }, 'switch.x_back': { entity_id: 'switch.x_back', state: 'on', attributes: {} } },
+        callWS: async m => m.type === 'repairs/list_issues' ? { issues } : h.callWS(m), callService: async (d, sv, data) => { calls.push([d, sv, data]); } });
+      const panels = { ...(c0.panels || {}), attention: { ...(typeof c0.panels?.attention === 'object' ? c0.panels.attention : {}), ha_repairs: true }, water: { ...(c0.panels?.water || {}), tank: 'sensor.x_tank_gone', pumps: [light] } };
+      card.setConfig({ ...c0, panels }); await wait(1300);
+      card.hass = fake(false); card._hrSeen = { 'sensor.x_tank_gone': Date.now() - 11 * 60e3 }; await card._syncHaRepairs(); out.notAdmin = calls.length === 0;
+      card.hass = fake(true, false); await card._syncHaRepairs(); out.noSpook = calls.length === 0;
+      card.hass = fake(true); card._hrSeen = { 'sensor.x_tank_gone': Date.now() - 11 * 60e3 }; await card._syncHaRepairs();
+      const made = calls.filter(c => c[0] === 'repairs' && c[1] === 'create'), gone = made.find(c => c[2].issue_id === 'sweet_home_sensor__x_tank_gone'), un = made.find(c => c[2].issue_id === `sweet_home_${light.replace('.', '__')}`);
+      out.missing = !!gone && gone[2].title.startsWith('Sweet Home:') && gone[2].description.includes('`sensor.x_tank_gone`') && gone[2].severity === 'error' && gone[2].persistent === false;
+      out.unavail = !!un && un[2].title.includes(card._hass.states[light]?.attributes?.friendly_name || light) && un[2].severity === 'warning';
+      out.removed = calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_switch__x_back') && !calls.some(c => c[1] === 'remove' && /battery_low/.test(c[2].issue_id));
+      card.setConfig(c0); await wait(1300); card.hass = h;
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('Report problems to Home Assistant Repairs: raised through Spook, cleared when back', r === true, r); }
   { const r = await p.evaluate(async () => {
       // the dashboard left open on the Home tab: each tab's badge follows a live change within a second, no tab opened
       const H = card._hass._raw || card._hass, E = card._model.E, out = {};
