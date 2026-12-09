@@ -2074,6 +2074,27 @@ try {
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('the System tab counts repairs on load, before the System tab is opened', r === true, r); }
   { const r = await p.evaluate(async () => {
+      // Report problems to Home Assistant Repairs: through Spook's repairs.create / repairs.remove, admins only, after 10 minutes
+      const h = card._hass._raw || card._hass, c0 = card._config, out = {}, calls = [], wait = ms => new Promise(r => setTimeout(r, ms));
+      const light = Object.keys(h.states).find(id => id.startsWith('light.'));
+      const long = new Date(Date.now() - 30 * 60e3).toISOString();
+      const issues = [{ issue_id: 'user_sweet_home_switch__x_back', domain: 'spook', ignored: false }, { issue_id: 'user_battery_low', domain: 'spook', ignored: false }];
+      const fake = (admin, spook = true) => ({ ...h, user: { ...(h.user || {}), is_admin: admin }, services: spook ? { ...(h.services || {}), repairs: { create: {}, remove: {} } } : h.services,
+        states: { ...h.states, [light]: { ...h.states[light], state: 'unavailable', last_changed: long }, 'switch.x_back': { entity_id: 'switch.x_back', state: 'on', attributes: {} } },
+        callWS: async m => m.type === 'repairs/list_issues' ? { issues } : h.callWS(m), callService: async (d, sv, data) => { calls.push([d, sv, data]); } });
+      const panels = { ...(c0.panels || {}), attention: { ...(typeof c0.panels?.attention === 'object' ? c0.panels.attention : {}), ha_repairs: true }, water: { ...(c0.panels?.water || {}), tank: 'sensor.x_tank_gone', pumps: [light] } };
+      card.setConfig({ ...c0, panels }); await wait(1300);
+      card.hass = fake(false); card._hrSeen = { 'sensor.x_tank_gone': Date.now() - 11 * 60e3 }; await card._syncHaRepairs(); out.notAdmin = calls.length === 0;
+      card.hass = fake(true, false); await card._syncHaRepairs(); out.noSpook = calls.length === 0;
+      card.hass = fake(true); card._hrSeen = { 'sensor.x_tank_gone': Date.now() - 11 * 60e3 }; await card._syncHaRepairs();
+      const made = calls.filter(c => c[0] === 'repairs' && c[1] === 'create'), gone = made.find(c => c[2].issue_id === 'sweet_home_sensor__x_tank_gone'), un = made.find(c => c[2].issue_id === `sweet_home_${light.replace('.', '__')}`);
+      out.missing = !!gone && gone[2].title.startsWith('Sweet Home:') && gone[2].description.includes('`sensor.x_tank_gone`') && gone[2].severity === 'error' && gone[2].persistent === false;
+      out.unavail = !!un && un[2].title.includes(card._hass.states[light]?.attributes?.friendly_name || light) && un[2].severity === 'warning';
+      out.removed = calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_switch__x_back') && !calls.some(c => c[1] === 'remove' && /battery_low/.test(c[2].issue_id));
+      card.setConfig(c0); await wait(1300); card.hass = h;
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('Report problems to Home Assistant Repairs: raised through Spook, cleared when back', r === true, r); }
+  { const r = await p.evaluate(async () => {
       // the dashboard left open on the Home tab: each tab's badge follows a live change within a second, no tab opened
       const H = card._hass._raw || card._hass, E = card._model.E, out = {};
       const set = async (id, state, attrs = id === 'sensor.x_live_battery' ? { device_class: 'battery', unit_of_measurement: '%', friendly_name: 'Live Battery' } : null) => { const h = card._hass._raw || card._hass; card.hass = { ...h, states: { ...h.states, [id]: { ...(h.states[id] || { entity_id: id, attributes: {} }), entity_id: id, state, last_changed: new Date().toISOString(), ...(attrs ? { attributes: attrs } : {}) } } }; await new Promise(r => setTimeout(r, 1300)); };

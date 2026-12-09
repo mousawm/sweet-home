@@ -38,6 +38,8 @@
 - `src/zigbee.js`: Zigbee2MQTT / ZHA devices → one list (pure, unit-tested); `src/panels/zigbee.js` draws it.
 - `src/calendar.js`: calendar events and to-do items → what the Calendar & To-do tab shows (month / week / day ranges, the hour
   grid's layout, the New event form's data, to-do sorting; pure, unit-tested); `src/panels/calendar.js` loads and draws them.
+- `src/repairs.js`: the entities the card's config names → which are broken → the Spook `repairs.create` / `repairs.remove`
+  calls for Home Assistant's Repairs (pure, unit-tested); `_syncHaRepairs` in `src/panels/system.js` sends them.
 - `src/model.js`: config + Home Assistant → model (pure, unit-tested). `src/editor.js`: the card editor. `src/i18n.js`:
   translations (`t()`).
 - Tests: `test/model.test.mjs` (model), `test/e2e.mjs` (card and editor in a browser, fake WebGL), `test/visual.mjs`

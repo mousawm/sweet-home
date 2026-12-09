@@ -11,6 +11,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+- Needs Attention: new option "Report problems to Home Assistant Repairs". An entity the card uses that is missing, disabled or unavailable for 10 minutes now shows in Settings → Repairs, naming the room or tab that uses it, and clears itself once the entity is back (needs the Spook integration from HACS).
+
 ## v0.6.77 — 2026-12-09
 
 ### Fixed

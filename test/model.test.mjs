@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
+import { configEntities, brokenEntities, repairsPlan, issueIdOf, entityOfIssue, isEntityId } from '../src/repairs.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts } from '../src/model.js';
@@ -976,6 +977,40 @@ test('Online / Offline timeline: pulse strip spans and Device Pulse ping sensors
     assert.equal(kioskHidesAdmins({ users: { mousa: 'none' } }, [{ id: 'a1', name: 'Mousa' }]), false);
   });
 }
+
+test('HA Repairs: the entities the config names, with where', () => {
+  const cfg = { house: { rooms: [{ area: 'living', light_fx: { 'light.living_led': 'strip' }, climate: 'climate.ac' }, { name: 'Balcony', model: 'file.glb' }],
+    doors: [{ entity: 'binary_sensor.front', from: [0, 0], to: [1, 0] }] },
+    panels: { security: { locks: ['lock.front', { entity: 'lock.back', name: 'Back' }] }, attention: { exclude_entities: ['light.hidden'], battery_extra: { 'sensor.phone_battery': 20 } },
+      irrigation: { notification: 'notify.mobile_app_x' }, water: { tank: 'sensor.tank' } } };
+  const m = configEntities(cfg, hass.areas);
+  assert.deepEqual(m.get('light.living_led'), ['Room: Living Room']);
+  assert.deepEqual(m.get('climate.ac'), ['Room: Living Room']);
+  assert.deepEqual(m.get('binary_sensor.front'), ['Doors']);
+  assert.deepEqual(m.get('lock.back'), ['Security']);
+  assert.deepEqual(m.get('sensor.phone_battery'), ['Needs Attention']);
+  assert.ok(!m.has('light.hidden') && !m.has('notify.mobile_app_x') && !m.has('file.glb'), 'hidden ones, actions and file names left out');
+  assert.ok(isEntityId('sensor.x_1') && !isEntityId('mdi:home') && !isEntityId('sensor.X'));
+});
+test('HA Repairs: broken entities, after the delay; raised once, removed when back', () => {
+  const used = new Map([['light.a', ['Room: A']], ['light.gone', ['Room: A']], ['light.off', ['Security']], ['light.dis', ['Modes']], ['light.ok', ['Modes']]]);
+  const now = Date.parse('2026-12-09T12:00:00Z'), seen = {};
+  const states = { 'light.a': { state: 'unavailable', last_changed: '2026-12-09T11:30:00Z' }, 'light.off': { state: 'unavailable', last_changed: '2026-12-09T11:58:00Z' }, 'light.ok': { state: 'on' } };
+  const reg = { 'light.a': {}, 'light.dis': { disabled_by: 'user' } };
+  let b = brokenEntities(used, states, reg, { now, seen });
+  assert.deepEqual(b.map(x => [x.id, x.why, x.ready]), [['light.a', 'unavailable', true], ['light.gone', 'missing', false], ['light.off', 'unavailable', false], ['light.dis', 'disabled', false]]);
+  assert.deepEqual(repairsPlan(b, []).create.map(x => x.id), ['light.a']);
+  b = brokenEntities(used, states, reg, { now: now + 11 * 60e3, seen }); // missing ones: 10 minutes after first seen
+  assert.deepEqual(repairsPlan(b, [{ issue_id: 'user_' + issueIdOf('light.a') }]).create.map(x => x.id), ['light.gone', 'light.off', 'light.dis']);
+  assert.equal(issueIdOf('binary_sensor.front_door'), 'sweet_home_binary_sensor__front_door');
+  assert.equal(entityOfIssue('user_sweet_home_binary_sensor__front_door'), 'binary_sensor.front_door');
+  assert.equal(entityOfIssue('user_battery_low'), null);
+  // back, or no longer in the config: removed; still broken (even before the delay): kept
+  const issues = ['light.a', 'light.ok', 'light.old', 'light.off'].map(id => ({ issue_id: 'user_' + issueIdOf(id) }));
+  b = brokenEntities(used, states, reg, { now, seen: {} });
+  assert.deepEqual(repairsPlan(b, issues).remove, [issueIdOf('light.ok'), issueIdOf('light.old')]);
+  assert.deepEqual(brokenEntities(used, {}, reg, { now }), [], 'not connected yet: nothing');
+});
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');

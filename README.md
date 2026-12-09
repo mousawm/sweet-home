@@ -568,6 +568,13 @@ listed below).
     lists; the card editor (Panels → Needs Attention) shows them and puts a device back.
   - An update being installed shows its progress ("Updating to 2026.12.0", a bar and its percentage, or a moving bar
     when Home Assistant reports no percentage).
+  - `ha_repairs: true` (card editor: *Report problems to Home Assistant Repairs*): every entity the card's config names
+    (rooms, doors, panels…) that is missing (removed or renamed), disabled, not loaded or unavailable for 10 minutes gets
+    an issue in **Settings → System → Repairs**, saying where the card uses it. The issue clears by itself once the entity
+    is back or no longer in the card. Needs [Spook](https://github.com/frenck/spook) (HACS): a dashboard card cannot raise
+    a repair itself, so the card calls Spook's `repairs.create` / `repairs.remove`. It runs while a dashboard with the card
+    is open by an admin; the issues are not kept across a Home Assistant restart (they come back once the card runs again).
+    With several Sweet Home cards, turn it on in one of them.
 - **timeline** (System tab → Online / Offline; card editor: Panels → Online / offline timeline): when each device
   dropped off the network and when it came back, from Home Assistant's history. Tap an event to follow that device.
   - `hours`: `6`, `12`, `24` (default), `48`, `72` or `168`. `layout`: `split` (default: offline on one side of the
