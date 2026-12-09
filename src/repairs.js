@@ -53,11 +53,14 @@ export function configEntities(config, areas = {}) {
 
 // which of them are broken now: [{ id, places, why, since, ready }]. why: 'missing' (Home Assistant has no such entity:
 // removed or renamed), 'disabled', 'not_loaded' (in the entity registry but its integration has not set it up) or
-// 'unavailable'. ready: broken for `delay` ms or more (an unavailable one since its last change, a missing one since
-// `seen[id]`: when this card first found it missing; filled in here, kept by the caller), so a restart raises nothing.
+// 'unavailable'. ready: time to raise it. A missing or disabled one is ready at once (it is not in the registry, or switched
+// off: a restart does not bring it back). An unavailable one waits `delay` ms from its last change (Home Assistant's own
+// time, so a reload of the page does not start it again); a not-loaded one waits `delay` ms from `seen[id]` (when this card
+// first found it; filled in here, kept by the caller), as an integration can still be setting up after a restart.
+// Nothing is reported before both the states and the entity registry have arrived (everything would look missing).
 export function brokenEntities(used, states, registry, { now = Date.now(), delay = 10 * 60e3, seen = {} } = {}) {
   const out = [];
-  if (!states || !Object.keys(states).length) return out; // not connected yet: everything would look missing
+  if (!states || !Object.keys(states).length || !registry || !Object.keys(registry).length) return out; // not connected yet
   for (const id of Object.keys(seen)) if (states[id] || !used.has(id)) delete seen[id];
   for (const [id, places] of used) {
     const st = states[id], reg = registry?.[id];
@@ -67,7 +70,7 @@ export function brokenEntities(used, states, registry, { now = Date.now(), delay
       why = !reg ? 'missing' : reg.disabled_by ? 'disabled' : 'not_loaded';
       since = seen[id] ??= now;
     }
-    if (why) out.push({ id, places, why, since: new Date(since).toISOString(), ready: now - since >= delay });
+    if (why) out.push({ id, places, why, since: new Date(since).toISOString(), ready: why === 'missing' || why === 'disabled' || now - since >= delay });
   }
   return out;
 }

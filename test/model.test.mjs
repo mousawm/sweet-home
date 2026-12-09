@@ -990,6 +990,9 @@ test('HA Repairs: the entities the config names, with where', () => {
   assert.deepEqual(m.get('lock.back'), ['Security']);
   assert.deepEqual(m.get('sensor.phone_battery'), ['Needs Attention']);
   assert.ok(!m.has('light.hidden') && !m.has('notify.mobile_app_x') && !m.has('file.glb'), 'hidden ones, actions and file names left out');
+  assert.equal(buildModel({ ha_repairs: true }, hass).E.alerts.haRepairs, true, 'on at the top level');
+  assert.equal(buildModel({ panels: { attention: { ha_repairs: true } } }, hass).E.alerts.haRepairs, true, 'older configs: under Needs Attention');
+  assert.equal(buildModel({ panels: { attention: false } }, hass).E.alerts.haRepairs, false);
   assert.ok(isEntityId('sensor.x_1') && !isEntityId('mdi:home') && !isEntityId('sensor.X'));
 });
 test('HA Repairs: broken entities, after the delay; raised once, removed when back', () => {
@@ -998,10 +1001,15 @@ test('HA Repairs: broken entities, after the delay; raised once, removed when ba
   const states = { 'light.a': { state: 'unavailable', last_changed: '2026-12-09T11:30:00Z' }, 'light.off': { state: 'unavailable', last_changed: '2026-12-09T11:58:00Z' }, 'light.ok': { state: 'on' } };
   const reg = { 'light.a': {}, 'light.dis': { disabled_by: 'user' } };
   let b = brokenEntities(used, states, reg, { now, seen });
-  assert.deepEqual(b.map(x => [x.id, x.why, x.ready]), [['light.a', 'unavailable', true], ['light.gone', 'missing', false], ['light.off', 'unavailable', false], ['light.dis', 'disabled', false]]);
-  assert.deepEqual(repairsPlan(b, []).create.map(x => x.id), ['light.a']);
-  b = brokenEntities(used, states, reg, { now: now + 11 * 60e3, seen }); // missing ones: 10 minutes after first seen
+  // missing (not in the registry) and disabled: at once; unavailable: 10 minutes after its last change
+  assert.deepEqual(b.map(x => [x.id, x.why, x.ready]), [['light.a', 'unavailable', true], ['light.gone', 'missing', true], ['light.off', 'unavailable', false], ['light.dis', 'disabled', true]]);
+  assert.deepEqual(repairsPlan(b, []).create.map(x => x.id), ['light.a', 'light.gone', 'light.dis']);
+  b = brokenEntities(used, states, reg, { now: now + 11 * 60e3, seen });
   assert.deepEqual(repairsPlan(b, [{ issue_id: 'user_' + issueIdOf('light.a') }]).create.map(x => x.id), ['light.gone', 'light.off', 'light.dis']);
+  // in the registry but not set up by its integration: waits 10 minutes from when this card first found it
+  const nl = brokenEntities(new Map([['light.nl', ['Room: A']]]), states, { ...reg, 'light.nl': {} }, { now, seen: {} });
+  assert.deepEqual(nl.map(x => [x.why, x.ready]), [['not_loaded', false]]);
+  assert.deepEqual(brokenEntities(used, states, {}, { now }), [], 'the entity registry not loaded yet: nothing');
   assert.equal(issueIdOf('binary_sensor.front_door'), 'sweet_home_binary_sensor__front_door');
   assert.equal(entityOfIssue('user_sweet_home_binary_sensor__front_door'), 'binary_sensor.front_door');
   assert.equal(entityOfIssue('user_battery_low'), null);

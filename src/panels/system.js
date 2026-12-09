@@ -211,7 +211,8 @@ export class SystemPanels {
     const h = this._hass;
     if (!E?.alerts?.haRepairs || !h?.user?.is_admin || !h.callWS || this._hrBusy) return;
     if (!h.services?.repairs?.create) return; // Spook is not installed (the editor says so)
-    this._hrBusy = true;
+    if (!h.states || !Object.keys(h.entities || {}).length) return; // the entity registry not here yet
+    this._hrBusy = true; this._hrDone = true;
     try {
       if (this._hrCfg !== this._config) { this._hrCfg = this._config; this._hrUsed = configEntities(this._config, h.areas || {}); }
       const broken = brokenEntities(this._hrUsed, h.states, h.entities, { seen: (this._hrSeen ||= {}) });

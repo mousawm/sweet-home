@@ -7,7 +7,11 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Home Assistant Repairs: an entity the card uses that no longer exists (removed or renamed) or is disabled is now reported at once; before, the dashboard had to stay open for 10 minutes, so on a phone it was never reported.
+
 ### Changed
+
+- Home Assistant Repairs is now its own section in the card editor (Panels → Home Assistant Repairs), so it works with Needs Attention switched off, and it lists what is being reported right now. A setting made under Needs Attention keeps working.
 
 ### Added
 

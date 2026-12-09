@@ -8,6 +8,7 @@
  * Undo / redo cover every change. Everything it writes is plain YAML, so anything the editor doesn't cover can still be
  * added in the code editor and is kept untouched.
  */
+import { configEntities, brokenEntities } from './repairs.js';
 import { t, setLang, isRTL } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
@@ -1991,7 +1992,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const P = this._config.panels = this._config.panels || {};
     body.innerHTML = `<div class="sh-ed"><div class="sh-hint">Panels show up when Home Assistant has something for them (found by integration and device class). Switch off what you don't want, or pick the entities yourself.</div><div class="sh-pl sh-ed"></div></div>`;
     const list = body.querySelector('.sh-pl');
-    if (!this.solo) { this._tabOrder(list); this._cardOrder(list); }
+    if (!this.solo) { this._tabOrder(list); this._cardOrder(list); this._repairsPanel(list); }
     const set = (k, v) => { if (v === undefined || (typeof v === 'object' && !Object.keys(v).length)) delete P[k]; else P[k] = v; if (!Object.keys(P).length) delete this._config.panels; this._emit(); };
     const schemas = {
       security: [{ name: 'alarm', selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'locks', selector: { entity: { domain: 'lock', multiple: true } } }, { name: 'entrances', selector: { entity: { domain: ['cover', 'switch', 'button', 'input_button', 'input_boolean', 'script'], multiple: true } } }, { name: 'doors', selector: { entity: { domain: 'binary_sensor', device_class: ['door', 'garage_door'], multiple: true } } }, { name: 'doors_view', selector: { select: { mode: 'dropdown', options: [['both', 'Timeline, Show details opens more'], ['timeline', 'Timeline only (last 24 h)'], ['list', 'List only (last opened)']].map(([value, label]) => ({ value, label: t(label) })) } } }, { name: 'doors_timeline', selector: { select: { mode: 'dropdown', options: [['fill', 'Fill each row'], ['aligned', 'Aligned, with hour labels']].map(([value, label]) => ({ value, label: t(label) })) } } },
@@ -2058,7 +2059,7 @@ class SweetHomeCardEditor extends HTMLElement {
         { name: 'battery_exclude_devices', selector: { device: { multiple: true } } }, { name: 'battery_exclude', selector: { entity: { domain: 'sensor', device_class: 'battery', multiple: true } } },
         { name: 'unavailable_domains', selector: { select: { multiple: true, mode: 'list', options: UNAVAIL_DOMAINS.map(d => ({ value: d, label: d })) } } },
         { name: 'unavailable_integrations', selector: { select: { multiple: true, mode: 'dropdown', custom_value: true, options: [] } } },
-        { name: 'battery_threshold', selector: { number: { min: 1, max: 50, unit_of_measurement: '%', mode: 'slider' } } }, { name: 'wifi_threshold', selector: { number: { min: -95, max: -50, unit_of_measurement: 'dBm', mode: 'slider' } } }, { name: 'tunnels', selector: { boolean: {} } }, { name: 'ha_repairs', selector: { boolean: {} } }],
+        { name: 'battery_threshold', selector: { number: { min: 1, max: 50, unit_of_measurement: '%', mode: 'slider' } } }, { name: 'wifi_threshold', selector: { number: { min: -95, max: -50, unit_of_measurement: 'dBm', mode: 'slider' } } }, { name: 'tunnels', selector: { boolean: {} } }],
     };
     for (const [k, n, d] of PANELS) {
       const det = document.createElement('details'); det.className = 'sh-panel';
@@ -2265,7 +2266,6 @@ class SweetHomeCardEditor extends HTMLElement {
               if (kk === 'ignore_windows') { const w = String(vv || '').trim(); if (w) next[kk] = w; else delete next[kk]; continue; }
               if (kk in D) { const n = typeof D[kk] === 'number' ? Number(vv) : vv; if (vv === '' || vv == null || n === D[kk] || (typeof D[kk] === 'number' && !isFinite(n))) delete next[kk]; else next[kk] = n; continue; }
             }
-            if (k === 'attention' && kk === 'ha_repairs') { if (vv === true) next[kk] = true; else delete next[kk]; continue; } // off by default: stored only when on
             if (k === 'attention' && /^unavailable_/.test(kk)) { // a multiple select (a comma list in plain forms); the default domains are not stored
               val = Array.isArray(vv) ? vv : String(vv || '').split(',').map(x => x.trim()).filter(Boolean);
               if (kk === 'unavailable_domains') { if ([...val].sort().join() === [...UNAVAIL_DEFAULT].sort().join()) { delete next[kk]; continue; } if (!val.length) { next[kk] = []; continue; } } // none picked: no domain is listed
@@ -2291,7 +2291,6 @@ class SweetHomeCardEditor extends HTMLElement {
           hours: 'Timeline span', layout: 'Layout', show: 'Events to show', min_offline: 'Leave out drops shorter than', max_events: 'Events shown at most',
           devices: k === 'timeline' ? 'Only these devices (empty: the ones Needs Attention watches)' : undefined,
           node: 'Node shown first', battery_exclude: 'Batteries hidden from low batteries',
-          ha_repairs: 'Report problems to Home Assistant Repairs (entities this card uses that are missing or unavailable for 10 minutes)',
           unavailable_domains: 'Unavailable: list these kinds of entities', unavailable_integrations: 'Unavailable: also list everything from these integrations',
           auto_guests: 'Show every container and VM automatically (off: only the servers picked below)',
           pinned: k === 'homelab' && cur.auto_guests === false ? 'Servers to show' : 'Servers pinned at the top',
@@ -2302,9 +2301,6 @@ class SweetHomeCardEditor extends HTMLElement {
         else det.appendChild(this._form(schema, data, onForm, formLabels));
         if (['security', 'media', 'irrigation', 'energy'].includes(k)) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Leave every field empty and they are found on their own. Once you pick one, only what you pick shows.')}</div>`);
         if (k === 'security') { this._lockOptions(det, P); this._entranceSensors(det, P); }
-        if (k === 'attention' && cur.ha_repairs === true) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${this._hass?.services?.repairs?.create
-          ? t('Issues are raised through Spook while a dashboard with this card is open (by an admin). They clear by themselves once the entity is back, and when Home Assistant restarts.')
-          : t('This needs Spook (a free integration from HACS): a card cannot raise a repair itself. Install Spook, restart Home Assistant, and issues start to show.')}</div>`);
         if (k === 'irrigation') this._zoneOptions(det, P);
         if (k === 'water') this._pumpOptions(det, P);
         if (k === 'devices') this._deviceOptions(det, P);
@@ -2314,6 +2310,34 @@ class SweetHomeCardEditor extends HTMLElement {
     }
   }
 
+  // Panels → Home Assistant Repairs: its own section (not part of Needs Attention, which can be off): `ha_repairs: true` at the
+  // card's top level reports the entities this card uses that are broken to Settings → Repairs through Spook (repairs.js,
+  // _syncHaRepairs). An older `panels.attention.ha_repairs` is moved here when switched. Under it: what is reported right now.
+  _repairsPanel(list) {
+    const C = this._config, on = C.ha_repairs === true || C.panels?.attention?.ha_repairs === true;
+    const det = document.createElement('details'); det.className = 'sh-panel';
+    det.open = !!this._hrOpen; det.addEventListener('toggle', () => { this._hrOpen = det.open; });
+    det.innerHTML = `<summary><span><b>${t('Home Assistant Repairs')}</b><br><small>${t('Report the entities this card uses that are missing or unavailable to Settings → Repairs (needs Spook)')}</small></span></summary>`;
+    const sw = document.createElement('ha-switch'); sw.checked = on;
+    sw.addEventListener('click', e => e.stopPropagation());
+    sw.addEventListener('change', () => {
+      const A = C.panels?.attention; if (A && typeof A === 'object') { delete A.ha_repairs; if (!Object.keys(A).length) delete C.panels.attention; if (C.panels && !Object.keys(C.panels).length) delete C.panels; }
+      if (sw.checked) C.ha_repairs = true; else delete C.ha_repairs;
+      this._hrOpen = sw.checked; this._emit(); this._render();
+    });
+    det.querySelector('summary').appendChild(sw);
+    if (on) {
+      const H = this._hass, spook = !!H?.services?.repairs?.create;
+      const broken = spook ? brokenEntities(configEntities(C, H.areas || {}), H.states, H.entities, { seen: {} }) : [];
+      const WHY = { missing: 'missing', disabled: 'disabled', not_loaded: 'not loaded yet', unavailable: 'unavailable' };
+      const now = broken.length ? `<ul style="margin:4px 0 0;padding-inline-start:18px">${broken.map(b => `<li><code>${esc(b.id)}</code>: ${t(WHY[b.why])}${b.ready ? '' : ` (${t('reported after 10 minutes')})`}</li>`).join('')}</ul>` : '';
+      det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${!spook
+        ? t('This needs Spook (a free integration from HACS): a card cannot raise a repair itself. Install Spook, restart Home Assistant, and issues start to show.')
+        : !H?.user?.is_admin ? t('Only an admin’s dashboard raises the issues.')
+        : `${t('Issues are raised through Spook while a dashboard with this card is open (by an admin). They clear by themselves once the entity is back, and when Home Assistant restarts.')}<br><b>${broken.length ? t('Reported now in Settings → Repairs ({0}):', broken.length) : t('Nothing to report right now: every entity this card uses is working.')}</b>${now}`}</div>`);
+    } else det.insertAdjacentHTML('beforeend', `<div class="sh-hint">${t('Off. Switch it on to see what would be reported.')}</div>`);
+    list.appendChild(det);
+  }
   // Panels → Tab order: the tabs with ↑ / ↓ (config `tab_order`: tab keys; the usual order is not stored, and Reset goes
   // back to it). Every tab is listed, also one that shows only once its panel has something.
   _tabOrder(list) {

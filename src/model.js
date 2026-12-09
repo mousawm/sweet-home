@@ -1214,7 +1214,7 @@ export function buildModel(cfg = {}, hass) {
       unavailPlatforms: arr(AT.unavailable_integrations), excludeDevices: arr(AT.exclude_devices), excludeEntities: arr(AT.exclude_entities),
       batteryMax: num(AT.battery_threshold, 15), batteryExcludeDevices: arr(AT.battery_exclude_devices), batteryExclude: arr(AT.battery_exclude),
       batteryExtra: AT.battery_extra || {}, rssiMin: num(AT.wifi_threshold, -75), tunnels: AT.tunnels !== false,
-      haRepairs: AT.ha_repairs === true, // report broken entities to Home Assistant's Repairs (through Spook: panels/system.js)
+      haRepairs: cfg.ha_repairs === true || AT.ha_repairs === true, // report broken entities to Home Assistant's Repairs (through Spook: panels/system.js); top-level `ha_repairs` (older configs: under panels.attention)
     },
     ehist: { gridIn: null, gridOut: null, solar: null, devices: arr(EN.devices).map(d => [d.entity, d.name, d.icon || 'mdi:flash', d.color || '#38bdf8', d.max_kwh_per_hour]) },
     energy: {

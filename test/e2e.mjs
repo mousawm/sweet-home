@@ -1472,6 +1472,25 @@ try {
     const s = d.querySelector('ha-form [name=unavailable_integrations]'); s.value = 'mobile_app'; s.dispatchEvent(new Event('change'));
     const b = d.querySelector('ha-form input[name=battery_exclude]'); b.value = 'sensor.watch_battery_level'; b.dispatchEvent(new Event('change')); });
   check('…and the integrations and the hidden batteries are stored', await p.evaluate(() => { const a = editor._config.panels.attention; return JSON.stringify(a.unavailable_integrations) === '["mobile_app"]' && JSON.stringify(a.battery_exclude) === '["sensor.watch_battery_level"]' && JSON.stringify(a.unavailable_domains) === '["camera"]'; }));
+  check('Home Assistant Repairs: its own section (Needs Attention off too); says what is reported now, or that Spook is needed', await p.evaluate(() => {
+    const h0 = editor._hass, w0 = editor._config.panels.water, a0 = editor._config.panels.attention, out = {};
+    const sec = () => [...editor.querySelectorAll('details.sh-panel')].find(x => x.querySelector('summary b')?.textContent === 'Home Assistant Repairs');
+    const hint = () => [...sec().querySelectorAll('.sh-hint')].map(x => x.textContent).join(' ');
+    editor._config.panels.attention = false; editor._config.panels.water = { ...(w0 || {}), tank: 'sensor.x_gone_tank' }; editor._render();
+    const sw = sec()?.querySelector('summary ha-switch'); out.section = !!sw && !sw.checked;
+    sw.checked = true; sw.dispatchEvent(new Event('change'));
+    out.stored = editor._config.ha_repairs === true && editor._config.panels.attention === false;
+    editor._hass = { ...h0, services: { ...(h0.services || {}) } }; delete editor._hass.services.repairs; editor._render();
+    out.noSpook = /Spook/.test(hint()) && !/x_gone_tank/.test(hint());
+    editor._hass = { ...h0, user: { ...(h0.user || {}), is_admin: true }, services: { ...(h0.services || {}), repairs: { create: {}, remove: {} } } }; editor._render();
+    out.listed = /sensor\.x_gone_tank: missing(?! \()/.test(hint());
+    // an older config with it under Needs Attention: shown on, moved to the top level when switched
+    delete editor._config.ha_repairs; editor._config.panels.attention = { ha_repairs: true }; editor._render();
+    const sw2 = sec().querySelector('summary ha-switch'); out.legacy = sw2.checked; sw2.checked = false; sw2.dispatchEvent(new Event('change'));
+    out.off = !editor._config.ha_repairs && !editor._config.panels?.attention;
+    editor._hass = h0; editor._config.panels = editor._config.panels || {}; if (a0 !== undefined) editor._config.panels.attention = a0; if (w0) editor._config.panels.water = w0; else delete editor._config.panels.water; editor._render();
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }));
   await p.evaluate(() => { delete editor._config.panels.attention; delete editor._config.panels.devices; editor._emit(); });
   // Home Lab: with several Proxmox nodes, the one shown first is picked in the editor
   check('Home Lab: no node to pick with one Proxmox node', await p.evaluate(() => { editor._render(); return !editor.querySelector('ha-form [name=node]'); }));
@@ -2120,11 +2139,11 @@ try {
       const fake = (admin, spook = true) => ({ ...h, user: { ...(h.user || {}), is_admin: admin }, services: spook ? { ...(h.services || {}), repairs: { create: {}, remove: {} } } : h.services,
         states: { ...h.states, [light]: { ...h.states[light], state: 'unavailable', last_changed: long }, 'switch.x_back': { entity_id: 'switch.x_back', state: 'on', attributes: {} } },
         callWS: async m => m.type === 'repairs/list_issues' ? { issues } : h.callWS(m), callService: async (d, sv, data) => { calls.push([d, sv, data]); } });
-      const panels = { ...(c0.panels || {}), attention: { ...(typeof c0.panels?.attention === 'object' ? c0.panels.attention : {}), ha_repairs: true }, water: { ...(c0.panels?.water || {}), tank: 'sensor.x_tank_gone', pumps: [light] } };
-      card.setConfig({ ...c0, panels }); await wait(1300);
+      const panels = { ...(c0.panels || {}), water: { ...(c0.panels?.water || {}), tank: 'sensor.x_tank_gone', pumps: [light] } };
+      card.setConfig({ ...c0, ha_repairs: true, panels }); await wait(1300);
       card.hass = fake(false); card._hrSeen = { 'sensor.x_tank_gone': Date.now() - 11 * 60e3 }; await card._syncHaRepairs(); out.notAdmin = calls.length === 0;
       card.hass = fake(true, false); await card._syncHaRepairs(); out.noSpook = calls.length === 0;
-      card.hass = fake(true); card._hrSeen = { 'sensor.x_tank_gone': Date.now() - 11 * 60e3 }; await card._syncHaRepairs();
+      card.hass = fake(true); card._hrSeen = {}; await card._syncHaRepairs(); // a missing entity: raised at once, no 10-minute wait
       const made = calls.filter(c => c[0] === 'repairs' && c[1] === 'create'), gone = made.find(c => c[2].issue_id === 'sweet_home_sensor__x_tank_gone'), un = made.find(c => c[2].issue_id === `sweet_home_${light.replace('.', '__')}`);
       out.missing = !!gone && gone[2].title.startsWith('Sweet Home:') && gone[2].description.includes('`sensor.x_tank_gone`') && gone[2].severity === 'error' && gone[2].persistent === false;
       out.unavail = !!un && un[2].title.includes(card._hass.states[light]?.attributes?.friendly_name || light) && un[2].severity === 'warning';
