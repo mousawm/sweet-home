@@ -427,6 +427,9 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-pal button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:10px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;font-size:12px;cursor:pointer}
       .sh-pal button.on{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 14%,transparent)}
       .sh-search{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
+      .sh-cols{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px 12px;border:1px solid var(--divider-color);border-radius:12px}.sh-cols button[disabled]{opacity:.4;cursor:default}
+      .sh-col{display:flex;align-items:center;gap:8px;font-size:13px}.sh-col .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.sh-col .sw{width:22px;height:22px;flex:none;border-radius:6px;border:1px solid var(--divider-color)}
+      .sh-col input{width:92px;font:inherit;font-family:monospace;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
       .sh-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--divider-color);color:var(--secondary-text-color)}
     </style>
     <div class="sh-ed" dir="${isRTL() ? 'rtl' : 'ltr'}">
@@ -1826,7 +1829,7 @@ class SweetHomeCardEditor extends HTMLElement {
     if (f) this._pieceForm(box.querySelector('.sh-piece'), r, f);
   }
   _pieceForm(slot, r, f) {
-    const ty = f.type, ck = COLOR_KEY[ty] || 'color', fields = PIECE_FIELDS[ty] || [];
+    const ty = f.type, ck = COLOR_KEY[ty] || 'color', fields = PIECE_FIELDS[ty] || [], mainLabel = ty === 'sofa' ? 'Colour (frame and back)' : 'Colour';
     const ents = furnEntities(f);
     const parts = PART_COLORS[ty] || [];
     const data = { name: f.name || '', entities: ents, badge: f.badge !== false, color: hex2rgb(f[ck]) };
@@ -1865,8 +1868,56 @@ class SweetHomeCardEditor extends HTMLElement {
       if (v.badge === false && (ids.length || ty === 'ac')) f.badge = false; else delete f.badge;
       const relink = (ids.length > 0) !== (ents.length > 0);
       this._emit(typing);
-      if (relink) this._render(); else { const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); }
+      if (relink) this._render(); else { const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); this._colourCodes(slot, f, mainLabel); } // a picked colour shows its code
     }, { ...PIECE_LABELS, parked_state: carState != null ? t('State that means parked (empty: on, home, parked…; the sensor reads “{0}” now)', carState) : 'State that means parked (empty: on, home, parked…)', entities: ty === 'car' ? 'Car sensor (shows the car while it is parked)' : ty === 'sprinkler' ? 'Valve or switch (sprays water while it is on)' : 'Linked entities (tap the piece in 3D to control them)', badge: 'Show a badge over it in 3D', ...(ty === 'nightstand' ? { facing: 'Drawers face', entities: 'Linked entities (a light makes its lamp glow)' } : {}), ...(ty === 'tv' ? { facing: 'Screen faces' } : {}), ...(ENT_LABEL[ty] ? { entities: ENT_LABEL[ty] } : {}), ...(ty === 'ac' ? { facing: 'Blows towards', style: 'Type', entities: 'Climate entity (empty: the room\'s own)' } : {}), ...(ty === 'charger' ? { entities: 'Linked entities (tap the phone in 3D to control them)' } : {}), ...(f.plug && !f.power ? { power: this._reg.powerOf(f.plug) ? t('Charger power sensor (empty: uses {0})', this._reg.name(this._reg.powerOf(f.plug))) : 'Charger power sensor (none found: the phone shows while the plug is on)' } : {}), color: ty === 'sofa' ? 'Colour (frame and back)' : 'Colour', ...Object.fromEntries(parts.map(([k, l]) => ['c_' + k, l])) }, true));
+    this._colourCodes(slot, f, mainLabel);
+  }
+  // The piece's colours as hex codes: typed or pasted in, copied one by one, or all copied and pasted onto another piece
+  // (the main colour onto its main colour, each part onto the part of the same name).
+  _colourCodes(slot, f, mainLabel) {
+    const ty = f.type, ck = COLOR_KEY[ty] || 'color', parts = PART_COLORS[ty] || [];
+    const rows = [...(['plant', 'stairs', 'vacuum'].includes(ty) ? [] : [['', ck, mainLabel, undefined]]), ...parts.map(([k, l, d]) => [k, k, l, d])];
+    if (!rows.length) return;
+    const cur = ([, key, , d]) => (typeof f[key] === 'string' && hex2rgb(f[key]) ? f[key].toLowerCase() : d || '');
+    const clip = this._colClip;
+    const box = document.createElement('div'); box.className = 'sh-cols';
+    box.innerHTML = `<div class="sh-row"><b style="flex:1">${t('Colour codes')}</b>
+      <button data-ccopy title="${t('Copy all of this piece\'s colours')}"><ha-icon icon="mdi:content-copy"></ha-icon>${t('Copy colours')}</button>
+      <button data-cpaste ${clip ? '' : 'disabled'} title="${clip ? esc(t('Paste the copied colours ({0})', [clip.main, ...Object.values(clip.parts)].filter(Boolean).join(', '))) : t('Copy the colours of another piece first')}"><ha-icon icon="mdi:content-paste"></ha-icon>${t('Paste colours')}</button></div>
+      ${rows.map((r, i) => { const v = cur(r); return `<label class="sh-col"><span class="sw" style="background:${v || 'transparent'}"></span><span class="nm">${esc(t(r[2]))}</span>
+        <input data-ci="${i}" value="${esc(v)}" placeholder="${t('Default')}" spellcheck="false" autocomplete="off" maxlength="7"><button type="button" class="sh-x" data-cc="${i}" title="${t('Copy code')}" ${v ? '' : 'disabled'}><ha-icon icon="mdi:content-copy"></ha-icon></button></label>`; }).join('')}`;
+    const old = slot.querySelector('.sh-cols'); if (old) old.replaceWith(box); else slot.appendChild(box);
+    const put = text => { try { navigator.clipboard?.writeText(text)?.catch?.(() => {}); } catch (e) { /* no clipboard: the card's own copy still works */ } };
+    box.querySelectorAll('[data-ci]').forEach(inp => {
+      const r = rows[+inp.dataset.ci];
+      const apply = () => {
+        let v = inp.value.trim().replace(/^#?/, '#').toLowerCase();
+        if (/^#[0-9a-f]{3}$/.test(v)) v = '#' + [...v.slice(1)].map(c => c + c).join('');
+        if (inp.value.trim() === '') delete f[r[1]]; // back to the default colour
+        else if (/^#[0-9a-f]{6}$/.test(v)) f[r[1]] = v;
+        else { inp.value = cur(r); return; }
+        this._emit(); this._render();
+      };
+      inp.addEventListener('change', apply);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    });
+    box.querySelectorAll('[data-cc]').forEach(b => b.addEventListener('click', e => {
+      e.preventDefault(); const r = rows[+b.dataset.cc], v = cur(r); if (!v) return;
+      put(v); this._colClip = { main: v, parts: {} }; this._render(); // one code: pasted as a main colour
+    }));
+    box.querySelector('[data-ccopy]').addEventListener('click', () => {
+      const c = { main: undefined, parts: {} };
+      for (const r of rows) { const v = cur(r); if (!v) continue; if (r[0]) c.parts[r[0]] = v; else c.main = v; }
+      this._colClip = c; put([c.main, ...Object.values(c.parts)].filter(Boolean).join(' ')); this._render();
+    });
+    box.querySelector('[data-cpaste]').addEventListener('click', () => {
+      const c = this._colClip; if (!c) return;
+      for (const r of rows) {
+        const v = r[0] ? c.parts[r[0]] : c.main;
+        if (v) f[r[1]] = v;
+      }
+      this._emit(); this._render();
+    });
   }
 
   /* ---------------- Doors & windows mode ---------------- */
