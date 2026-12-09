@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Needs Attention and the Online / Offline timeline: a Shelly's channels are again listed under the Shelly in one row on newer Home Assistant (which stores them as child devices), not as a row each.
+
 ### Changed
 
 ### Added
