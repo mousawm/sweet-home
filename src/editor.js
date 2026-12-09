@@ -11,7 +11,7 @@
 import { t, setLang, isRTL } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
-import { movePiece, buildModel, registry, roomWords, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
+import { movePiece, buildModel, registry, roomWords, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // a room's shape as the card sees it: its outline (from `points`, bends cut into pieces) or null, and its rectangles
 const shapeOf = r => { const poly = roomOutline(r); return { poly, rects: poly ? polyRects(poly) : arr(r.rects).map(q => q.map(Number)) }; };
@@ -68,7 +68,7 @@ const ROLES = [
   ['plugs', 'Plugs', 'plugs', 'mdi:power-socket-eu'], ['fan', 'Fan', 'fan', 'mdi:fan'], ['media', 'TV / media player', 'media', 'mdi:television'],
   ['entities', 'Other', 'entities', 'mdi:dots-horizontal-circle-outline'],
 ];
-const LIGHT_FX = [['', 'Ceiling light'], ['spots', 'Spots'], ['strip', 'LED strip'], ['tv', 'TV backlight']];
+const LIGHT_FX = [['', 'Ceiling light'], ['pendant', 'Hanging light'], ['spots', 'Spots'], ['strip', 'LED strip'], ['tv', 'TV backlight']];
 // entities worth offering in the "not in any room" list
 const USEFUL = id => {
   const d = id.split('.')[0];
@@ -415,7 +415,13 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-ent.bad .nm small{color:var(--error-color)}
       .sh-ent select{font:inherit;font-size:12px;padding:4px;border-radius:6px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
       .sh-ent label{font-size:12px;display:flex;align-items:center;gap:3px;color:var(--secondary-text-color)}
+      .sh-sub{flex-basis:100%;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--divider-color);padding-top:8px;margin-top:2px}.sh-sub .sh-hint{margin:0}
+      .sh-subrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.sh-subrow>span:first-child{color:var(--primary-text-color)}.sh-checks{display:flex;gap:10px;flex-wrap:wrap}
       .sh-x{border:0;background:none;color:var(--secondary-text-color);cursor:pointer;padding:6px;border-radius:50%;display:inline-flex}.sh-x ha-icon{--mdc-icon-size:18px}
+      .sh-chip.on{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}.sh-lpick{align-items:center;gap:8px}
+      .sh-knote{border:1px solid var(--divider-color);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px}
+      .sh-kwarn{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:rgba(245,158,11,.12);color:var(--warning-color,#f59e0b);font-size:13px;line-height:1.45}.sh-kwarn ha-icon{--mdc-icon-size:18px;flex:none;margin-top:1px}
+      .sh-khead{font-size:13px;font-weight:600;color:var(--primary-text-color);margin-top:2px}.sh-klist ul{margin:0;padding-inline-start:18px;font-size:13px;line-height:1.45;color:var(--secondary-text-color)}.sh-klist li{margin:2px 0}.sh-klist code{font-size:12px;padding:1px 5px;border-radius:5px;background:var(--secondary-background-color);color:var(--primary-text-color)}
       .sh-sugg{display:flex;flex-wrap:wrap;gap:6px}.sh-sugg .sh-chip ha-icon{--mdc-icon-size:16px}
       .sh-pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
       .sh-pal button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:10px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;font-size:12px;cursor:pointer}
@@ -458,7 +464,8 @@ class SweetHomeCardEditor extends HTMLElement {
       ${rooms.length && !r ? `<div class="sh-hint">${t('No rooms on this floor yet: add one, or add your areas.')}</div>` : ''}
       ${r ? `<div class="sh-modes">${MODES.map(([k, n, i]) => `<button data-mode="${k}" class="${this._mode === k ? 'on' : ''}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>` : ''}
       ${r ? `<div class="sh-hint sh-modehint"></div>` : rooms.length ? '' : '<div class="sh-hint">No rooms yet: the card builds a simple house from your Home Assistant areas on its own. Add rooms to draw your real floor plan.</div>'}
-      ${r && this._mode !== 'entities' ? '<svg class="sh-plan"></svg>' : ''}
+      ${r && this._mode === 'entities' && this._lpick ? `<div class="sh-row sh-lpick"><span class="sh-hint" style="flex:1">${esc(this._lmsg || '')}</span><button data-lpdone><ha-icon icon="mdi:check"></ha-icon>${t('Done')}</button></div>` : ''}
+      ${r && (this._mode !== 'entities' || this._lpick) ? '<svg class="sh-plan"></svg>' : ''}
       <div class="sh-mode"></div>
     </div>`;
     if (this._wiz) this._wizard(body.querySelector('.sh-guide-slot')); else this._guide(body.querySelector('.sh-guide-slot'));
@@ -474,8 +481,9 @@ class SweetHomeCardEditor extends HTMLElement {
     body.querySelector('[data-import]')?.addEventListener('click', () => this._importAreas());
     body.querySelector('[data-wiz]')?.addEventListener('click', () => this._wizStart());
     body.querySelectorAll('[data-room]').forEach(b => b.addEventListener('click', () => this._pickRoom(+b.dataset.room)));
-    body.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { this._mode = b.dataset.mode; this._place = null; this._fsel = null; this._dsel = null; this._rsel = null; if (this._mode === 'entities') this._seenEnt = true; this._render(); }));
+    body.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { this._mode = b.dataset.mode; this._place = null; this._lpick = null; this._fsel = null; this._dsel = null; this._rsel = null; if (this._mode === 'entities') this._seenEnt = true; this._render(); }));
     if (!r) return;
+    body.querySelector('[data-lpdone]')?.addEventListener('click', () => { this._lpick = null; this._lmsg = ''; this._render(); });
     const hint = body.querySelector('.sh-modehint');
     const rn = this._roomName(r, this._sel);
     hint.textContent = {
@@ -483,7 +491,8 @@ class SweetHomeCardEditor extends HTMLElement {
         : this._stool === 'draw' ? t('Drawing the walls of {0}: tap each corner on the plan (one square = {1} m).', rn, this._grid)
         : r.points ? t('Drag the corners of {0} to reshape it, drag inside it to move it. Pick a ready-made shape below to start over.', rn)
         : t('Drag on an empty part of the grid to draw {0} (one square = {1} m). Drag again to add another rectangle (L-shapes). Drag a rectangle to move it, its corner dots to resize it. Tap another room to switch.', rn, this._grid),
-      entities: t("What {0} shows in its popup. Devices in its Home Assistant area are found on their own; remove what you don't want or add anything else.", rn),
+      entities: this._lpick ? t(this._lkind(r, this._lpick) === 'spots' ? 'Tap the plan to add a spot of {0}, drag a spot to move it, tap it again to remove it.' : 'Tap the plan where {0} hangs, or drag it.', this._lname(r, this._lpick))
+        : t("What {0} shows in its popup. Devices in its Home Assistant area are found on their own; remove what you don't want or add anything else.", rn),
       furniture: this._place ? t('Tap the plan where it goes: {0}.', t(FURN_TYPES[this._place][0])) : t('Pick a piece below, then tap the plan to place it. Drag a piece to move it and its corner dot to resize it. Link it to an entity so it can be tapped in the 3D view.'),
       doors: t({ door: 'Drag along a wall to add a door. Pick its contact sensor to make it swing open in 3D.', gate: 'Drag along a fence or an outer wall to add a gate. Pick its sensor to make it swing open in 3D.', window: 'Drag along an outer wall to add a window.', opening: 'Drag along a wall between two rooms to open it (no wall, no doorway).', badge: 'Tap where a small lock badge should float.' }[this._dtool]),
     }[this._mode];
@@ -492,7 +501,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const box = body.querySelector('.sh-mode');
     ({ shape: () => this._mShape(box, r), entities: () => this._mEntities(box, r), furniture: () => this._mFurniture(box, r), doors: () => this._mDoors(box) })[this._mode]();
   }
-  _pickRoom(i) { if (i !== this._sel) { this._sel = i; this._rsel = null; this._fsel = null; } this._render(); }
+  _pickRoom(i) { if (i !== this._sel) { this._sel = i; this._rsel = null; this._fsel = null; this._lpick = null; } this._render(); }
 
   // areas that are not linked to a room yet
   _freeAreas() {
@@ -679,6 +688,9 @@ class SweetHomeCardEditor extends HTMLElement {
     for (const w of extraWalls(H.extra_walls)) { xs.push(w[0], w[2]); zs.push(w[1], w[3]); }
     if (this._wiz) { const [x0, z0] = this._wizSpot(this._lvl), [ww, wd] = this._wizDims(); xs.push(x0, x0 + ww); zs.push(z0, z0 + wd + 1); } // the next room's preview fits too
     this._B = { minX: Math.min(...xs) - 1, minZ: Math.min(...zs) - 1, maxX: Math.max(...xs) + 2, maxZ: Math.max(...zs) + 2, S: 40 };
+    // placing a room's lights: the plan shows that room (and a little around it), so a spot can be put precisely
+    const lr = this._mode === 'entities' && this._lpick && roomBox(this._rooms[this._sel] || {});
+    if (lr) this._B = { minX: lr[0] - 0.6, minZ: lr[1] - 0.6, maxX: lr[2] + 0.6, maxZ: lr[3] + 0.6, S: 60 };
   }
   _drawPlan(svg) {
     const B = this._B, S = B.S, H = this._H, rooms = this._rooms, g = this._grid;
@@ -748,6 +760,7 @@ class SweetHomeCardEditor extends HTMLElement {
     arr(H.lock_badges).forEach((b, i) => { if (this._onLv(b)) h += `<circle cx="${X(N(b.x, 0))}" cy="${Z(N(b.z, 0))}" r="${dOn('badge', i) ? 10 : 7}" fill="#34d399" stroke="var(--card-background-color)" stroke-width="2"/>`; });
     // room names
     rooms.forEach((r, i) => { const q = shapeOf(r).rects[0]; if (q && this._onLv(r)) h += `<text x="${X((q[0] + q[2]) / 2)}" y="${Z((q[1] + q[3]) / 2)}" text-anchor="middle" dominant-baseline="middle" font-size="${S * 0.38}" font-weight="${i === this._sel ? 700 : 400}" fill="var(--primary-text-color)" pointer-events="none" paint-order="stroke" stroke="var(--secondary-background-color)" stroke-width="4">${esc(this._roomName(r, i))}</text>`; });
+    if (this._mode === 'entities' && this._lpick) h += this._lightMarks(X, Z);
     // handles: corners of the selected rectangle (Shape) or piece (Furniture)
     for (const [x, z] of this._handles()) h += `<circle cx="${X(x)}" cy="${Z(z)}" r="8" fill="var(--card-background-color)" stroke="var(--primary-color)" stroke-width="3"/>`;
     if (shape && this._psel != null && rooms[this._sel]?.points?.[this._psel]) { const [x, z] = rooms[this._sel].points[this._psel]; h += `<circle cx="${X(x)}" cy="${Z(z)}" r="8" fill="var(--primary-color)" stroke="var(--card-background-color)" stroke-width="2" pointer-events="none"/>`; }
@@ -845,6 +858,7 @@ class SweetHomeCardEditor extends HTMLElement {
   _startOp(p, tol, snap) {
     const rooms = this._rooms, r = rooms[this._sel], H = this._H;
     const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol;
+    if (this._mode === 'entities') return this._lightOp(r, p, tol);
     if (this._mode === 'shape' && this._stool === 'wall') return this._wallOp(p, tol, snap);
     if (this._mode === 'shape' && this._stool === 'draw') return { end: (moved, m) => this._drawTap(m, tol, snap) };
     if (this._mode === 'shape' && r?.points) return this._outlineOp(r, p, near, snap);
@@ -1256,6 +1270,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const R = this._reg, found = r.area ? discoverRoom(R, r.area) : {};
     const lists = Object.fromEntries(ROLES.map(([key, , fkey]) => [key, this._roleList(r, key, fkey, found)]));
     const assigned = new Set(Object.values(lists).flatMap(([l]) => l));
+    this._places = this._roomPlaces(r, lists.lights[0]); // where each light goes
     const nm = id => esc(R.name(id));
     const html = [];
     if (!r.area) html.push(`<div class="sh-hint">This room isn't linked to an area, so nothing is found on its own. Link one in Shape mode, or add entities here.</div>`);
@@ -1263,7 +1278,7 @@ class SweetHomeCardEditor extends HTMLElement {
       const [ids, own] = lists[key];
       if (!ids.length && !own) continue;
       html.push(`<div class="sh-role" data-role="${key}"><h4><ha-icon icon="${icon}"></ha-icon>${t(title)}<small>${t(own ? 'your list' : 'found in area')}</small>${own ? `<a data-reset="${key}">${t('Back to what the area has')}</a>` : ''}</h4>
-        ${ids.length ? ids.map(id => this._entRowHtml(r, key, id)).join('') : `<div class="sh-hint">${t('None.')}</div>`}${key === 'lights' ? this._stripHtml(r) : ''}</div>`);
+        ${ids.length ? ids.map(id => this._entRowHtml(r, key, id)).join('') : `<div class="sh-hint">${t('None.')}</div>`}</div>`);
     }
     // area entities that aren't shown anywhere yet
     const sugg = (R.byArea[r.area] || []).filter(id => !assigned.has(id));
@@ -1289,12 +1304,21 @@ class SweetHomeCardEditor extends HTMLElement {
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
       inp.addEventListener('change', () => this._rename(inp, r));
     });
-    box.querySelectorAll('[data-lfx]').forEach(s => s.addEventListener('change', () => { this._lightOpt(r, s.dataset.lfx, { fx: s.value }); this._emit(); this._render(); }));
+    box.querySelectorAll('[data-lfx]').forEach(s => s.addEventListener('change', () => { this._lightOpt(r, s.dataset.lfx, { fx: s.value, place: '' }); this._emit(); this._render(); }));
+    box.querySelectorAll('[data-lplace]').forEach(s => s.addEventListener('change', () => {
+      const id = s.dataset.lplace, kind = this._lkind(r, id);
+      if (s.value !== 'pt') { this._lightOpt(r, id, { place: s.value }); if (this._lpick === id) this._lpick = null; this._emit(); this._render(); return; }
+      // exact points: start from where it is now, then move it on the plan
+      const me = this._placeOf(r, id), sh = this._shape(r), pts = me?.pts || (POINT_KINDS.includes(kind) ? [zonePoint(sh.rects, sh.poly, 'c')] : zoneSpots(sh.rects, sh.poly, 'c'));
+      this._lightOpt(r, id, { place: POINT_KINDS.includes(kind) ? pts[0].map(r2) : pts.map(q => q.map(r2)) });
+      this._lpick = id; this._lmsg = ''; this._emit(); this._render(); this.querySelector('.sh-plan')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    }));
+    box.querySelectorAll('[data-lpedit]').forEach(b => b.addEventListener('click', () => { this._lpick = this._lpick === b.dataset.lpedit ? null : b.dataset.lpedit; this._lmsg = ''; this._render(); if (this._lpick) this.querySelector('.sh-plan')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }));
     box.querySelectorAll('[data-sside]').forEach(c => c.addEventListener('change', () => {
       const v = [...box.querySelectorAll('[data-sside]')].filter(x => x.checked).map(x => x.dataset.sside).join('');
       if (v === 'nesw') delete r.strip_sides; else r.strip_sides = v; this._emit();
     }));
-    box.querySelector('[data-smode]')?.addEventListener('change', e => { if (e.target.value === 'walls') r.strip_mode = 'walls'; else delete r.strip_mode; this._emit(); });
+    box.querySelectorAll('[data-smode]').forEach(m => m.addEventListener('change', e => { if (e.target.value === 'walls') r.strip_mode = 'walls'; else delete r.strip_mode; box.querySelectorAll('[data-smode]').forEach(o => { o.value = e.target.value; }); this._emit(); }));
     box.querySelectorAll('[data-lcol]').forEach(c => c.addEventListener('change', () => { this._lightOpt(r, c.dataset.lcol, { color: c.checked }); this._emit(); }));
     box.querySelectorAll('[data-lsim]').forEach(c => c.addEventListener('change', () => { this._lightOpt(r, c.dataset.lsim, { simple: c.checked }); this._emit(); }));
     const det = box.querySelector('[data-free]'), q = det.querySelector('.sh-search'), list = det.querySelector('.sh-freelist');
@@ -1308,21 +1332,94 @@ class SweetHomeCardEditor extends HTMLElement {
     q.addEventListener('input', () => { this._freeQ = q.value; fill(); });
     fill();
   }
-  // LED strip of the room (when one of its lights is drawn as a strip): which walls it runs along, and what it does
-  // where a wall is missing (an opening, a door): keep going along the whole side, or stop at the gap
+  // the LED strip's own settings, shown inside its light's card: which walls it runs along (one strip; with two or more,
+  // the place picker above chooses each one's walls), and what it does where a wall is missing (an opening, a door)
   _stripHtml(r) {
-    if (!Object.values(r.light_fx || {}).includes('strip')) return '';
-    if (Array.isArray(r.strip_sides)) return `<div class="sh-hint">${t('Strip on more than one rectangle: set its sides in YAML (strip_sides)')}</div>`;
-    const sides = r.strip_sides ?? 'nesw', mode = r.strip_mode === 'walls' ? 'walls' : 'full';
-    return `<div class="sh-ent"><span class="nm">${t('LED strip on')}</span>${[['n', 'North'], ['e', 'East'], ['s', 'South'], ['w', 'West']].map(([k, n]) => `<label><input type="checkbox" data-sside="${k}" ${sides.includes(k) ? 'checked' : ''}>${t(n)}</label>`).join('')}</div>
-      <div class="sh-ent"><span class="nm">${t('Where there is no wall')}</span><select data-smode><option value="full" ${mode === 'full' ? 'selected' : ''}>${t('Keep going')}</option><option value="walls" ${mode === 'walls' ? 'selected' : ''}>${t('Stop at the gap')}</option></select></div>`;
+    const mode = r.strip_mode === 'walls' ? 'walls' : 'full';
+    const gap = `<div class="sh-subrow"><span>${t('Where there is no wall')}</span><select data-smode><option value="full" ${mode === 'full' ? 'selected' : ''}>${t('Keep going')}</option><option value="walls" ${mode === 'walls' ? 'selected' : ''}>${t('Stop at the gap')}</option></select></div>`;
+    if (this._places?.strip) return gap;
+    if (Array.isArray(r.strip_sides)) return `<div class="sh-hint">${t('Strip on more than one rectangle: set its sides in YAML (strip_sides)')}</div>${gap}`;
+    const sides = r.strip_sides ?? 'nesw';
+    return `<div class="sh-subrow"><span>${t('LED strip on')}</span><span class="sh-checks">${[['n', 'North'], ['e', 'East'], ['s', 'South'], ['w', 'West']].map(([k, n]) => `<label><input type="checkbox" data-sside="${k}" ${sides.includes(k) ? 'checked' : ''}>${t(n)}</label>`).join('')}</span></div>${gap}`;
+  }
+  // where this light is: a zone of the room (for a strip, its walls) or, for a ceiling light or a spot group, exact
+  // points set on the plan. A place another light of that kind has chosen is greyed out, so two lights never end up on
+  // the same spot or wall. Shown for every ceiling light and spot group, and for strips when there are two or more.
+  _placeHtml(r, id, kind) {
+    const list = this._places?.[kind] || (kind === 'strip' ? null : [{ id, zone: 'c', auto: true }]), me = list?.find(p => p.id === id); if (!me) return '';
+    const D = { n: 'North', s: 'South', e: 'East', w: 'West', nw: 'North-west', ne: 'North-east', sw: 'South-west', se: 'South-east' };
+    const label = z => z === 'pt' ? t('Over the table') : z === 'c' ? t(POINT_KINDS.includes(kind) ? 'Middle' : kind === 'spots' ? 'Whole room' : 'All walls')
+      : kind !== 'strip' ? t(D[z]) : z.length === 1 ? t('{0} wall', t(D[z])) : t('{0} + {1} walls', t(D[z[0]]), t(D[z[1]]));
+    const others = (POINT_KINDS.includes(kind) ? POINT_KINDS.flatMap(k => this._places?.[k] || []) : list).filter(p => p.id !== id && !p.auto), cur = me.auto ? '' : me.zone, bb = lightBox(this._shape(r).rects, this._shape(r).poly);
+    const exact = POINT_KINDS.includes(kind) ? t('Exact spot on the plan') : t('Exact spots on the plan');
+    return `<select data-lplace="${id}" title="${esc(t('Place in the room'))}" aria-label="${esc(t('Place in the room'))}"><option value="" ${cur ? '' : 'selected'}>${esc(t('Auto: {0}', label(me.zone)))}</option>${LIGHT_ZONES.map(z => {
+      const taken = others.some(p => placesClash(kind, p, { zone: z }, bb));
+      return `<option value="${z}" ${z === cur ? 'selected' : ''} ${taken ? 'disabled' : ''}>${esc(taken ? t('{0} · taken', label(z)) : label(z))}</option>`;
+    }).join('')}${kind === 'strip' ? '' : `<option value="pt" ${cur === 'pt' ? 'selected' : ''}>${esc(exact)}</option>`}</select>${cur === 'pt' ? `<button class="sh-chip ${this._lpick === id ? 'on' : ''}" data-lpedit="${id}"><ha-icon icon="mdi:map-marker-radius"></ha-icon>${t(this._lpick === id ? 'Editing on the plan' : 'Edit on the plan')}</button>` : ''}`;
+  }
+  // the room's outline or rectangles, as the plan draws them
+  _shape(r) { const poly = roomOutline(r); return { poly, rects: poly ? polyRects(poly) : arr(r.rects || (r.rect ? [r.rect] : [])).map(q => q.map(Number)) }; }
+  _roomPlaces(r, ids) {
+    if (!ids) { const found = r.area ? discoverRoom(this._reg, r.area) : {}; [ids] = this._roleList(r, 'lights', 'lights', found); }
+    const sh = this._shape(r); return lightPlaces(ids, r.light_fx, r.light_place, sh.rects, sh.poly, tableSpots(r.furniture));
+  }
+  _lkind(r, id) { return (r.light_fx || {})[id] || 'center'; }
+  _lname(r, id) { return (r.names || {})[id] ?? (r.light_names || {})[id] ?? (this._hass.states[id] ? this._reg.name(id) : id); }
+  _placeOf(r, id) { return this._roomPlaces(r)[this._lkind(r, id)]?.find(p => p.id === id); }
+  // the room's ceiling lights and spots on the plan (Entities, while one is placed): the one being placed stands out
+  _lightMarks(X, Z) {
+    const r = this._rooms[this._sel]; if (!r) return '';
+    const P = this._roomPlaces(r); let h = '';
+    for (const kind of ['center', 'pendant', 'spots']) for (const q of P[kind] || []) {
+      const on = q.id === this._lpick, col = on ? 'var(--primary-color)' : '#fbbf24';
+      for (const [x, z] of q.pts || []) h += kind === 'pendant' // a hanging light: a shade seen from above (a dome with its bulb)
+        ? `<circle cx="${X(x)}" cy="${Z(z)}" r="${on ? 12 : 9}" fill="var(--card-background-color)" stroke="${col}" stroke-width="${on ? 4 : 3}" stroke-opacity="${on ? 1 : 0.6}"/><circle cx="${X(x)}" cy="${Z(z)}" r="${on ? 4.5 : 3.5}" fill="${col}" fill-opacity="${on ? 1 : 0.6}" pointer-events="none"/>`
+        : kind === 'center'
+        ? `<circle cx="${X(x)}" cy="${Z(z)}" r="${on ? 11 : 8}" fill="${col}" fill-opacity="${on ? 0.9 : 0.45}" stroke="var(--card-background-color)" stroke-width="2"/><circle cx="${X(x)}" cy="${Z(z)}" r="${on ? 20 : 15}" fill="none" stroke="${col}" stroke-opacity=".5" stroke-dasharray="3 3" pointer-events="none"/>`
+        : `<circle cx="${X(x)}" cy="${Z(z)}" r="${on ? 7 : 5}" fill="${col}" fill-opacity="${on ? 0.95 : 0.45}" stroke="var(--card-background-color)" stroke-width="1.5"/>`;
+    }
+    return h;
+  }
+  // placing a light on the plan: a ceiling light goes where you tap (or drag it); a spot group gets a spot where you
+  // tap, a spot moves when dragged and goes when tapped again. Not outside the room, nor on another light of its kind.
+  _lightOp(r, p, tol) {
+    const id = this._lpick; if (!r || !id) return null;
+    const kind = this._lkind(r, id), sh = this._shape(r), bb = lightBox(sh.rects, sh.poly), snap = v => Math.round(v * 20) / 20;
+    const inside = ([x, z]) => sh.poly ? inPoly(x, z, sh.poly) : sh.rects.some(([a, b, c, d]) => x > a + 0.05 && x < c - 0.05 && z > b + 0.05 && z < d - 0.05);
+    const PL = this._roomPlaces(r), others = (POINT_KINDS.includes(kind) ? POINT_KINDS.flatMap(k => PL[k] || []) : PL[kind] || []).filter(q => q.id !== id && !q.auto);
+    let pts = (placePts(r.light_place?.[id]) || []).map(q => [...q]);
+    const ok = (q, skip) => {
+      if (!inside(q)) { this._lmsg = t('Outside {0}: put it inside the room.', this._roomName(r, this._sel)); return false; }
+      const hit = others.find(o => placesClash(kind, o, { zone: 'pt', pts: [q] }, bb));
+      if (hit) { this._lmsg = t('Too close to {0}.', this._lname(r, hit.id)); return false; }
+      if (kind === 'spots' && pts.some((s, i) => i !== skip && Math.hypot(s[0] - q[0], s[1] - q[1]) < SPOT_GAP)) { this._lmsg = t('Too close to another spot.'); return false; }
+      this._lmsg = ''; return true;
+    };
+    const save = () => { this._lightOpt(r, id, { place: !pts.length ? '' : POINT_KINDS.includes(kind) ? pts[0].map(r2) : pts.map(q => q.map(r2)) }); };
+    const near = kind === 'spots' ? pts.findIndex(s => Math.hypot(s[0] - p[0], s[1] - p[1]) <= tol) : 0;
+    if (POINT_KINDS.includes(kind) || near >= 0) { // move the lamp / this spot (a spot tapped without moving it goes)
+      const i = Math.max(0, near), from = pts[i] ? [...pts[i]] : null; let changed = false;
+      return {
+        move: m => { const q = [snap(m[0]), snap(m[1])]; if (ok(q, i)) { pts[i] = q; changed = true; save(); } },
+        end: (moved, m) => {
+          if (moved) return changed;
+          if (kind === 'spots') { pts.splice(i, 1); save(); this._lmsg = ''; return true; }
+          const q = [snap(m[0]), snap(m[1])]; if (!ok(q, 0)) { if (from) pts[0] = from; return false; } pts[0] = q; save(); return true;
+        },
+      };
+    }
+    return { end: (moved, m) => { const q = [snap(m[0]), snap(m[1])]; if (!ok(q, -1)) return false; pts.push(q); save(); return true; } };
   }
   _entRowHtml(r, key, id) {
     const R = this._reg, ok = !!this._hass.states[id];
-    let opts = '';
+    let opts = '', sub = '';
     if (key === 'lights') {
-      const fx = (r.light_fx || {})[id] || '', col = arr(r.color_lights).includes(id), simple = arr(r.simple_lights).includes(id);
-      opts = `<select data-lfx="${id}" title="How it is drawn in 3D">${LIGHT_FX.map(([v, n]) => `<option value="${v}" ${v === fx ? 'selected' : ''}>${t(n)}</option>`).join('')}</select>
+      const fx = (r.light_fx || {})[id] || '';
+      // settings that belong to this kind of light sit in its own card, under its options
+      if (fx === 'strip') sub = this._stripHtml(r);
+      else if (fx === 'tv' && !r.tv_glow && !arr(r.furniture).some(f => f?.type === 'tv')) sub = `<div class="sh-hint">${t('No TV in this room yet: add one in Furniture and this light glows around it.')}</div>`;
+      const col = arr(r.color_lights).includes(id), simple = arr(r.simple_lights).includes(id);
+      opts = `<select data-lfx="${id}" title="How it is drawn in 3D">${LIGHT_FX.map(([v, n]) => `<option value="${v}" ${v === fx ? 'selected' : ''}>${t(n)}</option>`).join('')}</select>${this._placeHtml(r, id, fx || 'center')}
         <label><input type="checkbox" data-lcol="${id}" ${col ? 'checked' : ''}>${t('Colours')}</label><label><input type="checkbox" data-lsim="${id}" ${simple ? 'checked' : ''}>${t('On / off only')}</label>`;
     }
     // The name can be changed right here, for this dashboard only (room `names`); Home Assistant is not changed.
@@ -1331,7 +1428,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const name = `<label class="sh-namebox"><ha-icon icon="mdi:pencil-outline"></ha-icon><input class="sh-rename" data-rename="${id}" value="${esc(cur)}" placeholder="${esc(ok ? R.name(id) : id)}" title="${esc(t('Rename'))}" aria-label="${esc(t('Name of {0}', id))}"></label>`;
     const note = !ok ? t('not found') : own != null ? `${esc(id)} · ${t('name on this dashboard')}` : esc(id);
     return `<div class="sh-ent ${ok ? '' : 'bad'}"><span class="nm">${name}<small>${note}</small></span>${opts}
-      <button class="sh-x" data-rm="${id}" data-key="${key}" title="Remove from this room"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
+      <button class="sh-x" data-rm="${id}" data-key="${key}" title="Remove from this room"><ha-icon icon="mdi:close"></ha-icon></button>${sub ? `<div class="sh-sub">${sub}</div>` : ''}</div>`;
   }
   // a name for this dashboard only (room `names`); an empty field, or the entity's own name, removes it
   _rename(inp, r) {
@@ -1630,14 +1727,16 @@ class SweetHomeCardEditor extends HTMLElement {
     this._emit(); this._render();
   }
   _lightOpt(r, id, o) {
-    const fx = { ...(r.light_fx || {}) }, col = new Set(arr(r.color_lights)), sim = new Set(arr(r.simple_lights));
-    if (o === null) { delete fx[id]; col.delete(id); sim.delete(id); }
+    const fx = { ...(r.light_fx || {}) }, col = new Set(arr(r.color_lights)), sim = new Set(arr(r.simple_lights)), pl = { ...(r.light_place || {}) };
+    if (o === null) { delete fx[id]; col.delete(id); sim.delete(id); delete pl[id]; }
     else {
+      if ('place' in o) { if (o.place && (!Array.isArray(o.place) || o.place.length)) pl[id] = o.place; else delete pl[id]; }
       if ('fx' in o) { if (o.fx) fx[id] = o.fx; else delete fx[id]; }
       if ('color' in o) o.color ? col.add(id) : col.delete(id);
       if ('simple' in o) o.simple ? sim.add(id) : sim.delete(id);
     }
     if (Object.keys(fx).length) r.light_fx = fx; else delete r.light_fx;
+    if (Object.keys(pl).length) r.light_place = pl; else delete r.light_place;
     if (col.size) r.color_lights = [...col]; else delete r.color_lights;
     if (sim.size) r.simple_lights = [...sim]; else delete r.simple_lights;
   }
@@ -2323,21 +2422,30 @@ class SweetHomeCardEditor extends HTMLElement {
       this._emit(typing);
       if (was !== H.type) this._render();
     }, { appearance: 'Appearance', language: 'Language', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', header_chips: 'Header chips (also hidden with their panel: alarm, doors and locks with Security, temperature with Climate, power with Energy)', view_modes: 'Modes on the 3D view (it opens on the first one; with one, no buttons)', phone_badges: 'Phones: show the label of a room with no temperature while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_pin: 'PIN to unlock everything else (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode (hide Home Assistant’s top bar and sidebar)', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', kiosk_tile: 'Show this switch in the Modes card (admins only): one tap turns kiosk mode off', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' }, true));
-    { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('One phone or tablet can start differently: long press a floor button, or the floor plan / 3D button, on the 3D view of that device. Long press it again to go back to these settings.'); body.appendChild(h); }
-    if (kOn) { // kiosk mode: who decides (the kiosk-mode plugin's block in the dashboard's raw configuration wins), and the way back
-      const env = kioskPageEnv(), lines = [];
-      if (env.plugin && env.dashKiosk) lines.push(t('The kiosk-mode plugin is installed and this dashboard’s raw configuration has a kiosk_mode block: that block decides, and these kiosk settings are not used. Remove it to use them.'));
-      else if (env.plugin) lines.push(t('The kiosk-mode plugin is installed. This dashboard’s raw configuration has no kiosk_mode block, so these settings are used. Add one there to let the plugin decide instead.'));
-      else lines.push(t('No plugin needed: the card hides Home Assistant’s bars itself. If you install the kiosk-mode plugin and give this dashboard a kiosk_mode block, that block decides instead.'));
-      if (kMixed) lines.push(t('Some people have their own settings in the YAML: they are kept as written there.'));
+    { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('One phone or tablet can have its own start view or floor: on that device, long press a floor button (or the floor plan / 3D button) in the 3D view. Long press it again to follow these settings.'); body.appendChild(h); }
+    if (kOn) { // kiosk mode, in one panel: a warning when admins lose the bars too, the ways back, then who decides
+      const env = kioskPageEnv(), box = document.createElement('div'); box.className = 'sh-knote';
+      const ent = KC.entity && (this._hass?.states?.[KC.entity]?.attributes?.friendly_name || KC.entity);
+      const add = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; box.appendChild(d); return d; };
       // admins hidden too: on the Home Assistant app there is no address bar, so ?disable_km is out of reach
       if (kioskHidesAdmins(C.kiosk, this._hass?.user ? [this._hass.user] : [])) {
-        const ent = KC.entity && (this._hass?.states?.[KC.entity]?.attributes?.friendly_name || KC.entity);
-        const w = document.createElement('div'); w.className = 'sh-hint'; w.style.color = 'var(--warning-color, #f59e0b)';
-        w.textContent = ent ? t('Admins are hidden too. On the Home Assistant app the way back is to hold the 3D view’s title, or to turn off {0} (in the Modes card, or from another device).', ent)
-          : t('Admins are hidden too. On the Home Assistant app the way back is to hold the 3D view’s title. A safer setup: create a helper below, so one tap in the Modes card (or another device) turns kiosk mode off.');
-        body.appendChild(w);
+        add('sh-kwarn', `<ha-icon icon="mdi:alert-outline"></ha-icon><span><b>${esc(t('Admins are hidden too.'))}</b> ${esc(ent ? t('On the Home Assistant app, the only ways back are holding the 3D view’s title or turning off {0}.', ent)
+          : t('On the Home Assistant app, the only way back is holding the 3D view’s title. Safer: create a helper below, so one tap in the Modes card turns kiosk mode off.'))}</span>`);
       }
+      add('sh-khead', esc(t('Getting the bars back')));
+      const ways = [
+        t('Hold the title of the 3D view: admins get the bars for a minute; anyone else enters the View only PIN.'),
+        ...(ent ? [t('Turn off {0} in the Modes card, or from another device.', ent)] : []),
+        t('In a browser: add ?disable_km to the end of the dashboard’s address (the Home Assistant app has no address bar).'),
+        t('While you edit the dashboard, the bars are always shown.'),
+      ];
+      add('sh-klist', `<ul>${ways.map(w => `<li>${esc(w).replace('?disable_km', '<code dir="ltr">?disable_km</code>')}</li>`).join('')}</ul>`); // the address part stays left to right (Arabic)
+      add('sh-khead', esc(t('Kiosk-mode plugin')));
+      add('sh-hint', esc(env.plugin && env.dashKiosk ? t('Installed, and this dashboard’s raw configuration has a kiosk_mode block: the plugin decides and these settings are ignored. Remove the block to use them.')
+        : env.plugin ? t('Installed, but this dashboard’s raw configuration has no kiosk_mode block, so these settings apply. Add one there to let the plugin decide instead.')
+        : t('Not needed: the card hides Home Assistant’s bars itself. If you install it and add a kiosk_mode block to this dashboard, that block decides instead.')));
+      if (kMixed) add('sh-hint', esc(t('Some people have their own settings in the YAML: they are kept as written there.')));
+      body.appendChild(box);
       // no entity yet: one tap creates an on / off helper (switched on, so nothing changes) and picks it
       if (!KC.entity && this._hass?.user?.is_admin && this._hass.callWS) {
         const row = document.createElement('div'); row.className = 'sh-row'; row.style.marginTop = '6px';
@@ -2362,8 +2470,6 @@ class SweetHomeCardEditor extends HTMLElement {
         const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('Creates an on / off helper, switched on, and puts it in the Modes card for admins: kiosk mode then works only while it is on.');
         body.appendChild(h);
       }
-      lines.push(t('The way back: hold the title of the 3D view (admins get the bars back for a minute; anyone else needs the View only PIN), or open the dashboard with ?disable_km at the end of its address. While the dashboard is being edited, the bars are always shown.'));
-      for (const l of lines) { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = l; body.appendChild(h); }
     }
     if (C.view_only != null) { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('View only locks the controls of this card only: those people can still control their devices from the Home Assistant app or another dashboard. The PIN is kept in the dashboard’s settings, which any signed-in user can read, so use it to keep little hands off, not as a password.'); body.appendChild(h); }
     this._mNames(body);

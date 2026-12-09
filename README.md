@@ -320,7 +320,8 @@ shifted so that it starts at 0.
   entities: [cover.bedroom_blinds, script.good_night]   # anything else, under "Other"
                                          # (a cover that can be set to a position gets a slider and a stop button)
                                          # (default: blinds, plain switches, valves… found in the area)
-  light_fx: {light.bedroom_led: strip}   # center, spots, strip or tv (tv: glows around the room's TV piece)
+  light_fx: {light.bedroom_led: strip}   # center, pendant (hanging light: over the room's table unless placed),
+                                         # spots, strip or tv (tv: glows around the room's TV piece)
   light_names: {light.bedroom_led: LED Strip}
   names: {script.good_night: Bedtime}    # names for this card only: they replace the entity's name everywhere on
                                          # the dashboard (renaming in the card editor or the popup writes these)
@@ -328,6 +329,12 @@ shifted so that it starts at 0.
   simple_lights: [light.tv_backlight]    # on/off only
   strip_sides: nes                       # walls that have the LED strip (an outline room: all of its walls)
   strip_mode: walls                      # stop the strip where a wall is missing (doors, openings); default: full side
+  light_place: {light.spots_a: w, light.ceiling: [2, 3], light.spots_b: [[4, 1], [5, 1]]}
+                                         # where a light goes: c (middle / whole room / all walls), n, s, e, w (a half;
+                                         # a strip: that wall), nw, ne, sw, se (a quarter; a strip: those two walls), or
+                                         # exact points in metres: [x, z] for a ceiling light, [[x, z], …] for each spot
+                                         # (card editor: "Exact spot(s) on the plan", then tap the plan). Two lights of a
+                                         # kind never share a place; one with none gets a free place on its own
   ac: {x: 0.2, z: 6, dx: 1, dz: 0}       # where the AC unit hangs and which way it blows
   anchor: [2.5, 7]                       # label position
 ```

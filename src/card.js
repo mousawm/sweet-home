@@ -643,7 +643,7 @@ export class SweetHomeCard extends HTMLElement {
         const rows = r.lights.filter(l => this.s(l)).map(l => {
           const st = this.s(l), isOn = st.state === 'on', fx = r.lightFx?.[l];
           const lv = isOn && st.attributes.brightness ? Math.round(st.attributes.brightness / 2.55) + '%' : isOn ? tr('On') : st.state === 'off' ? tr("Off") : pretty(st.state);
-          const icon = fx === 'strip' ? 'mdi:led-strip-variant' : fx === 'tv' ? 'mdi:television-ambient-light' : fx === 'spots' ? 'mdi:light-recessed' : isOn ? 'mdi:ceiling-light' : 'mdi:ceiling-light-outline';
+          const icon = fx === 'strip' ? 'mdi:led-strip-variant' : fx === 'tv' ? 'mdi:television-ambient-light' : fx === 'spots' ? 'mdi:light-recessed' : fx === 'pendant' ? (isOn ? 'mdi:ceiling-light-multiple' : 'mdi:ceiling-light-multiple-outline') : isOn ? 'mdi:ceiling-light' : 'mdi:ceiling-light-outline';
           const nm = r.lightNames?.[l] || tc((st.attributes.friendly_name || l).replace(/^Shelly\s*/i, ''));
           return `<button class="lrow ${isOn ? 'on' : ''}" data-act="toggle" data-id="${l}">${ic(icon)}<span>${esc(nm)}</span><b>${esc(lv)}</b></button>`;
         }).join('');

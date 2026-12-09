@@ -331,6 +331,18 @@ try {
     return (out.glow && out.on === 'on' && out.target > 0) || JSON.stringify(out);
   }); check('TV backlight: a light set as the TV backlight gets its glow on the room\'s TV in 3D (no tv_glow needed)', r === true, r); }
   { const r = await p.evaluate(async () => {
+    // hanging lights: built in 3D (each its own shade and light), the first over the room's table, lit with its light;
+    // a ceiling light at an exact point gets its own lamp, and the room's flush lamp in the middle goes
+    const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config)), c2 = JSON.parse(JSON.stringify(cfg));
+    const k = c2.house.rooms.find(x => x.area === 'kitchen'); if (!k) return 'no kitchen';
+    k.lights = ['light.kitchen', 'light.office', 'light.living_room']; k.light_fx = { 'light.kitchen': 'pendant', 'light.office': 'pendant' }; k.light_place = { 'light.living_room': [9, 4] };
+    card.setConfig(c2); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 2500));
+    const R = card._three?.rooms.kitchen, P = card._model.rooms.find(x => x.id === 'kitchen').places, tbl = card._model.furniture.find(f => f.room === 'kitchen' && f.type === 'table');
+    const out = { built: R?.pd?.length, over: P.pendant?.[0].pts[0].join() === [tbl.x, tbl.z].join(), lit: R?.pd?.find(S => S.id === 'light.office')?.T > 0, lamp: R?.cl?.length, flush: R?.lamp.visible };
+    card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 2500));
+    return (out.built === 2 && out.over && out.lit && out.lamp === 1 && out.flush === false) || JSON.stringify(out);
+  }); check('hanging lights: each built in 3D, the first over the table, lit with its light; a placed ceiling light replaces the flush lamp', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // the TV's 3D screen shows a picture while the TV is on: its cover art (a Home Assistant URL) or the lit "on" picture
     const tab0 = card._tab; card._setTab('home'); await new Promise(r => setTimeout(r, 300)); // the 3D view follows Home Assistant on the Home tab
     const h = window.hassObj, three = card._three, tv = (three.tvs || [])[0]; if (!tv?.sp) return 'no TV screen';
@@ -984,6 +996,28 @@ try {
   await p.waitForTimeout(1500);
   check('the card follows the editor', await p.evaluate(() => card._model.doors.length === 8));
   await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'entities'; editor._render(); });
+  { // two spot lights in one room: each picks its place, a place the other has is greyed out, the other moves on its own
+    const keep = await p.evaluate(() => { const r = editor._config.house.rooms[0], k = JSON.stringify(r); r.lights = ['light.living_room', 'light.kitchen', 'light.office']; r.light_fx = { 'light.living_room': 'spots', 'light.kitchen': 'spots' }; editor._render(); return k; });
+    const opts = id => p.evaluate(id => { const s = editor.querySelector(`[data-lplace="${id}"]`); return s && [...s.options].map(o => o.value + (o.disabled ? '!' : '') + (o.selected ? '*' : '')).join(); }, id);
+    check('two spot lights: each has a place picker; a single ceiling light too (for an exact spot)', (await opts('light.kitchen'))?.startsWith('*,c,') && (await opts('light.office'))?.endsWith(',pt'));
+    await p.evaluate(() => { const s = editor.querySelector('[data-lplace="light.living_room"]'); s.value = 'n'; s.dispatchEvent(new Event('change')); });
+    check('a chosen place goes into light_place', await p.evaluate(() => JSON.stringify(editor._config.house.rooms[0].light_place) === '{"light.living_room":"n"}'));
+    check('places that overlap it are greyed out for the other light', await opts('light.kitchen') === '*,c!,n!,s,w!,e!,nw!,ne!,sw,se,pt');
+    check('the other light shows where Auto puts it', await p.evaluate(() => editor.querySelector('[data-lplace="light.kitchen"]').options[0].textContent.includes('South')));
+    // exact spots on the plan: start from where they are, tap to add one, tap one to remove it, not outside the room
+    await p.evaluate(() => { const s = editor.querySelector('[data-lplace="light.living_room"]'); s.value = 'pt'; s.dispatchEvent(new Event('change')); });
+    const spots = () => p.evaluate(() => editor._config.house.rooms[0].light_place?.['light.living_room']);
+    const n0 = (await spots())?.length;
+    check('exact spots: the plan opens on the room, seeded with the spots it had', n0 > 0 && await p.evaluate(() => !!editor.querySelector('.sh-plan') && editor._B.maxX - editor._B.minX < 9));
+    const tapAt = async (x, z) => { const [cx, cy] = await p.evaluate(([x, z]) => { const b = editor.querySelector('.sh-plan').getBoundingClientRect(), B = editor._B; return [b.left + (x - B.minX) / (B.maxX - B.minX) * b.width, b.top + (z - B.minZ) / (B.maxZ - B.minZ) * b.height]; }, [x, z]); await p.mouse.click(cx, cy); await p.waitForTimeout(80); };
+    await tapAt(3, 2.5);
+    check('a tap adds a spot there', (await spots()).length === n0 + 1 && (await spots()).some(([x, z]) => x === 3 && z === 2.5));
+    await tapAt(3, 2.5);
+    check('tapping it again removes it', (await spots()).length === n0);
+    await tapAt(6.4, 2.5);
+    check('a spot outside the room is refused, with a reason', (await spots()).length === n0 && await p.evaluate(() => /Outside/.test(editor._lmsg)));
+    await p.evaluate(k => { editor._lpick = null; editor._config.house.rooms[0] = JSON.parse(k); editor._emit(); editor._render(); }, keep);
+  }
   await p.evaluate(() => { const i = editor.querySelector('[data-rename="light.living_room"]'); i.value = 'Ceiling strip'; i.dispatchEvent(new Event('change')); });
   await p.waitForTimeout(100);
   check('renaming in the editor list: a name on this dashboard only', await p.evaluate(() => editor._config.house.rooms[0].names?.['light.living_room'] === 'Ceiling strip' && !(window.ws || []).some(m => m.type === 'config/entity_registry/update')));
@@ -2210,7 +2244,7 @@ try {
       editor._step = 'look'; editor._render(); await wait(50);
       out.off = !!f('kiosk') && !f('kiosk_admins');
       put('kiosk', 'on'); await wait(50); out.on = editor._config.kiosk === 'non_admins' && !!f('kiosk_admins') && !!f('kiosk_others') && !!f('kiosk_devices') && !!f('kiosk_entity');
-      out.hint = /No plugin needed/.test(editor.textContent) && /disable_km/.test(editor.textContent);
+      out.hint = /Not needed: the card hides/.test(editor.textContent) && /disable_km/.test(editor.textContent);
       put('kiosk_admins', 'header'); out.admins = JSON.stringify(editor._config.kiosk) === '{"admins":"header"}';
       put('kiosk_devices', 'tablet'); put('kiosk_entity', 'input_boolean.kiosk'); out.more = JSON.stringify(editor._config.kiosk) === '{"admins":"header","devices":["tablet"],"entity":"input_boolean.kiosk"}';
       editor._config.kiosk = { users: { a: 'both', b: 'none' } }; editor._render(); await wait(50);
@@ -2224,7 +2258,7 @@ try {
       out.warn = /Admins are hidden too/.test(editor.textContent) && /create a helper below/.test(editor.textContent) && !f('kiosk_tile');
       editor.querySelector('[data-kcreate]').click(); await wait(80);
       out.created = calls.some(m => m.type === 'input_boolean/create') && calls.some(c => Array.isArray(c) && c[1] === 'turn_on' && c[2].entity_id === 'input_boolean.kiosk_mode')
-        && JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode"}' && !editor.querySelector('[data-kcreate]') && !!f('kiosk_tile') && /or to turn off/.test(editor.textContent);
+        && JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode"}' && !editor.querySelector('[data-kcreate]') && !!f('kiosk_tile') && /or turning off/.test(editor.textContent);
       { const c = f('kiosk_tile'); c.checked = false; c.dispatchEvent(new Event('change')); } out.noTile = JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode","tile":false}';
       editor._config.kiosk = 'non_admins'; editor._render(); await wait(50); out.noWarn = !/Admins are hidden too/.test(editor.textContent);
       editor._hass = hass0; delete editor._config.kiosk; editor._render(); await wait(50);

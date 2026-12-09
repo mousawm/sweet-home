@@ -11,6 +11,23 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.77-beta.2 — 2026-12-09
+
+### Fixed
+
+- 3D view: a room's flush lamp in the middle shows only when one of its ceiling lights uses it, not as an unlit disc in rooms whose lights are all hanging lights, spots, strips or placed lamps.
+
+### Changed
+
+- Card editor, Look → Kiosk mode: the notes are now one clear panel: a warning when admins lose the bars too, a list of the ways to get the bars back, and a short note on the kiosk-mode plugin. The per-device start view tip is shorter.
+- Card editor: a light's own settings now sit in its card — an LED strip's walls and "Where there is no wall" under the strip, and a TV backlight says when the room has no TV to glow around yet.
+
+### Added
+
+- Rooms with two or more ceiling lights, spot groups or LED strips: each one now has its own place in the room (a half, a quarter or the middle; a strip picks its walls), chosen next to the light in the card editor's Entities tab. Places another light of the same kind already has are greyed out, and lights left on Auto spread out on their own, so they never overlap.
+- Ceiling lights and spot groups can also go at exact points: pick "Exact spot(s) on the plan" in the Entities tab, then tap the room's plan to put a lamp where it hangs, or add, drag and remove each spot. A point outside the room or too close to another light is refused, with the reason.
+- New light type: Hanging light. In 3D it hangs from a ceiling canopy on a cord, with a dome shade, a glowing bulb in the light's colour and brightness, a soft cone of light and a pool of light under it. On its own it hangs over the room's table; like a ceiling light it can go in a zone or at an exact point, and it keeps clear of the room's ceiling lights.
+
 ## v0.6.77-beta.1 — 2026-12-08
 
 ### Added

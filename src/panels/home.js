@@ -228,7 +228,7 @@ export class HomePanels {
       const dim = l.startsWith('light.') && (st.attributes.supported_color_modes || []).some(m => m !== 'onoff');
       const pct = st.attributes.brightness ? Math.max(1, Math.round(st.attributes.brightness / 2.55)) : 100;
       const fx = r.lightFx?.[l];
-      const icon = fx === 'strip' ? 'mdi:led-strip-variant' : fx === 'tv' ? 'mdi:television-ambient-light' : fx === 'spots' ? 'mdi:light-recessed' : on ? 'mdi:ceiling-light' : 'mdi:ceiling-light-outline';
+      const icon = fx === 'strip' ? 'mdi:led-strip-variant' : fx === 'tv' ? 'mdi:television-ambient-light' : fx === 'spots' ? 'mdi:light-recessed' : fx === 'pendant' ? (on ? 'mdi:ceiling-light-multiple' : 'mdi:ceiling-light-multiple-outline') : on ? 'mdi:ceiling-light' : 'mdi:ceiling-light-outline';
       const lname = r.lightNames?.[l] || tc((st.attributes.friendly_name || l).replace(/^Shelly\s*/i, ''));
       // a dimmable light that is on: its % shows once, on the row (the slider under it moves that number)
       const slid = !simple && dim && on;

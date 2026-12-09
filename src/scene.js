@@ -1,6 +1,6 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { toColor, lineOf, inPoly, polyArea } from './model.js';
+import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout } from './model.js';
 import { t as tr } from './i18n.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL } from './core.js';
 
@@ -225,6 +225,18 @@ export class HouseScene {
       ring.rotation.x = -Math.PI / 2; ring.position.set(ccx, 0.04, ccz); grp.add(ring);
       const [bx0, bz0] = this.w(minx, minz), [bx1, bz1] = this.w(maxx, maxz);
       this.rooms[r.id] = { r, mats, outline, lamp, halo, pl, ring, cx: ccx, cz: ccz, box: [bx0, bz0, bx1, bz1], lit: 0, litT: 0, motion: 0, temp: null, col: new T.Color(1, 1, 1), hl: 0 };
+      // two or more ceiling lights: each one has its own lamp, where its place (`light_place`) puts it
+      if (r.places?.center) this.rooms[r.id].cl = r.places.center.map(({ id: lid, zone, pts }) => {
+        const [x, z] = zone === 'c' ? [ccx, ccz] : this.w(...pts[0]);
+        const m = new T.Mesh(lamp.geometry, new T.MeshStandardMaterial({ color: 0x334155, emissive: 0xffc27a, emissiveIntensity: 0 })); m.position.set(x, 2.25, z); grp.add(m);
+        const h = new T.Mesh(halo.geometry, new T.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); h.rotation.x = -Math.PI / 2; h.position.set(x, 2.22, z); grp.add(h);
+        const p = new T.PointLight(0xffb86b, 0, Math.max(maxx - minx, maxz - minz) + 2, 1.4); p.position.set(x, 1.9, z); grp.add(p);
+        return { id: lid, lamp: m, halo: h, pl: p, t: 0, l: 0 };
+      });
+      // the room's own flush lamp in the middle only when a ceiling light uses it: not when its lights are all placed
+      // lamps, hanging lights, spots or strips (a room with no lights keeps it, as before)
+      const kinds = (r.lights || []).map(l => r.lightFx?.[l] || 'center');
+      if (kinds.length && (r.places?.center || !kinds.includes('center'))) { lamp.visible = false; halo.visible = false; }
       if (r.lightFx) this._buildLightFx(this.rooms[r.id]);
     }
   }
@@ -247,114 +259,17 @@ export class HouseScene {
     const T = this.T; const r = R.r; const types = Object.values(r.lightFx);
     R.stripCol = new T.Color(0xffb86b); R.tvCol = new T.Color(0x7dd3fc);
     R.stripL = 0; R.tvL = 0; R.stripT = 0; R.tvT = 0; R.spotT = 0; R.spotL = 0;
-    const span = Math.max(...r.rects.map(([a, b, c, d]) => Math.max(c - a, d - b)));
-    if (types.includes('strip')) {
-      const sidesOf = i => Array.isArray(r.stripSides) ? (r.stripSides[i] || '') : (r.stripSides || 'nesw');
-      const lineMat = new T.MeshBasicMaterial({ color: R.stripCol, transparent: true, opacity: 0, toneMapped: false });
-      const planes = [], washes = [], ribbons = [];
-      if (r.poly) { // an outline: the strip follows every edge (slanted and bent ones too)
-        const P = polyArea(r.poly) >= 0 ? r.poly : [...r.poly].reverse(), inset = 0.12;
-        const glow = (len, wd, x, y, z, ang, tex) => { const m = new T.Mesh(new T.PlaneGeometry(len, wd), new T.MeshBasicMaterial({ map: this._grad(tex), color: R.stripCol.clone(), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); m.rotation.order = 'YXZ'; m.rotation.y = -ang; m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); this._at().add(m); return m; };
-        P.forEach(([x1, z1], i) => {
-          const [x2, z2] = P[(i + 1) % P.length], L = Math.hypot(x2 - x1, z2 - z1); if (L < 0.05) return;
-          const dx = (x2 - x1) / L, dz = (z2 - z1) / L, ix = -dz, iz = dx, ang = Math.atan2(dz, dx); // (ix, iz): into the room
-          let runs = [[0, L]];
-          if (r.stripMode === 'walls') { // only where a wall stands on this edge
-            const me = lineOf(x1, z1, x2, z2), t0 = x1 * me.dx + z1 * me.dz, s = dx * me.dx + dz * me.dz;
-            runs = WALLS.filter(q => (q[5] ?? 0) === r.level && q[4] !== 'rail').map(q => [q, lineOf(q[0], q[1], q[2], q[3])])
-              .filter(([, l]) => l && Math.abs(l.ang - me.ang) < 2e-3 && Math.abs(l.c - me.c) < 0.03)
-              .map(([, l]) => [(l.a - t0) * s, (l.b - t0) * s].sort((u, v) => u - v)).map(([a, b]) => [Math.max(0, a), Math.min(L, b)]).filter(([a, b]) => b - a > 0.05);
-          }
-          for (const [a, b] of runs) {
-            const len = b - a, m = (a + b) / 2, cx = x1 + dx * m, cz = z1 + dz * m;
-            const [fx, fz] = this.w(cx + ix * 0.3, cz + iz * 0.3); planes.push(glow(len, 0.6, fx, 0.025, fz, ang, 'v'));
-            const [wx, wz] = this.w(cx + ix * inset, cz + iz * inset);
-            const wash = new T.Mesh(new T.PlaneGeometry(len, WALL_H - 0.18), new T.MeshBasicMaterial({ map: this._grad('v'), color: R.stripCol.clone(), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
-            wash.position.set(wx, (WALL_H - 0.18) / 2, wz); wash.rotation.y = -ang; this._at().add(wash); washes.push(wash);
-            const [rx, rz] = this.w(cx + ix * 0.3, cz + iz * 0.3); ribbons.push(glow(len, 0.36, rx, WALL_H - 0.14, rz, ang, 'h'));
-          }
-        });
-      }
-      (r.poly ? [] : r.rects).forEach(([x1, z1, x2, z2], ri) => {
-        const sides = sidesOf(ri); if (!sides) return;
-        // floor glow: transparent in the middle, bright along the chosen edges (edge width kept ~0.9 m in world units)
-        const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.globalCompositeOperation = 'lighter';
-        const dx = Math.min(80, 256 * 0.6 / (x2 - x1)), dz = Math.min(80, 256 * 0.6 / (z2 - z1)); // v1.20.0: 0.6 m edge, was 0.9 m
-        const edge = (ax, ay, bx, by, rx, ry, rw, rh) => { const gr = g.createLinearGradient(ax, ay, bx, by); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(rx, ry, rw, rh); };
-        // where along each side the strip runs: the whole side, or (strip_mode: walls) only where there is a wall
-        const runs = sd => {
-          const horiz = sd === 'n' || sd === 's', lo = horiz ? x1 : z1, hi = horiz ? x2 : z2;
-          if (r.stripMode !== 'walls') return [[lo, hi]];
-          const line = { n: z1, s: z2, w: x1, e: x2 }[sd], on = v => Math.abs(v - line) < 0.03;
-          const segs = WALLS.filter(q => (q[5] ?? 0) === r.level && q[4] !== 'rail' && (horiz ? on(q[1]) && on(q[3]) : on(q[0]) && on(q[2])))
-            .map(q => (horiz ? [Math.min(q[0], q[2]), Math.max(q[0], q[2])] : [Math.min(q[1], q[3]), Math.max(q[1], q[3])]))
-            .map(([a, b]) => [Math.max(a, lo), Math.min(b, hi)]).filter(([a, b]) => b - a > 0.05).sort((u, v) => u[0] - v[0]);
-          const out = []; for (const q of segs) { const l = out[out.length - 1]; if (l && q[0] <= l[1] + 0.02) l[1] = Math.max(l[1], q[1]); else out.push([...q]); }
-          return out;
-        };
-        const px256 = (v, a, b) => (v - a) / (b - a) * 256;
-        for (const [a, b] of sides.includes('n') ? runs('n') : []) { const u = px256(a, x1, x2), v = px256(b, x1, x2); edge(0, 0, 0, dz, u, 0, v - u, dz); }
-        for (const [a, b] of sides.includes('s') ? runs('s') : []) { const u = px256(a, x1, x2), v = px256(b, x1, x2); edge(0, 256, 0, 256 - dz, u, 256 - dz, v - u, dz); }
-        for (const [a, b] of sides.includes('w') ? runs('w') : []) { const u = px256(a, z1, z2), v = px256(b, z1, z2); edge(0, 0, dx, 0, 0, u, dx, v - u); }
-        for (const [a, b] of sides.includes('e') ? runs('e') : []) { const u = px256(a, z1, z2), v = px256(b, z1, z2); edge(256, 0, 256 - dx, 0, 256 - dx, u, dx, v - u); }
-        const plane = new T.Mesh(new T.PlaneGeometry(x2 - x1 - 0.1, z2 - z1 - 0.1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), color: R.stripCol.clone(), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
-        const [px, pz] = this.w((x1 + x2) / 2, (z1 + z2) / 2); plane.rotation.x = -Math.PI / 2; plane.position.set(px, 0.025, pz); this._at().add(plane); planes.push(plane);
-        // the strip itself: thin glowing bars along the inside of the wall tops
-        const bar = (ax, az, bx, bz) => {
-          const len = Math.hypot(bx - ax, bz - az); const horiz = az === bz;
-          const m = new T.Mesh(new T.BoxGeometry(horiz ? len : 0.04, 0.04, horiz ? 0.04 : len), lineMat);
-          const [mx, mz] = this.w((ax + bx) / 2, (az + bz) / 2); m.position.set(mx, WALL_H - 0.12, mz); this._at().add(m); // v1.21.12: below the wall top (was -0.05)
-        };
-        const i = 0.1;
-        // v1.21.13: the solid strip bars are no longer drawn  — the halo + wall glow show where the strip is.
-        // `bar` is kept for reference; lineMat still carries the strip colour for the other parts.
-        // v1.20.0 cove look: light washing down the inside of each wall (bright under the strip, fading towards the floor)
-        // and a soft halo ribbon around the strip itself, so it reads as a glowing line from above as well
-        for (const sd of sides) for (const [ra, rb] of 'nesw'.includes(sd) ? runs(sd) : []) {
-          const horiz = sd === 'n' || sd === 's', lo = horiz ? x1 : z1, hi = horiz ? x2 : z2;
-          const a = ra <= lo + 0.01 ? ra + i : ra, b = rb >= hi - 0.01 ? rb - i : rb, len = b - a; if (len < 0.08) continue;
-          const mid = (a + b) / 2;
-          const lx = sd === 'w' ? x1 + i + 0.02 : sd === 'e' ? x2 - i - 0.02 : mid, lz = sd === 'n' ? z1 + i + 0.02 : sd === 's' ? z2 - i - 0.02 : mid;
-          const [wx, wz] = this.w(lx, lz), rotY = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[sd];
-          const wash = new T.Mesh(new T.PlaneGeometry(len, WALL_H - 0.18), new T.MeshBasicMaterial({ map: this._grad('v'), color: R.stripCol.clone(), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
-          wash.position.set(wx, (WALL_H - 0.18) / 2, wz); wash.rotation.y = rotY; this._at().add(wash); washes.push(wash);
-          const ribbon = new T.Mesh(new T.PlaneGeometry(horiz ? len : 0.36, horiz ? 0.36 : len), new T.MeshBasicMaterial({ map: this._grad(horiz ? 'h' : 'w'), color: R.stripCol.clone(), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
-          const [rx, rz] = this.w(sd === 'w' ? x1 + i + 0.2 : sd === 'e' ? x2 - i - 0.2 : lx, sd === 'n' ? z1 + i + 0.2 : sd === 's' ? z2 - i - 0.2 : lz);
-          ribbon.rotation.x = -Math.PI / 2; ribbon.position.set(rx, WALL_H - 0.14, rz); this._at().add(ribbon); ribbons.push(ribbon);
-        }
-      });
-      const spl = new T.PointLight(R.stripCol, 0, span * 1.1, 1.2); spl.position.set(R.cx, WALL_H - 0.3, R.cz); this._at().add(spl);
-      R.strip = { planes, washes, ribbons, lineMat, pl: spl };
-    }
-    if (types.includes('spots')) {
-      const pts = [];
-      for (const [x1, z1, x2, z2] of r.poly && r.rects.length > 4 ? r.rects.slice(0, 1) : r.rects) {
-        const w = x2 - x1, d = z2 - z1;
-        if (Math.min(w, d) < 3) { // narrow corridor: one line down the middle
-          const alongX = w >= d, len = alongX ? w : d, n = Math.max(2, Math.round((len - 1.2) / 1.6) + 1);
-          for (let k = 0; k < n; k++) { const t = 0.6 + (len - 1.2) * k / (n - 1); pts.push(alongX ? [x1 + t, (z1 + z2) / 2] : [(x1 + x2) / 2, z1 + t]); }
-        } else { // wide room: a ring about a metre in from the edges
-          const inset = 0.9, nx = Math.max(2, Math.round((w - 2 * inset) / 2.2) + 1), nz = Math.max(2, Math.round((d - 2 * inset) / 2.2) + 1);
-          for (let k = 0; k < nx; k++) { const x = x1 + inset + (w - 2 * inset) * k / (nx - 1); pts.push([x, z1 + inset], [x, z2 - inset]); }
-          for (let k = 1; k < nz - 1; k++) { const z = z1 + inset + (d - 2 * inset) * k / (nz - 1); pts.push([x1 + inset, z], [x2 - inset, z]); }
-        }
-      }
-      const pc = document.createElement('canvas'); pc.width = pc.height = 128; const pg = pc.getContext('2d');
-      const prg = pg.createRadialGradient(64, 64, 2, 64, 64, 64); prg.addColorStop(0, 'rgba(255,255,255,1)'); prg.addColorStop(0.5, 'rgba(255,255,255,0.35)'); prg.addColorStop(1, 'rgba(255,255,255,0)');
-      pg.fillStyle = prg; pg.fillRect(0, 0, 128, 128);
-      const discMat = new T.MeshStandardMaterial({ color: 0x334155, emissive: 0xffd9a8, emissiveIntensity: 0, roughness: 0.4 });
-      const poolMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(pc), color: 0xffc98a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
-      const beamMat = new T.MeshBasicMaterial({ color: 0xffd9a8, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
-      const discGeo = new T.CylinderGeometry(0.11, 0.11, 0.03, 20), poolGeo = new T.CircleGeometry(0.75, 28), beamGeo = new T.ConeGeometry(0.55, 2.2, 24, 1, true);
-      for (const [x, z] of pts) {
-        const [sx, sz] = this.w(x, z);
-        const dsk = new T.Mesh(discGeo, discMat); dsk.position.set(sx, 2.25, sz); this._at().add(dsk);
-        const pool = new T.Mesh(poolGeo, poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(sx, 0.03, sz); this._at().add(pool);
-        const beam = new T.Mesh(beamGeo, beamMat); beam.position.set(sx, 1.14, sz); this._at().add(beam); // apex at the spot, widening to the floor
-      }
-      const spotPl = new T.PointLight(0xffd2a0, 0, span * 1.2, 1.1); spotPl.position.set(R.cx, 2.0, R.cz); this._at().add(spotPl);
-      R.spots = { discMat, poolMat, beamMat, pl: spotPl, n: pts.length };
-    }
+    if (r.places?.strip) R.strips = r.places.strip.map(({ id, zone }) => { // one strip per light, each on its own walls
+      const col = new T.Color(0xffb86b), wl = zoneWalls(zone);
+      return { id, col, L: 0, T: 0, ...this._stripSet(R, col, () => wl, wl, this.w(...zonePoint(r.rects, r.poly, zone))) };
+    });
+    else if (types.includes('strip')) R.strip = this._stripSet(R, R.stripCol, i => Array.isArray(r.stripSides) ? (r.stripSides[i] || '') : (r.stripSides || 'nesw'), null, [R.cx, R.cz]);
+    if (r.places?.spots) R.spotSets = r.places.spots.map(({ id, pts }) => { // one set per light, each where its place puts it
+      const mx = pts.reduce((a, p) => a + p[0], 0) / (pts.length || 1), mz = pts.reduce((a, p) => a + p[1], 0) / (pts.length || 1);
+      return { id, L: 0, T: 0, ...this._spotSet(R, pts, pts.length ? this.w(mx, mz) : [R.cx, R.cz]) };
+    });
+    else if (types.includes('spots')) R.spots = this._spotSet(R, spotLayout(r.poly && r.rects.length > 4 ? r.rects.slice(0, 1) : r.rects), [R.cx, R.cz]);
+    if (r.places?.pendant) R.pd = r.places.pendant.map(({ id, pts }) => ({ id, L: 0, T: 0, col: new T.Color(0xffc27a), ...this._pendant(R, pts[0]) }));
     // TV backlight: a glow on the wall behind the TV plus a little coloured light
     if (r.tvGlow) { // LED strip around the TV: a thin glowing frame on the TV's back edges + its wash on the wall
       const G = r.tvGlow, PW = G.w + 1.3, PH = G.h + 1.0;
@@ -380,6 +295,138 @@ export class HouseScene {
       this._at().add(tpl);
       R.tv = { plane: tvPlane, pl: tpl, sm };
     }
+  }
+
+  // one LED strip: its glow on the floor, the wash down the walls and the halo at their tops, along the sides `sidesOf(i)`
+  // gives for rectangle i (an outline: along its edges, only those facing `walls` when given), in colour `col`
+  _stripSet(R, col, sidesOf, walls, at) {
+    const T = this.T, r = R.r, span = Math.max(...r.rects.map(([a, b, c, d]) => Math.max(c - a, d - b)));
+    const lineMat = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, toneMapped: false });
+    const planes = [], washes = [], ribbons = [];
+    if (r.poly) { // an outline: the strip follows every edge (slanted and bent ones too)
+      const P = polyArea(r.poly) >= 0 ? r.poly : [...r.poly].reverse(), inset = 0.12;
+      const glow = (len, wd, x, y, z, ang, tex) => { const m = new T.Mesh(new T.PlaneGeometry(len, wd), new T.MeshBasicMaterial({ map: this._grad(tex), color: col.clone(), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); m.rotation.order = 'YXZ'; m.rotation.y = -ang; m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); this._at().add(m); return m; };
+      P.forEach(([x1, z1], i) => {
+        const [x2, z2] = P[(i + 1) % P.length], L = Math.hypot(x2 - x1, z2 - z1); if (L < 0.05) return;
+        const dx = (x2 - x1) / L, dz = (z2 - z1) / L, ix = -dz, iz = dx, ang = Math.atan2(dz, dx); // (ix, iz): into the room
+        if (walls && !walls.includes(Math.abs(iz) >= Math.abs(ix) ? (iz > 0 ? 'n' : 's') : (ix > 0 ? 'w' : 'e'))) return; // a strip on some walls only
+        let runs = [[0, L]];
+        if (r.stripMode === 'walls') { // only where a wall stands on this edge
+          const me = lineOf(x1, z1, x2, z2), t0 = x1 * me.dx + z1 * me.dz, s = dx * me.dx + dz * me.dz;
+          runs = WALLS.filter(q => (q[5] ?? 0) === r.level && q[4] !== 'rail').map(q => [q, lineOf(q[0], q[1], q[2], q[3])])
+            .filter(([, l]) => l && Math.abs(l.ang - me.ang) < 2e-3 && Math.abs(l.c - me.c) < 0.03)
+            .map(([, l]) => [(l.a - t0) * s, (l.b - t0) * s].sort((u, v) => u - v)).map(([a, b]) => [Math.max(0, a), Math.min(L, b)]).filter(([a, b]) => b - a > 0.05);
+        }
+        for (const [a, b] of runs) {
+          const len = b - a, m = (a + b) / 2, cx = x1 + dx * m, cz = z1 + dz * m;
+          const [fx, fz] = this.w(cx + ix * 0.3, cz + iz * 0.3); planes.push(glow(len, 0.6, fx, 0.025, fz, ang, 'v'));
+          const [wx, wz] = this.w(cx + ix * inset, cz + iz * inset);
+          const wash = new T.Mesh(new T.PlaneGeometry(len, WALL_H - 0.18), new T.MeshBasicMaterial({ map: this._grad('v'), color: col.clone(), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
+          wash.position.set(wx, (WALL_H - 0.18) / 2, wz); wash.rotation.y = -ang; this._at().add(wash); washes.push(wash);
+          const [rx, rz] = this.w(cx + ix * 0.3, cz + iz * 0.3); ribbons.push(glow(len, 0.36, rx, WALL_H - 0.14, rz, ang, 'h'));
+        }
+      });
+    }
+    (r.poly ? [] : r.rects).forEach(([x1, z1, x2, z2], ri) => {
+      const sides = sidesOf(ri); if (!sides) return;
+      // floor glow: transparent in the middle, bright along the chosen edges (edge width kept ~0.9 m in world units)
+      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.globalCompositeOperation = 'lighter';
+      const dx = Math.min(80, 256 * 0.6 / (x2 - x1)), dz = Math.min(80, 256 * 0.6 / (z2 - z1)); // v1.20.0: 0.6 m edge, was 0.9 m
+      const edge = (ax, ay, bx, by, rx, ry, rw, rh) => { const gr = g.createLinearGradient(ax, ay, bx, by); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(rx, ry, rw, rh); };
+      // where along each side the strip runs: the whole side, or (strip_mode: walls) only where there is a wall
+      const runs = sd => {
+        const horiz = sd === 'n' || sd === 's', lo = horiz ? x1 : z1, hi = horiz ? x2 : z2;
+        if (r.stripMode !== 'walls') return [[lo, hi]];
+        const line = { n: z1, s: z2, w: x1, e: x2 }[sd], on = v => Math.abs(v - line) < 0.03;
+        const segs = WALLS.filter(q => (q[5] ?? 0) === r.level && q[4] !== 'rail' && (horiz ? on(q[1]) && on(q[3]) : on(q[0]) && on(q[2])))
+          .map(q => (horiz ? [Math.min(q[0], q[2]), Math.max(q[0], q[2])] : [Math.min(q[1], q[3]), Math.max(q[1], q[3])]))
+          .map(([a, b]) => [Math.max(a, lo), Math.min(b, hi)]).filter(([a, b]) => b - a > 0.05).sort((u, v) => u[0] - v[0]);
+        const out = []; for (const q of segs) { const l = out[out.length - 1]; if (l && q[0] <= l[1] + 0.02) l[1] = Math.max(l[1], q[1]); else out.push([...q]); }
+        return out;
+      };
+      const px256 = (v, a, b) => (v - a) / (b - a) * 256;
+      for (const [a, b] of sides.includes('n') ? runs('n') : []) { const u = px256(a, x1, x2), v = px256(b, x1, x2); edge(0, 0, 0, dz, u, 0, v - u, dz); }
+      for (const [a, b] of sides.includes('s') ? runs('s') : []) { const u = px256(a, x1, x2), v = px256(b, x1, x2); edge(0, 256, 0, 256 - dz, u, 256 - dz, v - u, dz); }
+      for (const [a, b] of sides.includes('w') ? runs('w') : []) { const u = px256(a, z1, z2), v = px256(b, z1, z2); edge(0, 0, dx, 0, 0, u, dx, v - u); }
+      for (const [a, b] of sides.includes('e') ? runs('e') : []) { const u = px256(a, z1, z2), v = px256(b, z1, z2); edge(256, 0, 256 - dx, 0, 256 - dx, u, dx, v - u); }
+      const plane = new T.Mesh(new T.PlaneGeometry(x2 - x1 - 0.1, z2 - z1 - 0.1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), color: col.clone(), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+      const [px, pz] = this.w((x1 + x2) / 2, (z1 + z2) / 2); plane.rotation.x = -Math.PI / 2; plane.position.set(px, 0.025, pz); this._at().add(plane); planes.push(plane);
+      // the strip itself: thin glowing bars along the inside of the wall tops
+      const bar = (ax, az, bx, bz) => {
+        const len = Math.hypot(bx - ax, bz - az); const horiz = az === bz;
+        const m = new T.Mesh(new T.BoxGeometry(horiz ? len : 0.04, 0.04, horiz ? 0.04 : len), lineMat);
+        const [mx, mz] = this.w((ax + bx) / 2, (az + bz) / 2); m.position.set(mx, WALL_H - 0.12, mz); this._at().add(m); // v1.21.12: below the wall top (was -0.05)
+      };
+      const i = 0.1;
+      // v1.21.13: the solid strip bars are no longer drawn  — the halo + wall glow show where the strip is.
+      // `bar` is kept for reference; lineMat still carries the strip colour for the other parts.
+      // v1.20.0 cove look: light washing down the inside of each wall (bright under the strip, fading towards the floor)
+      // and a soft halo ribbon around the strip itself, so it reads as a glowing line from above as well
+      for (const sd of sides) for (const [ra, rb] of 'nesw'.includes(sd) ? runs(sd) : []) {
+        const horiz = sd === 'n' || sd === 's', lo = horiz ? x1 : z1, hi = horiz ? x2 : z2;
+        const a = ra <= lo + 0.01 ? ra + i : ra, b = rb >= hi - 0.01 ? rb - i : rb, len = b - a; if (len < 0.08) continue;
+        const mid = (a + b) / 2;
+        const lx = sd === 'w' ? x1 + i + 0.02 : sd === 'e' ? x2 - i - 0.02 : mid, lz = sd === 'n' ? z1 + i + 0.02 : sd === 's' ? z2 - i - 0.02 : mid;
+        const [wx, wz] = this.w(lx, lz), rotY = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[sd];
+        const wash = new T.Mesh(new T.PlaneGeometry(len, WALL_H - 0.18), new T.MeshBasicMaterial({ map: this._grad('v'), color: col.clone(), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
+        wash.position.set(wx, (WALL_H - 0.18) / 2, wz); wash.rotation.y = rotY; this._at().add(wash); washes.push(wash);
+        const ribbon = new T.Mesh(new T.PlaneGeometry(horiz ? len : 0.36, horiz ? 0.36 : len), new T.MeshBasicMaterial({ map: this._grad(horiz ? 'h' : 'w'), color: col.clone(), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+        const [rx, rz] = this.w(sd === 'w' ? x1 + i + 0.2 : sd === 'e' ? x2 - i - 0.2 : lx, sd === 'n' ? z1 + i + 0.2 : sd === 's' ? z2 - i - 0.2 : lz);
+        ribbon.rotation.x = -Math.PI / 2; ribbon.position.set(rx, WALL_H - 0.14, rz); this._at().add(ribbon); ribbons.push(ribbon);
+      }
+    });
+    const spl = new T.PointLight(col, 0, span * 1.1, 1.2); spl.position.set(at[0], WALL_H - 0.3, at[1]); this._at().add(spl);
+    return { planes, washes, ribbons, lineMat, pl: spl };
+  }
+  // a hanging (pendant) light at plan point [x, z]: a canopy on the ceiling, a thin cord, a dome shade (stone white
+  // outside, glowing inside) with a bulb at its mouth, a soft cone of light under it and a pool of light on the floor
+  _pendant(R, [x, z]) {
+    const T = this.T, [px, pz] = this.w(x, z), top = 2.25, low = Math.min(1.75, Math.max(1.25, WALL_H + 0.15)), sh = 0.3; // the shade's mouth at `low`
+    const g = new T.Group(); g.position.set(px, 0, pz); this._at().add(g);
+    const metal = new T.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.6 });
+    const canopy = new T.Mesh(new T.CylinderGeometry(0.1, 0.12, 0.04, 24), metal); canopy.position.y = top; g.add(canopy);
+    const cord = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, top - (low + sh), 6), new T.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 }));
+    cord.position.y = (top + low + sh) / 2; g.add(cord);
+    // the shade: a dome turned on a lathe (outside dark, inside lit), with a small collar where the cord meets it
+    const prof = [[0.03, sh], [0.07, sh - 0.01], [0.14, sh - 0.06], [0.21, sh - 0.15], [0.255, sh - 0.25], [0.27, 0]].map(([a, b]) => new T.Vector2(a, b));
+    const shadeGeo = new T.LatheGeometry(prof, 40);
+    // the lathe's faces (and normals) look inwards: the outside is their back side, with its normals turned out
+    const outerGeo = shadeGeo.clone(), nrm = outerGeo.attributes.normal;
+    for (let i = 0; i < nrm.array.length; i++) nrm.array[i] = -nrm.array[i];
+    const shade = new T.Mesh(outerGeo, new T.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.5, metalness: 0.15, side: T.BackSide })); shade.position.y = low; shade.castShadow = true; g.add(shade);
+    const inner = new T.MeshStandardMaterial({ color: 0xf8e7c8, emissive: 0xffc27a, emissiveIntensity: 0, side: T.FrontSide, roughness: 0.6 });
+    const lining = new T.Mesh(shadeGeo, inner); lining.position.y = low; lining.scale.setScalar(0.985); g.add(lining);
+    const collar = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.05, 16), metal); collar.position.y = low + sh + 0.02; g.add(collar);
+    const bulbMat = new T.MeshStandardMaterial({ color: 0xfff7ed, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.2 });
+    const bulb = new T.Mesh(new T.SphereGeometry(0.06, 20, 14), bulbMat); bulb.position.y = low + 0.07; g.add(bulb);
+    const beamMat = new T.MeshBasicMaterial({ color: 0xffd9a8, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
+    const beam = new T.Mesh(new T.ConeGeometry(0.75, low, 32, 1, true), beamMat); beam.position.y = low / 2; g.add(beam); // from the shade's mouth to the floor
+    const pc = document.createElement('canvas'); pc.width = pc.height = 128; const pg = pc.getContext('2d');
+    const prg = pg.createRadialGradient(64, 64, 2, 64, 64, 64); prg.addColorStop(0, 'rgba(255,255,255,1)'); prg.addColorStop(0.55, 'rgba(255,255,255,0.3)'); prg.addColorStop(1, 'rgba(255,255,255,0)');
+    pg.fillStyle = prg; pg.fillRect(0, 0, 128, 128);
+    const poolMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(pc), color: 0xffc98a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
+    const pool = new T.Mesh(new T.CircleGeometry(1.1, 32), poolMat); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.035; g.add(pool);
+    const pl = new T.PointLight(0xffc27a, 0, 5, 1.4); pl.position.y = low * 0.55; g.add(pl); // under the shade: it lights the table and floor, not the shade
+    return { inner, bulbMat, beamMat, poolMat, pl };
+  }
+  // ceiling spots at `pts` (plan coordinates), with one light at `at` (world coordinates)
+  _spotSet(R, pts, at) {
+    const T = this.T, span = Math.max(...R.r.rects.map(([a, b, c, d]) => Math.max(c - a, d - b)));
+    const pc = document.createElement('canvas'); pc.width = pc.height = 128; const pg = pc.getContext('2d');
+    const prg = pg.createRadialGradient(64, 64, 2, 64, 64, 64); prg.addColorStop(0, 'rgba(255,255,255,1)'); prg.addColorStop(0.5, 'rgba(255,255,255,0.35)'); prg.addColorStop(1, 'rgba(255,255,255,0)');
+    pg.fillStyle = prg; pg.fillRect(0, 0, 128, 128);
+    const discMat = new T.MeshStandardMaterial({ color: 0x334155, emissive: 0xffd9a8, emissiveIntensity: 0, roughness: 0.4 });
+    const poolMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(pc), color: 0xffc98a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
+    const beamMat = new T.MeshBasicMaterial({ color: 0xffd9a8, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
+    const discGeo = new T.CylinderGeometry(0.11, 0.11, 0.03, 20), poolGeo = new T.CircleGeometry(0.75, 28), beamGeo = new T.ConeGeometry(0.55, 2.2, 24, 1, true);
+    for (const [x, z] of pts) {
+      const [sx, sz] = this.w(x, z);
+      const dsk = new T.Mesh(discGeo, discMat); dsk.position.set(sx, 2.25, sz); this._at().add(dsk);
+      const pool = new T.Mesh(poolGeo, poolMat); pool.rotation.x = -Math.PI / 2; pool.position.set(sx, 0.03, sz); this._at().add(pool);
+      const beam = new T.Mesh(beamGeo, beamMat); beam.position.set(sx, 1.14, sz); this._at().add(beam); // apex at the spot, widening to the floor
+    }
+    const spotPl = new T.PointLight(0xffd2a0, 0, span * 1.2, 1.1); spotPl.position.set(at[0], 2.0, at[1]); this._at().add(spotPl);
+    return { discMat, poolMat, beamMat, pl: spotPl, n: pts.length };
   }
 
   _buildWalls() {
@@ -1210,13 +1257,17 @@ export class HouseScene {
         const onOf = type => (r.lights || []).filter(l => (r.lightFx[l] || 'center') === type && c.v(l) === 'on');
         const level = id => { const b = c.s(id)?.attributes.brightness; return b ? 0.35 + 0.65 * b / 255 : 1; };
         const colOf = (id, dflt) => { const rc = c.s(id)?.attributes.rgb_color; return rc ? new T.Color(rc[0] / 255, rc[1] / 255, rc[2] / 255) : new T.Color(dflt); };
-        const cen = onOf('center'), str = onOf('strip'), tv = onOf('tv'), spots = onOf('spots');
+        const cen = onOf('center'), str = onOf('strip'), tv = onOf('tv'), spots = onOf('spots'), pend = onOf('pendant');
         R.spotT = spots.length ? level(spots[0]) : 0;
         R.litT = cen.length ? 1 : 0;
         R.stripT = str.length ? level(str[0]) : 0; if (str.length) R.stripCol.copy(colOf(str[0], 0xffb86b));
         R.tvT = tv.length ? level(tv[0]) : 0; if (tv.length) R.tvCol.copy(colOf(tv[0], 0x7dd3fc));
-        R.anyLit = cen.length + str.length + tv.length + spots.length > 0 ? 1 : 0;
+        R.anyLit = cen.length + str.length + tv.length + spots.length + pend.length > 0 ? 1 : 0;
+        for (const S of R.pd || []) { S.T = c.v(S.id) === 'on' ? level(S.id) : 0; if (S.T) S.col.copy(colOf(S.id, 0xffc27a)); } // hanging lights
+        for (const S of R.spotSets || []) S.T = c.v(S.id) === 'on' ? level(S.id) : 0; // each light's own spots / strip
+        for (const S of R.strips || []) { S.T = c.v(S.id) === 'on' ? level(S.id) : 0; if (S.T) S.col.copy(colOf(S.id, 0xffb86b)); }
       } else { R.litT = c.roomLit(r) ? 1 : 0; R.anyLit = R.litT; }
+      if (R.cl) { R.litT = 0; for (const L of R.cl) L.t = c.v(L.id) === 'on' ? 1 : 0; } // each ceiling light lights its own lamp
       R.temp = r.temp ? c.n(r.temp) : null;
       const el = this.lbls[id]; const t = R.temp, h = r.hum ? c.n(r.hum) : null;
       const ac = r.climate && c.climOn(r.climate), acm = ac ? acMode(c.s(r.climate)) : '';
@@ -1353,6 +1404,8 @@ export class HouseScene {
     for (const id in this.rooms) {
       const R = this.rooms[id];
       mv += Math.abs(R.litT - R.lit) + Math.abs((R.stripT || 0) - (R.stripL || 0)) + Math.abs((R.spotT || 0) - (R.spotL || 0)) + Math.abs((R.tvT || 0) - (R.tvL || 0));
+      for (const L of R.cl || []) mv += Math.abs(L.t - L.l);
+      for (const S of [...(R.spotSets || []), ...(R.strips || []), ...(R.pd || [])]) mv += Math.abs(S.T - S.L);
       R.lit += (R.litT - R.lit) * Math.min(1, dt * 4);
       const sel = this.sel === id, hov = this.hover === id;
       mv += Math.abs((sel ? 1 : hov ? 0.5 : 0) - R.hl);
@@ -1370,7 +1423,8 @@ export class HouseScene {
       } else if (this.mode === 'presence') {
         target = R.motion ? new T.Color(0.4, 0.95, 0.85) : new T.Color(0.5, 0.55, 0.62); emis = new T.Color(0x14b8a6); ei = R.motion ? 0.35 + 0.2 * Math.sin(tt * 4) : 0;
       } else {
-        target = new T.Color(1, 1, 1); emis = warm; ei = R.lit * 0.22 + (R.stripL || 0) * 0.06;
+        const clLit = Math.min(1, (R.cl || []).reduce((a, L) => a + L.l, 0) + (R.pd || []).reduce((a, S) => a + S.L * 0.6, 0)), stL = R.strips ? Math.min(1, R.strips.reduce((a, S) => a + S.L, 0)) : 0;
+        target = new T.Color(1, 1, 1); emis = warm; ei = (R.lit + clLit) * 0.22 + ((R.stripL || 0) + stL) * 0.06;
       }
       mv += Math.abs(R.col.r - target.r) + Math.abs(R.col.g - target.g) + Math.abs(R.col.b - target.b);
       R.col.lerp(target, Math.min(1, dt * 5));
@@ -1394,6 +1448,29 @@ export class HouseScene {
         R.spots.poolMat.opacity = R.spotL * 0.55 * lightsMode;
         R.spots.beamMat.opacity = R.spotL * 0.07 * lightsMode;
         R.spots.pl.intensity = R.spotL * 7 * lightsMode;
+      }
+      for (const L of R.cl || []) { // one lamp per ceiling light (a room with two or more)
+        L.l += (L.t - L.l) * Math.min(1, dt * 4);
+        L.pl.intensity = L.l * 9 * lightsMode / Math.sqrt(R.cl.length); L.lamp.material.emissiveIntensity = L.l * 2.5; L.halo.material.opacity = L.l * 0.35;
+      }
+      for (const S of R.strips || []) { // one strip per LED-strip light, each in its own colour
+        S.L += (S.T - S.L) * Math.min(1, dt * 4);
+        S.lineMat.color.lerp(S.col, Math.min(1, dt * 5)); S.pl.color.copy(S.lineMat.color);
+        for (const p of S.planes) { p.material.color.copy(S.lineMat.color); p.material.opacity = S.L * 0.4 * lightsMode; }
+        for (const p of S.washes) { p.material.color.copy(S.lineMat.color); p.material.opacity = S.L * 0.5 * lightsMode; }
+        for (const p of S.ribbons) { p.material.color.copy(S.lineMat.color); p.material.opacity = S.L * 0.65 * lightsMode; }
+        S.lineMat.opacity = Math.min(1, S.L * 1.4); S.pl.intensity = S.L * 1.2 * lightsMode;
+      }
+      for (const S of R.pd || []) { // hanging lights: the bulb, the lit inside of the shade, the cone under it, the pool on the floor
+        S.L += (S.T - S.L) * Math.min(1, dt * 4);
+        S.bulbMat.emissive.lerp(S.col, Math.min(1, dt * 5)); S.inner.emissive.copy(S.bulbMat.emissive); S.pl.color.copy(S.bulbMat.emissive);
+        S.beamMat.color.copy(S.bulbMat.emissive); S.poolMat.color.copy(S.bulbMat.emissive);
+        S.bulbMat.emissiveIntensity = S.L * 3.2; S.inner.emissiveIntensity = S.L * 1.4;
+        S.beamMat.opacity = S.L * 0.09 * lightsMode; S.poolMat.opacity = S.L * 0.6 * lightsMode; S.pl.intensity = S.L * 8 * lightsMode;
+      }
+      for (const S of R.spotSets || []) { // one set of spots per spots light
+        S.L += (S.T - S.L) * Math.min(1, dt * 4);
+        S.discMat.emissiveIntensity = S.L * 3; S.poolMat.opacity = S.L * 0.55 * lightsMode; S.beamMat.opacity = S.L * 0.07 * lightsMode; S.pl.intensity = S.L * 7 * lightsMode;
       }
       if (R.tv) { // TV backlight
         R.tvL += (R.tvT - R.tvL) * Math.min(1, dt * 4);
