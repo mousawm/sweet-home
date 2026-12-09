@@ -435,6 +435,19 @@ test('light places: exact points for a ceiling light and for each spot of a spot
   assert.deepEqual(m.places.center[0].pts, [[2, 2]], 'points move with the plan like everything else');
 });
 
+test('hanging lights: over the room\'s table, else a free place; clear of ceiling lights', () => {
+  const R = [[0, 0, 6, 4]];
+  assert.deepEqual(lightPlaces(['p'], { p: 'pendant' }, {}, R, null, [[2, 2]]).pendant, [{ id: 'p', zone: 'pt', auto: true, pts: [[2, 2]] }], 'one hanging light: over the table');
+  const two = lightPlaces(['p', 'q'], { p: 'pendant', q: 'pendant' }, {}, R, null, [[2, 2]]).pendant;
+  assert.deepEqual(two[0].pts, [[2, 2]]); assert.ok(Math.hypot(two[1].pts[0][0] - 2, two[1].pts[0][1] - 2) >= 0.6, 'a second one elsewhere');
+  const withCeil = lightPlaces(['c', 'p'], { p: 'pendant' }, {}, R, null, []);
+  assert.equal(withCeil.center, undefined); assert.notEqual(withCeil.pendant[0].zone, 'c', 'not on the room\'s own ceiling lamp in the middle');
+  const placed = lightPlaces(['c1', 'c2', 'p'], { p: 'pendant' }, { c1: [1, 1] }, R, null, [[1.2, 1.1]]).pendant[0];
+  assert.ok(Math.hypot(placed.pts[0][0] - 1, placed.pts[0][1] - 1) >= 0.6, 'a table under a ceiling light: the hanging light goes elsewhere');
+  const m = buildModel({ house: { rooms: [{ area: 'living', rects: [[0, 0, 5, 4]], lights: ['light.a'], light_fx: { 'light.a': 'pendant' }, furniture: [{ type: 'table', x: 3, z: 1 }] }] } }, hass).rooms[0];
+  assert.deepEqual(m.places.pendant[0].pts, [[3, 1]], 'the model hangs it over the table piece');
+});
+
 test('TV backlight: a light set as the TV backlight glows around the room\'s TV piece (its place and facing); tv_glow by hand is kept', () => {
   const room = extra => ({ house: { rooms: [{ area: 'living', rects: [[0, 0, 5, 4]], light_fx: { 'light.living': 'tv' },
     furniture: [{ type: 'tv', x: 2.5, z: 3.8, w: 1.4, h: 0.8, y: 0.7, facing: 'n' }], ...extra }] } });

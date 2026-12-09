@@ -233,6 +233,10 @@ export class HouseScene {
         const p = new T.PointLight(0xffb86b, 0, Math.max(maxx - minx, maxz - minz) + 2, 1.4); p.position.set(x, 1.9, z); grp.add(p);
         return { id: lid, lamp: m, halo: h, pl: p, t: 0, l: 0 };
       });
+      // the room's own flush lamp in the middle only when a ceiling light uses it: not when its lights are all placed
+      // lamps, hanging lights, spots or strips (a room with no lights keeps it, as before)
+      const kinds = (r.lights || []).map(l => r.lightFx?.[l] || 'center');
+      if (kinds.length && (r.places?.center || !kinds.includes('center'))) { lamp.visible = false; halo.visible = false; }
       if (r.lightFx) this._buildLightFx(this.rooms[r.id]);
     }
   }
@@ -265,6 +269,7 @@ export class HouseScene {
       return { id, L: 0, T: 0, ...this._spotSet(R, pts, pts.length ? this.w(mx, mz) : [R.cx, R.cz]) };
     });
     else if (types.includes('spots')) R.spots = this._spotSet(R, spotLayout(r.poly && r.rects.length > 4 ? r.rects.slice(0, 1) : r.rects), [R.cx, R.cz]);
+    if (r.places?.pendant) R.pd = r.places.pendant.map(({ id, pts }) => ({ id, L: 0, T: 0, col: new T.Color(0xffc27a), ...this._pendant(R, pts[0]) }));
     // TV backlight: a glow on the wall behind the TV plus a little coloured light
     if (r.tvGlow) { // LED strip around the TV: a thin glowing frame on the TV's back edges + its wash on the wall
       const G = r.tvGlow, PW = G.w + 1.3, PH = G.h + 1.0;
@@ -372,6 +377,37 @@ export class HouseScene {
     });
     const spl = new T.PointLight(col, 0, span * 1.1, 1.2); spl.position.set(at[0], WALL_H - 0.3, at[1]); this._at().add(spl);
     return { planes, washes, ribbons, lineMat, pl: spl };
+  }
+  // a hanging (pendant) light at plan point [x, z]: a canopy on the ceiling, a thin cord, a dome shade (stone white
+  // outside, glowing inside) with a bulb at its mouth, a soft cone of light under it and a pool of light on the floor
+  _pendant(R, [x, z]) {
+    const T = this.T, [px, pz] = this.w(x, z), top = 2.25, low = Math.min(1.75, Math.max(1.25, WALL_H + 0.15)), sh = 0.3; // the shade's mouth at `low`
+    const g = new T.Group(); g.position.set(px, 0, pz); this._at().add(g);
+    const metal = new T.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.6 });
+    const canopy = new T.Mesh(new T.CylinderGeometry(0.1, 0.12, 0.04, 24), metal); canopy.position.y = top; g.add(canopy);
+    const cord = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, top - (low + sh), 6), new T.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 }));
+    cord.position.y = (top + low + sh) / 2; g.add(cord);
+    // the shade: a dome turned on a lathe (outside dark, inside lit), with a small collar where the cord meets it
+    const prof = [[0.03, sh], [0.07, sh - 0.01], [0.14, sh - 0.06], [0.21, sh - 0.15], [0.255, sh - 0.25], [0.27, 0]].map(([a, b]) => new T.Vector2(a, b));
+    const shadeGeo = new T.LatheGeometry(prof, 40);
+    // the lathe's faces (and normals) look inwards: the outside is their back side, with its normals turned out
+    const outerGeo = shadeGeo.clone(), nrm = outerGeo.attributes.normal;
+    for (let i = 0; i < nrm.array.length; i++) nrm.array[i] = -nrm.array[i];
+    const shade = new T.Mesh(outerGeo, new T.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.5, metalness: 0.15, side: T.BackSide })); shade.position.y = low; shade.castShadow = true; g.add(shade);
+    const inner = new T.MeshStandardMaterial({ color: 0xf8e7c8, emissive: 0xffc27a, emissiveIntensity: 0, side: T.FrontSide, roughness: 0.6 });
+    const lining = new T.Mesh(shadeGeo, inner); lining.position.y = low; lining.scale.setScalar(0.985); g.add(lining);
+    const collar = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.05, 16), metal); collar.position.y = low + sh + 0.02; g.add(collar);
+    const bulbMat = new T.MeshStandardMaterial({ color: 0xfff7ed, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.2 });
+    const bulb = new T.Mesh(new T.SphereGeometry(0.06, 20, 14), bulbMat); bulb.position.y = low + 0.07; g.add(bulb);
+    const beamMat = new T.MeshBasicMaterial({ color: 0xffd9a8, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
+    const beam = new T.Mesh(new T.ConeGeometry(0.75, low, 32, 1, true), beamMat); beam.position.y = low / 2; g.add(beam); // from the shade's mouth to the floor
+    const pc = document.createElement('canvas'); pc.width = pc.height = 128; const pg = pc.getContext('2d');
+    const prg = pg.createRadialGradient(64, 64, 2, 64, 64, 64); prg.addColorStop(0, 'rgba(255,255,255,1)'); prg.addColorStop(0.55, 'rgba(255,255,255,0.3)'); prg.addColorStop(1, 'rgba(255,255,255,0)');
+    pg.fillStyle = prg; pg.fillRect(0, 0, 128, 128);
+    const poolMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(pc), color: 0xffc98a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
+    const pool = new T.Mesh(new T.CircleGeometry(1.1, 32), poolMat); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.035; g.add(pool);
+    const pl = new T.PointLight(0xffc27a, 0, 5, 1.4); pl.position.y = low * 0.55; g.add(pl); // under the shade: it lights the table and floor, not the shade
+    return { inner, bulbMat, beamMat, poolMat, pl };
   }
   // ceiling spots at `pts` (plan coordinates), with one light at `at` (world coordinates)
   _spotSet(R, pts, at) {
@@ -1221,12 +1257,13 @@ export class HouseScene {
         const onOf = type => (r.lights || []).filter(l => (r.lightFx[l] || 'center') === type && c.v(l) === 'on');
         const level = id => { const b = c.s(id)?.attributes.brightness; return b ? 0.35 + 0.65 * b / 255 : 1; };
         const colOf = (id, dflt) => { const rc = c.s(id)?.attributes.rgb_color; return rc ? new T.Color(rc[0] / 255, rc[1] / 255, rc[2] / 255) : new T.Color(dflt); };
-        const cen = onOf('center'), str = onOf('strip'), tv = onOf('tv'), spots = onOf('spots');
+        const cen = onOf('center'), str = onOf('strip'), tv = onOf('tv'), spots = onOf('spots'), pend = onOf('pendant');
         R.spotT = spots.length ? level(spots[0]) : 0;
         R.litT = cen.length ? 1 : 0;
         R.stripT = str.length ? level(str[0]) : 0; if (str.length) R.stripCol.copy(colOf(str[0], 0xffb86b));
         R.tvT = tv.length ? level(tv[0]) : 0; if (tv.length) R.tvCol.copy(colOf(tv[0], 0x7dd3fc));
-        R.anyLit = cen.length + str.length + tv.length + spots.length > 0 ? 1 : 0;
+        R.anyLit = cen.length + str.length + tv.length + spots.length + pend.length > 0 ? 1 : 0;
+        for (const S of R.pd || []) { S.T = c.v(S.id) === 'on' ? level(S.id) : 0; if (S.T) S.col.copy(colOf(S.id, 0xffc27a)); } // hanging lights
         for (const S of R.spotSets || []) S.T = c.v(S.id) === 'on' ? level(S.id) : 0; // each light's own spots / strip
         for (const S of R.strips || []) { S.T = c.v(S.id) === 'on' ? level(S.id) : 0; if (S.T) S.col.copy(colOf(S.id, 0xffb86b)); }
       } else { R.litT = c.roomLit(r) ? 1 : 0; R.anyLit = R.litT; }
@@ -1368,7 +1405,7 @@ export class HouseScene {
       const R = this.rooms[id];
       mv += Math.abs(R.litT - R.lit) + Math.abs((R.stripT || 0) - (R.stripL || 0)) + Math.abs((R.spotT || 0) - (R.spotL || 0)) + Math.abs((R.tvT || 0) - (R.tvL || 0));
       for (const L of R.cl || []) mv += Math.abs(L.t - L.l);
-      for (const S of [...(R.spotSets || []), ...(R.strips || [])]) mv += Math.abs(S.T - S.L);
+      for (const S of [...(R.spotSets || []), ...(R.strips || []), ...(R.pd || [])]) mv += Math.abs(S.T - S.L);
       R.lit += (R.litT - R.lit) * Math.min(1, dt * 4);
       const sel = this.sel === id, hov = this.hover === id;
       mv += Math.abs((sel ? 1 : hov ? 0.5 : 0) - R.hl);
@@ -1386,7 +1423,7 @@ export class HouseScene {
       } else if (this.mode === 'presence') {
         target = R.motion ? new T.Color(0.4, 0.95, 0.85) : new T.Color(0.5, 0.55, 0.62); emis = new T.Color(0x14b8a6); ei = R.motion ? 0.35 + 0.2 * Math.sin(tt * 4) : 0;
       } else {
-        const clLit = R.cl ? Math.min(1, R.cl.reduce((a, L) => a + L.l, 0)) : 0, stL = R.strips ? Math.min(1, R.strips.reduce((a, S) => a + S.L, 0)) : 0;
+        const clLit = Math.min(1, (R.cl || []).reduce((a, L) => a + L.l, 0) + (R.pd || []).reduce((a, S) => a + S.L * 0.6, 0)), stL = R.strips ? Math.min(1, R.strips.reduce((a, S) => a + S.L, 0)) : 0;
         target = new T.Color(1, 1, 1); emis = warm; ei = (R.lit + clLit) * 0.22 + ((R.stripL || 0) + stL) * 0.06;
       }
       mv += Math.abs(R.col.r - target.r) + Math.abs(R.col.g - target.g) + Math.abs(R.col.b - target.b);
@@ -1423,6 +1460,13 @@ export class HouseScene {
         for (const p of S.washes) { p.material.color.copy(S.lineMat.color); p.material.opacity = S.L * 0.5 * lightsMode; }
         for (const p of S.ribbons) { p.material.color.copy(S.lineMat.color); p.material.opacity = S.L * 0.65 * lightsMode; }
         S.lineMat.opacity = Math.min(1, S.L * 1.4); S.pl.intensity = S.L * 1.2 * lightsMode;
+      }
+      for (const S of R.pd || []) { // hanging lights: the bulb, the lit inside of the shade, the cone under it, the pool on the floor
+        S.L += (S.T - S.L) * Math.min(1, dt * 4);
+        S.bulbMat.emissive.lerp(S.col, Math.min(1, dt * 5)); S.inner.emissive.copy(S.bulbMat.emissive); S.pl.color.copy(S.bulbMat.emissive);
+        S.beamMat.color.copy(S.bulbMat.emissive); S.poolMat.color.copy(S.bulbMat.emissive);
+        S.bulbMat.emissiveIntensity = S.L * 3.2; S.inner.emissiveIntensity = S.L * 1.4;
+        S.beamMat.opacity = S.L * 0.09 * lightsMode; S.poolMat.opacity = S.L * 0.6 * lightsMode; S.pl.intensity = S.L * 8 * lightsMode;
       }
       for (const S of R.spotSets || []) { // one set of spots per spots light
         S.L += (S.T - S.L) * Math.min(1, dt * 4);

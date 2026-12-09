@@ -11,7 +11,7 @@
 import { t, setLang, isRTL } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
-import { movePiece, buildModel, registry, roomWords, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, LIGHT_ZONES, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
+import { movePiece, buildModel, registry, roomWords, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // a room's shape as the card sees it: its outline (from `points`, bends cut into pieces) or null, and its rectangles
 const shapeOf = r => { const poly = roomOutline(r); return { poly, rects: poly ? polyRects(poly) : arr(r.rects).map(q => q.map(Number)) }; };
@@ -68,7 +68,7 @@ const ROLES = [
   ['plugs', 'Plugs', 'plugs', 'mdi:power-socket-eu'], ['fan', 'Fan', 'fan', 'mdi:fan'], ['media', 'TV / media player', 'media', 'mdi:television'],
   ['entities', 'Other', 'entities', 'mdi:dots-horizontal-circle-outline'],
 ];
-const LIGHT_FX = [['', 'Ceiling light'], ['spots', 'Spots'], ['strip', 'LED strip'], ['tv', 'TV backlight']];
+const LIGHT_FX = [['', 'Ceiling light'], ['pendant', 'Hanging light'], ['spots', 'Spots'], ['strip', 'LED strip'], ['tv', 'TV backlight']];
 // entities worth offering in the "not in any room" list
 const USEFUL = id => {
   const d = id.split('.')[0];
@@ -1306,8 +1306,8 @@ class SweetHomeCardEditor extends HTMLElement {
       const id = s.dataset.lplace, kind = this._lkind(r, id);
       if (s.value !== 'pt') { this._lightOpt(r, id, { place: s.value }); if (this._lpick === id) this._lpick = null; this._emit(); this._render(); return; }
       // exact points: start from where it is now, then move it on the plan
-      const me = this._placeOf(r, id), sh = this._shape(r), pts = me?.pts || (kind === 'center' ? [zonePoint(sh.rects, sh.poly, 'c')] : zoneSpots(sh.rects, sh.poly, 'c'));
-      this._lightOpt(r, id, { place: kind === 'center' ? pts[0].map(r2) : pts.map(q => q.map(r2)) });
+      const me = this._placeOf(r, id), sh = this._shape(r), pts = me?.pts || (POINT_KINDS.includes(kind) ? [zonePoint(sh.rects, sh.poly, 'c')] : zoneSpots(sh.rects, sh.poly, 'c'));
+      this._lightOpt(r, id, { place: POINT_KINDS.includes(kind) ? pts[0].map(r2) : pts.map(q => q.map(r2)) });
       this._lpick = id; this._lmsg = ''; this._emit(); this._render(); this.querySelector('.sh-plan')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     }));
     box.querySelectorAll('[data-lpedit]').forEach(b => b.addEventListener('click', () => { this._lpick = this._lpick === b.dataset.lpedit ? null : b.dataset.lpedit; this._lmsg = ''; this._render(); if (this._lpick) this.querySelector('.sh-plan')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }); }));
@@ -1345,10 +1345,10 @@ class SweetHomeCardEditor extends HTMLElement {
   _placeHtml(r, id, kind) {
     const list = this._places?.[kind] || (kind === 'strip' ? null : [{ id, zone: 'c', auto: true }]), me = list?.find(p => p.id === id); if (!me) return '';
     const D = { n: 'North', s: 'South', e: 'East', w: 'West', nw: 'North-west', ne: 'North-east', sw: 'South-west', se: 'South-east' };
-    const label = z => z === 'c' ? t(kind === 'center' ? 'Middle' : kind === 'spots' ? 'Whole room' : 'All walls')
+    const label = z => z === 'pt' ? t('Over the table') : z === 'c' ? t(POINT_KINDS.includes(kind) ? 'Middle' : kind === 'spots' ? 'Whole room' : 'All walls')
       : kind !== 'strip' ? t(D[z]) : z.length === 1 ? t('{0} wall', t(D[z])) : t('{0} + {1} walls', t(D[z[0]]), t(D[z[1]]));
-    const others = list.filter(p => p.id !== id && !p.auto), cur = me.auto ? '' : me.zone, bb = lightBox(this._shape(r).rects, this._shape(r).poly);
-    const exact = kind === 'center' ? t('Exact spot on the plan') : t('Exact spots on the plan');
+    const others = (POINT_KINDS.includes(kind) ? POINT_KINDS.flatMap(k => this._places?.[k] || []) : list).filter(p => p.id !== id && !p.auto), cur = me.auto ? '' : me.zone, bb = lightBox(this._shape(r).rects, this._shape(r).poly);
+    const exact = POINT_KINDS.includes(kind) ? t('Exact spot on the plan') : t('Exact spots on the plan');
     return `<select data-lplace="${id}" title="${esc(t('Place in the room'))}" aria-label="${esc(t('Place in the room'))}"><option value="" ${cur ? '' : 'selected'}>${esc(t('Auto: {0}', label(me.zone)))}</option>${LIGHT_ZONES.map(z => {
       const taken = others.some(p => placesClash(kind, p, { zone: z }, bb));
       return `<option value="${z}" ${z === cur ? 'selected' : ''} ${taken ? 'disabled' : ''}>${esc(taken ? t('{0} · taken', label(z)) : label(z))}</option>`;
@@ -1358,7 +1358,7 @@ class SweetHomeCardEditor extends HTMLElement {
   _shape(r) { const poly = roomOutline(r); return { poly, rects: poly ? polyRects(poly) : arr(r.rects || (r.rect ? [r.rect] : [])).map(q => q.map(Number)) }; }
   _roomPlaces(r, ids) {
     if (!ids) { const found = r.area ? discoverRoom(this._reg, r.area) : {}; [ids] = this._roleList(r, 'lights', 'lights', found); }
-    const sh = this._shape(r); return lightPlaces(ids, r.light_fx, r.light_place, sh.rects, sh.poly);
+    const sh = this._shape(r); return lightPlaces(ids, r.light_fx, r.light_place, sh.rects, sh.poly, tableSpots(r.furniture));
   }
   _lkind(r, id) { return (r.light_fx || {})[id] || 'center'; }
   _lname(r, id) { return (r.names || {})[id] ?? (r.light_names || {})[id] ?? (this._hass.states[id] ? this._reg.name(id) : id); }
@@ -1367,9 +1367,11 @@ class SweetHomeCardEditor extends HTMLElement {
   _lightMarks(X, Z) {
     const r = this._rooms[this._sel]; if (!r) return '';
     const P = this._roomPlaces(r); let h = '';
-    for (const kind of ['center', 'spots']) for (const q of P[kind] || []) {
+    for (const kind of ['center', 'pendant', 'spots']) for (const q of P[kind] || []) {
       const on = q.id === this._lpick, col = on ? 'var(--primary-color)' : '#fbbf24';
-      for (const [x, z] of q.pts || []) h += kind === 'center'
+      for (const [x, z] of q.pts || []) h += kind === 'pendant' // a hanging light: a shade seen from above (a dome with its bulb)
+        ? `<circle cx="${X(x)}" cy="${Z(z)}" r="${on ? 12 : 9}" fill="var(--card-background-color)" stroke="${col}" stroke-width="${on ? 4 : 3}" stroke-opacity="${on ? 1 : 0.6}"/><circle cx="${X(x)}" cy="${Z(z)}" r="${on ? 4.5 : 3.5}" fill="${col}" fill-opacity="${on ? 1 : 0.6}" pointer-events="none"/>`
+        : kind === 'center'
         ? `<circle cx="${X(x)}" cy="${Z(z)}" r="${on ? 11 : 8}" fill="${col}" fill-opacity="${on ? 0.9 : 0.45}" stroke="var(--card-background-color)" stroke-width="2"/><circle cx="${X(x)}" cy="${Z(z)}" r="${on ? 20 : 15}" fill="none" stroke="${col}" stroke-opacity=".5" stroke-dasharray="3 3" pointer-events="none"/>`
         : `<circle cx="${X(x)}" cy="${Z(z)}" r="${on ? 7 : 5}" fill="${col}" fill-opacity="${on ? 0.95 : 0.45}" stroke="var(--card-background-color)" stroke-width="1.5"/>`;
     }
@@ -1381,7 +1383,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const id = this._lpick; if (!r || !id) return null;
     const kind = this._lkind(r, id), sh = this._shape(r), bb = lightBox(sh.rects, sh.poly), snap = v => Math.round(v * 20) / 20;
     const inside = ([x, z]) => sh.poly ? inPoly(x, z, sh.poly) : sh.rects.some(([a, b, c, d]) => x > a + 0.05 && x < c - 0.05 && z > b + 0.05 && z < d - 0.05);
-    const others = (this._roomPlaces(r)[kind] || []).filter(q => q.id !== id && !q.auto);
+    const PL = this._roomPlaces(r), others = (POINT_KINDS.includes(kind) ? POINT_KINDS.flatMap(k => PL[k] || []) : PL[kind] || []).filter(q => q.id !== id && !q.auto);
     let pts = (placePts(r.light_place?.[id]) || []).map(q => [...q]);
     const ok = (q, skip) => {
       if (!inside(q)) { this._lmsg = t('Outside {0}: put it inside the room.', this._roomName(r, this._sel)); return false; }
@@ -1390,9 +1392,9 @@ class SweetHomeCardEditor extends HTMLElement {
       if (kind === 'spots' && pts.some((s, i) => i !== skip && Math.hypot(s[0] - q[0], s[1] - q[1]) < SPOT_GAP)) { this._lmsg = t('Too close to another spot.'); return false; }
       this._lmsg = ''; return true;
     };
-    const save = () => { this._lightOpt(r, id, { place: !pts.length ? '' : kind === 'center' ? pts[0].map(r2) : pts.map(q => q.map(r2)) }); };
+    const save = () => { this._lightOpt(r, id, { place: !pts.length ? '' : POINT_KINDS.includes(kind) ? pts[0].map(r2) : pts.map(q => q.map(r2)) }); };
     const near = kind === 'spots' ? pts.findIndex(s => Math.hypot(s[0] - p[0], s[1] - p[1]) <= tol) : 0;
-    if (kind === 'center' || near >= 0) { // move the lamp / this spot (a spot tapped without moving it goes)
+    if (POINT_KINDS.includes(kind) || near >= 0) { // move the lamp / this spot (a spot tapped without moving it goes)
       const i = Math.max(0, near), from = pts[i] ? [...pts[i]] : null; let changed = false;
       return {
         move: m => { const q = [snap(m[0]), snap(m[1])]; if (ok(q, i)) { pts[i] = q; changed = true; save(); } },

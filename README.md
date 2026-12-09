@@ -320,7 +320,8 @@ shifted so that it starts at 0.
   entities: [cover.bedroom_blinds, script.good_night]   # anything else, under "Other"
                                          # (a cover that can be set to a position gets a slider and a stop button)
                                          # (default: blinds, plain switches, valves… found in the area)
-  light_fx: {light.bedroom_led: strip}   # center, spots, strip or tv (tv: glows around the room's TV piece)
+  light_fx: {light.bedroom_led: strip}   # center, pendant (hanging light: over the room's table unless placed),
+                                         # spots, strip or tv (tv: glows around the room's TV piece)
   light_names: {light.bedroom_led: LED Strip}
   names: {script.good_night: Bedtime}    # names for this card only: they replace the entity's name everywhere on
                                          # the dashboard (renaming in the card editor or the popup writes these)

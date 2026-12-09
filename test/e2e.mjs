@@ -331,6 +331,18 @@ try {
     return (out.glow && out.on === 'on' && out.target > 0) || JSON.stringify(out);
   }); check('TV backlight: a light set as the TV backlight gets its glow on the room\'s TV in 3D (no tv_glow needed)', r === true, r); }
   { const r = await p.evaluate(async () => {
+    // hanging lights: built in 3D (each its own shade and light), the first over the room's table, lit with its light;
+    // a ceiling light at an exact point gets its own lamp, and the room's flush lamp in the middle goes
+    const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config)), c2 = JSON.parse(JSON.stringify(cfg));
+    const k = c2.house.rooms.find(x => x.area === 'kitchen'); if (!k) return 'no kitchen';
+    k.lights = ['light.kitchen', 'light.office', 'light.living_room']; k.light_fx = { 'light.kitchen': 'pendant', 'light.office': 'pendant' }; k.light_place = { 'light.living_room': [9, 4] };
+    card.setConfig(c2); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 2500));
+    const R = card._three?.rooms.kitchen, P = card._model.rooms.find(x => x.id === 'kitchen').places, tbl = card._model.furniture.find(f => f.room === 'kitchen' && f.type === 'table');
+    const out = { built: R?.pd?.length, over: P.pendant?.[0].pts[0].join() === [tbl.x, tbl.z].join(), lit: R?.pd?.find(S => S.id === 'light.office')?.T > 0, lamp: R?.cl?.length, flush: R?.lamp.visible };
+    card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 2500));
+    return (out.built === 2 && out.over && out.lit && out.lamp === 1 && out.flush === false) || JSON.stringify(out);
+  }); check('hanging lights: each built in 3D, the first over the table, lit with its light; a placed ceiling light replaces the flush lamp', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // the TV's 3D screen shows a picture while the TV is on: its cover art (a Home Assistant URL) or the lit "on" picture
     const tab0 = card._tab; card._setTab('home'); await new Promise(r => setTimeout(r, 300)); // the 3D view follows Home Assistant on the Home tab
     const h = window.hassObj, three = card._three, tv = (three.tvs || [])[0]; if (!tv?.sp) return 'no TV screen';
