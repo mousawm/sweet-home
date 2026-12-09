@@ -92,8 +92,11 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 // devices that are parts of one physical device: a Shelly's "Channel 1" hangs off the Shelly through via_device_id, in
 // the same integration entry, and its identifier is the Shelly's plus a suffix ("<mac>-switch:0" under "<mac>"). A device
 // behind a hub (a Hue lamp under its bridge, a Bluetooth valve under a Shelly gateway) has an identifier of its own: not a part.
-export const viaParent = (devs, d) => { const x = devs?.[d], p = x?.via_device_id, P = p && devs[p]; return P && (P.config_entries || []).some(c => (x.config_entries || []).includes(c)) ? p : null; };
-export const isPart = (devs, d) => { const p = viaParent(devs, d); if (!p) return false;
+// Newer Home Assistant stores such a part as a child device instead: parent_device_id names its device (via_device_id is
+// then empty), and it is always a part of it.
+export const viaParent = (devs, d) => { const x = devs?.[d]; if (x?.parent_device_id && devs[x.parent_device_id]) return x.parent_device_id;
+  const p = x?.via_device_id, P = p && devs[p]; return P && (P.config_entries || []).some(c => (x.config_entries || []).includes(c)) ? p : null; };
+export const isPart = (devs, d) => { const p = viaParent(devs, d); if (!p) return false; if (devs[d].parent_device_id === p) return true;
   return (devs[d].identifiers || []).some(([dm, v]) => (devs[p].identifiers || []).some(([pd, pv]) => pd === dm && pv && String(v).length > String(pv).length && String(v).startsWith(pv) && /[-_:./]/.test(String(v)[String(pv).length]))); };
 // the physical device a device is part of (itself when it is not a part)
 export const mainDevice = (devs, d) => { const seen = [d]; while (d && isPart(devs, d)) { d = viaParent(devs, d); if (seen.includes(d)) break; seen.push(d); } return d; };

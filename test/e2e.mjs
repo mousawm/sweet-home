@@ -1914,14 +1914,16 @@ try {
       const st = (id, n) => ({ entity_id: id, state: 'unavailable', last_changed: now, attributes: { friendly_name: n } });
       const S = { 'switch.shc_cloud': st('switch.shc_cloud', 'Shelly Corridor Cloud'), 'switch.shc_heat': st('switch.shc_heat', 'Shelly Corridor Overheating'),
         'light.shc_ch1': st('light.shc_ch1', 'Channel 1'), 'light.shc_ch2': st('light.shc_ch2', 'Channel 2'), 'light.hub_lamp': st('light.hub_lamp', 'Desk Lamp'),
-        'light.sh2_ch1': st('light.sh2_ch1', 'Channel 1') };
-      const En = { 'switch.shc_cloud': 'shc', 'switch.shc_heat': 'shc', 'light.shc_ch1': 'shc1', 'light.shc_ch2': 'shc2', 'light.hub_lamp': 'lamp', 'light.sh2_ch1': 'sh2c1' };
+        'light.sh2_ch1': st('light.sh2_ch1', 'Channel 1'), 'light.sh2_ch2': st('light.sh2_ch2', 'Channel 2') };
+      const En = { 'switch.shc_cloud': 'shc', 'switch.shc_heat': 'shc', 'light.shc_ch1': 'shc1', 'light.shc_ch2': 'shc2', 'light.hub_lamp': 'lamp', 'light.sh2_ch1': 'sh2c1', 'light.sh2_ch2': 'sh2c2' };
       const ents = Object.fromEntries(Object.entries(En).map(([e, d]) => [e, { entity_id: e, device_id: d, platform: d === 'lamp' ? 'hue' : 'shelly' }]));
       const D = { shc: { id: 'shc', name: 'Shelly Corridor', config_entries: ['e1'], identifiers: [['shelly', 'aabbcc']] },
         shc1: { id: 'shc1', name: 'Channel 1', via_device_id: 'shc', config_entries: ['e1'], identifiers: [['shelly', 'aabbcc-light:0']] },
         shc2: { id: 'shc2', name: 'Channel 2', via_device_id: 'shc', config_entries: ['e1'], identifiers: [['shelly', 'aabbcc-light:1']] },
         sh2: { id: 'sh2', name: 'Shelly Kitchen', config_entries: ['e3'], identifiers: [['shelly', 'ddeeff']] },
-        sh2c1: { id: 'sh2c1', name: 'Channel 1', via_device_id: 'sh2', config_entries: ['e3'], identifiers: [['shelly', 'ddeeff-switch:0']] },
+        // newer Home Assistant: a child device, linked by parent_device_id only (via_device_id empty)
+        sh2c1: { id: 'sh2c1', name: 'Channel 1', via_device_id: null, parent_device_id: 'sh2', config_entries: ['e3'], connections: [], identifiers: [['shelly', 'ddeeff-switch:0']] },
+        sh2c2: { id: 'sh2c2', name: 'Channel 2', via_device_id: null, parent_device_id: 'sh2', config_entries: ['e3'], connections: [], identifiers: [['shelly', 'ddeeff-switch:1']] },
         hub: { id: 'hub', name: 'Hub', config_entries: ['e2'], identifiers: [['hue', 'hub1']] }, lamp: { id: 'lamp', name: 'Desk Lamp', via_device_id: 'hub', config_entries: ['e2'], identifiers: [['hue', 'lamp7']] } };
       card._setTab('system'); card.hass = { ...h, states: { ...h.states, ...S }, entities: { ...h.entities, ...ents }, devices: { ...(h.devices || {}), ...D } }; card._rerender('alerts'); await new Promise(r => setTimeout(r, 300));
       const rows = [...card.shadowRoot.querySelectorAll('#alerts .mrow')].map(x => x.textContent);
@@ -1930,11 +1932,11 @@ try {
       out.lamp = rows.some(t => t.includes('Desk Lamp'));
       out.lead = !!card.shadowRoot.querySelector('#alerts .mrow[data-id="switch.shc_cloud"]');
       // only a channel of the kitchen Shelly is listed: still named after the Shelly, and its eye hides the Shelly
-      out.kitchen = rows.some(t => t.includes('Shelly Kitchen') && t.includes('Channel 1'));
+      out.kitchen = rows.filter(t => t.includes('Shelly Kitchen')).length === 1 && rows.some(t => t.includes('Shelly Kitchen') && t.includes('Channel 1, Channel 2'));
       const ed = card._editing; card._editing = true; card._rerender('alerts');
       out.hideMain = card.shadowRoot.querySelector('#alerts [data-act=exclude][data-id="light.sh2_ch1"]')?.dataset.dev === 'sh2'; card._editing = ed; card._rerender('alerts');
       const tg = card._tlGroups().map(g => g.key);
-      out.timeline = tg.includes('shc') && !tg.includes('shc1') && !tg.includes('shc2') && tg.includes('sh2') && tg.includes('lamp') && !tg.includes('hub');
+      out.timeline = tg.includes('shc') && !tg.includes('shc1') && !tg.includes('shc2') && tg.includes('sh2') && !tg.includes('sh2c1') && !tg.includes('sh2c2') && tg.includes('lamp') && !tg.includes('hub');
       card.hass = h; card._rerender('alerts'); await new Promise(r => setTimeout(r, 300));
       return Object.values(out).every(Boolean) || JSON.stringify({ ...out, rows, tg });
     }); check('Needs Attention and the timeline: a device’s channels (sub-devices) go into its row, a lamp behind a hub keeps its own', r === true, r); }
