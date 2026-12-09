@@ -1039,6 +1039,25 @@ try {
   await p.evaluate(() => { const i = card.shadowRoot.querySelector('[data-rename="sensor.living_room_temperature"]'); i.value = 'Room Temp'; i.dispatchEvent(new Event('change', { bubbles: true })); card.shadowRoot.querySelector('#drawer [data-act=names]').click(); });
   await p.waitForTimeout(400);
   check('renaming from the popup (editor open): saved with Done, the room opens again', await p.evaluate(() => editor._config.house.rooms[0].names?.['sensor.living_room_temperature'] === 'Room Temp' && card._sel === 'living_room' && card._hass.states['sensor.living_room_temperature'].attributes.friendly_name === 'Room Temp'));
+  { const r = await p.evaluate(async () => {
+      // Reorder (edit mode): the room's rows get ▲ ▼ in each section; ✓ saves the order in the room's config, the room opens again
+      const D = () => card.shadowRoot.getElementById('drawer'), wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      card._select('living_room'); await wait(150);
+      D().querySelector('[data-act=reorder]').click(); await wait(100);
+      const k = Object.keys(card._ordSecs || {}).find(x => card._ordSecs[x].length >= 2), q = (d, id) => `[data-act=ordmv][data-k=${k}][data-d="${d}"]${id ? `[data-id="${id}"]` : ''}`;
+      const ids0 = [...D().querySelectorAll(q(1))].map(b => b.dataset.id);
+      out.rows = !!k && ids0.length >= 2 && !D().querySelector('.dac') && !D().querySelector('[data-act=names]');
+      out.firstUpOff = D().querySelector(q(-1, ids0[0]))?.disabled === true && D().querySelector(q(1, ids0.at(-1)))?.disabled === true;
+      D().querySelector(q(1, ids0[0])).click(); await wait(100);
+      const ids1 = [...D().querySelectorAll(q(1))].map(b => b.dataset.id);
+      out.moved = ids1[0] === ids0[1] && ids1[1] === ids0[0];
+      D().querySelector('[data-act=reorder]').click(); await wait(1500);
+      const order = editor._config.house.rooms[0].order || [];
+      out.saved = order.indexOf(ids0[1]) >= 0 && order.indexOf(ids0[1]) < order.indexOf(ids0[0]);
+      const html = D().innerHTML, at = id => html.indexOf(`data-id="${id}"`);
+      out.shown = card._sel === 'living_room' && !card._ordering && at(ids0[1]) >= 0 && at(ids0[1]) < at(ids0[0]);
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('Reorder in edit mode: ▲ ▼ move a room\'s rows in their section, ✓ saves the order and the popup follows it', r === true, r); }
   // lock badges: their name floats above them in 3D; renamed there while editing, or in the editor
   await p.evaluate(() => { card.editMode = false; card._setTab('home'); }); await p.waitForTimeout(200);
   check('a lock badge shows its lock\'s name in 3D, no pencil outside edit mode', await p.evaluate(() => { const l = card.shadowRoot.querySelector('.blbl'); return !!l && l.textContent.includes('Front Door') && l.dataset.id === 'lock.front_door'; }));

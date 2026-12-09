@@ -101,6 +101,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!e) { // left edit mode: stop moving furniture and renaming
       if (this._arrange) { this._arrange = false; if (this._three) this._three.arrange = false; this.$?.('arrBtn')?.classList.remove('on'); }
       if (this._naming) { this._naming = null; this._pendNames = null; }
+      if (this._ordering) { this._ordering = null; this._pendOrder = null; }
       if (this._info?.startsWith('rename:')) this._closeSheet();
     }
     this._kiosk(); // kiosk mode: Home Assistant's bars come back while the dashboard is edited
@@ -966,6 +967,13 @@ export class SweetHomeCard extends HTMLElement {
         if (!this._armConfirm(t, id, tr('Tap again to hide it'))) return;
         this._excludeDevice(id, t.dataset.kind, t.dataset.dev); break;
       }
+      case 'reorder': { // edit mode: the room's rows get ▲ ▼; ✓ saves the order (panels/home.js)
+        if (!this._editing) break;
+        if (this._ordering === this._sel) { this._ordering = null; this._rerender('drawer'); this._saveOrder(ROOM[this._sel]); }
+        else { this._ordering = this._sel; this._naming = null; this._pendOrder = null; this._rerender('drawer'); }
+        break;
+      }
+      case 'ordmv': this._ordMove(id, t.dataset.k, Number(t.dataset.d)); break;
       case 'names': {
         if (!this._editing) break;
         if (this._naming === this._sel) { this._naming = null; this._rerender('drawer'); this._saveNames(ROOM[this._sel]); } // ✓ Done
@@ -1180,7 +1188,7 @@ export class SweetHomeCard extends HTMLElement {
     if (id && ROOM[id] && ROOM[id].level !== this._level) this._setLevel(ROOM[id].level);
     if (id !== this._sel) this._acOpen = null;
     if (!keepFurn) this._fsel = null;
-    if (id !== this._sel) this._naming = null;
+    if (id !== this._sel) { this._naming = null; this._ordering = null; this._pendOrder = null; }
     if (id) this._hintDone();
     this._sel = id;
     this.$('drawer').classList.toggle('open', !!id);

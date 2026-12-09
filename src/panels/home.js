@@ -232,12 +232,12 @@ export class HomePanels {
       const lname = r.lightNames?.[l] || tc((st.attributes.friendly_name || l).replace(/^Shelly\s*/i, ''));
       // a dimmable light that is on: its % shows once, on the row (the slider under it moves that number)
       const slid = !simple && dim && on;
-      return `<div class="lwrap ${on ? 'on' : ''}"><button class="lrow ${on ? 'on' : ''}" data-act="toggle" data-id="${l}">${ic(icon)}<span>${esc(lname)}</span><b${slid ? ` id="${this.sliderLabel(l, 'bright')}"` : ''}>${esc(br)}</b></button>
-        ${simple ? '' : `${slid ? this.slider(l, 'bright', pct, '#fbbf24', false) : ''}${on && (fx === 'strip' || r.colorLights?.includes(l)) ? this.colorRow(l) : ''}${on ? this.pickChip(l, 'effect', 'Effect', 'mdi:auto-fix') : ''}`}</div>`;
+      return [l, `<div class="lwrap ${on ? 'on' : ''}"><button class="lrow ${on ? 'on' : ''}" data-act="toggle" data-id="${l}">${ic(icon)}<span>${esc(lname)}</span><b${slid ? ` id="${this.sliderLabel(l, 'bright')}"` : ''}>${esc(br)}</b></button>
+        ${simple ? '' : `${slid ? this.slider(l, 'bright', pct, '#fbbf24', false) : ''}${on && (fx === 'strip' || r.colorLights?.includes(l)) ? this.colorRow(l) : ''}${on ? this.pickChip(l, 'effect', 'Effect', 'mdi:auto-fix') : ''}`}</div>`];
     });
     const motion = (r.motion || []).filter(m => this.s(m)).map(m => {
       const on = this.v(m) === 'on';
-      return `<div class="mrow ${on ? 'on' : ''}" data-act="more" data-id="${m}">${ic(on ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off')}<span>${esc(r.motionNames?.[m] || tc((this.s(m).attributes.friendly_name || m).replace(/\s*occupancy\s*$/i, '')))}</span><b data-ago="${this.s(m).last_changed}" data-pre="${on ? tr('Detected') : tr('Clear')}" data-short="1" title="${esc(ago(this.s(m).last_changed, this._hass?.locale?.language))}">${on ? tr('Detected') : tr('Clear')} · ${agoShort(this.s(m).last_changed, this._hass?.locale?.language)}</b></div>`;
+      return [m, `<div class="mrow ${on ? 'on' : ''}" data-act="more" data-id="${m}">${ic(on ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off')}<span>${esc(r.motionNames?.[m] || tc((this.s(m).attributes.friendly_name || m).replace(/\s*occupancy\s*$/i, '')))}</span><b data-ago="${this.s(m).last_changed}" data-pre="${on ? tr('Detected') : tr('Clear')}" data-short="1" title="${esc(ago(this.s(m).last_changed, this._hass?.locale?.language))}">${on ? tr('Detected') : tr('Clear')} · ${agoShort(this.s(m).last_changed, this._hass?.locale?.language)}</b></div>`];
     });
     const ac = r.climate && this.s(r.climate) ? (() => {
       const st = this.s(r.climate); const on = this.climOn(r.climate);
@@ -257,23 +257,23 @@ export class HomePanels {
       ...(r.locks || []).filter(l => this.s(l)).map(l => {
         const s = this.v(l); const locked = s === 'locked';
         const nm = r.names?.[l] || E.locks.find(x => x.id === l)?.name || tc(this.s(l).attributes.friendly_name);
-        return `<button class="lrow lockrow ${locked ? 'good' : 'bad'}" data-act="lock" data-id="${l}" style="position:relative">${ic(locked ? 'mdi:lock' : s === 'unlocked' ? 'mdi:lock-open-variant' : 'mdi:lock-clock')}<span>${esc(nm)}</span><b>${locked ? tr('Locked · tap to unlock') : tr('{0} · tap to lock', esc(tr(pretty(s))))}</b></button>`;
+        return [l, `<button class="lrow lockrow ${locked ? 'good' : 'bad'}" data-act="lock" data-id="${l}" style="position:relative">${ic(locked ? 'mdi:lock' : s === 'unlocked' ? 'mdi:lock-open-variant' : 'mdi:lock-clock')}<span>${esc(nm)}</span><b>${locked ? tr('Locked · tap to unlock') : tr('{0} · tap to lock', esc(tr(pretty(s))))}</b></button>`];
       }),
       ...(r.doors || []).filter(d => this.s(d)).map(d => {
         const o = this.v(d) === 'on'; const info = DOOR_INFO[d] || { name: r.names?.[d] || tc(this.s(d)?.attributes.friendly_name || 'Door') };
         const long = info.timeout && this.v(info.timeout) === 'on';
-        return `<div class="mrow ${o ? 'open' : ''}" data-act="more" data-id="${d}"${info.timeout ? ` data-id2="${info.timeout}"` : ''}>${ic(o ? 'mdi:door-open' : 'mdi:door-closed')}<span>${esc(info.name)}</span><b>${o ? (long ? tr('Open too long') : tr('Open')) : tr('Closed')}</b></div>`;
+        return [d, `<div class="mrow ${o ? 'open' : ''}" data-act="more" data-id="${d}"${info.timeout ? ` data-id2="${info.timeout}"` : ''}>${ic(o ? 'mdi:door-open' : 'mdi:door-closed')}<span>${esc(info.name)}</span><b>${o ? (long ? tr('Open too long') : tr('Open')) : tr('Closed')}</b></div>`];
       }),
     ];
     const plugs = (r.plugs || []).filter(p => this.s(p.id)).map(p => {
       const on = this.on(p.id); const w = this.n(p.power); const drawing = on && (w ?? 0) > 1.5, chg = drawing && plugCharger(p);
       const val = !on ? tr('Off') : chg ? tr('Charging · {0} W', w.toFixed(1)) : drawing ? tr('On · {0} W', w < 10 ? w.toFixed(1) : Math.round(w)) : p.power ? tr('On · idle') : tr('On');
-      return `<button class="lrow ${on ? 'on cool' : ''}" data-act="toggle" data-id="${p.id}"${p.power ? ` data-id2="${p.power}"` : ''}>${ic(chg ? 'mdi:battery-charging' : plugIcon(this, p), on && SMART && nameIcon(p.id, p.name) === 'mdi:fan' ? 'spin' : '')}<span>${esc(p.name)}</span><b>${val}</b></button>`;
+      return [p.id, `<button class="lrow ${on ? 'on cool' : ''}" data-act="toggle" data-id="${p.id}"${p.power ? ` data-id2="${p.power}"` : ''}>${ic(chg ? 'mdi:battery-charging' : plugIcon(this, p), on && SMART && nameIcon(p.id, p.name) === 'mdi:fan' ? 'spin' : '')}<span>${esc(p.name)}</span><b>${val}</b></button>`];
     });
-    if (r.count && this.ok(r.count)) extra.push(`<div class="mrow"><ha-icon icon="mdi:account-multiple"></ha-icon><span>${tr('People Detected')}</span><b>${esc(this.v(r.count))}</b></div>`);
+    if (r.count && this.ok(r.count)) extra.push([r.count, `<div class="mrow"><ha-icon icon="mdi:account-multiple"></ha-icon><span>${tr('People Detected')}</span><b>${esc(this.v(r.count))}</b></div>`]);
     const devs = [];
-    if (r.fan && this.s(r.fan)) devs.push(`<button class="lrow ${this.on(r.fan) ? 'on cool' : ''}" data-act="toggle" data-id="${r.fan}">${ic('mdi:fan', this.on(r.fan) ? 'spin' : '')}<span>${esc(r.names?.[r.fan] || tc(this.s(r.fan).attributes.friendly_name || 'Fan'))}</span><b>${this.on(r.fan) ? tr('On') : tr('Off')}</b></button>`);
-    if (r.media && this.s(r.media)) devs.push(`<div class="mrow ${this.v(r.media) === 'playing' ? 'on' : ''}" data-act="more" data-id="${r.media}">${ic('mdi:television-play')}<span>${esc(tc(this.s(r.media).attributes.app_name || this.s(r.media).attributes.friendly_name || 'TV'))}</span><b>${esc(tr(pretty(this.v(r.media))))}</b></div>`);
+    if (r.fan && this.s(r.fan)) devs.push([r.fan, `<button class="lrow ${this.on(r.fan) ? 'on cool' : ''}" data-act="toggle" data-id="${r.fan}">${ic('mdi:fan', this.on(r.fan) ? 'spin' : '')}<span>${esc(r.names?.[r.fan] || tc(this.s(r.fan).attributes.friendly_name || 'Fan'))}</span><b>${this.on(r.fan) ? tr('On') : tr('Off')}</b></button>`]);
+    if (r.media && this.s(r.media)) devs.push([r.media, `<div class="mrow ${this.v(r.media) === 'playing' ? 'on' : ''}" data-act="more" data-id="${r.media}">${ic('mdi:television-play')}<span>${esc(tc(this.s(r.media).attributes.app_name || this.s(r.media).attributes.friendly_name || 'TV'))}</span><b>${esc(tr(pretty(this.v(r.media))))}</b></div>`]);
     // furniture with entities: the piece tapped in 3D comes first, highlighted
     // (an entity that already has its own row above — a light, a door, the TV… — is not repeated under Furniture / Other)
     const shown = new Set([...(r.lights || []), ...(r.locks || []), ...(r.doors || []), ...(r.motion || []), ...(r.plugs || []).map(p => p.id), r.climate, r.fan, r.media, r.temp, r.hum, r.count].filter(Boolean));
@@ -281,26 +281,42 @@ export class HomePanels {
     const focus = pieces.find(f => f.idx === this._fsel);
     const carVal = (f, id) => (f.type === 'car' ? (this.carParked(id, f.parked_state) ? { val: tr('Parked'), on: true, icon: 'mdi:car' } : { val: tr('Away'), icon: 'mdi:car-off' }) : {});
     const piece = (f, ids, cls = '') => `<div class="fgrp ${cls}"><div class="fhd">${ic(furnIcon(f))}<span>${esc(furnName(f))}</span></div>${ids.map(id => this._entRow(id, { name: r.names?.[id], ...carVal(f, id) })).join('')}</div>`;
-    const furn = pieces.filter(f => f !== focus).map(f => [f, f.entities.filter(id => !shown.has(id))]).filter(([, ids]) => ids.length).map(([f, ids]) => piece(f, ids));
+    const furn = pieces.filter(f => f !== focus).map(f => [f, f.entities.filter(id => !shown.has(id))]).filter(([, ids]) => ids.length).map(([f, ids]) => [null, piece(f, ids)]); // a piece's group keeps its place
     const inFurn = new Set(pieces.flatMap(f => f.entities));
     // the rest: sensors (people counts, illuminance, power…) go with the room's other sensors, everything else under Other
     const rest = (r.entities || []).filter(e => !shown.has(e.id) && !inFurn.has(e.id)), isSensor = e => /^(binary_)?sensor\./.test(e.id);
-    const row = e => this._entRow(e.id, { ...e, name: e.name || r.names?.[e.id] });
+    const row = e => [e.id, this._entRow(e.id, { ...e, name: e.name || r.names?.[e.id] })];
     const sensors = rest.filter(isSensor).map(row), other = rest.filter(e => !isSensor(e)).map(row);
     // a long list shows its first rows and a "Show more" button
     const fold = (key, rows) => {
       if (rows.length <= 6 || this._dOpen?.has(r.id + key)) return rows.join('') + (rows.length > 6 ? `<button class="dfold" data-act="dfold" data-k="${r.id + key}">${ic('mdi:chevron-up')}${tr('Show less')}</button>` : '');
       return rows.slice(0, 5).join('') + `<button class="dfold" data-act="dfold" data-k="${r.id + key}">${ic('mdi:chevron-down')}${tr('Show {0} more', rows.length - 5)}</button>`;
     };
-    const sec = (title, key, rows) => (rows.length ? `<div class="dsec">${tr(title)}</div>${fold(key, rows)}` : '');
+    // each section's rows ([entity id, html]) in the room's order (Reorder in edit mode: `order`); Reorder shows each row
+    // with ▲ ▼ and keeps the ids it shows, section by section, for the buttons (ordmv in card.js)
+    const O = this._pendOrder?.[r.id] || r.order || [], ordering = this._ordering === r.id && this._editing;
+    const sorted = pairs => (O.length ? pairs.map((p, i) => [p, p[0] ? O.indexOf(p[0]) : -1, i]).sort((a, b) => (a[1] < 0) - (b[1] < 0) || a[1] - b[1] || a[2] - b[2]).map(x => x[0]) : pairs);
+    if (ordering) this._ordSecs = {};
+    const ordIcon = id => { const st = this.s(id), d = id.split('.')[0]; return id === r.count ? 'mdi:account-multiple' : d === 'lock' ? 'mdi:lock' : (r.doors || []).includes(id) ? 'mdi:door' : st?.attributes?.icon || domIcon(d, st?.state, st?.attributes || {}); };
+    const ordRow = (id, i, n, key) => `<div class="mrow ordrow">${ic(ordIcon(id))}<span>${esc(this._ordName(r, id))}</span>${n < 2 ? '' : `<span class="ordb">`
+      + `<button class="ibtn" data-act="ordmv" data-k="${key}" data-id="${id}" data-d="-1" ${i ? '' : 'disabled'} title="${tr('Move up')}" aria-label="${tr('Move up')}">${ic('mdi:chevron-up')}</button>`
+      + `<button class="ibtn" data-act="ordmv" data-k="${key}" data-id="${id}" data-d="1" ${i < n - 1 ? '' : 'disabled'} title="${tr('Move down')}" aria-label="${tr('Move down')}">${ic('mdi:chevron-down')}</button></span>`}</div>`;
+    const sec = (title, key, pairs) => {
+      if (!pairs.length) return '';
+      const list = sorted(pairs);
+      if (!ordering) return `<div class="dsec">${tr(title)}</div>${fold(key, list.map(p => p[1]))}`;
+      const ids = list.map(p => p[0]).filter(Boolean); if (!ids.length) return ''; this._ordSecs[key] = ids;
+      return `<div class="dsec">${tr(title)}</div>${ids.map((id, i) => ordRow(id, i, ids.length, key)).join('')}`;
+    };
     const empty = !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !pieces.length && !other.length && !sensors.length;
-    return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}</h3>${this._hass?.user?.is_admin && this._editing && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
-      ${focus ? piece(focus, focus.entities, 'focus') : ''}
-      ${t != null || h != null ? `<div class="dstats">
+    return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}</h3>${this._hass?.user?.is_admin && this._editing ? `<button class="ibtn edit-only ${ordering ? 'on' : ''}" data-act="reorder" title="${tr(ordering ? 'Save the order' : 'Reorder')}" aria-label="${tr(ordering ? 'Save the order' : 'Reorder')}">${ic(ordering ? 'mdi:check' : 'mdi:swap-vertical')}</button>` : ''}${this._hass?.user?.is_admin && this._editing && !ordering && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
+      ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Move rows with the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
+      ${focus && !ordering ? piece(focus, focus.entities, 'focus') : ''}
+      ${!ordering && (t != null || h != null) ? `<div class="dstats">
         ${t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</b><span>${tr('Temperature')}</span></div>` : ''}
         ${h != null ? `<div data-act="more" data-id="${r.hum}"><b class="blue">${Math.round(h)}%</b><span>${tr('Humidity')}</span></div>` : ''}
       </div>` : ''}
-      ${ac}
+      ${ordering ? '' : ac}
       ${sec('Lights', 'l', lights)}
       ${sec(r.locks?.length ? tr("Entrance") : tr("Doors"), 'd', entry)}
       ${sec('Plugs', 'p', plugs)}
@@ -308,7 +324,31 @@ export class HomePanels {
       ${sec('Devices', 'v', devs)}
       ${sec('Sensors', 's', [...motion, ...extra, ...sensors])}
       ${sec('Other', 'o', other)}
-      ${empty ? `<div class="empty">${ic('mdi:information-outline')} ${tr('No devices mapped to this room yet. Link it to an area, or add entities in the card editor (Rooms → Entities).')}</div>` : ''}`;
+      ${empty && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('No devices mapped to this room yet. Link it to an area, or add entities in the card editor (Rooms → Entities).')}</div>` : ''}`;
+  }
+
+  // the name a row shows while reordering (the room's own name for it first)
+  _ordName(r, id) {
+    if (id === r.count) return tr('People Detected');
+    return r.names?.[id] || (r.plugs || []).find(p => p.id === id)?.name || DOOR_INFO[id]?.name || E.locks.find(x => x.id === id)?.name || tc(this.s(id)?.attributes.friendly_name || id);
+  }
+  // a row moved one place up or down in its section (▲ ▼ while reordering): kept until ✓, then saved by _saveOrder
+  _ordMove(id, k, d) {
+    const r = ROOM[this._sel], S = this._ordSecs || {}, ids = S[k]; if (!r || !ids) return;
+    const i = ids.indexOf(id), j = i + d; if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    (this._pendOrder ||= {})[r.id] = Object.values(S).flat(); this._rerender('drawer');
+  }
+  // the order saved: in the room's own config (`order`), or for a room found from an area in the card's `room_order`
+  async _saveOrder(r) {
+    const list = this._pendOrder?.[r?.id]; this._pendOrder = null;
+    if (!r || !list) return;
+    const cfg = JSON.parse(JSON.stringify(this._config || {})), rc = r.ci != null ? cfg.house?.rooms?.[r.ci] : null;
+    if (rc) rc.order = list;
+    else { cfg.room_order = cfg.room_order && typeof cfg.room_order === 'object' && !Array.isArray(cfg.room_order) ? cfg.room_order : {}; cfg.room_order[r.id] = list; }
+    if (JSON.stringify(cfg) === JSON.stringify(this._config)) return;
+    this._reselect = r.id; // open the room again after the card is rebuilt
+    if (await this._applyConfig(cfg)) { this.haptic('success'); this._toast(tr('Order saved')); } else this._reselect = null;
   }
 
   // One row for any entity: lights, switches, fans, covers… toggle; scripts / scenes run; buttons press; locks lock with a

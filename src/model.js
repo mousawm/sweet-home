@@ -756,6 +756,9 @@ export function buildModel(cfg = {}, hass) {
       media: rc.media !== undefined ? rc.media : found.media || null,
       // names for this card only (`names`, and the older `light_names` for lights)
       names: { ...(rc.light_names || rc.lightNames || {}), ...(rc.names || {}) },
+      // the order of the room sheet's rows (set with Reorder in edit mode): the room's `order`, or for a room found from an area
+      // the card's `room_order: { <room id>: [...] }`; rows not listed keep their place after the listed ones
+      order: arr(rc.order ?? (isObj(cfg.room_order) ? cfg.room_order[roomIdOf(rc, i, R)] : null)).filter(x => typeof x === 'string'),
       lightFx: lightFx || undefined, lightNames: { ...(rc.light_names || rc.lightNames || {}), ...(rc.names || {}) },
       motionNames: { ...(rc.names || {}), ...(rc.motion_names || rc.motionNames || {}) }, stripSides: rc.strip_sides ?? rc.stripSides, stripMode: rc.strip_mode || rc.stripMode || 'full',
       lightPlace: rc.light_place || undefined,
