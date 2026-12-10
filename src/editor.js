@@ -1578,6 +1578,32 @@ class SweetHomeCardEditor extends HTMLElement {
       box.appendChild(f); this._calOptions(box, C, kk); det.appendChild(box);
     }
   }
+  // Car, grouped: the car itself first (its device, model, name, colour, battery and range: every card uses them), then a box
+  // for each card of the Car tab (Car, Charging, Since last charge) with a switch to show or hide it (stored only when off:
+  // panels.car.vehicle_card / charging_card / trip_card: false) and the fields only that card uses (hidden while it is off).
+  _carForms(det, cur, schema, data, onForm, labels, set) {
+    const pick = (sc, names) => sc.flatMap(f => (f.type === 'grid' ? (g => (g.length ? [{ ...f, schema: g }] : []))(pick(f.schema, names)) : names(f.name) ? [f] : []));
+    const form = names => { const sc = pick(schema, names); if (!sc.length) return null; const dt = {};
+      const fill = l => l.forEach(f => (f.type === 'grid' ? fill(f.schema) : (dt[f.name] = data[f.name]))); fill(sc);
+      return this._form(sc, dt, onForm, labels); };
+    const TOP = ['device', 'model', 'name', 'color', 'drive', 'battery', 'range'];
+    const CHARGE = ['charging', 'power', 'status', 'time', 'charge_switch', 'charge_start', 'charge_stop', 'charge_limit', 'charge_current',
+      'energy_per_charge', 'cost_per_charge', 'energy_month', 'cost_month', 'energy_year', 'cost_year'];
+    const TRIP = ['capacity'];
+    const top = form(n => TOP.includes(n)); if (top) det.appendChild(top);
+    for (const [key, title, icon, names, hint] of [
+      ['vehicle_card', 'Car', 'mdi:car', n => !TOP.includes(n) && !CHARGE.includes(n) && !TRIP.includes(n), 'The car’s picture, lock, doors, tyres, location and buttons; Climate & comfort opens from it.'],
+      ['charging_card', 'Charging', 'mdi:ev-station', n => CHARGE.includes(n), 'The charger’s power, the battery, Start / Stop, charge limit and current, and the energy and cost of each charge, month and year.'],
+      ['trip_card', 'Since last charge', 'mdi:battery-clock-outline', n => TRIP.includes(n), 'Battery used, distance driven and consumption since the car was last charged (from the battery, charging and odometer entities).']]) {
+      const on = cur[key] !== false, box = document.createElement('div'); box.className = 'sh-calg sh-carg';
+      box.innerHTML = `<div class="sh-calg-h"><ha-icon icon="${icon}"></ha-icon><span style="flex:1">${esc(t(title))}</span></div><div class="sh-hint">${esc(t(hint))}</div>`;
+      const sw = document.createElement('ha-switch'); sw.checked = on; sw.dataset.carCard = key; sw.setAttribute('aria-label', t(title));
+      sw.addEventListener('change', () => { const o = { ...cur }; if (sw.checked) delete o[key]; else o[key] = false; set('car', Object.keys(o).length ? o : undefined); this._render(); });
+      box.querySelector('.sh-calg-h').appendChild(sw);
+      if (on) { const f = form(names); if (f) box.appendChild(f); }
+      det.appendChild(box);
+    }
+  }
   // a calendar's or list's own name and colour (calendars: an icon too). The colour is the one its events, chip and list
   // take on the Calendar tab (empty: one of the card's own, in order).
   _calOptions(box, C, kk) {
@@ -2329,6 +2355,7 @@ class SweetHomeCardEditor extends HTMLElement {
           block_switch: 'Screen time: Block switch', unblock_switch: 'Screen time: Force Unblock switch', light: k === 'tv_light' ? 'TV backlight' : undefined, selects: 'Backlight modes / effects (selectors)',
           pumps: 'Pumps', entities: k === 'calendar' ? 'Calendars' : k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition: the last recognised face (badge on the Cameras card; empty: the cameras’ own face sensors)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' };
         if (k === 'calendar') this._calForms(det, P, schema, data, onForm, formLabels); // grouped: the tab, then Calendars, then To-do lists
+        else if (k === 'car') this._carForms(det, cur, schema, data, onForm, formLabels, set); // grouped: the car, then one box per card with its switch
         else det.appendChild(this._form(schema, data, onForm, formLabels));
         if (k === 'car') { // what was found on the car's device, so it is clear what is left to pick
           const C = buildModel(this._config, this._hass).E.car, found = [C.lock, C.location, C.battery, C.range, C.odometer, C.climate, ...Object.values(C.tires), ...Object.values(C.seats.heat)].filter(Boolean).length;

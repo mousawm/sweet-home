@@ -4,7 +4,8 @@ import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, 
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
-import { CAR_MODELS, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
+import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
+import { carSide } from '../src/carart.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts } from '../src/model.js';
@@ -1099,3 +1100,12 @@ test('car: since the last charge, from the charging history or the battery alone
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');
+
+test('Charging card: the car from the side, drawn from its body style and colour', () => {
+  const bodies = Object.keys(CAR_BODIES), d = b => /class="body" d="([^"]+)"/.exec(carSide({ body: b, color: '#dc2626' }))[1];
+  assert.equal(new Set(bodies.map(d)).size, bodies.length, 'each body style has its own outline');
+  const m3 = carSide(carModel('tesla_model_3'), true);
+  assert.ok(m3.includes('stop-color="#e8eaec"') && m3.includes('class="roofk"') && /class="cbarf"[^>]*width="64"/.test(m3), 'the colour, the glass roof, charging');
+  assert.ok(!/NaN|undefined/.test(bodies.map(b => carSide({ body: b }) + carSide({ body: b, roof: 'black' })).join('')), 'every number drawn');
+  assert.ok(carSide({ body: 'suv' }).includes('class="rail"') && !carSide({ body: 'sedan' }).includes('class="rail"'));
+});

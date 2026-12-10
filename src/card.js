@@ -486,11 +486,12 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('irrigation'), deps: all(E.irrigation.valves.map(v => v[0]), E.irrigation.every, E.irrigation.day, E.irrigation.tomorrow, E.irrigation.next, E.irrigation.notify, E.irrigation.time, E.irrigation.durations), render: () => this._rIrrigation() },
     ];
     const offP = k => this._config?.panels?.[k] === false; // a panel switched off in the card editor
+    const carOff = k => this._config?.panels?.car?.[k] === false; // a card of the Car tab switched off (its box's switch in the card editor)
     const off = {
       security: offP('security') || !(E.alarm || E.locks.length || E.doors.length || E.entrances.length), cams: offP('security') || offP('cameras') || !E.cameras.length, climate: offP('climate') || !MODEL.has.climate,
-      modes: offP('modes') || !(E.modes.length || this._kioskTile()), calendar: offP('calendar') || !E.calendar.cal, agenda: offP('calendar') || !E.calendar.home || !(E.calendar.cal || E.calendar.todo), todo: offP('calendar') || !E.calendar.todo, tvlight: offP('tv_light') || !(E.tvLight.light || E.media.echoes.length), car: !(E.car.charging || E.car.power || E.car.battery) || this._config?.panels?.car === false,
-      vehicle: !MODEL.has.car,
-      cartrip: !MODEL.has.car || !E.car.battery || !(E.car.charging || E.car.odometer), music: !E.music.players.length,
+      modes: offP('modes') || !(E.modes.length || this._kioskTile()), calendar: offP('calendar') || !E.calendar.cal, agenda: offP('calendar') || !E.calendar.home || !(E.calendar.cal || E.calendar.todo), todo: offP('calendar') || !E.calendar.todo, tvlight: offP('tv_light') || !(E.tvLight.light || E.media.echoes.length), car: !(E.car.charging || E.car.power || E.car.battery) || this._config?.panels?.car === false || carOff('charging_card'),
+      vehicle: !MODEL.has.car || carOff('vehicle_card'),
+      cartrip: !MODEL.has.car || carOff('trip_card') || !E.car.battery || !(E.car.charging || E.car.odometer), music: !E.music.players.length,
       water: offP('water') || !(E.water.tank || E.water.pumps.length || E.water.entities.length), irrigation: offP('irrigation') || !(E.irrigation.valves.length || E.irrigation.every || E.irrigation.day || E.irrigation.tomorrow || E.irrigation.next), media: !E.media.tv || MODEL.E && this._config?.panels?.media === false,
       mserver: !MODEL.hasMS || this._config?.panels?.media_server === false, lab: !E.lab.cpu || this._config?.panels?.homelab === false, devices: offP('devices') || !E.devices.length,
       energy: true, ehist: true, alerts: this._config?.panels?.attention === false, devlog: offP('timeline'),

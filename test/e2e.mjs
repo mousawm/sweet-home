@@ -425,6 +425,24 @@ try {
     return c.style.display !== 'none' && v.includes('Model Y') && t.includes('7.20') && t.includes('64%') && t.includes('310') && !!c.querySelector('stop[stop-color="#dc2626"]');
   }));
   { const r = await p.evaluate(async () => {
+    // the Charging card's car is the picked model from the side (its body style and colour); each card of the Car tab has
+    // its own switch (panels.car.vehicle_card / charging_card / trip_card: false), and with all off the tab goes
+    const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), c0 = card._config;
+    const side = () => R.querySelector('#car .carviz svg path.body')?.getAttribute('d') || '';
+    const y = side(); out.colour = !!R.querySelector('#car .carviz stop[stop-color="#dc2626"]');
+    card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, model: 'tesla_model_3' } } }); await wait(1300); card._setTab('car'); await wait(150);
+    out.sedan = !!y && !!side() && side() !== y && card._carM().body === 'sedan';
+    const vis = id => { const e = R.getElementById(id); return !!e && e.style.display !== 'none'; };
+    out.allOn = vis('vehicle') && vis('car');
+    const cfg = o => card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, ...o } } });
+    cfg({ vehicle_card: false }); await wait(1300); card._setTab('car'); await wait(150); out.noVehicle = !vis('vehicle') && vis('car');
+    cfg({ charging_card: false }); await wait(1300); card._setTab('car'); await wait(150); out.noCharging = vis('vehicle') && !vis('car');
+    cfg({ trip_card: false }); await wait(1300); card._setTab('car'); await wait(150); out.noTrip = !vis('cartrip') && vis('vehicle');
+    cfg({ vehicle_card: false, charging_card: false, trip_card: false }); await wait(1300); out.noTab = !card._tabOn('car');
+    card.setConfig(c0); await wait(1300); card._setTab('car'); await wait(150);
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('Car tab: the Charging card draws the picked model from the side; each card has its own switch (all off: no Car tab)', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // the Car tab: the car card (brand, picture, tyres, battery, actions), Climate & comfort (seat steps) and the device's entities found
     const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), C = card._model.E.car;
     const v = R.getElementById('vehicle'), t = v?.textContent.replace(/\s+/g, ' ') || '';
@@ -1474,7 +1492,7 @@ try {
     const P0 = editor._config.panels, out = {};
     editor._config = { ...editor._config, panels: { ...P0, calendar: { entities: ['calendar.bins'], todo: ['todo.shopping'] } } }; editor._render();
     await new Promise(r => setTimeout(r, 100));
-    const g = [...editor.querySelectorAll('.sh-calg')], names = el => [...el.querySelectorAll('[name]')].map(i => i.getAttribute('name')).filter(n => !['name', 'color', 'icon'].includes(n));
+    const g = [...editor.querySelectorAll('.sh-calg:not(.sh-carg)')], names = el => [...el.querySelectorAll('[name]')].map(i => i.getAttribute('name')).filter(n => !['name', 'color', 'icon'].includes(n));
     out.two = g.length === 2 && /Calendars/.test(g[0].querySelector('.sh-calg-h').textContent) && /To-do lists/.test(g[1].querySelector('.sh-calg-h').textContent);
     out.cal = names(g[0]).join() === 'entities,view,badge,days' || names(g[0]).join();
     out.todo = names(g[1]).join() === 'todo' || names(g[1]).join();
@@ -1484,7 +1502,7 @@ try {
     ch(g[0].querySelector('[name=view]'), 'week'); ch(g[0].querySelector('[name=badge]'), 'today');
     const C = editor._config.panels.calendar; out.saved = C.view === 'week' && C.badge === 'today' && JSON.stringify(C.todo) === '["todo.shopping"]';
     editor._config = { ...editor._config, panels: { ...P0, calendar: { mode: 'todo', todo: ['todo.shopping'] } } }; editor._render();
-    out.todoMode = editor.querySelectorAll('.sh-calg').length === 1 && !!editor.querySelector('.sh-calg [name=todo]') && !editor.querySelector('[name=view]');
+    out.todoMode = editor.querySelectorAll('.sh-calg:not(.sh-carg)').length === 1 && !!editor.querySelector('.sh-calg [name=todo]') && !editor.querySelector('[name=view]');
     editor._config = { ...editor._config, panels: P0 }; editor._render();
     return Object.values(out).every(v => v === true) || JSON.stringify(out);
   }); check('editor: Calendar & To-do options grouped (the tab, Calendars, To-do lists), each box keeps the other\'s values', r === true, r); }
@@ -1544,6 +1562,22 @@ try {
     editor._hass = { ...h0, user: { ...(h0.user || {}), is_admin: true }, services: { ...(h0.services || {}), repairs: { create: {}, remove: {} } } }; editor._render();
     out.listed = /sensor\.x_gone_tank: missing(?! \()/.test(hint());
     editor._hass = h0; if (a0 !== undefined) editor._config.panels.attention = a0; else delete editor._config.panels.attention; if (w0) editor._config.panels.water = w0; else delete editor._config.panels.water; editor._render();
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }));
+  check('Car panel in the editor: the car first, then a box per card with its switch (stored only when off) and its own fields', await p.evaluate(() => {
+    const c0 = editor._config.panels.car, out = {};
+    const panel = () => [...editor.querySelectorAll('details.sh-panel')].find(x => x.querySelector('summary b')?.textContent === 'Car');
+    const sw = k => panel()?.querySelector(`ha-switch[data-car-card="${k}"]`);
+    editor._render();
+    out.boxes = ['vehicle_card', 'charging_card', 'trip_card'].every(k => !!sw(k) && sw(k).checked);
+    const names = box => [...(box?.querySelectorAll('ha-form') || [])].flatMap(f => JSON.stringify(f.schema).match(/"name":"[a-z_0-9]+"/g) || []).join(' ');
+    const boxOf = k => sw(k)?.closest('.sh-calg');
+    out.fields = /"charge_limit"/.test(names(boxOf('charging_card'))) && !/"charge_limit"/.test(names(boxOf('vehicle_card'))) && /"tire_fl"/.test(names(boxOf('vehicle_card'))) && /"capacity"/.test(names(boxOf('trip_card')));
+    const s = sw('charging_card'); s.checked = false; s.dispatchEvent(new Event('change'));
+    out.stored = editor._config.panels.car?.charging_card === false && !boxOf('charging_card').querySelector('ha-form') && !sw('charging_card').checked;
+    const s2 = sw('charging_card'); s2.checked = true; s2.dispatchEvent(new Event('change'));
+    out.back = !('charging_card' in (editor._config.panels.car || {}));
+    if (c0 === undefined) delete editor._config.panels.car; else editor._config.panels.car = c0; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }));
   await p.evaluate(() => { delete editor._config.panels.attention; delete editor._config.panels.devices; editor._emit(); });

@@ -2,9 +2,9 @@
 // Climate & comfort (target, A/C, heaters, seats) is a popup opened from the car's A/C button.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
-import { E, esc, ic, clamp, BAD, pretty, bidi, tc, CAR_SVG, fmtW, ago } from '../core.js';
+import { E, esc, ic, clamp, BAD, pretty, bidi, tc, fmtW, ago } from '../core.js';
 import { CAR_MODELS, seatLevel, seatStep, levelWord, sinceCharge } from '../car.js';
-import { carTop, carCabin } from '../carart.js';
+import { carTop, carCabin, carSide } from '../carart.js';
 
 const OPEN_RE = /^(on|open|opened|opening|ajar|unlocked|true)$/i;
 // a car's "on" state: a binary sensor on, or a gear / power state that is not parked or off
@@ -233,13 +233,12 @@ export class CarPanels {
     const C = E.car; const ch = this.carCharging();
     const p = this.n(C.power) ?? 0, kw = /^kw$/i.test(this.s(C.power)?.attributes.unit_of_measurement || '');
     const soc = this.n(C.battery), rng = C.range && this.ok(C.range) ? this.f(C.range, 0) : '';
-    const color = this._carM().color;
     const kpi = (id, id2, label, d) => (id || id2 ? `<div data-act="more" data-id="${id || id2}"${id && id2 ? ` data-id2="${id2}"` : ''}><span>${tr(label)}</span><b>${this.f(id, d)}</b><em>${id2 ? this.f(id2, 2) : ''}</em></div>` : '');
     const kpis = [kpi(C.perCharge, C.costCharge, 'This charge', 1), kpi(C.month, C.costMonth, 'This month', 0), kpi(C.year, C.costYear, 'This year', 0)].filter(Boolean);
     return `<div class="ch">${ic('mdi:ev-station')}<h3>${tr('Charging')}</h3><span class="pill" style="--c:${ch ? '#34d399' : '#94a3b8'}" ${C.parking ? `data-act="more" data-id="${C.parking}"` : ''}>${ch ? tr('Charging') : esc(tr(pretty(this.v(C.parking) || 'Idle')))}</span></div>
       <div class="car ${ch ? 'charging' : ''}">
         <div class="carviz" data-act="more" data-id="${C.power || C.charging || C.battery}"${C.time ? ` data-id2="${C.time}"` : ''}>
-          ${CAR_SVG(ch, color)}
+          ${carSide(this._carM(), ch)}
           <div class="cpow"><b>${fmtW(kw ? p * 1000 : p)}</b><span>${ch ? tr('charging') + (C.time && this.ok(C.time) ? ' · ' + esc(this.v(C.time)) : '') : tr('charger idle')}</span>
             ${soc != null ? `<div class="csoc" data-act="more" data-id="${C.battery}"${C.range ? ` data-id2="${C.range}"` : ''}><div class="bar"><i style="width:${clamp(soc, 0, 100)}%;background:${soc < 20 ? '#f43f5e' : soc < 40 ? '#fbbf24' : '#34d399'}"></i></div><em>${Math.round(soc)}%${rng ? ` · ${rng}` : ''}</em></div>` : rng ? `<div class="csoc"><em>${rng}</em></div>` : ''}
           </div>
