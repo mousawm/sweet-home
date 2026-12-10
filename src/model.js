@@ -7,6 +7,7 @@
 
 import { zbConfig } from './zigbee.js';
 import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
+import { carFind, carModel, guessModel, carKind } from './car.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -25,7 +26,7 @@ export const tabLabels = v => (TAB_LABELS.includes(v) ? v : 'auto');
 export const tabBadge = v => (v === 'bottom' ? 'bottom' : 'top');
 // the cards that can be put in another order on each tab, in their usual order (config `card_order`; card editor:
 // Panels → Card order)
-export const CARD_ORDER = { home: ['glance', 'agenda', 'modes'], calendar: ['calendar', 'todo'], security: ['security', 'cams'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'devlog', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
+export const CARD_ORDER = { home: ['glance', 'agenda', 'modes'], calendar: ['calendar', 'todo'], security: ['security', 'cams'], energy: ['energy', 'ehist'], car: ['vehicle', 'carclimate', 'car', 'cartrip'], water: ['water', 'irrigation'], media: ['media', 'music', 'mserver', 'tvlight'], system: ['alerts', 'devlog', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
 export const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'room';
 export const arr = v => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
@@ -1165,7 +1166,64 @@ export function buildModel(cfg = {}, hass) {
   const irrGiven = IR.zones ?? IR.valves;
   const irrZones = (irrGiven !== undefined ? arr(irrGiven) : P.irrigation === false || given(IR, ['interval', 'weekday', 'tomorrow', 'next', 'notification', 'time']) ? [] : allOf('valve').map(entity => ({ entity, auto: true })))
     .map(z => (typeof z === 'string' ? { entity: z } : z)).filter(z => z?.entity);
-  const CAR = P.car || {};
+  const CAR = P.car && typeof P.car === 'object' ? P.car : {};
+  // The car (Car tab): `panels.car`. Its entities are found on the car's device — `device`, else the device of the
+  // battery / range / lock / tracker picked, else (unless `auto: false`) a device that has an odometer or a range and
+  // a lock or a tracker. What is picked wins over what is found. `model` (car.js CAR_MODELS, or "auto": from the
+  // device's own name) draws the picture; `image` / `cabin_image` put a photo of your own in its place.
+  function carEntities() {
+    const off = P.car === false, given = k => CAR[k] || null;
+    const devOf = id => (id ? R.ents[id]?.device_id : null);
+    const byDev = {};
+    for (const id of Object.keys(states)) { const d = R.ents[id]?.device_id; if (d) (byDev[d] ||= []).push(id); }
+    const look = d => (byDev[d] || []).filter(id => !R.ents[id]?.hidden).map(id => ({ id, dc: R.dc(id), text: `${R.name(id)} ${R.ents[id]?.translation_key || ''} ${R.ents[id]?.original_name || ''}` }));
+    let dev = off ? null : CAR.device || ['battery', 'range', 'lock', 'location', 'odometer', 'climate'].map(k => devOf(CAR[k])).find(Boolean) || null;
+    if (!dev && !off && CAR.auto !== false) {
+      dev = Object.keys(byDev).filter(d => byDev[d].some(id => /^sensor\..*(odometer|mileage|range)/.test(id))).find(d => { const f = carFind(look(d)); return (f.odometer || (f.range && f.battery)) && (f.lock || f.location); }) || null;
+    }
+    const F = dev && CAR.auto !== false ? carFind(look(dev)) : {};
+    const pick = (k, fk = k) => (off ? null : given(k) || F[fk] || null);
+    const D = dev ? R.devs[dev] || {} : {};
+    const key = CAR.model && CAR.model !== 'auto' ? CAR.model : guessModel(D.manufacturer, D.model, D.name_by_user, D.name, CAR.name);
+    const M = carModel(key);
+    const hex = c => (Array.isArray(c) ? '#' + c.map(v => Number(v).toString(16).padStart(2, '0')).join('') : typeof c === 'string' && /^#?[0-9a-f]{6}$/i.test(c) ? (c[0] === '#' ? c : '#' + c) : null);
+    const RHD = ['GB', 'IE', 'CY', 'MT', 'JP', 'AU', 'NZ', 'ZA', 'IN', 'PK', 'BD', 'LK', 'MY', 'SG', 'TH', 'ID', 'HK', 'MO', 'KE', 'UG', 'TZ', 'ZM', 'ZW', 'BW', 'NA', 'MZ', 'JM', 'TT', 'BS', 'BB', 'GY', 'SR', 'BN', 'NP', 'BT', 'MU', 'FJ', 'PG', 'MV'];
+    const seat = (h, k) => pick(`seat_${h}_${k}`);
+    const tire = c => (off ? null : CAR[`tire_${c}`] || F.tires?.[c] || null);
+    const E2 = {
+      device: dev, model: M, modelKey: M?.key || null, image: given('image'), cabinImage: given('cabin_image'),
+      name: CAR.name || (M ? M.model && M.brand ? `${M.brand} ${M.model}` : M.model : null) || D.name_by_user || D.name || null,
+      brand: CAR.brand || M?.brand || D.manufacturer || '', kind: CAR.kind || carKind(M),
+      color: hex(CAR.color) || M?.color || null, capacity: Number(CAR.capacity) > 0 ? Number(CAR.capacity) : null,
+      rhd: CAR.drive === 'right' || (CAR.drive !== 'left' && RHD.includes(String(hass?.config?.country || '').toUpperCase())),
+      charging: pick('charging'), power: pick('power'), time: pick('time'), perCharge: given('energy_per_charge'), costCharge: given('cost_per_charge'),
+      month: given('energy_month'), costMonth: given('cost_month'), year: given('energy_year'), costYear: given('cost_year'), parking: pick('status'),
+      battery: pick('battery'), range: pick('range'), odometer: pick('odometer'), lock: pick('lock'), location: pick('location'),
+      inside: pick('inside_temp'), outside: pick('outside_temp'), pm25: pick('pm25'), sunroof: pick('sunroof'), powerState: pick('power_state'), sentry: pick('sentry'),
+      tires: { fl: tire('fl'), fr: tire('fr'), rl: tire('rl'), rr: tire('rr') },
+      doors: off ? [] : arr(CAR.doors).length ? arr(CAR.doors) : F.doors || [],
+      windows: pick('windows'), windowsOpen: pick('windows_open'), boot: pick('boot'), frunk: pick('frunk'), port: pick('charge_port'), plugged: pick('plugged'),
+      flash: pick('flash'), horn: pick('horn'), climate: pick('climate'), ac: pick('ac'), freshAir: pick('fresh_air'), steering: pick('steering_heat'),
+      batteryHeat: pick('battery_heat'), defrost: pick('defrost'), defrostRear: pick('defrost_rear'),
+      seats: { heat: { driver: seat('heat', 'driver'), passenger: seat('heat', 'passenger'), rear_left: seat('heat', 'rear_left'), rear_center: seat('heat', 'rear_center'), rear_right: seat('heat', 'rear_right') },
+        vent: { driver: seat('vent', 'driver'), passenger: seat('vent', 'passenger') } },
+      port_side: CAR.charge_port_side === 'left' || (CAR.charge_port_side !== 'right' && /tesla/i.test(M?.brand || '')) ? 'rl' : 'rr',
+    };
+    return E2;
+  }
+  // Music (Media tab): `panels.music.players`; not given, the speakers and music services Home Assistant has (Music
+  // Assistant's players only, when it is installed: it wraps the others), never a TV or a Jellyfin / Plex player
+  const MU = P.music && typeof P.music === 'object' ? P.music : {};
+  const musicPlayers = (() => {
+    if (P.music === false) return [];
+    if (arr(MU.players).length) return arr(MU.players).filter(id => typeof id === 'string' && id.startsWith('media_player.'));
+    const MUSIC = /^(music_assistant|mass|spotify|sonos|squeezebox|linkplay|bluesound|heos|yamaha_musiccast|bose|soundtouch|mpd|volumio|snapcast|forked_daapd|owntone|ytube_music_player|alexa_media|frontier_silicon|openhome|arcam_fmj|denonavr|onkyo|russound_rio|naim|wiim|cambridge_audio|bang_olufsen|devialet|apple_tv|cast|dlna_dmr|pandora|slimproto)$/;
+    const all = Object.keys(states).filter(id => id.startsWith('media_player.') && R.visible(id) && R.dc(id) !== 'tv' && id !== tvPlayer);
+    const ma = all.filter(id => /^(music_assistant|mass)$/.test(R.platform(id) || ''));
+    if (ma.length) return [...ma, ...all.filter(id => R.platform(id) === 'spotify')];
+    // a Cast device counts only as a speaker (a Chromecast on a TV is a TV); apple_tv only for HomePods
+    return all.filter(id => { const pl = R.platform(id) || ''; if (pl === 'cast') return R.dc(id) === 'speaker'; if (pl === 'apple_tv') return /homepod/i.test(R.name(id)); return MUSIC.test(pl) || R.dc(id) === 'speaker'; });
+  })();
   const EN = P.energy || {};
   const AT = P.attention || {};
   const TL = typeof P.timeline === 'object' && P.timeline ? P.timeline : {};
@@ -1238,17 +1296,14 @@ export function buildModel(cfg = {}, hass) {
         show: ['power', 'time', 'both'].includes(p.show) ? p.show : 'power', confirm: p.presses != null ? Number(p.presses) !== 1 : p.confirm !== false })),
       entities: arr(W2.entities).map(e => (typeof e === 'string' ? { id: e } : { id: e.entity || e.id, name: e.name, icon: e.icon })).filter(e => e.id),
     },
-    car: {
-      charging: CAR.charging || null, power: CAR.power || null, time: CAR.time || null, perCharge: CAR.energy_per_charge || null, costCharge: CAR.cost_per_charge || null,
-      month: CAR.energy_month || null, costMonth: CAR.cost_month || null, year: CAR.energy_year || null, costYear: CAR.cost_year || null, parking: CAR.status || null,
-      battery: CAR.battery || null, range: CAR.range || null, name: CAR.name || null, color: CAR.color || null,
-    },
+    car: carEntities(),
     cameras: camList,
     media: {
       tv: tvPlayer, shield: null, echoes: arr(media.speakers),
       ytTimer: media.watch_timer || null, ytLimit: media.watch_limit || null, ytSelect: media.limit_select || null,
       ytBlock: media.block_switch || null, ytForce: media.unblock_switch || null,
     },
+    music: { players: musicPlayers },
     mserver,
     lab,
     // Zigbee (System tab): Zigbee2MQTT or ZHA; `panels.zigbee`: source, base_topic, views, alerts, lqi_min (zigbee.js)
@@ -1292,7 +1347,8 @@ export function buildModel(cfg = {}, hass) {
     climate: panel('climate') && !!(E.acs.length || rooms.some(r => r.temp)),
     energy: panel('energy'),
     water: !!(E.water.tank || E.water.pumps.length || E.water.entities.length || E.irrigation.valves.length),
-    media: (panel('media') && !!(E.media.tv || E.tvLight.light)) || (panel('media_server') && hasMS),
+    media: (panel('media') && !!(E.media.tv || E.tvLight.light)) || (panel('media_server') && hasMS) || E.music.players.length > 0,
+    car: P.car !== false && !!(E.car.battery || E.car.lock || E.car.location || E.car.odometer || E.car.charging || E.car.climate),
     system: panel('system'),
   };
 

@@ -1,0 +1,255 @@
+// Sweet Home — the Car tab: the car (picture, lock, tyres, where it is, battery, actions), Climate & comfort (target,
+// A/C, heaters, seats), Charging and Since last charge.
+// Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
+import { t as tr } from '../i18n.js';
+import { E, esc, ic, clamp, BAD, pretty, bidi, tc, CAR_SVG, fmtW, ago } from '../core.js';
+import { CAR_MODELS, seatLevel, seatStep, levelWord, sinceCharge } from '../car.js';
+import { carTop, carCabin } from '../carart.js';
+
+const OPEN_RE = /^(on|open|opened|opening|ajar|unlocked|true)$/i;
+// a car's "on" state: a binary sensor on, or a gear / power state that is not parked or off
+const CAR_ON = v => v != null && !BAD.includes(v) && !/^(off|p|park|parked|none|sleep|asleep|offline|standby|false|0|locked)$/i.test(String(v));
+
+export class CarPanels {
+  // charging: a binary sensor or switch that is on, or a text sensor that says so ("Charging", "charge_in_progress")
+  carCharging() { const v = String(this.v(E.car.charging) ?? '').toLowerCase(); return v === 'on' || /^(charging|charge_?in_?progress|in_progress|starting|fast_?charging|ac_?charging|dc_?charging)$/.test(v); }
+  // what the picture is drawn as: the model picked (or found), in the colour picked
+  _carM() {
+    const C = E.car, m = C.model || CAR_MODELS.find(x => x.key === 'generic_suv');
+    return { ...m, color: C.color || m.color, name: C.name || m.name };
+  }
+  _carOpenOf(id) { const v = this.v(id); if (!id || v == null || BAD.includes(v)) return false; return id.startsWith('lock.') ? v === 'unlocked' : OPEN_RE.test(v) && !/^(off)$/i.test(v); }
+  // what is open: { doors, boot, frunk, windows, sunroof, port }, and their names for the status line
+  _carOpen() {
+    const C = E.car, o = {
+      doors: C.doors.some(id => this.v(id) === 'on'), boot: this._carOpenOf(C.boot) && !C.boot?.startsWith('button.'), frunk: this._carOpenOf(C.frunk) && !C.frunk?.startsWith('button.'),
+      windows: (C.windows?.startsWith('cover.') && this._carOpenOf(C.windows)) || this.v(C.windowsOpen) === 'on', sunroof: this._carOpenOf(C.sunroof),
+      // an open charge port is no news while the cable is in or it charges
+      port: (C.port?.startsWith('cover.') || C.port?.startsWith('binary_sensor.')) && this._carOpenOf(C.port) && !this.carCharging() && !CAR_ON(this.v(C.plugged)),
+    };
+    const names = { doors: 'Door open', boot: 'Boot open', frunk: 'Frunk open', windows: 'Windows open', sunroof: 'Sunroof open', port: 'Charge port open' };
+    return { o, list: Object.keys(o).filter(k => o[k]).map(k => tr(names[k])) };
+  }
+  _carWhere() {
+    const st = this.s(E.car.location); if (!st || BAD.includes(st.state)) return null;
+    return st.state === 'home' ? tr('Home') : st.state === 'not_home' ? tr('Away') : tc(pretty(st.state));
+  }
+  // the tile of an entity that does something: a cover opens / closes, a lock unlocks / locks, a button is pressed,
+  // a switch toggles. Opening (and unlocking, the horn) asks for a second tap.
+  _carTile(id, icon, nameOpen, nameClose, cls = '') {
+    const st = this.s(id); if (!st) return '';
+    const d = id.split('.')[0], bad = st.state === 'unavailable';
+    let op, label, confirm = '';
+    if (d === 'cover') { const open = this._carOpenOf(id); op = open ? 'close' : 'open'; label = open ? nameClose : nameOpen; if (!open) confirm = 'Tap again to open'; }
+    else if (d === 'lock') { const lk = st.state === 'locked'; op = lk ? 'open' : 'close'; label = lk ? nameOpen : nameClose; if (lk) confirm = 'Tap again to open'; }
+    else if (d === 'button' || d === 'input_button' || d === 'script') { op = 'press'; label = nameOpen; if (cls.includes('ask')) confirm = 'Tap again'; }
+    else { op = 'toggle'; label = this.on(id) ? nameClose : nameOpen; }
+    const on = (d === 'switch' || d === 'input_boolean') && this.on(id);
+    return `<button class="vact ${on ? 'on' : ''} ${bad ? 'dim' : ''}" data-act="car" data-op="${op}" data-id="${id}"${confirm ? ` data-confirm="${confirm}"` : ''}>${ic(icon)}<span>${esc(tr(label))}</span></button>`;
+  }
+
+  /* ---------- the car ---------- */
+  _rVehicle() {
+    const C = E.car, m = this._carM(), { o, list } = this._carOpen();
+    const lockV = this.v(C.lock), locked = lockV === 'locked', charging = this.carCharging();
+    const stamp = [C.battery, C.location, C.lock, C.odometer, C.range].map(id => this.s(id)?.last_updated).filter(Boolean).sort().pop();
+    const where = this._carWhere();
+    const sub = [where ? (where === tr('Home') ? tr('At home') : where) : null, stamp ? tr('updated {0}', ago(stamp, this._hass?.locale?.language)) : null].filter(Boolean).join(' · ');
+    const chip = (id, icon, label, val, cls = '', act = 'more') => (id && this.s(id) ? `<button class="vchip ${cls}" data-act="${act}" data-id="${id}">${ic(icon)}<span>${esc(tr(label))}</span><b>${val}</b></button>` : '');
+    const onOff = id => (CAR_ON(this.v(id)) ? tr('On') : tr('Off'));
+    const chips = [
+      chip(C.outside, 'mdi:thermometer', 'Outside', this.f(C.outside, 0)),
+      chip(C.pm25, 'mdi:blur', 'PM2.5', this.f(C.pm25, 0)),
+      chip(C.sunroof, 'mdi:car-select', 'Sunroof', this._carOpenOf(C.sunroof) ? tr('Open') : tr('Closed'), this._carOpenOf(C.sunroof) ? 'warn' : 'ok'),
+      chip(C.powerState, 'mdi:power', 'Car', C.powerState?.startsWith('sensor.') && !/^(on|off)$/i.test(this.v(C.powerState) || '') && this.ok(C.powerState) ? esc(tc(pretty(this.v(C.powerState)))) : onOff(C.powerState)),
+      chip(C.sentry, 'mdi:cctv', 'Sentry', this.on(C.sentry) ? tr('On') : tr('Off'), this.on(C.sentry) ? 'on' : '', 'toggle'),
+    ].join('');
+    // the picture: a photo of your own, else the drawing; tyre pressures at its corners, the lock in the middle
+    const tp = Object.entries(C.tires).filter(([, id]) => id && this.s(id)), vals = tp.map(([, id]) => this.n(id)).filter(x => x != null), top = vals.length ? Math.max(...vals) : null;
+    const tire = ([c, id]) => {
+      const x = this.n(id), u = String(this.s(id)?.attributes.unit_of_measurement || '').toLowerCase();
+      const low = x != null && ((u === 'bar' && x < 2) || (u === 'psi' && x < 29) || (u === 'kpa' && x < 200) || (top && x < top * 0.85));
+      return `<button class="vtire ${c} ${low ? 'low' : ''}" data-act="more" data-id="${id}" aria-label="${esc(tr('Tyre pressure'))}">${x == null ? '—' : bidi(x.toFixed(u === 'bar' ? 1 : 0))}</button>`;
+    };
+    const pic = C.image ? `<img class="vimg" src="${esc(C.image)}" alt="${esc(m.name)}">`
+      : carTop(m, { uid: 'v', open: o, charging, port: C.port_side, flash: this._carFlash && Date.now() - this._carFlash < 2600 });
+    const lockBtn = C.lock && this.s(C.lock) ? `<button class="vlock ${locked ? 'ok' : 'warn'}" data-act="lock" data-id="${C.lock}" aria-label="${esc(locked ? tr('Unlock') : tr('Lock'))}">${ic(locked ? 'mdi:lock' : 'mdi:lock-open-variant')}</button>` : '';
+    const stat = (id, icon, big, small, cls = '', act = 'more') => (id && this.s(id) ? `<button class="vstat ${cls}" data-act="${act}" data-id="${id}">${ic(icon)}<b>${big}</b><em>${small}</em></button>` : '<span></span>');
+    const allClosed = !list.length;
+    const lockStat = C.lock ? stat(C.lock, locked ? 'mdi:lock' : 'mdi:lock-open-variant', esc(locked ? tr('Locked') : BAD.includes(lockV) ? '—' : tr(tc(pretty(lockV)))), esc(allClosed ? tr('All closed') : list.join(' · ')), locked && allClosed ? 'ok' : 'warn')
+      : list.length ? `<span class="vstat warn">${ic('mdi:car-door')}<b>${esc(list[0])}</b><em></em></span>` : '<span></span>';
+    const since = this.s(C.location)?.last_changed;
+    const locStat = stat(C.location, 'mdi:map-marker', esc(where || '—'), esc([since ? tr('since {0}', new Date(since).toLocaleTimeString(this._hass?.locale?.language || 'en', { hour: '2-digit', minute: '2-digit' })) : '', tr('Map')].filter(Boolean).join(' · ')), 'loc');
+    const inT = this.n(C.inside), outT = this.n(C.outside);
+    const cabStat = stat(C.inside, 'mdi:thermometer', inT != null ? bidi(`${inT.toFixed(1)}°`) : '—', esc([tr('Cabin'), outT != null ? tr('{0}° out', Math.round(outT)) : ''].filter(Boolean).join(' · ')), 'temp');
+    const odo = this.n(C.odometer), odoU = this.s(C.odometer)?.attributes.unit_of_measurement || '';
+    const odoStat = stat(C.odometer, 'mdi:speedometer', odo != null ? bidi(Math.round(odo).toLocaleString(this._hass?.locale?.language || 'en')) : '—', esc(odoU));
+    // the battery: % with a bar of 25 segments, the range beside it
+    const soc = this.n(C.battery), rng = C.range && this.ok(C.range) ? this.f(C.range, 0) : '';
+    const segs = soc == null ? '' : Array.from({ length: 25 }, (_, i) => `<i class="${i < Math.round(clamp(soc, 0, 100) / 4) ? 'on' : ''}"></i>`).join('');
+    const col = soc == null ? '#94a3b8' : soc < 20 ? '#f43f5e' : soc < 40 ? '#fbbf24' : '#34d399';
+    const bat = soc != null || rng ? `<div class="vbat${charging ? ' charging' : ''}" data-act="more" data-id="${C.battery || C.range}"${C.battery && C.range ? ` data-id2="${C.range}"` : ''} style="--bc:${col}">
+        <b>${soc != null ? bidi(`${Math.round(soc)}<small>%</small>`) : '—'}</b><div class="segs">${segs}</div>${rng ? `<div class="vrng"><span>${tr('Range')}</span><b>${rng}</b></div>` : ''}</div>` : '';
+    // the actions
+    const acts = [
+      C.lock && this.s(C.lock) ? `<button class="vact ${locked ? '' : 'warn'}" data-act="lock" data-id="${C.lock}">${ic(locked ? 'mdi:lock-open-variant-outline' : 'mdi:lock-outline')}<span>${tr(locked ? 'Unlock' : 'Lock')}</span></button>` : '',
+      C.climate && this.s(C.climate) ? `<button class="vact ${this.climOn(C.climate) ? 'on' : ''}" data-act="acpow" data-id="${C.climate}">${ic('mdi:snowflake')}<span>${tr('A/C')}</span></button>` : C.ac ? this._carTile(C.ac, 'mdi:snowflake', 'A/C', 'A/C') : '',
+      C.flash ? this._carTile(C.flash, 'mdi:car-light-high', 'Flash', 'Flash') : '',
+      C.horn ? this._carTile(C.horn, 'mdi:bullhorn-outline', 'Horn', 'Horn', 'ask') : '',
+      C.location && this.s(C.location) ? `<button class="vact" data-act="more" data-id="${C.location}">${ic('mdi:map-search-outline')}<span>${tr('Find car')}</span></button>` : '',
+      C.windows ? this._carTile(C.windows, 'mdi:car-door', 'Open windows', 'Close windows') : '',
+      C.boot && !C.boot.startsWith('binary_sensor.') ? this._carTile(C.boot, 'mdi:car-back', 'Open boot', 'Close boot') : '',
+      C.frunk && !C.frunk.startsWith('binary_sensor.') ? this._carTile(C.frunk, 'mdi:car-select', 'Open frunk', 'Close frunk') : '',
+      C.port && !C.port.startsWith('binary_sensor.') ? this._carTile(C.port, 'mdi:ev-plug-type2', 'Open charge port', 'Close charge port') : '',
+    ].filter(Boolean);
+    const plugged = C.plugged && this.ok(C.plugged) ? CAR_ON(this.v(C.plugged)) && !/^(disconnected|unplugged|not_?connected|no)$/i.test(this.v(C.plugged)) : null;
+    const plugTxt = charging ? `${esc(tr('Charging'))}${C.power && this.ok(C.power) ? ' · ' + fmtW(this.n(C.power) * (/^kw$/i.test(this.s(C.power)?.attributes.unit_of_measurement || '') ? 1000 : 1)) : ''}` : plugged == null ? '' : esc(plugged ? tr('Plugged in') : tr('Not plugged in'));
+    const lockTxt = C.lock ? [locked ? tr('Locked') : tr('Unlocked'), allClosed ? tr('all closed') : list.join(' · ')].join(' · ') : list.join(' · ');
+    return `<div class="vh">
+        ${m.brand || m.kind || C.kind ? `<div class="vbrand">${esc([C.brand || m.brand, tr(C.kind || '')].filter(Boolean).join(' · '))}</div>` : ''}
+        <h3 class="vname">${esc(C.name || m.name)}</h3>${sub ? `<div class="vsub">${esc(sub)}</div>` : ''}
+      </div>
+      ${chips ? `<div class="vchips">${chips}</div>` : ''}
+      <div class="vstage">
+        <div class="vcol">${lockStat}${cabStat}</div>
+        <div class="vcar${C.image ? ' photo' : ''}">${pic}${tp.map(tire).join('')}${lockBtn}</div>
+        <div class="vcol r">${locStat}${odoStat}</div>
+      </div>
+      ${bat}
+      ${acts.length ? `<div class="vacts">${acts.join('')}</div>` : ''}
+      ${plugTxt || lockTxt ? `<div class="vfoot"><span class="${charging ? 'on' : ''}">${plugTxt}</span><span class="${locked && allClosed ? '' : 'warn'}">${esc(lockTxt)}</span></div>` : ''}`;
+  }
+
+  /* ---------- Climate & comfort ---------- */
+  _rCarClimate() {
+    const C = E.car, cl = this.s(C.climate), a = cl?.attributes || {};
+    const inT = this.n(C.inside) ?? (a.current_temperature != null ? Number(a.current_temperature) : null);
+    const lv = id => (id && this.s(id) ? seatLevel(this.s(id)) : null);
+    const H = C.seats.heat, V = C.seats.vent, lvl = o => Object.fromEntries(Object.entries(o).map(([k, id]) => { const x = lv(id); return [k, x ? [x.level, x.max] : [0, 1]]; }));
+    const wheel = lv(C.steering), climOn = cl ? this.climOn(C.climate) : this.on(C.ac);
+    const act = String(a.hvac_action || cl?.state || '');
+    const air = climOn ? (/heat/.test(act) ? 'heat' : 'cool') : null;
+    // what is on, for the line under the picture
+    const NM = { driver: 'Driver seat', passenger: 'Passenger seat', rear_left: 'Rear left seat', rear_center: 'Rear middle seat', rear_right: 'Rear right seat' };
+    const onTxt = [
+      ...Object.entries(H).map(([k, id]) => { const x = lv(id); return x?.level > 0 ? `${tr(NM[k])} ${tr(levelWord(x.level, x.max)).toLowerCase()}` : null; }),
+      ...Object.entries(V).map(([k, id]) => { const x = lv(id); return x?.level > 0 ? tr('{0} cooling', tr(NM[k])) : null; }),
+      wheel?.level > 0 ? tr('Steering wheel on') : null,
+    ].filter(Boolean);
+    const hasSeats = Object.values(H).some(Boolean) || Object.values(V).some(Boolean);
+    const caption = hasSeats || C.steering ? (onTxt.length ? onTxt.join(' · ') : tr('Seats and steering wheel off')) : climOn ? tr('Climate on') : tr('Climate off');
+    const pic = C.cabinImage ? `<img class="vimg" src="${esc(C.cabinImage)}" alt="">` : carCabin({ heat: lvl(H), vent: lvl(V), wheel: wheel?.level || 0, wheelMax: wheel?.max || 1, air, rhd: C.rhd, color: this._carM().color }, { uid: 'c' });
+    // the climate target: − value +, the same pending-value logic as the Climate tab (one call 1.2 s after the last tap)
+    const tgt = cl ? this._acT(C.climate) : null;
+    const stTxt = !cl ? '' : !climOn ? tr('Climate off') : /heat/.test(act) ? tr('Heating') : /cool/.test(act) ? tr('Cooling') : /idle/.test(act) ? tr('Idle') : tr('Climate on');
+    const target = cl && tgt != null ? `<div class="vtgt"><button class="vtl" data-act="more" data-id="${C.climate}">${ic('mdi:thermostat')}<span><b>${tr('Climate target')}</b><em>${esc(stTxt)}</em></span></button>
+        <button class="ibtn round" data-act="actemp" data-id="${C.climate}" data-d="-1" aria-label="${tr('Lower')}">${ic('mdi:minus')}</button>
+        <b class="vtv">${bidi(`${Number(tgt).toFixed(Number(tgt) % 1 ? 1 : 0)}°`)}</b>
+        <button class="ibtn round" data-act="actemp" data-id="${C.climate}" data-d="1" aria-label="${tr('Higher')}">${ic('mdi:plus')}</button></div>` : '';
+    // the comfort tiles
+    const tile = (id, icon, name, isClimate) => {
+      const st = this.s(id); if (!st) return '';
+      const d = id.split('.')[0], x = seatLevel(st), on = isClimate ? this.climOn(id) : x.level > 0;
+      const stepped = ['select', 'input_select', 'number', 'input_number'].includes(d) && x.max > 1;
+      const sub = d === 'button' ? tr('Tap to start') : stepped ? tr('{0} · tap to step', tr(levelWord(x.level, x.max))) : on ? tr('On · tap to turn off') : tr('Off · tap to turn on');
+      const attrs = isClimate ? `data-act="acpow" data-id="${id}"` : `data-act="car" data-op="${d === 'button' ? 'press' : stepped || d === 'select' || d === 'number' ? 'step' : 'toggle'}" data-id="${id}"`;
+      return `<button class="vct ${on ? 'on' : ''} ${st.state === 'unavailable' ? 'dim' : ''}" ${attrs}>${ic(icon)}<span><b>${esc(tr(name))}</b><em>${esc(sub)}</em></span></button>`;
+    };
+    const tiles = [
+      cl ? tile(C.climate, 'mdi:fan', 'A/C', true) : C.ac ? tile(C.ac, 'mdi:fan', 'A/C') : '',
+      C.freshAir ? tile(C.freshAir, 'mdi:weather-windy', 'Fresh air') : '', C.steering ? tile(C.steering, 'mdi:steering', 'Steering wheel') : '',
+      C.batteryHeat ? tile(C.batteryHeat, 'mdi:heat-wave', 'Battery heating') : '', C.defrost ? tile(C.defrost, 'mdi:car-defrost-front', 'Defrost') : '',
+      C.defrostRear ? tile(C.defrostRear, 'mdi:car-defrost-rear', 'Rear defrost') : '',
+    ].filter(Boolean);
+    const seatBtn = (id, hot) => {
+      const st = this.s(id); if (!st) return '';
+      const x = seatLevel(st), n = Math.max(1, Math.min(4, x.max));
+      return `<button class="vseat ${x.level > 0 ? (hot ? 'on heat' : 'on cool') : ''}" data-act="car" data-op="step" data-id="${id}" aria-label="${esc(tr(hot ? 'Seat heating' : 'Seat cooling'))}">${ic(hot ? 'mdi:car-seat-heater' : 'mdi:car-seat-cooler')}<b>${esc(tr(levelWord(x.level, x.max)))}</b><i class="dots">${Array.from({ length: n }, (_, i) => `<u class="${i < x.level ? 'on' : ''}"></u>`).join('')}</i></button>`;
+    };
+    const group = (name, ids) => { const b = ids.map(([id, hot]) => seatBtn(id, hot)).join(''); return b ? `<div class="vsg"><span>${esc(tr(name))}</span><div>${b}</div></div>` : ''; };
+    const seats = [group('Driver', [[H.driver, true], [V.driver, false]]), group('Passenger', [[H.passenger, true], [V.passenger, false]]),
+      group('Rear', [[H.rear_left, true], [H.rear_center, true], [H.rear_right, true]])].filter(Boolean);
+    return `<div class="ch">${ic('mdi:car-seat-heater')}<h3>${tr('Climate & comfort')}</h3>${inT != null ? `<span class="pill" style="--c:#5eead4" data-act="more" data-id="${C.inside || C.climate}">${ic('mdi:thermometer')} ${tr('Cabin')} ${bidi(`${inT.toFixed(0)} °`)}</span>` : ''}</div>
+      <div class="vsub2">${tr('Cabin temperature, climate target and comfort controls')}</div>
+      <div class="vcabin${C.cabinImage ? ' photo' : ''}">${pic}<span class="vcap">${esc(caption)}</span></div>
+      ${target || tiles.length ? `<div class="dsec">${tr('Temperature')}</div>${target}` : ''}
+      ${tiles.length ? `<div class="vcts">${tiles.join('')}</div>` : ''}
+      ${seats.length ? `<div class="dsec">${tr('Seats · tap to step off → low → high')}</div><div class="vsgs">${seats.join('')}</div>` : ''}`;
+  }
+
+  /* ---------- Charging (the charger, the battery, energy and cost) ---------- */
+  _rCar() {
+    const C = E.car; const ch = this.carCharging();
+    const p = this.n(C.power) ?? 0, kw = /^kw$/i.test(this.s(C.power)?.attributes.unit_of_measurement || '');
+    const soc = this.n(C.battery), rng = C.range && this.ok(C.range) ? this.f(C.range, 0) : '';
+    const color = this._carM().color;
+    const kpi = (id, id2, label, d) => (id || id2 ? `<div data-act="more" data-id="${id || id2}"${id && id2 ? ` data-id2="${id2}"` : ''}><span>${tr(label)}</span><b>${this.f(id, d)}</b><em>${id2 ? this.f(id2, 2) : ''}</em></div>` : '');
+    const kpis = [kpi(C.perCharge, C.costCharge, 'This charge', 1), kpi(C.month, C.costMonth, 'This month', 0), kpi(C.year, C.costYear, 'This year', 0)].filter(Boolean);
+    return `<div class="ch">${ic('mdi:ev-station')}<h3>${tr('Charging')}</h3><span class="pill" style="--c:${ch ? '#34d399' : '#94a3b8'}" ${C.parking ? `data-act="more" data-id="${C.parking}"` : ''}>${ch ? tr('Charging') : esc(tr(pretty(this.v(C.parking) || 'Idle')))}</span></div>
+      <div class="car ${ch ? 'charging' : ''}">
+        <div class="carviz" data-act="more" data-id="${C.power || C.charging || C.battery}"${C.time ? ` data-id2="${C.time}"` : ''}>
+          ${CAR_SVG(ch, color)}
+          <div class="cpow"><b>${fmtW(kw ? p * 1000 : p)}</b><span>${ch ? tr('charging') + (C.time && this.ok(C.time) ? ' · ' + esc(this.v(C.time)) : '') : tr('charger idle')}</span>
+            ${soc != null ? `<div class="csoc" data-act="more" data-id="${C.battery}"${C.range ? ` data-id2="${C.range}"` : ''}><div class="bar"><i style="width:${clamp(soc, 0, 100)}%;background:${soc < 20 ? '#f43f5e' : soc < 40 ? '#fbbf24' : '#34d399'}"></i></div><em>${Math.round(soc)}%${rng ? ` · ${rng}` : ''}</em></div>` : rng ? `<div class="csoc"><em>${rng}</em></div>` : ''}
+          </div>
+        </div>
+        ${kpis.length ? `<div class="kpis">${kpis.join('')}</div>` : ''}
+      </div>`;
+  }
+
+  /* ---------- Since last charge ---------- */
+  // the last 30 days of the charging sensor, the battery and the odometer (reloaded every 10 minutes, and when charging
+  // starts or stops)
+  async _loadCarTrip() {
+    const C = E.car; if (this._ctBusy || !this._hass || !C.battery) return; this._ctBusy = true;
+    const ids = [C.charging, C.battery, C.odometer].filter(Boolean), now = Date.now();
+    try {
+      const r = await this._hass.callWS({ type: 'history/history_during_period', start_time: new Date(now - 30 * 864e5).toISOString(), end_time: new Date(now).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false });
+      const pts = (id, f) => (r?.[id] || []).map(p => [(p.lu ?? p.lc) * 1000, f(p.s)]).filter(p => p[1] != null && !Number.isNaN(p[1]));
+      const num = s => { const x = parseFloat(s); return isNaN(x) ? null : x; };
+      const chg = s => (BAD.includes(s) ? null : s === 'on' || /^(charging|charge_?in_?progress|in_progress|fast_?charging)$/i.test(String(s)));
+      const charging = C.charging ? pts(C.charging, chg) : [], battery = pts(C.battery, num), odo = C.odometer ? pts(C.odometer, num) : [];
+      const b = this.n(C.battery); if (b != null) battery.push([now, b]);
+      const o = this.n(C.odometer); if (o != null) odo.push([now, o]);
+      this._ctrip = { at: Date.now(), ch: this.carCharging(), res: sinceCharge({ charging, battery, odo, now, capacity: C.capacity }) };
+    } catch (e) { this._ctrip = { at: Date.now(), ch: this.carCharging(), res: null }; }
+    this._ctBusy = false; this._rerender('cartrip');
+  }
+  _rCarTrip() {
+    const C = E.car, T = this._ctrip;
+    if (!T || Date.now() - T.at > 10 * 60e3 || T.ch !== this.carCharging()) this._loadCarTrip();
+    const soc = this.n(C.battery), R = T?.res, lang = this._hass?.locale?.language || 'en';
+    const when = R?.at ? new Date(R.at).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    const du = this.s(C.odometer)?.attributes.unit_of_measurement || 'km';
+    const head = `<div class="ch">${ic('mdi:battery-clock-outline')}<h3>${tr('Since last charge')}</h3>${soc != null ? `<span class="pill" style="--c:#5eead4" data-act="more" data-id="${C.battery}">${ic('mdi:battery-outline')} ${tr('{0}% now', Math.round(soc))}</span>` : ''}</div>`;
+    if (!T) return head + `<div class="vsub2">${tr('Loading…')}</div>`;
+    if (this.carCharging() && !R?.charging) return head + `<div class="vsub2">${tr('Charging now')}</div><div class="vtrip"><div><span>${tr('Battery')}</span><b>${soc != null ? bidi(`${Math.round(soc)}<small>%</small>`) : '—'}</b></div></div>`;
+    if (!R) return head + `<div class="vsub2">${tr('No charge in the last 30 days')}</div>`;
+    if (R.charging) return head + `<div class="vsub2">${esc(tr('Charging since {0}', when))}</div><div class="vtrip"><div><span>${tr('Added')}</span><b>${R.added != null ? bidi(`+${Math.round(R.added)}<small>%</small>`) : '—'}</b></div><div><span>${tr('Battery')}</span><b>${bidi(`${Math.round(R.level)}<small>%</small>`)}</b></div></div>`;
+    const stat = (label, val, sub = '') => `<div><span>${esc(tr(label))}</span><b>${val}</b>${sub ? `<em>${esc(sub)}</em>` : ''}</div>`;
+    const use = R.per100 != null ? stat('Use', bidi(`${R.per100.toFixed(1)}<small>kWh/100 ${esc(du)}</small>`), R.kwh != null ? tr('{0} kWh used', R.kwh.toFixed(1)) : '')
+      : R.perFull != null ? stat('Use', bidi(`${Math.round(R.perFull)}<small>${esc(du)}</small>`), tr('on a full battery at this rate')) : '';
+    return head + `<div class="vsub2">${esc(tr('Charged to {0}% · {1}', Math.round(R.level), when))}</div>
+      <div class="vtrip">${stat('Battery', bidi(`−${Math.round(R.used)}<small>%</small>`), tr('{0}% → {1}%', Math.round(R.level), Math.round(R.now)))}
+        ${R.driven != null ? stat('Driven', bidi(`${Math.round(R.driven).toLocaleString(lang)}<small>${esc(du)}</small>`)) : ''}${use}</div>
+      <div class="vtbar"><i style="width:${clamp(R.level, 0, 100)}%"></i><i class="now" style="width:${clamp(R.now, 0, 100)}%"></i></div>`;
+  }
+
+  // the Car tab's buttons: open / close, press, toggle, step a seat heater
+  _carAct(t) {
+    const id = t.dataset.id, st = this.s(id), op = t.dataset.op; if (!st) return;
+    const d = id.split('.')[0];
+    if (t.dataset.confirm && !this._armConfirm(t, id, tr(t.dataset.confirm))) return;
+    let call;
+    if (op === 'step') call = seatStep(st);
+    else if (op === 'press') call = [d === 'script' ? 'script' : d, d === 'script' ? 'turn_on' : 'press', {}];
+    else if (op === 'toggle') call = ['homeassistant', 'toggle', {}];
+    else if (d === 'cover') call = ['cover', op === 'open' ? 'open_cover' : 'close_cover', {}];
+    else if (d === 'lock') call = ['lock', op === 'open' ? 'unlock' : 'lock', {}];
+    else if (d === 'button' || d === 'input_button') call = [d, 'press', {}];
+    else call = [d === 'input_boolean' ? 'input_boolean' : 'homeassistant', op === 'open' ? 'turn_on' : 'turn_off', {}];
+    this.call(call[0], call[1], { entity_id: id, ...call[2] });
+    if (id === E.car.flash) { this._carFlash = Date.now(); this._rerender('vehicle'); setTimeout(() => this._rerender('vehicle'), 2700); }
+    if (op === 'press') this._toast(tr('Pressed'));
+  }
+}

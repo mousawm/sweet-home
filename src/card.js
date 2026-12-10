@@ -22,6 +22,7 @@ import { AccessPanels } from './panels/access.js';
 import { TimelinePanels } from './panels/timeline.js';
 import { KioskPanels } from './panels/kiosk.js';
 import { CalendarPanels } from './panels/calendar.js';
+import { CarPanels } from './panels/car.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
 import './strategy.js';
@@ -382,9 +383,10 @@ export class SweetHomeCard extends HTMLElement {
       <section class="tab" data-tab="calendar"><div class="calg"><div class="card" id="calendar"></div><div class="card" id="todo"></div></div></section>
       <section class="tab" data-tab="security"><div class="tgrid sec"><div class="card" id="security"></div><div class="card cams" id="cams"></div></div></section>
       <section class="tab" data-tab="climate"><div class="card" id="climate"></div></section>
-      <section class="tab" data-tab="energy"><div class="tgrid wide1"><div class="card" id="energy"></div><div class="card" id="car"></div><div class="card" id="ehist"></div></div></section>
+      <section class="tab" data-tab="energy"><div class="tgrid wide1"><div class="card" id="energy"></div><div class="card" id="ehist"></div></div></section>
+      <section class="tab" data-tab="car"><div class="tgrid carg"><div class="card vehicle" id="vehicle"></div><div class="card" id="carclimate"></div><div class="card" id="car"></div><div class="card" id="cartrip"></div></div></section>
       <section class="tab" data-tab="water"><div class="tgrid"><div class="card" id="water"></div><div class="card" id="irrigation"></div></div></section>
-      <section class="tab" data-tab="media"><div class="tgrid"><div class="card" id="media"></div><div class="card" id="mserver"></div><div class="card" id="tvlight"></div></div></section>
+      <section class="tab" data-tab="media"><div class="tgrid"><div class="card" id="media"></div><div class="card music" id="music"></div><div class="card" id="mserver"></div><div class="card" id="tvlight"></div></div></section>
       <section class="tab" data-tab="system"><div class="tgrid"><div class="alerts" id="alerts"></div><div class="card" id="devlog"></div><div class="card" id="zigbee"></div><div class="card" id="zblist"></div><div class="card zbmapc" id="zbmap"></div><div class="card" id="lab"></div><div class="card" id="devices"></div></div></section>
       </main>
       <footer class="foot">Sweet Home · v${VERSION}</footer>
@@ -441,8 +443,9 @@ export class SweetHomeCard extends HTMLElement {
     const roomEnts = ROOMS.map(r => [r.temp, r.hum, r.lights, r.motion, r.climate, r.count, r.fan, r.locks, r.doors, (r.doors || []).map(d => DOOR_INFO[d]?.timeout), (r.plugs || []).map(p => [p.id, p.power]), r.media, (r.entities || []).map(e => e.id), r.furnEnts]);
     const acEnts = E.acs.map(a => [a.id, a.power, this._acExtras(a.id)]);
     const glanceEnts = all(E.alarm, E.doors.map(d => d.id), E.locks.map(l => l.id), roomEnts, acEnts, E.energy.grid, E.energy.solar,
-      E.water.tank, E.car.charging, E.car.parking, E.cameras.map(c => [c.person, c.car]), E.media.tv, E.lab.cpu, E.lab.status);
+      E.water.tank, E.car.charging, E.car.parking, E.car.lock, E.car.doors, E.car.boot, E.music.players, E.cameras.map(c => [c.person, c.car]), E.media.tv, E.lab.cpu, E.lab.status);
     const zbEnts = this._zbEnts();
+    const C = E.car, carEnts = all(Object.values(C).filter(v => typeof v === 'string' && v.includes('.')), Object.values(C.tires), C.doors, Object.values(C.seats.heat), Object.values(C.seats.vent));
     this._sections = [
       // + the gates / garage doors: the Security tab's counter counts them too
       // the Calendar tab's counter (today's events) follows the calendars too
@@ -465,7 +468,13 @@ export class SweetHomeCard extends HTMLElement {
       // Online / Offline timeline (panels/timeline.js): redrawn when a watched entity changes (a device going offline reloads its history)
       { el: $('devlog'), deps: all(this._tlEnts(), E.timeline.zigbee ? zbEnts : []), render: () => this._rTimeline() },
       { el: $('water'), deps: all(E.water.tank, E.water.quality, E.water.temp, E.water.pumps.map(p => [p.id, p.power, p.info]), E.water.entities.map(e => e.id)), render: () => this._rWater() },
-      { el: $('car'), deps: all(Object.values(E.car).filter(v => typeof v === 'string' && v.includes('.'))), render: () => this._rCar() },
+      { el: $('car'), deps: carEnts, render: () => this._rCar() },
+      // the Car tab (panels/car.js): the car, Climate & comfort, Since last charge
+      { el: $('vehicle'), deps: carEnts, render: () => this._rVehicle() },
+      { el: $('carclimate'), deps: carEnts, render: () => this._rCarClimate() },
+      { el: $('cartrip'), deps: all(E.car.charging, E.car.battery, E.car.odometer), render: () => this._rCarTrip() },
+      // Music (panels/media.js): the music players; the progress bar moves with the clock (_tick)
+      { el: $('music'), deps: E.music.players, render: () => this._rMusic() },
       { el: $('cams'), deps: all(E.cameras.map(c => [c.person, c.car, c.motion, c.face, c.plate, c.relay, c.door]), E.face), render: () => this._rCams(), after: () => this._refreshCams(true) },
       { el: $('media'), deps: all(E.media.tv, E.media.shield, E.media.echoes, E.media.ytTimer, E.media.ytLimit, E.media.ytBlock, E.media.ytForce, E.media.ytSelect), render: () => this._rMedia() },
       { el: $('mserver'), deps: all(Object.values(E.mserver).map(o => [Object.values(o).filter(v => typeof v === 'string'), (o.more || []).map(m => Object.values(m))]), this._jfPlayers()), render: () => this._rMServer() },
@@ -481,6 +490,8 @@ export class SweetHomeCard extends HTMLElement {
     const off = {
       security: offP('security') || !(E.alarm || E.locks.length || E.doors.length || E.entrances.length), cams: offP('security') || offP('cameras') || !E.cameras.length, climate: offP('climate') || !MODEL.has.climate,
       modes: offP('modes') || !(E.modes.length || this._kioskTile()), calendar: offP('calendar') || !E.calendar.cal, agenda: offP('calendar') || !E.calendar.home || !(E.calendar.cal || E.calendar.todo), todo: offP('calendar') || !E.calendar.todo, tvlight: offP('tv_light') || !(E.tvLight.light || E.media.echoes.length), car: !(E.car.charging || E.car.power || E.car.battery) || this._config?.panels?.car === false,
+      vehicle: !MODEL.has.car, carclimate: !MODEL.has.car || !(E.car.climate || E.car.ac || E.car.steering || E.car.freshAir || E.car.batteryHeat || E.car.defrost || Object.values(E.car.seats.heat).some(Boolean) || Object.values(E.car.seats.vent).some(Boolean)),
+      cartrip: !MODEL.has.car || !E.car.battery || !(E.car.charging || E.car.odometer), music: !E.music.players.length,
       water: offP('water') || !(E.water.tank || E.water.pumps.length || E.water.entities.length), irrigation: offP('irrigation') || !(E.irrigation.valves.length || E.irrigation.every || E.irrigation.day || E.irrigation.tomorrow || E.irrigation.next), media: !E.media.tv || MODEL.E && this._config?.panels?.media === false,
       mserver: !MODEL.hasMS || this._config?.panels?.media_server === false, lab: !E.lab.cpu || this._config?.panels?.homelab === false, devices: offP('devices') || !E.devices.length,
       energy: true, ehist: true, alerts: this._config?.panels?.attention === false, devlog: offP('timeline'),
@@ -618,7 +629,7 @@ export class SweetHomeCard extends HTMLElement {
   _openInfo(kind) {
     this._closeSheet();
     this._info = kind;
-    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : tr("Phone")}"></div>`;
+    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind.startsWith('mlib:') ? tr('Library') : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : tr("Phone")}"></div>`;
     sh.classList.add('open');
     if (kind === 'weather') this._wxSub();
     if (kind.startsWith('wanted') && (!this._wanted || Date.now() - this._wanted.at > 5 * 60e3 || this._wanted.n !== String(this._wantedCount().tv))) this._loadWanted();
@@ -635,6 +646,7 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._info.startsWith('rnbadge:')) html = this._rnBadgeSheet(head, Number(this._info.slice(8)));
     else if (this._info.startsWith('upd:')) html = this._updSheet(head, this._info.slice(4));
     else if (this._info === 'torrents') html = this._torrentsHTML(head);
+    else if (this._info.startsWith('mlib:')) html = this._mlibHTML(head);
     else if (this._info === 'calev') html = this._calEvSheet(head);
     else if (this._info === 'caladd') html = this._calAddSheet(head);
     else if (this._info === 'lights') {
@@ -724,7 +736,7 @@ export class SweetHomeCard extends HTMLElement {
   }
   _closeSheet() {
     const sh = this.$?.('sheet'); if (sh) { sh.classList.remove('open'); sh.innerHTML = ''; }
-    this._pick = null; this._pin = null; this._pinSvc = null; this._info = null; this._rnIds = null;
+    this._pick = null; this._pin = null; this._pinSvc = null; this._info = null; this._rnIds = null; this._mlib = null; this._mlibC = null;
     if (this._vo) { const V = this._vo; this._vo = null; V.done?.(false); } // the PIN pad closed without the PIN
     if (this._wxUnsub) { this._wxUnsub.forEach(u => { try { u(); } catch (e) { /* closed */ } }); this._wxUnsub = null; }
     if (this._keyH) { window.removeEventListener('keydown', this._keyH); this._keyH = null; }
@@ -862,6 +874,7 @@ export class SweetHomeCard extends HTMLElement {
   _rerender(...ids) { for (const s of this._sections) if (!ids.length || ids.includes(s.el.id)) s.force = true; this._update(); }
 
   _tick() {
+    if (this._tab === 'media') this._musTick(); // the music track's progress
     if (this._tab === 'water') this.shadowRoot?.querySelectorAll('.ptime[data-since]').forEach(el => { const t = pumpTime(Date.now() - Number(el.dataset.since)); if (el.textContent !== t) el.textContent = t; });
     if (!this.$) return;
     const d = new Date();
@@ -1035,13 +1048,15 @@ export class SweetHomeCard extends HTMLElement {
           p.sent = true;
           if (p.t !== this.s(id)?.attributes.temperature) this.call('climate', 'set_temperature', { entity_id: id, temperature: p.t });
           // keep showing the chosen value until the AC reports it (or give up after 10 s)
-          p.drop = setTimeout(() => { if (P[id] === p) { delete P[id]; this._rerender('climate', 'drawer'); } }, 10e3);
-          this._rerender('climate', 'drawer');
+          p.drop = setTimeout(() => { if (P[id] === p) { delete P[id]; this._rerender('climate', 'drawer', 'carclimate'); } }, 10e3);
+          this._rerender('climate', 'drawer', 'carclimate');
         }, 1200);
-        this._rerender('climate', 'drawer'); break;
+        this._rerender('climate', 'drawer', 'carclimate'); break;
       }
       case 'acfan': this.call('climate', 'set_fan_mode', { entity_id: id, fan_mode: t.dataset.fan }); break;
       case 'media': this.call('media_player', t.dataset.svc, { entity_id: id }); break;
+      case 'car': this._carAct(t); break; // the Car tab: open / close, press, toggle, step a seat heater (panels/car.js)
+      case 'mus': this._musAct(t, e); break; // Music: the player, its controls and library (panels/media.js)
       case 'select': this._openPicker(id, 'select'); break;
       case 'pick': this._openPicker(id, t.dataset.kind); break;
       case 'pickopt': {
@@ -1138,7 +1153,7 @@ export class SweetHomeCard extends HTMLElement {
     }
     if (a === 'sheetclose' && t.id === 'sheet' && e.target !== t) return;
     if (a === 'room' && performance.now() - (this._cvTap || 0) < 600) return;
-    this.haptic(['jfplay', 'toggle', 'color', 'acpow', 'acmode', 'acfan', 'actemp', 'media', 'pickopt', 'press', 'alarm', 'mode'].includes(a) ? 'light' : 'selection');
+    this.haptic(['jfplay', 'toggle', 'color', 'acpow', 'acmode', 'acfan', 'actemp', 'media', 'pickopt', 'press', 'alarm', 'mode', 'car', 'mus'].includes(a) ? 'light' : 'selection');
   }
   _armConfirm(el, id, msg) {
     const now = Date.now();
@@ -1331,7 +1346,7 @@ export class SweetHomeCard extends HTMLElement {
 }
 
 // the panels and tools, kept in src/panels/: their methods become the card's own
-for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels])
+for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
 // every method of the card and the scene works on its own instance's model (several cards / the editor preview)

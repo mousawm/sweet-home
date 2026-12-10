@@ -117,9 +117,10 @@ export class HomePanels {
     const open = E.doors.filter(d => this.doorOpen(d)).length + E.locks.filter(l => this.v(l.id) === 'unlocked').length + E.entrances.filter(g => this.entState(g) === 'open').length;
     if (open) { badge.security = open; say.security = tr('{0} open / unlocked', open); }
     const acOn = E.acs.filter(a => this.climOn(a.id)).length; if (acOn) { glow.climate = '#22d3ee'; say.climate = tr('{0} AC running', acOn); }
-    if (this.on(E.car.charging)) { glow.energy = '#fbbf24'; say.energy = tr('Charging'); }
+    if (this.carCharging()) { glow.car = '#34d399'; say.car = tr('Charging'); }
+    { const C = E.car, n = (this.v(C.lock) === 'unlocked' ? 1 : 0) + this._carOpen().list.length; if (n && !this._secOff('vehicle')) { badge.car = n; say.car = tr('{0} open / unlocked', n); } }
     const tank = this.n(E.water.tank); if (tank != null && tank < 25) { badge.water = '!'; say.water = tr('Water tank low'); }
-    if (this.v(E.media.tv) === 'playing') { glow.media = '#f472b6'; say.media = tr('Playing'); }
+    if (this.v(E.media.tv) === 'playing' || E.music.players.some(id => this.v(id) === 'playing')) { glow.media = '#f472b6'; say.media = tr('Playing'); }
     const today = this._calToday(); if (today) { badge.calendar = today; say.calendar = tr(today === 1 ? '1 event today' : '{0} events today', today); } // a calm counter: something is on today
     if (this._alertCount == null) this._alertCount = this._alertSections().reduce((n, x) => n + x[3].length, 0);
     if (E.lab.status && this.s(E.lab.status) && !this.on(E.lab.status)) { badge.system = '!'; say.system = tr('Offline'); }
@@ -139,7 +140,7 @@ export class HomePanels {
     const acOn = E.acs.filter(a => this.climOn(a.id)).length;
     const home = Math.max(0, (this.n(E.energy.grid) ?? 0) + Math.max(0, this.n(E.energy.solar) ?? 0));
     const tank = this.n(E.water.tank);
-    const ch = this.on(E.car.charging);
+    const ch = this.carCharging(), soc = this.n(E.car.battery);
     const det = E.cameras.filter(c => this.on(c.person)).length;
     const tv = this.s(E.media.tv);
     const cpu = this.n(E.lab.cpu);
@@ -152,7 +153,7 @@ export class HomePanels {
       ${this._secOff('climate') ? '' : tile('climate', 'mdi:home-thermometer', '#22d3ee', 'Climate', avg != null ? avg.toFixed(1) + '°' : '—', acOn ? tr('{0} AC running', acOn) : tr('All ACs off'))}
       ${this._secOff('energy') ? '' : tile('energy', 'mdi:lightning-bolt', '#fbbf24', 'Power now', fmtW(home), tr('Today {0}', this._eKwh('d', 1)))}
       ${this._secOff('water') || !E.water.tank ? '' : tile('water', 'mdi:water', '#38bdf8', 'Water Tank', tank != null ? tank.toFixed(0) + '%' : '—', E.water.pumps.some(p => this.on(p.id)) ? tr('Pump running') : tr('Pumps idle'))}
-      ${this._secOff('car') ? '' : tile('energy', 'mdi:car-electric', '#34d399', 'Car', ch ? tr('Charging') : esc(this.v(E.car.parking) || '—'), ch ? fmtW(this.n(E.car.power)) : tr('Charger idle'), 'car')}
+      ${this._secOff('car') && this._secOff('vehicle') ? '' : tile('car', 'mdi:car-electric', '#34d399', 'Car', ch ? tr('Charging') : soc != null ? `${Math.round(soc)}%` : esc(tr(pretty(this.v(E.car.parking) || '—'))), ch ? fmtW(this.n(E.car.power) * (/^kw$/i.test(this.s(E.car.power)?.attributes.unit_of_measurement || '') ? 1000 : 1)) : this._secOff('vehicle') ? tr('Charger idle') : esc([this.v(E.car.lock) === 'unlocked' ? tr('Unlocked') : this.v(E.car.lock) === 'locked' ? tr('Locked') : '', this._carWhere() || ''].filter(Boolean).join(' · ') || tr('Charger idle')), this._secOff('vehicle') ? 'car' : 'vehicle')}
       ${this._secOff('cams') || !E.cameras.length ? '' : tile('security', 'mdi:cctv', det ? '#fb7185' : '#94a3b8', 'Cameras', det ? (det > 1 ? tr('{0} persons', det) : tr('1 person')) : tr('All quiet'), tr('{0} cameras live', E.cameras.length), 'cams')}
       ${this._secOff('media') || !tv ? '' : tile('media', 'mdi:television-play', '#f472b6', 'TV', esc(tr(pretty(tv?.state))), esc(tv?.attributes.app_name || tc(tv?.attributes.friendly_name || '')))}
       ${this._calTile()}

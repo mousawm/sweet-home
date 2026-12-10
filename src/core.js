@@ -22,8 +22,8 @@ export function useModel(m) {
 }
 // sections shown on each tab
 // panels whose entities can be renamed for this dashboard (pencil in edit mode)
-export const RN_SECS = ['glance', 'modes', 'security', 'cams', 'climate', 'energy', 'car', 'ehist', 'water', 'irrigation', 'media', 'mserver', 'tvlight', 'alerts', 'lab', 'devices'];
-export const TAB_SECS = { home: ['glance'], calendar: ['calendar', 'todo'], security: ['security', 'cams'], climate: ['climate'], energy: ['energy', 'car', 'ehist'], water: ['water', 'irrigation'], media: ['media', 'mserver', 'tvlight'], system: ['alerts', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
+export const RN_SECS = ['glance', 'modes', 'security', 'cams', 'climate', 'energy', 'car', 'vehicle', 'carclimate', 'ehist', 'water', 'irrigation', 'media', 'music', 'mserver', 'tvlight', 'alerts', 'lab', 'devices'];
+export const TAB_SECS = { home: ['glance'], calendar: ['calendar', 'todo'], security: ['security', 'cams'], climate: ['climate'], energy: ['energy', 'ehist'], car: ['vehicle', 'carclimate', 'car', 'cartrip'], water: ['water', 'irrigation'], media: ['media', 'music', 'mserver', 'tvlight'], system: ['alerts', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
 
 /* ------------------------------------------------------------------ */
 /* helpers                                                             */
@@ -225,6 +225,7 @@ export const PICK = {
   source: { title: 'Source', list: st => st.attributes.source_list, cur: st => st.attributes.source, call: (id, o, h) => /launcher/i.test(o) && h?.entities?.[id]?.platform === 'androidtv'
     // ADB can't start the home screen as an app (no launcher activity), so press the Home key instead
     ? ['androidtv', 'adb_command', { command: 'HOME' }] : ['media_player', 'select_source', { source: o }] },
+  sound: { title: 'Sound mode', list: st => st.attributes.sound_mode_list, cur: st => st.attributes.sound_mode, call: (id, o) => ['media_player', 'select_sound_mode', { sound_mode: o }] },
   effect: { title: 'Effect', list: st => st.attributes.effect_list, cur: st => st.attributes.effect, call: (id, o) => ['light', 'turn_on', { effect: o }] },
 };
 export const pretty = o => {
@@ -298,7 +299,7 @@ export const furnName = f => f.name || tr(FURN_TYPES[f.type]?.[0] || pretty(f.ty
 export const furnIcon = f => f.icon || FURN_TYPES[f.type]?.[1] || 'mdi:shape-outline';
 export const ALL_TABS = [
   ['home', 'Home', 'mdi:home-modern'], ['calendar', 'Calendar', 'mdi:calendar-month'], ['security', 'Security', 'mdi:shield-home'], ['climate', 'Climate', 'mdi:air-conditioner'],
-  ['energy', 'Energy', 'mdi:lightning-bolt'], ['water', 'Water & Garden', 'mdi:water'], ['media', 'Media', 'mdi:television-play'], ['system', 'System', 'mdi:server'],
+  ['energy', 'Energy', 'mdi:lightning-bolt'], ['car', 'Car', 'mdi:car-electric'], ['water', 'Water & Garden', 'mdi:water'], ['media', 'Media', 'mdi:television-play'], ['system', 'System', 'mdi:server'],
 ];
 // a value shown inside text (numbers with units, English option names): <bdi> lays it out by its own direction, so in
 // Arabic "-75 dBm" and "2 hours" don't come out as "dBm 75-" and "hours 2"

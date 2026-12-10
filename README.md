@@ -7,7 +7,7 @@
 ![Sweet Home: the Home tab with the 3D house, At a glance and Modes](docs/screenshots/home.webp)
 
 Your home as an interactive **3D model** in Home Assistant. Tap a room to see and switch what is in it. Tabs cover
-security, climate, energy, water, media, your home lab and your Zigbee network.
+security, climate, energy, your car, water, media and music, your home lab and your Zigbee network.
 
 - **3D house**: walls, windows, doors that swing open with their contact sensors, furniture, glowing lights (ceiling
   lights, spots, LED strips, TV backlight), AC airflow, motion pulses and lock badges. Four views: Lights, Climate,
@@ -251,7 +251,7 @@ Each 3D view uses the device's graphics. One or two on a dashboard is fine; it p
 | `view_allow` | What they can still control, by kind: `lights`, `switches`, `climate`, `media`, `covers`, `locks`, `alarm`, `scenes`, `buttons`, `other`, `system` (restart, updates, reboots, Zigbee scan) |
 | `view_pin` | A PIN (digits) that unlocks everything else: touching a control they may not use shows a PIN pad. Once the PIN is right, the controls stay unlocked until nobody has touched the card for `view_pin_seconds` (default 30), and the PIN pad closes by itself after `view_pin_close_seconds` (default 15) without a key. Five wrong PINs in a row wait 30 s. Without a PIN, such controls just say "View only". **Not a password:** the dashboard's settings (with the PIN) can be read by any signed-in user, and Home Assistant still lets them control their devices from its app or other dashboards (it has no per-device permissions). |
 | `kiosk` | Kiosk mode: hides Home Assistant's top bar and/or sidebar around the card, for a wall tablet. `true` (everyone), `non_admins` (everyone but the admins), or settings per person, described [below](#kiosk-mode). Card editor: Look → Kiosk mode. |
-| `card_order` | The order of the cards on each tab, e.g. `system: [zigbee, alerts, devices]` (named cards first, the rest after them as usual). Tabs and cards: `home` (`glance`, `modes`), `calendar` (`calendar`, `todo`), `security` (`security`, `cams`), `energy` (`energy`, `car`, `ehist`), `water` (`water`, `irrigation`), `media` (`media`, `mserver`, `tvlight`), `system` (`alerts`, `zigbee`, `zblist`, `zbmap`, `lab`, `devices`). Card editor: Panels → Card order |
+| `card_order` | The order of the cards on each tab, e.g. `system: [zigbee, alerts, devices]` (named cards first, the rest after them as usual). Tabs and cards: `home` (`glance`, `modes`), `calendar` (`calendar`, `todo`), `security` (`security`, `cams`), `energy` (`energy`, `ehist`), `car` (`vehicle`, `carclimate`, `car`, `cartrip`), `water` (`water`, `irrigation`), `media` (`media`, `music`, `mserver`, `tvlight`), `system` (`alerts`, `zigbee`, `zblist`, `zbmap`, `lab`, `devices`). Card editor: Panels → Card order |
 | `default_view` | where the 3D view starts, per kind of device: `{phone: top, tablet: top, pc: 3d}` (`top` = floor plan from above, `3d` = angled view; not set: 3D on a computer, the floor plan on phones and tablets) |
 | `default_floor` | the floor shown first, per kind of device: `{phone: 0, tablet: 1, pc: 0}` (the floor's level; not set: the ground floor) |
 | `names` | Names for this dashboard only, for any entity: `{sensor.ev_power: Car charging}`. They replace the entity's name on every panel of the card (Home Assistant is not changed). Room names (`names` inside a room) work the same way. |
@@ -486,11 +486,38 @@ listed below).
       view: month
       badge: tomorrow
   ```
-- **car** (electric car on the Energy tab; card editor → Panels → Electric car): `name`, `color` (the car drawing's
-  colour, `#hex`), `charging`, `power`, `battery` (state of charge, %), `range`, `status`, `time`,
-  `energy_per_charge`, `cost_per_charge`, `energy_month`, `cost_month`, `energy_year`, `cost_year`
+- **car** (the **Car** tab; card editor → Panels → Car): pick the car's `device` (or just its battery sensor) and the
+  rest is found on that device: lock, location, odometer, range, inside and outside temperature, PM2.5, tyre pressures,
+  doors, boot, frunk, windows, sunroof, charge port and cable, Sentry, flash / horn buttons, climate, seat heating and
+  cooling, steering wheel and battery heating, defrost. Any of them can be set by hand (same names as in the card
+  editor). With no `device`, a car is found on its own (a device with an odometer or range, and a lock or a location;
+  `auto: false` turns that off). The tab shows four cards:
+  - **Car**: brand and body type, location and last update, chips (outside temperature, PM2.5, sunroof, car on / off,
+    Sentry), a top-down picture of your car with the tyre pressures at its corners (amber when one is low) and a lock in
+    the middle, open doors / boot / windows drawn on it, a segmented battery bar with the range, and buttons for Unlock,
+    A/C, Flash, Find car, windows, boot, frunk, charge port and horn (the ones the car has; opening and unlocking ask for
+    a second tap).
+  - **Climate & comfort**: the cabin seen from above with the seats glowing as they heat or cool, the climate target
+    (− / +), A/C, fresh air, steering wheel and battery heating, defrost, and each seat (tap to step off → low → high).
+  - **Charging**: charging power, time left, battery and range, and this charge / month / year with their cost
+    (`charging`, `power`, `battery`, `range`, `status`, `time`, `energy_per_charge`, `cost_per_charge`, `energy_month`,
+    `cost_month`, `energy_year`, `cost_year`).
+  - **Since last charge**: from the last 30 days of history: the level it was charged to, the battery used, the distance
+    driven, kWh per 100 km and the range a full battery gives at that rate (`capacity`: the battery's usable kWh).
+  - `model`: the car drawn (about 75 models: BYD, Tesla, Hyundai, Kia, Toyota, Nissan, Volkswagen, Geely, Zeekr, Deepal,
+    MG, XPeng, NIO, Polestar, BMW, Mercedes-Benz, Audi, Porsche, Lucid, Rivian, Ford, Chevrolet, Renault, Škoda, Volvo,
+    Lexus, plus a generic SUV, crossover, hatchback, sedan, estate, coupé, van and pickup), e.g. `model: byd_atto_3`.
+    Not set: guessed from the car's device (its make and model). Pick it from the list in the card editor.
+  - `color` (`#hex`; not set: the model's usual colour), `name`, `image` / `cabin_image` (your own picture instead of the
+    drawing, seen from above with the front at the top), `drive` (`left` / `right`; not set: from your country),
+    `charge_port_side` (`left` / `right`).
 - **media**:
   - `player`, `speakers`
+- **music** (the **Music** card on the Media tab; card editor → Panels → Music): `players`, the `media_player` entities to
+  show. Not set: your Music Assistant players (and Spotify), else the speakers found from Sonos, Cast, HomePod, Squeezebox,
+  Bluesound, Linkplay, Yamaha, Denon / HEOS and similar integrations (not TVs). One chip per player, then the cover art,
+  title, artist and album, a progress bar to seek, previous / play / next, shuffle, repeat, volume and mute, source and
+  sound mode, power, and **Browse library** to pick something to play from the player's own media library.
   - optional screen-time limits: `watch_timer` (watched today) and `watch_limit` (the daily limit), both as H:MM:SS, `limit_select` (a select to change the limit), `block_switch`, `unblock_switch` (Force Unblock). Pick them in the card editor under Panels → Media
 - **media_server**: found from the Jellyfin, Plex, Sonarr, Radarr and qBittorrent integrations. Tap a movie or an episode
   in the Shows / Movies browser and it plays on your TV, with no setup: the card finds a TV whose source list has
