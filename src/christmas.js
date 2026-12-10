@@ -4,7 +4,8 @@
 import { roomWords, inPoly } from './model.js';
 
 // `christmas`: true / 'on' (always), 'season' (1 December to 6 January), anything else off
-export const xmasMode = v => (v === true || v === 'on' ? 'on' : v === 'season' ? 'season' : '');
+// on (`true`), off (`false` / 'off') or, by default (not set), only in the season
+export const xmasMode = v => (v === true || v === 'on' ? 'on' : v === false || v === 'off' ? '' : 'season');
 export const inSeason = (d = new Date()) => (d.getMonth() === 11) || (d.getMonth() === 0 && d.getDate() <= 6);
 export const xmasOn = (cfg, d = new Date()) => { const m = xmasMode(cfg?.christmas); return m === 'on' || (m === 'season' && inSeason(d)); };
 
@@ -153,10 +154,10 @@ export function warmStrand(bright = false) {
   for (const x of [9, 27, 45, 63, 81]) body += fairy(x, y(x) + 2.2, bright ? 2.4 : 1.9);
   return svg(90, 26, body, FAIRY_DEF);
 }
-// the same lights hanging down a card's side, two loops (`flip`: the right side)
+// the same lights hanging down a card's side, two loops, the wire through every bulb (`flip`: the right side)
 export function sideStrand(flip = false) {
   const x = y => { const t = (y % 90) / 90; return 2 * t * (1 - t) * 14 + 3; };
-  let body = '<path d="M3 0Q17 45 3 90T3 180" stroke="#3f3a2a" stroke-width=".9" fill="none"/>';
+  let body = '<path d="M3 0Q17 45 3 90Q17 135 3 180" stroke="#3f3a2a" stroke-width=".9" fill="none"/>';
   for (let y = 9; y < 180; y += 18) body += fairy(x(y) + 2, y, 1.9);
   return svg(26, 180, flip ? `<g transform="translate(26 0) scale(-1 1)">${body}</g>` : body, FAIRY_DEF);
 }
@@ -235,7 +236,7 @@ export function xmasCss() {
    hang outside them): snow along the top and small pine and holly sprigs in the two top corners; no lights */
 :host([xmas]) .sheet{position:relative;padding-top:26px}
 :host([xmas]) .drawer{padding-top:26px}
-:host([xmas]) :is(.sheet,.drawer)::before{content:'';position:absolute;top:0;left:0;right:0;height:80px;pointer-events:none;z-index:1;
+:host([xmas]) :is(.sheet,.drawer)::before{content:'';position:absolute;top:0;left:0;right:0;height:80px;pointer-events:none;z-index:5;
   background:${A.sprigL} left -6px top -6px/88px 77px no-repeat,${A.sprigR} right -6px top -6px/88px 77px no-repeat,${A.cap} center top -3px/calc(100% - 96px) 12px no-repeat}
 /* the 3D view: a gold frame with holly in its corners and small lights along it */
 :host([xmas]) .viewport::after{content:'';position:absolute;inset:6px;border-radius:14px;pointer-events:none;z-index:3;

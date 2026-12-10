@@ -29,6 +29,7 @@ async function open(query, viewport = { width: 1100, height: 700 }) {
   p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
   await p.goto(base + query + '&gl=real'); await p.waitForFunction(() => window.ready); await p.waitForFunction(() => window.card._three, null, { timeout: 30000 });
   await p.evaluate(() => card._hintDone?.());
+  await p.evaluate(() => { if (card._config?.christmas === undefined) card.setConfig({ ...card._config, christmas: false }); }); // the pixel checks don't depend on the date (Christmas decorations are on in the season by default)
   await p.waitForTimeout(2500); // the camera settles
   return p;
 }

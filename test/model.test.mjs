@@ -1100,12 +1100,15 @@ test('car: since the last charge, from the charging history or the battery alone
 });
 
 console.log('christmas');
-test('christmas: on, off, or only in the season (1 December to 6 January)', () => {
+test('christmas: on, off, or only in the season (1 December to 6 January, the default)', () => {
   assert.equal(xmasMode(true), 'on'); assert.equal(xmasMode('on'), 'on'); assert.equal(xmasMode('season'), 'season');
-  for (const v of [undefined, false, 'off', 1, {}]) assert.equal(xmasMode(v), '');
+  for (const v of [false, 'off']) assert.equal(xmasMode(v), '');
+  for (const v of [undefined, null, '', 1, {}]) assert.equal(xmasMode(v), 'season');
   const at = (m, d) => new Date(2026, m, d, 12);
   assert.ok(xmasOn({ christmas: true }, at(6, 1)), 'always on, in July too');
-  assert.ok(!xmasOn({}, at(11, 25)) && !xmasOn(null, at(11, 25)), 'off unless asked for');
+  assert.ok(xmasOn({}, at(11, 25)) && xmasOn(null, at(0, 6)), 'on in the season when not set');
+  assert.ok(!xmasOn({}, at(6, 1)) && !xmasOn(null, at(0, 7)), 'not set: off out of the season');
+  assert.ok(!xmasOn({ christmas: false }, at(11, 25)) && !xmasOn({ christmas: 'off' }, at(11, 25)), 'turned off: off in the season too');
   assert.ok(xmasOn({ christmas: 'season' }, at(11, 1)) && xmasOn({ christmas: 'season' }, at(11, 31)) && xmasOn({ christmas: 'season' }, at(0, 6)));
   assert.ok(!xmasOn({ christmas: 'season' }, at(10, 30)) && !xmasOn({ christmas: 'season' }, at(0, 7)));
 });
@@ -1141,6 +1144,8 @@ test("christmas: the cards' pictures (garland, hat, wreath, pine and holly corne
   assert.ok(!/\$\{|NaN|undefined/.test(css) && (css.match(/url\("data:image\/svg\+xml,/g) || []).length === 19, 'every picture is in the CSS, the shared ones once (as variables)');
   assert.ok(css.length < 90000, 'small enough: ' + css.length);
   assert.ok(!/bow|hollySmall/.test(css) && !/\.tb \.ti::after/.test(css) && !/\.title b::after/.test(css), 'no bows under the tab icons, no holly after titles');
+  assert.ok(/left 6px top 76px\/26px 180px no-repeat/.test(css) && sideStrand().includes('M3 0Q17 45 3 90Q17 135 3 180'), 'the side lights: two loops, the wire through every bulb');
+  assert.ok(/:is\(\.sheet,\.drawer\)::before\{[^}]*z-index:5/.test(css), "popups: the decorations in front of the popup's sticky header (z-index 3)");
   assert.ok(/^url\("data:image\/svg\+xml,<svg xmlns='http:\/\/www\.w3\.org\/2000\/svg'/.test(svgUrl(santaHat()).replace(/%3C/g, '<')) && !/["#<>]/.test(svgUrl(garland()).slice(5, -2)), 'escaped for a CSS url()');
   assert.ok(/:host\(\[xmas\]\) \.top::after/.test(css) && /\.person:last-child::before/.test(css) && /\.tb\.on \.ti::before/.test(css) && /\.viewport::after/.test(css) && /\.n-home::after/.test(css) && /\.kpis>div::before/.test(css) && /--xmas-card/.test(css) && /:is\(\.sheet,\.drawer\)::before/.test(css));
 });
