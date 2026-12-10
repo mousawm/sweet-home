@@ -11,8 +11,11 @@ const DOMAINS = new Set(['ai_task', 'air_quality', 'alarm_control_panel', 'assis
   'vacuum', 'valve', 'water_heater', 'weather', 'zone']);
 const ENT = /^([a-z][a-z0-9_]*)\.([a-z0-9_]+)$/;
 export const isEntityId = s => { const m = typeof s === 'string' && ENT.exec(s); return !!m && DOMAINS.has(m[1]); };
-// lists of things to leave out or hide: an entity named there is not one the card shows
-const SKIP_KEY = /exclude|ignore|hidden/i;
+// settings that name entities without the card showing them: lists of things to leave out or hide, names given on this
+// dashboard (`names`, `light_names`… a name kept for an entity no longer on the card), how a light is drawn or placed
+// (`light_fx`, `light_place`, `color_lights`, `simple_lights`: for the room's lights, listed or found in its area), and the
+// order of rows / cards / tabs. An entity only named there is not reported.
+const SKIP_KEY = /exclude|ignore|hidden|names$|^light_fx$|^lightfx$|^light_place$|^color_?lights$|^simple_?lights$|^order$|^room_order$|^card_order$|^tab_order$/i;
 const PANEL_NAMES = { security: 'Security', climate: 'Climate', energy: 'Energy', car: 'Car', water: 'Water', irrigation: 'Irrigation',
   media: 'Media', music: 'Music', tv_light: 'TV light', media_server: 'Media Server', homelab: 'Home Lab', attention: 'Needs Attention', timeline: 'Online / offline timeline',
   zigbee: 'Zigbee', modes: 'Modes', calendar: 'Calendar & To-do', devices: 'Devices', people: 'People', kiosk: 'Kiosk mode', access: 'View only' };

@@ -985,12 +985,17 @@ test('HA Repairs: the entities the config names, with where', () => {
     panels: { security: { locks: ['lock.front', { entity: 'lock.back', name: 'Back' }] }, attention: { exclude_entities: ['light.hidden'], battery_extra: { 'sensor.phone_battery': 20 } },
       irrigation: { notification: 'notify.mobile_app_x' }, water: { tank: 'sensor.tank' } } };
   const m = configEntities(cfg, hass.areas);
-  assert.deepEqual(m.get('light.living_led'), ['Room: Living Room']);
+  assert.ok(!m.has('light.living_led'), 'how a light is drawn: not a use of it');
   assert.deepEqual(m.get('climate.ac'), ['Room: Living Room']);
   assert.deepEqual(m.get('binary_sensor.front'), ['Doors']);
   assert.deepEqual(m.get('lock.back'), ['Security']);
   assert.deepEqual(m.get('sensor.phone_battery'), ['Needs Attention']);
   assert.ok(!m.has('light.hidden') && !m.has('notify.mobile_app_x') && !m.has('file.glb'), 'hidden ones, actions and file names left out');
+  // only named, not shown: names given on this dashboard, how a light is drawn / placed, the order of rows
+  const m2 = configEntities({ names: { 'valve.zone_1': 'Zone 1' }, room_order: { a: ['light.o1'] },
+    house: { rooms: [{ name: 'A', lights: ['light.shown'], names: { 'light.n': 'N' }, light_names: { 'light.ln': 'LN' }, motion_names: { 'binary_sensor.m': 'M' },
+      light_fx: { 'light.fx': 'strip' }, light_place: { 'light.pl': 'n' }, color_lights: ['light.c'], simple_lights: ['light.s'], order: ['light.o2'] }] } });
+  assert.deepEqual([...m2.keys()], ['light.shown']);
   // always on now: the old switch is dropped from the config (at the top level and under Needs Attention)
   assert.deepEqual(cleanConfig({ ha_repairs: true, panels: { attention: { ha_repairs: true, tunnels: false } } }), { panels: { attention: { tunnels: false } } });
   assert.ok(isEntityId('sensor.x_1') && !isEntityId('mdi:home') && !isEntityId('sensor.X'));
