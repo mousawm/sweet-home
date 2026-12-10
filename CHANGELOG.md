@@ -11,6 +11,21 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.78 — 2026-12-10
+
+### Changed
+
+- The electric car's Charging card moved from the Energy tab to the new Car tab.
+
+### Added
+
+- New **Car** tab: your car with a realistic top-down picture of its model (about 75 models to choose from in the card editor, or guessed from the car's device), tyre pressures, lock, open doors and boot, battery and range, and buttons for unlock, A/C, flash, find car, windows and boot; a **Climate & comfort** popup opened from the car's A/C button (cabin target, A/C, fresh air, steering wheel and battery heating, seats that step off → low → high); the Charging card (moved from the Energy tab); and **Since last charge** (battery used, distance driven and consumption). Pick the car's device and the rest is found on it.
+- Car tab: Start / Stop charging, charge limit and charging current sliders on the Charging card, which draws your car from the side as the model picked for the Car card (in its colour); 12V battery, next service and software update chips on the car card; a fuel bar for hybrid, petrol and diesel cars (in place of the battery bar when there is no battery).
+- Car tab: each card (Car, Charging, Since last charge) has its own on / off switch in the card editor (Panels → Car), each in its own box with the settings only that card uses.
+- Media tab: new **Music** card for Home Assistant's music players (Music Assistant, Sonos, Cast, HomePod and others): now playing with cover art, seek, previous / play / next, shuffle, repeat, volume, source, and Browse library to pick what to play.
+- **Home Assistant Repairs** (needs the Spook integration from HACS): an entity the card uses that no longer exists (removed or renamed) or is disabled shows in Settings → Repairs at once, like Spook's own dashboard check: one issue per dashboard and kind ("Unknown entities used in: Home", "Disabled entities used in: Home") with the dashboard's icon and a link to it, each entity with the room or tab that uses it (and "did you mean …?" for an unknown one), and an "edit the dashboard" link. It is always on, works with Needs Attention switched off, never lists an entity Spook already lists, and clears itself once the entity is back. Unavailable entities stay in Needs Attention, and entities only renamed or styled on the dashboard (not shown) are not listed. The card editor's Panels → Home Assistant Repairs lists what is being reported right now.
+- Room popup: in edit mode, the new Reorder button (⇅) lets admins move each section's rows (Lights, Entrance, Plugs, Devices, Sensors, Other) by dragging their grip or with ▲ ▼; ✓ saves the order on this dashboard.
+
 ## v0.6.78-beta.4 — 2026-12-10
 
 ### Changed
