@@ -193,6 +193,10 @@ export function xmasCss() {
     holly0: svgUrl(holly(0)), holly90: svgUrl(holly(90)), holly180: svgUrl(holly(180)), holly270: svgUrl(holly(270)),
     sprigL: svgUrl(cornerSprig()), sprigR: svgUrl(cornerSprig(true)), snowL: svgUrl(snowCorner()), snowR: svgUrl(snowCorner(true)), snowS: svgUrl(snowStrip()), cap: svgUrl(snowCap()),
     strand: svgUrl(warmStrand()), glow: svgUrl(warmStrand(true)), sideL: svgUrl(sideStrand()), sideR: svgUrl(sideStrand(true)), swag: svgUrl(swag()) };
+  // pictures used more than once: each is written once, as a variable on the card
+  const V = { sprigL: A.sprigL, sprigR: A.sprigR, cap: A.cap, strand: A.strand };
+  const vars = Object.entries(V).map(([k, v]) => `--x-${k}:${v}`).join(';');
+  for (const k in V) A[k] = `var(--x-${k})`;
   // a card's ::before box reaches 16 px past its top and sides: the corners' pine, the snow, the lights along the top
   // (between the corners: content-box) and down both sides; the main card of each tab gets the swag on top of them
   const layers = `${A.sprigL} left top/110px 96px no-repeat border-box,${A.sprigR} right top/110px 96px no-repeat border-box,
@@ -201,7 +205,7 @@ export function xmasCss() {
   const clip = 'border-box,border-box,border-box,border-box,border-box,content-box,border-box,border-box';
   return (XCSS = `/* every card: pine and holly over its top corners under snow, warm fairy lights looping along its top and down
    its sides (::after: brighter bulbs fading in and out over them, so they twinkle) */
-:host([xmas]){--xmas-card:${layers}}
+:host([xmas]){${vars};--xmas-card:${layers}}
 :host([xmas]) .card{margin-top:6px}
 :host([xmas]) .card::before{content:'';position:absolute;top:-16px;left:-16px;right:-16px;height:min(272px,calc(100% + 16px));padding:0 56px;pointer-events:none;z-index:2;background:var(--xmas-card);background-clip:${clip}}
 :host([xmas]) :is(.tab>.card:first-child,.tab>div>.card:first-child)::before{background:${A.swag} center top/240px 78px no-repeat border-box,var(--xmas-card);background-clip:border-box,${clip}}
@@ -227,6 +231,12 @@ export function xmasCss() {
 :host([xmas]) .n-home::after{content:'';position:absolute;top:30px;left:calc(50% + 6px);width:30px;height:22px;background:${A.badge} center/contain no-repeat;pointer-events:none}
 :host([xmas]) .kpis>div{position:relative}
 :host([xmas]) .kpis>div::before{content:'';position:absolute;top:-6px;left:4%;right:4%;height:12px;background:${A.cap} center/100% 100% no-repeat;pointer-events:none}
+/* popups (room details, info sheets, the PIN pad): a lighter touch inside their top edge (they scroll, so nothing can
+   hang outside them): snow along the top and small pine and holly sprigs in the two top corners; no lights */
+:host([xmas]) .sheet{position:relative;padding-top:26px}
+:host([xmas]) .drawer{padding-top:26px}
+:host([xmas]) :is(.sheet,.drawer)::before{content:'';position:absolute;top:0;left:0;right:0;height:80px;pointer-events:none;z-index:1;
+  background:${A.sprigL} left -6px top -6px/88px 77px no-repeat,${A.sprigR} right -6px top -6px/88px 77px no-repeat,${A.cap} center top -3px/calc(100% - 96px) 12px no-repeat}
 /* the 3D view: a gold frame with holly in its corners and small lights along it */
 :host([xmas]) .viewport::after{content:'';position:absolute;inset:6px;border-radius:14px;pointer-events:none;z-index:3;
   box-shadow:inset 0 0 0 2px rgba(212,175,55,.85),inset 0 0 0 3.5px rgba(127,29,29,.55),0 0 16px -4px rgba(255,196,77,.4);

@@ -1138,11 +1138,11 @@ test("christmas: the cards' pictures (garland, hat, wreath, pine and holly corne
   assert.equal(garland(), garland(), 'the same picture every time');
   assert.ok(garland().length < 30000, 'the garland stays small');
   const css = xmasCss();
-  assert.ok(!/\$\{|NaN|undefined/.test(css) && (css.match(/url\("data:image\/svg\+xml,/g) || []).length === 21, 'every picture is in the CSS');
+  assert.ok(!/\$\{|NaN|undefined/.test(css) && (css.match(/url\("data:image\/svg\+xml,/g) || []).length === 19, 'every picture is in the CSS, the shared ones once (as variables)');
   assert.ok(css.length < 90000, 'small enough: ' + css.length);
   assert.ok(!/bow|hollySmall/.test(css) && !/\.tb \.ti::after/.test(css) && !/\.title b::after/.test(css), 'no bows under the tab icons, no holly after titles');
   assert.ok(/^url\("data:image\/svg\+xml,<svg xmlns='http:\/\/www\.w3\.org\/2000\/svg'/.test(svgUrl(santaHat()).replace(/%3C/g, '<')) && !/["#<>]/.test(svgUrl(garland()).slice(5, -2)), 'escaped for a CSS url()');
-  assert.ok(/:host\(\[xmas\]\) \.top::after/.test(css) && /\.person:last-child::before/.test(css) && /\.tb\.on \.ti::before/.test(css) && /\.viewport::after/.test(css) && /\.n-home::after/.test(css) && /\.kpis>div::before/.test(css) && /--xmas-card/.test(css));
+  assert.ok(/:host\(\[xmas\]\) \.top::after/.test(css) && /\.person:last-child::before/.test(css) && /\.tb\.on \.ti::before/.test(css) && /\.viewport::after/.test(css) && /\.n-home::after/.test(css) && /\.kpis>div::before/.test(css) && /--xmas-card/.test(css) && /:is\(\.sheet,\.drawer\)::before/.test(css));
 });
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');
