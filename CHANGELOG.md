@@ -7,6 +7,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.78-beta.3 — 2026-12-10
+
+### Fixed
+
 - Home Assistant Repairs: an entity only renamed on the dashboard (`names`), or only given a light effect, place or row order, is no longer listed as used by the card, so a dashboard no longer reports entities it does not show (e.g. valves listed under "Unavailable entities used in" with "Names" as their place).
 
 ### Changed
