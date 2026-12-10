@@ -2452,7 +2452,7 @@ class SweetHomeCardEditor extends HTMLElement {
         .finally(() => { this._usersBusy = false; if (this._step === 'look') this._render(); });
     }
     const data = { view_only: voMode, view_users: voMode === 'users' ? arr(C.view_only) : [], view_allow: arr(C.view_allow), view_pin: C.view_pin != null ? String(C.view_pin) : '', view_pin_seconds: Number(C.view_pin_seconds) || 30, view_pin_close_seconds: Number(C.view_pin_close_seconds) || 15,
-      kiosk: kOn ? 'on' : '', kiosk_admins: K.admins, kiosk_others: K.others, kiosk_people: Object.keys(K.users), kiosk_people_hide: Object.values(K.users)[0] || 'both', kiosk_devices: K.devices.length ? K.devices : KIOSK_DEVICES, kiosk_entity: K.entity, kiosk_tile: K.tile, view_modes: arr(C.view_modes ?? VIEW_MODES), header_chips: arr(C.header_chips ?? HEADER_CHIPS), phone_badges: arr(C.phone_badges ?? PHONE_BADGES_DEFAULT), title: C.title || '', weather: C.weather || '', language: C.language || '', start_tab: C.start_tab || 'home', tab_labels: tabLabels(C.tab_labels), tab_badge: tabBadge(C.tab_badge), type: H.type === 'gltf' ? 'gltf' : 'floorplan', url: H.url || '', wall_height: H.wall_height ?? 1.35, auto_furniture: !!H.auto_furniture, hide_hint: C.hint === false, room_backdrop: C.room_backdrop !== false, smart_icons: C.smart_icons !== false, height: Number(C.height) || 0, room: C.room || '', appearance: C.appearance || 'dark', christmas: xmasMode(C.christmas) };
+      kiosk: kOn ? 'on' : '', kiosk_admins: K.admins, kiosk_others: K.others, kiosk_people: Object.keys(K.users), kiosk_people_hide: Object.values(K.users)[0] || 'both', kiosk_devices: K.devices.length ? K.devices : KIOSK_DEVICES, kiosk_entity: K.entity, kiosk_tile: K.tile, view_modes: arr(C.view_modes ?? VIEW_MODES), header_chips: arr(C.header_chips ?? HEADER_CHIPS), phone_badges: arr(C.phone_badges ?? PHONE_BADGES_DEFAULT), title: C.title || '', weather: C.weather || '', language: C.language || '', start_tab: C.start_tab || 'home', tab_labels: tabLabels(C.tab_labels), tab_badge: tabBadge(C.tab_badge), type: H.type === 'gltf' ? 'gltf' : 'floorplan', url: H.url || '', wall_height: H.wall_height ?? 1.35, auto_furniture: !!H.auto_furniture, hide_hint: C.hint === false, room_backdrop: C.room_backdrop !== false, smart_icons: C.smart_icons !== false, height: Number(C.height) || 0, room: C.room || '', appearance: C.appearance || 'dark', christmas: xmasMode(C.christmas) || 'off' };
     for (const d of ['phone', 'tablet', 'pc']) { data['view_' + d] = C.default_view?.[d] || 'auto'; data['floor_' + d] = C.default_floor?.[d] != null ? String(C.default_floor[d]) : 'auto'; }
     // the floors to choose from: the ones the house has (Home Assistant floors, or the rooms' own levels)
     let floors = []; try { floors = buildModel(this._config, this._hass).levels || []; } catch (e) { /* not ready */ }
@@ -2464,8 +2464,8 @@ class SweetHomeCardEditor extends HTMLElement {
       { name: 'weather', selector: { entity: { domain: 'weather' } } },
       // the card's language ('': Home Assistant's). French and Arabic are translated (Arabic laid out right to left); others fall back to English
       { name: 'language', selector: sel([['', 'Home Assistant’s language'], ['en', 'English'], ['fr', 'Français (French)'], ['ar', 'العربية (Arabic)']]) },
-      // Christmas decorations on the cards and the house (christmas.js): off, in the season only, or always
-      { name: 'christmas', selector: sel([['', 'Off: no decorations'], ['season', 'Only in the Christmas season (1 December to 6 January)'], ['on', 'Always on']]) },
+      // Christmas decorations on the cards and the house (christmas.js): in the season only (the default), always, or off
+      { name: 'christmas', selector: sel([['season', 'Only in the Christmas season (1 December to 6 January)'], ['on', 'Always on'], ['off', 'Off: no decorations']]) },
       // Sweet Home 3D: the height of its 3D view (in a sections view, the size picked there wins); the full card: its first tab
       ...(this.solo ? [{ name: 'height', selector: { number: { min: 0, max: 1200, step: 10, unit_of_measurement: 'px', mode: 'box' } } },
         { name: 'room', selector: { select: { mode: 'dropdown', options: [{ value: '', label: t('Whole house') }, ...this._rooms.map((r, i) => ({ value: String(r.area || r.name || ''), label: this._roomName(r, i) })).filter(o => o.value)] } } }]
@@ -2502,7 +2502,7 @@ class SweetHomeCardEditor extends HTMLElement {
       ...(floors.length > 1 ? [{ type: 'grid', name: '', schema: ['phone', 'tablet', 'pc'].map(d => ({ name: 'floor_' + d, selector: FLOOR })) }] : []),
     ], data, (v, typing) => {
       for (const k of ['title', 'weather']) { if (v[k]) C[k] = v[k]; else delete C[k]; }
-      { const m = xmasMode(v.christmas); if (m === 'on') C.christmas = true; else if (m) C.christmas = m; else delete C.christmas; } // Christmas decorations
+      { const m = xmasMode(v.christmas); if (m === 'on') C.christmas = true; else if (m) delete C.christmas; else C.christmas = false; } // Christmas decorations
       const langWas = C.language || ''; if (v.language) C.language = v.language; else delete C.language;
       if ((C.language || '') !== langWas) { setLang(C.language || this._hass?.locale?.language || this._hass?.language); this._emit(); this._render(); return; } // the editor follows it at once
       if (!this.solo) { if (v.start_tab && v.start_tab !== 'home') C.start_tab = v.start_tab; else delete C.start_tab; if (['light', 'auto'].includes(v.appearance)) C.appearance = v.appearance; else delete C.appearance; if (tabLabels(v.tab_labels) !== 'auto') C.tab_labels = v.tab_labels; else delete C.tab_labels; if (tabBadge(v.tab_badge) === 'bottom') C.tab_badge = 'bottom'; else delete C.tab_badge; }

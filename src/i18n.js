@@ -351,6 +351,7 @@ const AR = {
   // kiosk mode
   'Home Assistant’s bars are back for {0} s': 'عادت أشرطة Home Assistant لمدة {0} ث', 'Kiosk mode: ask an admin': 'وضع الكشك: اطلب من المسؤول',
   'Christmas decorations (lights on the cards and the house, a tree, snow)': 'زينة عيد الميلاد (أضواء على البطاقات والمنزل، وشجرة، وثلج)', 'Off: no decorations': 'إيقاف: بلا زينة', 'Only in the Christmas season (1 December to 6 January)': 'في موسم الأعياد فقط (من 1 ديسمبر إلى 6 يناير)', 'Always on': 'مفعّلة دائمًا',
+  '🎄 Christmas decorations are on. To turn them off: edit this card → Look → Christmas decorations → Off.': '🎄 زينة عيد الميلاد مفعّلة. لإيقافها: عدّل هذه البطاقة ← المظهر ← زينة عيد الميلاد ← إيقاف.',
   'Kiosk mode (hide Home Assistant’s top bar and sidebar)': 'وضع الكشك (إخفاء الشريط العلوي والشريط الجانبي في Home Assistant)', 'Off: Home Assistant’s bars as usual': 'إيقاف: أشرطة Home Assistant كالمعتاد',
   'Show everything': 'إظهار كل شيء', 'Hide the top bar': 'إخفاء الشريط العلوي', 'Hide the sidebar': 'إخفاء الشريط الجانبي', 'Hide the top bar and the sidebar': 'إخفاء الشريط العلوي والشريط الجانبي',
   'For admins': 'للمسؤولين', 'For everyone else': 'لبقية المستخدمين', 'People with their own setting': 'أشخاص لهم إعداد خاص', 'For them': 'لهم', 'Only on': 'فقط على',
@@ -769,6 +770,7 @@ const FR = {
   // kiosk mode
   'Home Assistant’s bars are back for {0} s': 'Les barres de Home Assistant sont de retour pour {0} s', 'Kiosk mode: ask an admin': 'Mode kiosque : demandez à un administrateur',
   'Christmas decorations (lights on the cards and the house, a tree, snow)': 'Décorations de Noël (guirlandes sur les cartes et la maison, un sapin, de la neige)', 'Off: no decorations': 'Désactivé : pas de décorations', 'Only in the Christmas season (1 December to 6 January)': 'Seulement pendant les fêtes (du 1er décembre au 6 janvier)', 'Always on': 'Toujours',
+  '🎄 Christmas decorations are on. To turn them off: edit this card → Look → Christmas decorations → Off.': '🎄 Les décorations de Noël sont activées. Pour les retirer : modifier cette carte → Apparence → Décorations de Noël → Désactivé.',
   'Kiosk mode (hide Home Assistant’s top bar and sidebar)': 'Mode kiosque (masquer la barre du haut et la barre latérale de Home Assistant)', 'Off: Home Assistant’s bars as usual': 'Désactivé : les barres de Home Assistant comme d’habitude',
   'Show everything': 'Tout afficher', 'Hide the top bar': 'Masquer la barre du haut', 'Hide the sidebar': 'Masquer la barre latérale', 'Hide the top bar and the sidebar': 'Masquer la barre du haut et la barre latérale',
   'For admins': 'Pour les administrateurs', 'For everyone else': 'Pour tous les autres', 'People with their own setting': 'Personnes avec leur propre réglage', 'For them': 'Pour elles', 'Only on': 'Uniquement sur',

@@ -1800,8 +1800,9 @@ try {
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const sel = () => editor.querySelector('ha-form select[name=christmas]'), out = {};
-    out.options = sel() && [...sel().options].map(o => o.value).join() === ',season,on';
-    out.offFirst = !card.hasAttribute('xmas') && !card._three?.xm;
+    const dec = new Date().getMonth() === 11 || (new Date().getMonth() === 0 && new Date().getDate() <= 6);
+    out.options = sel() && [...sel().options].map(o => o.value).join() === 'season,on,off' && sel().value === 'season';
+    out.seasonFirst = editor._config.christmas === undefined && card.hasAttribute('xmas') === dec;
     sel().value = 'on'; sel().dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 700));
     const X = card._three?.xm;
     out.on = editor._config.christmas === true && card.hasAttribute('xmas') && card._three.xmas === true;
@@ -1809,14 +1810,23 @@ try {
     out.garland = getComputedStyle(card.shadowRoot.querySelector('.card'), '::before').content !== 'none';
     out.pictures = card.shadowRoot.getElementById('xcss').textContent.includes('data:image/svg+xml') && getComputedStyle(card.shadowRoot.querySelector('.top'), '::after').backgroundImage.startsWith('url(');
     sel().value = 'season'; sel().dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 700));
-    const dec = new Date().getMonth() === 11 || (new Date().getMonth() === 0 && new Date().getDate() <= 6);
-    out.season = editor._config.christmas === 'season' && card.hasAttribute('xmas') === dec;
-    sel().value = ''; sel().dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 700));
-    out.off = editor._config.christmas === undefined && !card.hasAttribute('xmas') && card._three.xmas === false && X.groups.every(g => !g.visible)
+    out.season = editor._config.christmas === undefined && card.hasAttribute('xmas') === dec;
+    sel().value = 'off'; sel().dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 700));
+    out.off = editor._config.christmas === false && !card.hasAttribute('xmas') && card._three.xmas === false && X.groups.every(g => !g.visible)
       && getComputedStyle(card.shadowRoot.querySelector('.xsnow')).display === 'none';
     editor._step = 'rooms'; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }); check('editor, Look: Christmas decorations off (default) / in the season / always: lights, snow, holly, a garland and a frame on the cards, lights, a tree and snow on the house', r === true, r); }
+  }); check('editor, Look: Christmas decorations in the season (default, not saved) / always / off (saved as false): lights, snow, holly, a garland and a frame on the cards, lights, a tree and snow on the house', r === true, r); }
+  check('Christmas decorations: a tip on how to turn them off, the first time only (admins)', await p.evaluate(async () => {
+    const h = card._hass, el = () => card.shadowRoot.getElementById('toast'), out = {};
+    localStorage.removeItem('sweet-home-xmas-tip'); card.toggleAttribute('xmas', true);
+    card._hass = { ...h, user: { ...(h.user || {}), is_admin: false } }; card._xmasTip(); out.notKid = !el().classList.contains('show') && localStorage.getItem('sweet-home-xmas-tip') === null;
+    card._hass = { ...h, user: { ...(h.user || {}), is_admin: true } }; card._xmasTip();
+    out.first = el().classList.contains('show') && /Look → Christmas decorations → Off/.test(el().textContent) && localStorage.getItem('sweet-home-xmas-tip') === '1';
+    el().className = 'toast'; card._xmasTip(); out.once = !el().classList.contains('show');
+    card._hass = h; card._applyLook();
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }) === true);
   check('editor, Look: French is one of the languages', await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const s = editor.querySelector('ha-form select[name=language]'), ok = !!s && [...s.options].map(o => o.value).includes('fr');

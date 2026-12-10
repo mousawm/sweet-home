@@ -308,10 +308,17 @@ export class SweetHomeCard extends HTMLElement {
   // (iPhone + Android) or, in a browser, vibrates when the profile's "Vibrate" setting is on. Types:
   // selection · light · medium · heavy · success · warning · failure
   haptic(type) { window.dispatchEvent(new CustomEvent('haptic', { detail: type })); }
-  _toast(msg, bad) {
+  _toast(msg, bad, ms = 2800) {
     const el = this.$?.('toast'); if (!el) return;
     el.textContent = msg; el.className = `toast show ${bad ? 'bad' : ''}`;
-    clearTimeout(this._toastT); this._toastT = setTimeout(() => { el.className = 'toast'; }, 2800);
+    clearTimeout(this._toastT); this._toastT = setTimeout(() => { el.className = 'toast'; }, ms);
+  }
+  // the first time the Christmas decorations show on this device: a tip on how to turn them off (admins, who can edit
+  // the card), shown once and never again
+  _xmasTip() {
+    if (!this.isConnected || !this.hasAttribute('xmas') || !this._hass?.user?.is_admin) return;
+    try { if (localStorage.getItem('sweet-home-xmas-tip') === '1') return; localStorage.setItem('sweet-home-xmas-tip', '1'); } catch (e) { return; } // storage blocked: no tip rather than one every time
+    this._toast(tr('🎄 Christmas decorations are on. To turn them off: edit this card → Look → Christmas decorations → Off.'), false, 9000);
   }
   _waitState(id, pred, ms) {
     return new Promise(res => { const t0 = Date.now(); const chk = () => { if (pred(this.v(id))) return res(true); if (Date.now() - t0 > ms) return res(false); setTimeout(chk, 150); }; chk(); });
@@ -551,6 +558,7 @@ export class SweetHomeCard extends HTMLElement {
     const tb = tabBadge(this._config?.tab_badge); if (this.getAttribute('tabbadge') !== tb) this.setAttribute('tabbadge', tb); // its counters: top or bottom corner
     const xm = xmasOn(this._config); if (this.hasAttribute('xmas') !== xm) this.toggleAttribute('xmas', xm); // Christmas decorations (christmas.js)
     const xs = xm && this.shadowRoot?.getElementById('xcss'); if (xs && !xs.textContent) xs.textContent = xmasCss(); // their pictures: only once they show
+    if (xm && !this._xtipT) this._xtipT = setTimeout(() => this._xmasTip(), 2500);
     this._three?.setXmas?.(xm);
   }
   // Sweet Home 3D `room`: the room it is zoomed on (its id, Home Assistant area or name)

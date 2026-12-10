@@ -11,6 +11,21 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.78-beta.7 — 2026-12-10
+
+### Fixed
+
+- Christmas decorations: the wire of the fairy lights down each card's sides now runs through every bulb (on the lower loop the bulbs were floating).
+- Christmas decorations: on popups, the pine and holly sprigs are in front of the popup's title bar instead of behind it.
+
+### Changed
+
+- Christmas decorations are now on by default in the Christmas season (1 December to 6 January). Card editor: Look → Christmas decorations → Off turns them off (`christmas: false`).
+
+### Added
+
+- Christmas decorations: the first time they show on a device, admins get a short tip on how to turn them off. It shows only once.
+
 ## v0.6.78-beta.6 — 2026-12-10
 
 ### Changed
