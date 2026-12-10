@@ -53,11 +53,14 @@ export function configEntities(config, areas = {}) {
 
 // which of them are broken now: [{ id, places, why, since, ready }]. why: 'missing' (Home Assistant has no such entity:
 // removed or renamed), 'disabled', 'not_loaded' (in the entity registry but its integration has not set it up) or
-// 'unavailable'. ready: broken for `delay` ms or more (an unavailable one since its last change, a missing one since
-// `seen[id]`: when this card first found it missing; filled in here, kept by the caller), so a restart raises nothing.
+// 'unavailable'. ready: time to raise it. A missing or disabled one is ready at once (it is not in the registry, or switched
+// off: a restart does not bring it back). An unavailable one waits `delay` ms from its last change (Home Assistant's own
+// time, so a reload of the page does not start it again); a not-loaded one waits `delay` ms from `seen[id]` (when this card
+// first found it; filled in here, kept by the caller), as an integration can still be setting up after a restart.
+// Nothing is reported before both the states and the entity registry have arrived (everything would look missing).
 export function brokenEntities(used, states, registry, { now = Date.now(), delay = 10 * 60e3, seen = {} } = {}) {
   const out = [];
-  if (!states || !Object.keys(states).length) return out; // not connected yet: everything would look missing
+  if (!states || !Object.keys(states).length || !registry || !Object.keys(registry).length) return out; // not connected yet
   for (const id of Object.keys(seen)) if (states[id] || !used.has(id)) delete seen[id];
   for (const [id, places] of used) {
     const st = states[id], reg = registry?.[id];
@@ -67,25 +70,64 @@ export function brokenEntities(used, states, registry, { now = Date.now(), delay
       why = !reg ? 'missing' : reg.disabled_by ? 'disabled' : 'not_loaded';
       since = seen[id] ??= now;
     }
-    if (why) out.push({ id, places, why, since: new Date(since).toISOString(), ready: now - since >= delay });
+    if (why) out.push({ id, places, why, since: new Date(since).toISOString(), ready: why === 'missing' || why === 'disabled' || now - since >= delay });
   }
   return out;
 }
 
-// the issue ID given to Spook (it adds "user_"): "sweet_home_" + the entity ID with its dot as "__" (an entity ID never
-// has two underscores in a row, so it reads back); entityOfIssue: back from what repairs/list_issues gives, or null
-export const issueIdOf = id => `sweet_home_${id.replace('.', '__')}`;
-export const entityOfIssue = issueId => { const m = /^(?:user_)?sweet_home_([a-z][a-z0-9_]*?)__([a-z0-9_]+)$/.exec(issueId || ''); return m ? `${m[1]}.${m[2]}` : null; };
+// One issue per dashboard and kind, the way Spook reports unknown entities in dashboards ("Unknown entities used in: Home"):
+// unknown (no such entity: removed or renamed), disabled, and unavailable (with the ones their integration has not loaded).
+export const KINDS = { missing: 'unknown', disabled: 'disabled', not_loaded: 'unavailable', unavailable: 'unavailable' };
+export const KIND_ORDER = ['unknown', 'disabled', 'unavailable'];
+export const dashKey = path => String(path || 'lovelace').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'lovelace';
+// the issue ID given to Spook (it adds "user_"): "sweet_home_4_<dashboard>___<kind>". The dashboard keeps each dashboard's
+// issues apart: a card clears only its own dashboard's. Issues raised in older formats (one per entity: "sweet_home_…__…",
+// "sweet_home_2_…", "sweet_home_3_<dashboard>___<entity>") are removed, the new ones take their place.
+const FORMAT = 4;
+export const issueIdOf = (kind, dash) => `sweet_home_${FORMAT}_${dashKey(dash)}___${kind}`;
+// what an issue ID from repairs/list_issues is: { dash, kind } (this format), { old: true } (an older one of ours) or null
+export const issueOf = issueId => {
+  const id = String(issueId || '').replace(/^user_/, ''); if (!id.startsWith('sweet_home_')) return null;
+  const m = new RegExp(`^sweet_home_${FORMAT}_([a-z0-9_]+?)___(${KIND_ORDER.join('|')})$`).exec(id);
+  return m ? { dash: m[1], kind: m[2] } : { old: true };
+};
 
-// what to send: { create: [broken…] ready and not raised yet, remove: [issue IDs (without user_)] whose entity is fine again
-// or no longer used by the card }. issues: repairs/list_issues (ignored ones included, so one the user ignored is not raised
-// again while its entity stays broken).
-export function repairsPlan(broken, issues) {
-  const ours = new Map();
-  for (const i of issues || []) { const id = entityOfIssue(i.issue_id); if (id) ours.set(id, i); }
-  const bad = new Set(broken.map(b => b.id));
-  return {
-    create: broken.filter(b => b.ready && !ours.has(b.id)),
-    remove: [...ours.keys()].filter(id => !bad.has(id)).map(issueIdOf),
-  };
+// an entity that is probably the one meant, for an unknown one ("did you mean light.desk_lamp?"): same domain, the longest
+// shared start of the name (at least 60% of the shorter one), else null
+export function similarEntity(id, states) {
+  const [d, o] = id.split('.'); let best = null, bestN = 0;
+  for (const x of Object.keys(states || {})) {
+    if (!x.startsWith(d + '.') || x === id) continue;
+    const p = x.slice(d.length + 1); let n = 0; while (n < p.length && n < o.length && p[n] === o[n]) n++;
+    if (n >= Math.ceil(Math.min(p.length, o.length) * 0.6) && n > bestN) { best = x; bestN = n; }
+  }
+  return best;
+}
+
+// what to send for the card on dashboard `dash`: { create: [{ issue_id, kind, items: [broken…] }] the issues to raise or
+// bring up to date (sent only when their list changed, see `sent`), remove: [issue IDs (without user_)] of this dashboard
+// with nothing left, and any older ones of ours }. issues: repairs/list_issues (one the user ignored is left as it is).
+// skip: entity IDs another issue (Spook's own dashboard check) already lists as unknown, so they are not listed twice.
+// sent: { issue_id: signature } of what this card sent before (kept by the caller), so an unchanged issue is not sent again.
+export function repairsPlan(broken, issues, dash, { skip = new Set(), sent = {} } = {}) {
+  const key = dashKey(dash), have = new Map(), old = [];
+  for (const i of issues || []) {
+    const e = issueOf(i.issue_id); if (!e) continue;
+    if (e.old) old.push(String(i.issue_id).replace(/^user_/, ''));
+    else if (e.dash === key) have.set(issueIdOf(e.kind, dash), i);
+  }
+  const groups = new Map();
+  for (const b of broken) { // a not-loaded one (its wait counted by this page) stays on an issue already raised after a reload
+    if ((!b.ready && !(b.why === 'not_loaded' && have.has(issueIdOf(KINDS[b.why], dash)))) || (b.why === 'missing' && skip.has(b.id))) continue;
+    const k = KINDS[b.why]; (groups.get(k) || groups.set(k, []).get(k)).push(b);
+  }
+  const create = [];
+  for (const kind of KIND_ORDER) {
+    const items = groups.get(kind); if (!items) continue;
+    const issue_id = issueIdOf(kind, dash), sig = items.map(b => `${b.id}:${b.why}:${b.places.join('|')}`).join(',');
+    if (have.get(issue_id)?.ignored || (have.has(issue_id) && sent[issue_id] === sig)) continue;
+    create.push({ issue_id, kind, items, sig });
+  }
+  const want = new Set(KIND_ORDER.filter(k => groups.has(k)).map(k => issueIdOf(k, dash)));
+  return { create, remove: [...old, ...[...have.keys()].filter(id => !want.has(id))] };
 }

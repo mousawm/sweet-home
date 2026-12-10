@@ -11,6 +11,17 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.78-beta.2 — 2026-12-10
+
+### Fixed
+
+- Home Assistant Repairs: an entity the card uses that no longer exists (removed or renamed) or is disabled is now reported at once; before, the dashboard had to stay open for 10 minutes, so on a phone it was never reported.
+
+### Changed
+
+- Home Assistant Repairs: problems now show like Spook's own dashboard check: one issue per dashboard and kind ("Unavailable entities used in: Home", "Unknown entities used in: Home", "Disabled entities used in: Home") with the dashboard's icon, a link to it, each entity with the room or tab that uses it (and "did you mean …?" for an unknown one), and an "edit the dashboard" link. An entity Spook's own check already lists is not listed twice, each dashboard keeps its own issues, and the issues raised one per entity before are replaced.
+- Home Assistant Repairs is now always on (no switch to turn on, and it works with Needs Attention switched off): with Spook installed, broken entities the card uses show in Settings → Repairs. The card editor's Panels → Home Assistant Repairs lists what is being reported right now.
+
 ## v0.6.78-beta.1 — 2026-12-09
 
 ### Added

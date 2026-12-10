@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
-import { configEntities, brokenEntities, repairsPlan, issueIdOf, entityOfIssue, isEntityId } from '../src/repairs.js';
+import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts } from '../src/model.js';
@@ -990,25 +990,47 @@ test('HA Repairs: the entities the config names, with where', () => {
   assert.deepEqual(m.get('lock.back'), ['Security']);
   assert.deepEqual(m.get('sensor.phone_battery'), ['Needs Attention']);
   assert.ok(!m.has('light.hidden') && !m.has('notify.mobile_app_x') && !m.has('file.glb'), 'hidden ones, actions and file names left out');
+  // always on now: the old switch is dropped from the config (at the top level and under Needs Attention)
+  assert.deepEqual(cleanConfig({ ha_repairs: true, panels: { attention: { ha_repairs: true, tunnels: false } } }), { panels: { attention: { tunnels: false } } });
   assert.ok(isEntityId('sensor.x_1') && !isEntityId('mdi:home') && !isEntityId('sensor.X'));
 });
-test('HA Repairs: broken entities, after the delay; raised once, removed when back', () => {
+test('HA Repairs: broken entities, after the delay; one issue per dashboard and kind, kept up to date, removed when back', () => {
   const used = new Map([['light.a', ['Room: A']], ['light.gone', ['Room: A']], ['light.off', ['Security']], ['light.dis', ['Modes']], ['light.ok', ['Modes']]]);
   const now = Date.parse('2026-12-09T12:00:00Z'), seen = {};
-  const states = { 'light.a': { state: 'unavailable', last_changed: '2026-12-09T11:30:00Z' }, 'light.off': { state: 'unavailable', last_changed: '2026-12-09T11:58:00Z' }, 'light.ok': { state: 'on' } };
+  const states = { 'light.a': { state: 'unavailable', last_changed: '2026-12-09T11:30:00Z' }, 'light.off': { state: 'unavailable', last_changed: '2026-12-09T11:58:00Z' }, 'light.ok': { state: 'on' }, 'light.gone_lamp': { state: 'on' } };
   const reg = { 'light.a': {}, 'light.dis': { disabled_by: 'user' } };
   let b = brokenEntities(used, states, reg, { now, seen });
-  assert.deepEqual(b.map(x => [x.id, x.why, x.ready]), [['light.a', 'unavailable', true], ['light.gone', 'missing', false], ['light.off', 'unavailable', false], ['light.dis', 'disabled', false]]);
-  assert.deepEqual(repairsPlan(b, []).create.map(x => x.id), ['light.a']);
-  b = brokenEntities(used, states, reg, { now: now + 11 * 60e3, seen }); // missing ones: 10 minutes after first seen
-  assert.deepEqual(repairsPlan(b, [{ issue_id: 'user_' + issueIdOf('light.a') }]).create.map(x => x.id), ['light.gone', 'light.off', 'light.dis']);
-  assert.equal(issueIdOf('binary_sensor.front_door'), 'sweet_home_binary_sensor__front_door');
-  assert.equal(entityOfIssue('user_sweet_home_binary_sensor__front_door'), 'binary_sensor.front_door');
-  assert.equal(entityOfIssue('user_battery_low'), null);
-  // back, or no longer in the config: removed; still broken (even before the delay): kept
-  const issues = ['light.a', 'light.ok', 'light.old', 'light.off'].map(id => ({ issue_id: 'user_' + issueIdOf(id) }));
-  b = brokenEntities(used, states, reg, { now, seen: {} });
-  assert.deepEqual(repairsPlan(b, issues).remove, [issueIdOf('light.ok'), issueIdOf('light.old')]);
+  // missing (not in the registry) and disabled: at once; unavailable: 10 minutes after its last change
+  assert.deepEqual(b.map(x => [x.id, x.why, x.ready]), [['light.a', 'unavailable', true], ['light.gone', 'missing', true], ['light.off', 'unavailable', false], ['light.dis', 'disabled', true]]);
+  const sent = {}, p1 = repairsPlan(b, [], 'home', { sent });
+  assert.deepEqual(p1.create.map(g => [g.issue_id, g.items.map(x => x.id)]), [['sweet_home_4_home___unknown', ['light.gone']], ['sweet_home_4_home___disabled', ['light.dis']], ['sweet_home_4_home___unavailable', ['light.a']]]);
+  // raised: not sent again while its list is the same; sent again (same issue) once another entity joins it
+  for (const g of p1.create) sent[g.issue_id] = g.sig;
+  const raised = p1.create.map(g => ({ issue_id: 'user_' + g.issue_id }));
+  assert.deepEqual(repairsPlan(b, raised, 'home', { sent }).create, []);
+  b = brokenEntities(used, states, reg, { now: now + 11 * 60e3, seen });
+  assert.deepEqual(repairsPlan(b, raised, 'home', { sent }).create.map(g => [g.issue_id, g.items.map(x => x.id)]), [['sweet_home_4_home___unavailable', ['light.a', 'light.off']]]);
+  // one Spook already lists as unknown is left out; an issue the user ignored is left as it is
+  assert.deepEqual(repairsPlan(b, [{ issue_id: 'user_sweet_home_4_home___disabled', ignored: true }], 'home', { skip: new Set(['light.gone']) }).create.map(g => g.kind), ['unavailable']);
+  // in the registry but not set up by its integration: waits 10 minutes from when this card first found it…
+  const nl = brokenEntities(new Map([['light.nl', ['Room: A']]]), states, { ...reg, 'light.nl': {} }, { now, seen: {} });
+  assert.deepEqual(nl.map(x => [x.why, x.ready]), [['not_loaded', false]]);
+  assert.deepEqual(repairsPlan(nl, [], 'home').create, []);
+  // …but stays on an issue already raised (the page was reloaded), so it does not come and go
+  assert.deepEqual(repairsPlan(nl, [{ issue_id: 'user_sweet_home_4_home___unavailable' }], 'home').remove, []);
+  assert.deepEqual(brokenEntities(used, states, {}, { now }), [], 'the entity registry not loaded yet: nothing');
+  assert.equal(issueIdOf('unknown', 'dashboard-home'), 'sweet_home_4_dashboard_home___unknown');
+  assert.deepEqual(issueOf('user_sweet_home_4_dashboard_home___unavailable'), { dash: 'dashboard_home', kind: 'unavailable' });
+  assert.deepEqual(issueOf('user_sweet_home_3_home___light__a'), { old: true }, 'one issue per entity (formats 1–3)');
+  assert.equal(issueOf('user_battery_low'), null);
+  assert.equal(dashKey('dashboard-home'), 'dashboard_home'); assert.equal(dashKey(''), 'lovelace');
+  // the older one-per-entity issues are removed; another dashboard's issues are left alone; an issue with nothing left goes
+  const re = repairsPlan(b, [{ issue_id: 'user_sweet_home_light__a' }, { issue_id: 'user_sweet_home_3_home___light__gone' }, { issue_id: 'user_sweet_home_4_other___unknown' }, { issue_id: 'user_sweet_home_4_home___unknown' }], 'home');
+  assert.deepEqual(re.remove, ['sweet_home_light__a', 'sweet_home_3_home___light__gone']);
+  const fine = brokenEntities(new Map([['light.ok', ['Modes']]]), states, reg, { now });
+  assert.deepEqual(repairsPlan(fine, [{ issue_id: 'user_sweet_home_4_home___unknown' }, { issue_id: 'user_sweet_home_4_other___unknown' }], 'home').remove, ['sweet_home_4_home___unknown']);
+  // "did you mean": the entity of the same kind whose name starts the same
+  assert.equal(similarEntity('light.gone', states), 'light.gone_lamp'); assert.equal(similarEntity('light.xyz', states), null);
   assert.deepEqual(brokenEntities(used, {}, reg, { now }), [], 'not connected yet: nothing');
 });
 
