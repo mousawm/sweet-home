@@ -11,6 +11,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.78-beta.5 — 2026-12-10
+
+### Added
+
+- Christmas decorations (card editor → Look → Christmas decorations: off, only from 1 December to 6 January, or always): a pine garland with baubles, a bow and fairy lights in the header's corner, a Santa hat on the last person's photo, snow on the header chips, snow, holly and a string of twinkling lights on every card, a bow under each tab icon and a wreath round the open tab's, a gold frame with holly and small lights round the 3D view, and light snow falling behind the cards. On the 3D house: string lights along the outside walls of each floor, a decorated tree with a star in the living room, and falling snow. Off by default.
+
 ## v0.6.78-beta.4 — 2026-12-10
 
 ### Changed

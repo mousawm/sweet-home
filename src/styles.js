@@ -1200,4 +1200,17 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .mlp{position:absolute;top:6px;right:6px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ec4899,#8b5cf6);box-shadow:0 4px 12px -4px rgba(0,0,0,.6)}[dir=rtl] .mlp{right:auto;left:6px}
 .mlp ha-icon{--mdc-icon-size:18px;color:#fff}
 @media (max-width:520px){.mart{width:78px;height:78px}.mtx b{font-size:15.5px}}
+/* Christmas (`christmas`: on, or in the season): a string of lights along the top of each card, its bulbs swapping
+   colours, and light snow falling behind the cards. Only transforms and opacity are animated (cheap); none with reduced motion */
+.xsnow{display:none}
+:host([xmas]) .xsnow{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.xsnow::before,.xsnow::after{content:'';position:absolute;left:0;right:0;top:-100%;height:200%;will-change:transform;
+  background-image:radial-gradient(2px 2px at 20px 30px,#fff 60%,transparent),radial-gradient(1.5px 1.5px at 90px 120px,rgba(255,255,255,.85) 60%,transparent),radial-gradient(2.5px 2.5px at 160px 60px,rgba(255,255,255,.9) 60%,transparent),radial-gradient(1.5px 1.5px at 230px 170px,rgba(255,255,255,.7) 60%,transparent),radial-gradient(2px 2px at 300px 90px,#fff 60%,transparent);
+  background-size:320px 220px;opacity:.55;animation:xsnow 26s linear infinite}
+.xsnow::after{background-size:420px 300px;opacity:.35;animation-duration:40s;transform:translateX(-60px)}
+@keyframes xsnow{from{transform:translateY(0)}to{transform:translateY(50%)}}
+@keyframes xblink{to{opacity:1}}
+/* the pictures of the decorations (garland, holly, snow, bows…) are put in by the card from christmas.js (xmasCss) */
+@media (pointer:coarse){:host([xmas]) .card::after{animation-timing-function:steps(4)}}
+@media (prefers-reduced-motion:reduce){.xsnow::before,.xsnow::after,:host([xmas]) .card::after{animation:none}}
 `;

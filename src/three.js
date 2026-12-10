@@ -4,7 +4,7 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, AlwaysStencilFunc, BackSide, Box3, BoxGeometry, BufferAttribute,
   BufferGeometry, CanvasTexture, CircleGeometry, Clock, Color, ConeGeometry, CylinderGeometry, DataTexture, DirectionalLight,
-  DoubleSide, EqualStencilFunc, ExtrudeGeometry, Float32BufferAttribute, FrontSide, Group, HemisphereLight, KeepStencilOp, LatheGeometry,
+  DoubleSide, EqualStencilFunc, ExtrudeGeometry, Float32BufferAttribute, FrontSide, Group, HemisphereLight, InstancedMesh, KeepStencilOp, LatheGeometry, Matrix4, OctahedronGeometry,
   FloatType, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   NearestFilter, PCFSoftShadowMap, Path, PerspectiveCamera, Plane, PlaneGeometry, PointLight, Points, PointsMaterial, RGBAFormat, Raycaster,
   RepeatWrapping, ReplaceStencilOp, RingGeometry, SRGBColorSpace, Scene, ShadowMaterial, Shape, ShapeGeometry,
@@ -14,7 +14,7 @@ import {
 export const THREE_LIB = {
   ACESFilmicToneMapping, AdditiveBlending, AlwaysStencilFunc, BackSide, Box3, BoxGeometry, BufferAttribute,
   BufferGeometry, CanvasTexture, CircleGeometry, Clock, Color, ConeGeometry, CylinderGeometry, DataTexture, DirectionalLight,
-  DoubleSide, EqualStencilFunc, ExtrudeGeometry, Float32BufferAttribute, FrontSide, Group, HemisphereLight, KeepStencilOp, LatheGeometry,
+  DoubleSide, EqualStencilFunc, ExtrudeGeometry, Float32BufferAttribute, FrontSide, Group, HemisphereLight, InstancedMesh, KeepStencilOp, LatheGeometry, Matrix4, OctahedronGeometry,
   FloatType, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   NearestFilter, PCFSoftShadowMap, Path, PerspectiveCamera, Plane, PlaneGeometry, PointLight, Points, PointsMaterial, RGBAFormat, Raycaster,
   RepeatWrapping, ReplaceStencilOp, RingGeometry, SRGBColorSpace, Scene, ShadowMaterial, Shape, ShapeGeometry,
