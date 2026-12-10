@@ -1472,23 +1472,17 @@ try {
     const s = d.querySelector('ha-form [name=unavailable_integrations]'); s.value = 'mobile_app'; s.dispatchEvent(new Event('change'));
     const b = d.querySelector('ha-form input[name=battery_exclude]'); b.value = 'sensor.watch_battery_level'; b.dispatchEvent(new Event('change')); });
   check('…and the integrations and the hidden batteries are stored', await p.evaluate(() => { const a = editor._config.panels.attention; return JSON.stringify(a.unavailable_integrations) === '["mobile_app"]' && JSON.stringify(a.battery_exclude) === '["sensor.watch_battery_level"]' && JSON.stringify(a.unavailable_domains) === '["camera"]'; }));
-  check('Home Assistant Repairs: its own section (Needs Attention off too); says what is reported now, or that Spook is needed', await p.evaluate(() => {
+  check('Home Assistant Repairs: always on, no switch; the editor says what is reported now (Needs Attention off too), or that Spook is needed', await p.evaluate(() => {
     const h0 = editor._hass, w0 = editor._config.panels.water, a0 = editor._config.panels.attention, out = {};
     const sec = () => [...editor.querySelectorAll('details.sh-panel')].find(x => x.querySelector('summary b')?.textContent === 'Home Assistant Repairs');
     const hint = () => [...sec().querySelectorAll('.sh-hint')].map(x => x.textContent).join(' ');
-    editor._config.panels.attention = false; editor._config.panels.water = { ...(w0 || {}), tank: 'sensor.x_gone_tank' }; editor._render();
-    const sw = sec()?.querySelector('summary ha-switch'); out.section = !!sw && !sw.checked;
-    sw.checked = true; sw.dispatchEvent(new Event('change'));
-    out.stored = editor._config.ha_repairs === true && editor._config.panels.attention === false;
+    editor._config.panels.attention = false; editor._config.panels.water = { ...(w0 || {}), tank: 'sensor.x_gone_tank' };
     editor._hass = { ...h0, services: { ...(h0.services || {}) } }; delete editor._hass.services.repairs; editor._render();
+    out.section = !!sec() && !sec().querySelector('ha-switch');
     out.noSpook = /Spook/.test(hint()) && !/x_gone_tank/.test(hint());
     editor._hass = { ...h0, user: { ...(h0.user || {}), is_admin: true }, services: { ...(h0.services || {}), repairs: { create: {}, remove: {} } } }; editor._render();
     out.listed = /sensor\.x_gone_tank: missing(?! \()/.test(hint());
-    // an older config with it under Needs Attention: shown on, moved to the top level when switched
-    delete editor._config.ha_repairs; editor._config.panels.attention = { ha_repairs: true }; editor._render();
-    const sw2 = sec().querySelector('summary ha-switch'); out.legacy = sw2.checked; sw2.checked = false; sw2.dispatchEvent(new Event('change'));
-    out.off = !editor._config.ha_repairs && !editor._config.panels?.attention;
-    editor._hass = h0; editor._config.panels = editor._config.panels || {}; if (a0 !== undefined) editor._config.panels.attention = a0; if (w0) editor._config.panels.water = w0; else delete editor._config.panels.water; editor._render();
+    editor._hass = h0; if (a0 !== undefined) editor._config.panels.attention = a0; else delete editor._config.panels.attention; if (w0) editor._config.panels.water = w0; else delete editor._config.panels.water; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }));
   await p.evaluate(() => { delete editor._config.panels.attention; delete editor._config.panels.devices; editor._emit(); });
@@ -2135,19 +2129,19 @@ try {
       const h = card._hass._raw || card._hass, c0 = card._config, out = {}, calls = [], wait = ms => new Promise(r => setTimeout(r, ms));
       const light = Object.keys(h.states).find(id => id.startsWith('light.'));
       const long = new Date(Date.now() - 30 * 60e3).toISOString();
-      const issues = [{ issue_id: 'user_sweet_home_switch__x_back', domain: 'spook', ignored: false }, { issue_id: 'user_battery_low', domain: 'spook', ignored: false }];
+      const issues = [{ issue_id: 'user_sweet_home_2_switch__x_back', domain: 'spook', ignored: false }, { issue_id: 'user_battery_low', domain: 'spook', ignored: false }];
       const fake = (admin, spook = true) => ({ ...h, user: { ...(h.user || {}), is_admin: admin }, services: spook ? { ...(h.services || {}), repairs: { create: {}, remove: {} } } : h.services,
         states: { ...h.states, [light]: { ...h.states[light], state: 'unavailable', last_changed: long }, 'switch.x_back': { entity_id: 'switch.x_back', state: 'on', attributes: {} } },
         callWS: async m => m.type === 'repairs/list_issues' ? { issues } : h.callWS(m), callService: async (d, sv, data) => { calls.push([d, sv, data]); } });
       const panels = { ...(c0.panels || {}), water: { ...(c0.panels?.water || {}), tank: 'sensor.x_tank_gone', pumps: [light] } };
-      card.setConfig({ ...c0, ha_repairs: true, panels }); await wait(1300);
+      card.setConfig({ ...c0, panels: { ...panels, attention: false } }); await wait(1300); // always on, Needs Attention off too
       card.hass = fake(false); card._hrSeen = { 'sensor.x_tank_gone': Date.now() - 11 * 60e3 }; await card._syncHaRepairs(); out.notAdmin = calls.length === 0;
       card.hass = fake(true, false); await card._syncHaRepairs(); out.noSpook = calls.length === 0;
       card.hass = fake(true); card._hrSeen = {}; await card._syncHaRepairs(); // a missing entity: raised at once, no 10-minute wait
-      const made = calls.filter(c => c[0] === 'repairs' && c[1] === 'create'), gone = made.find(c => c[2].issue_id === 'sweet_home_sensor__x_tank_gone'), un = made.find(c => c[2].issue_id === `sweet_home_${light.replace('.', '__')}`);
-      out.missing = !!gone && gone[2].title.startsWith('Sweet Home:') && gone[2].description.includes('`sensor.x_tank_gone`') && gone[2].severity === 'error' && gone[2].persistent === false;
+      const made = calls.filter(c => c[0] === 'repairs' && c[1] === 'create'), gone = made.find(c => c[2].issue_id === 'sweet_home_2_sensor__x_tank_gone'), un = made.find(c => c[2].issue_id === `sweet_home_2_${light.replace('.', '__')}`);
+      out.missing = !!gone && gone[2].title.startsWith('Sweet Home:') && / · /.test(gone[2].title) && gone[2].description.includes('`sensor.x_tank_gone`') && gone[2].severity === 'error' && gone[2].persistent === false;
       out.unavail = !!un && un[2].title.includes(card._hass.states[light]?.attributes?.friendly_name || light) && un[2].severity === 'warning';
-      out.removed = calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_switch__x_back') && !calls.some(c => c[1] === 'remove' && /battery_low/.test(c[2].issue_id));
+      out.removed = calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_2_switch__x_back') && !calls.some(c => c[1] === 'remove' && /battery_low/.test(c[2].issue_id));
       card.setConfig(c0); await wait(1300); card.hass = h;
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('Report problems to Home Assistant Repairs: raised through Spook, cleared when back', r === true, r); }

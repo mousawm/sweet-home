@@ -254,7 +254,6 @@ Each 3D view uses the device's graphics. One or two on a dashboard is fine; it p
 | `card_order` | The order of the cards on each tab, e.g. `system: [zigbee, alerts, devices]` (named cards first, the rest after them as usual). Tabs and cards: `home` (`glance`, `modes`), `calendar` (`calendar`, `todo`), `security` (`security`, `cams`), `energy` (`energy`, `car`, `ehist`), `water` (`water`, `irrigation`), `media` (`media`, `mserver`, `tvlight`), `system` (`alerts`, `zigbee`, `zblist`, `zbmap`, `lab`, `devices`). Card editor: Panels → Card order |
 | `default_view` | where the 3D view starts, per kind of device: `{phone: top, tablet: top, pc: 3d}` (`top` = floor plan from above, `3d` = angled view; not set: 3D on a computer, the floor plan on phones and tablets) |
 | `default_floor` | the floor shown first, per kind of device: `{phone: 0, tablet: 1, pc: 0}` (the floor's level; not set: the ground floor) |
-| `ha_repairs` | `true`: every entity the card's config names (rooms, doors, panels…) that is broken gets an issue in **Settings → System → Repairs**, saying where the card uses it: at once when it no longer exists (removed or renamed) or is disabled, after 10 minutes when it is unavailable or its integration has not loaded it. The issue clears by itself once the entity is back or no longer in the card. Works whether Needs Attention is on or off (card editor: Panels → Home Assistant Repairs, which also lists what is reported right now). Needs [Spook](https://github.com/frenck/spook) (HACS): a dashboard card cannot raise a repair itself, so the card calls Spook's `repairs.create` / `repairs.remove`. It runs while a dashboard with the card is open by an admin; the issues are not kept across a Home Assistant restart (they come back once the card runs again). With several Sweet Home cards, turn it on in one of them. |
 | `names` | Names for this dashboard only, for any entity: `{sensor.ev_power: Car charging}`. They replace the entity's name on every panel of the card (Home Assistant is not changed). Room names (`names` inside a room) work the same way. |
 | `modes` | Mode buttons on the Home tab, under At a glance (`entity_id` or `{entity, name, icon}`): switches, helpers, lights and automations light up while on; scenes, scripts and buttons run with one tap. Pick them in the card editor: Panels → Modes. |
 | `devices` | Phones and tablets with battery and charging state (default: every Companion app battery sensor) |
@@ -569,6 +568,13 @@ listed below).
     lists; the card editor (Panels → Needs Attention) shows them and puts a device back.
   - An update being installed shows its progress ("Updating to 2026.12.0", a bar and its percentage, or a moving bar
     when Home Assistant reports no percentage).
+- **Home Assistant Repairs** (always on, nothing to set): every entity the card's config names (rooms, doors, panels…) that
+  is broken gets an issue in **Settings → System → Repairs**, saying where the card uses it: at once when it no longer
+  exists (removed or renamed) or is disabled, after 10 minutes when it is unavailable or its integration has not loaded it.
+  The issue clears by itself once the entity is back or no longer in the card. Needs [Spook](https://github.com/frenck/spook)
+  (HACS): a dashboard card cannot raise a repair itself, so the card calls Spook's `repairs.create` / `repairs.remove`.
+  It runs while a dashboard with the card is open by an admin; the issues are not kept across a Home Assistant restart
+  (they come back once the card runs again). The card editor (Panels → Home Assistant Repairs) lists what is reported now.
 - **timeline** (System tab → Online / Offline; card editor: Panels → Online / offline timeline): when each device
   dropped off the network and when it came back, from Home Assistant's history. Tap an event to follow that device.
   - `hours`: `6`, `12`, `24` (default), `48`, `72` or `168`. `layout`: `split` (default: offline on one side of the

@@ -2310,32 +2310,20 @@ class SweetHomeCardEditor extends HTMLElement {
     }
   }
 
-  // Panels → Home Assistant Repairs: its own section (not part of Needs Attention, which can be off): `ha_repairs: true` at the
-  // card's top level reports the entities this card uses that are broken to Settings → Repairs through Spook (repairs.js,
-  // _syncHaRepairs). An older `panels.attention.ha_repairs` is moved here when switched. Under it: what is reported right now.
+  // Panels → Home Assistant Repairs (always on, nothing to set): what the card reports to Settings → Repairs right now through
+  // Spook (repairs.js, _syncHaRepairs), so it can be checked from here, or that Spook is needed.
   _repairsPanel(list) {
-    const C = this._config, on = C.ha_repairs === true || C.panels?.attention?.ha_repairs === true;
+    const H = this._hass, spook = !!H?.services?.repairs?.create;
     const det = document.createElement('details'); det.className = 'sh-panel';
     det.open = !!this._hrOpen; det.addEventListener('toggle', () => { this._hrOpen = det.open; });
-    det.innerHTML = `<summary><span><b>${t('Home Assistant Repairs')}</b><br><small>${t('Report the entities this card uses that are missing or unavailable to Settings → Repairs (needs Spook)')}</small></span></summary>`;
-    const sw = document.createElement('ha-switch'); sw.checked = on;
-    sw.addEventListener('click', e => e.stopPropagation());
-    sw.addEventListener('change', () => {
-      const A = C.panels?.attention; if (A && typeof A === 'object') { delete A.ha_repairs; if (!Object.keys(A).length) delete C.panels.attention; if (C.panels && !Object.keys(C.panels).length) delete C.panels; }
-      if (sw.checked) C.ha_repairs = true; else delete C.ha_repairs;
-      this._hrOpen = sw.checked; this._emit(); this._render();
-    });
-    det.querySelector('summary').appendChild(sw);
-    if (on) {
-      const H = this._hass, spook = !!H?.services?.repairs?.create;
-      const broken = spook ? brokenEntities(configEntities(C, H.areas || {}), H.states, H.entities, { seen: {} }) : [];
-      const WHY = { missing: 'missing', disabled: 'disabled', not_loaded: 'not loaded yet', unavailable: 'unavailable' };
-      const now = broken.length ? `<ul style="margin:4px 0 0;padding-inline-start:18px">${broken.map(b => `<li><code>${esc(b.id)}</code>: ${t(WHY[b.why])}${b.ready ? '' : ` (${t('reported after 10 minutes')})`}</li>`).join('')}</ul>` : '';
-      det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${!spook
+    const broken = spook ? brokenEntities(configEntities(this._config, H.areas || {}), H.states, H.entities, { seen: {} }) : [];
+    const WHY = { missing: 'missing', disabled: 'disabled', not_loaded: 'not loaded yet', unavailable: 'unavailable' };
+    const now = broken.length ? `<ul style="margin:4px 0 0;padding-inline-start:18px">${broken.map(b => `<li><code>${esc(b.id)}</code>: ${t(WHY[b.why])}${b.ready ? '' : ` (${t('reported after 10 minutes')})`}</li>`).join('')}</ul>` : '';
+    det.innerHTML = `<summary><span><b>${t('Home Assistant Repairs')}</b><br><small>${t('Entities this card uses that are missing or unavailable show in Settings → Repairs (needs Spook)')}</small></span></summary>`
+      + `<div class="sh-hint" style="margin-top:6px">${!spook
         ? t('This needs Spook (a free integration from HACS): a card cannot raise a repair itself. Install Spook, restart Home Assistant, and issues start to show.')
         : !H?.user?.is_admin ? t('Only an admin’s dashboard raises the issues.')
-        : `${t('Issues are raised through Spook while a dashboard with this card is open (by an admin). They clear by themselves once the entity is back, and when Home Assistant restarts.')}<br><b>${broken.length ? t('Reported now in Settings → Repairs ({0}):', broken.length) : t('Nothing to report right now: every entity this card uses is working.')}</b>${now}`}</div>`);
-    } else det.insertAdjacentHTML('beforeend', `<div class="sh-hint">${t('Off. Switch it on to see what would be reported.')}</div>`);
+        : `${t('Issues are raised through Spook while a dashboard with this card is open (by an admin). They clear by themselves once the entity is back, and when Home Assistant restarts.')}<br><b>${broken.length ? t('Reported now in Settings → Repairs ({0}):', broken.length) : t('Nothing to report right now: every entity this card uses is working.')}</b>${now}`}</div>`;
     list.appendChild(det);
   }
   // Panels → Tab order: the tabs with ↑ / ↓ (config `tab_order`: tab keys; the usual order is not stored, and Reset goes

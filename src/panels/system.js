@@ -203,13 +203,13 @@ export class SystemPanels {
     }
     this._repBusy = false; this._repAt = Date.now(); this._alertCount = null; this._rerender('alerts', 'tabs'); // count again with the repairs
   }
-  // "Report problems to Home Assistant Repairs" (Needs Attention → ha_repairs): every entity the card's config names that is
-  // missing, disabled, not loaded or unavailable for 10 minutes gets an issue in Settings → Repairs, through Spook's
-  // repairs.create, and loses it again (repairs.remove) once the entity is back or no longer used. Admins only; a card
-  // can't raise one itself (repairs.js). Run every 30 s from _tick, so it works while a dashboard with the card is open.
+  // Home Assistant Repairs, always on: every entity the card's config names that no longer exists or is disabled (at once),
+  // or is unavailable / not loaded by its integration for 10 minutes, gets an issue in Settings → Repairs through Spook's
+  // repairs.create, and loses it again (repairs.remove) once the entity is back or no longer used. Only with Spook installed
+  // and an admin's dashboard open: a card can't raise a repair itself (repairs.js). Run from _tick: at once, then every 30 s.
   async _syncHaRepairs() {
     const h = this._hass;
-    if (!E?.alerts?.haRepairs || !h?.user?.is_admin || !h.callWS || this._hrBusy) return;
+    if (!h?.user?.is_admin || !h.callWS || this._hrBusy) return;
     if (!h.services?.repairs?.create) return; // Spook is not installed (the editor says so)
     if (!h.states || !Object.keys(h.entities || {}).length) return; // the entity registry not here yet
     this._hrBusy = true; this._hrDone = true;
@@ -224,13 +224,14 @@ export class SystemPanels {
       const FIX = { missing: 'Pick the new entity in the Sweet Home card editor, or remove it there.', disabled: 'Enable it in Settings → Entities, or remove it from the Sweet Home card.',
         not_loaded: 'Check its integration in Settings → Devices & services.', unavailable: 'Check that the device is powered and connected, or reload its integration.' };
       const place = p => { const [a, ...b] = p.split(': '); return b.length ? `${tr(a)}: ${b.join(': ')}` : tr(p); }; // "Room: Kitchen"
+      for (const id of plan.remove) await h.callService('repairs', 'remove', { issue_id: id }).catch(() => {});
       for (const b of plan.create) {
         const description = [`**\`${b.id}\` ${tr(WHY[b.why])}.**`, tr('Used by the Sweet Home card in: {0}.', b.places.map(place).join(', ')),
           tr(FIX[b.why]), tr('This issue clears by itself once the entity is back.')].join('\n\n');
-        await h.callService('repairs', 'create', { issue_id: issueIdOf(b.id), title: tr(TITLE[b.why], name(b.id)), description,
+        const where = b.places[0] ? ` · ${b.places[0].startsWith('Room: ') ? b.places[0].slice(6) : place(b.places[0])}${b.places.length > 1 ? ` +${b.places.length - 1}` : ''}` : ''; // the room or tab it is in
+        await h.callService('repairs', 'create', { issue_id: issueIdOf(b.id), title: tr(TITLE[b.why], name(b.id)) + where, description,
           severity: b.why === 'unavailable' ? 'warning' : 'error', persistent: false }).catch(() => {});
       }
-      for (const id of plan.remove) await h.callService('repairs', 'remove', { issue_id: id }).catch(() => {});
     } catch (e) { /* not an admin, or Spook refused: try again on the next run */ }
     this._hrBusy = false;
   }

@@ -687,6 +687,7 @@ export function cleanConfig(cfg) {
   if (!isObj(cfg)) return {};
   const c = { ...cfg };
   if (c.names !== undefined && !isObj(c.names)) delete c.names;
+  delete c.ha_repairs; // Home Assistant Repairs is always on now (panels/system.js): the old switch is dropped
   if (c.panels !== undefined && !isObj(c.panels)) delete c.panels;
   if (isObj(c.panels)) {
     c.panels = { ...c.panels };
@@ -694,6 +695,7 @@ export function cleanConfig(cfg) {
       if (v !== false && !isObj(v)) { delete c.panels[k]; continue; } // `true`, text or a list: as if not set
       if (!isObj(v)) continue;
       const o = c.panels[k] = { ...v };
+      if (k === 'attention') delete o.ha_repairs; // the old switch, under Needs Attention
       for (const [kk, vv] of Object.entries(o)) if (Array.isArray(vv)) o[kk] = vv.filter(x => x != null && x !== '' && (typeof x !== 'object' || isObj(x)));
     }
   }
@@ -1214,7 +1216,6 @@ export function buildModel(cfg = {}, hass) {
       unavailPlatforms: arr(AT.unavailable_integrations), excludeDevices: arr(AT.exclude_devices), excludeEntities: arr(AT.exclude_entities),
       batteryMax: num(AT.battery_threshold, 15), batteryExcludeDevices: arr(AT.battery_exclude_devices), batteryExclude: arr(AT.battery_exclude),
       batteryExtra: AT.battery_extra || {}, rssiMin: num(AT.wifi_threshold, -75), tunnels: AT.tunnels !== false,
-      haRepairs: cfg.ha_repairs === true || AT.ha_repairs === true, // report broken entities to Home Assistant's Repairs (through Spook: panels/system.js); top-level `ha_repairs` (older configs: under panels.attention)
     },
     ehist: { gridIn: null, gridOut: null, solar: null, devices: arr(EN.devices).map(d => [d.entity, d.name, d.icon || 'mdi:flash', d.color || '#38bdf8', d.max_kwh_per_hour]) },
     energy: {

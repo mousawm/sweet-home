@@ -11,7 +11,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
-- Home Assistant Repairs is now its own section in the card editor (Panels → Home Assistant Repairs), so it works with Needs Attention switched off, and it lists what is being reported right now. A setting made under Needs Attention keeps working.
+- Home Assistant Repairs: an issue's title now says where the entity is used ("Sweet Home: Zone 1 is unavailable · Irrigation"); issues raised before are replaced with the new title.
+- Home Assistant Repairs is now always on (no switch to turn on, and it works with Needs Attention switched off): with Spook installed, broken entities the card uses show in Settings → Repairs. The card editor's Panels → Home Assistant Repairs lists what is being reported right now.
 
 ### Added
 

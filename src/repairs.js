@@ -75,20 +75,29 @@ export function brokenEntities(used, states, registry, { now = Date.now(), delay
   return out;
 }
 
-// the issue ID given to Spook (it adds "user_"): "sweet_home_" + the entity ID with its dot as "__" (an entity ID never
-// has two underscores in a row, so it reads back); entityOfIssue: back from what repairs/list_issues gives, or null
-export const issueIdOf = id => `sweet_home_${id.replace('.', '__')}`;
-export const entityOfIssue = issueId => { const m = /^(?:user_)?sweet_home_([a-z][a-z0-9_]*?)__([a-z0-9_]+)$/.exec(issueId || ''); return m ? `${m[1]}.${m[2]}` : null; };
+// the issue ID given to Spook (it adds "user_"): "sweet_home_<n>_" + the entity ID with its dot as "__" (an entity ID never
+// has two underscores in a row, so it reads back). <n> is the issue's format: an issue raised in an older format (no number:
+// a title without the place) is removed and raised again, so its title and text follow the card.
+// entityOfIssue: back from what repairs/list_issues gives ({ id, current }), or null when it is not one of ours.
+const FORMAT = 2;
+export const issueIdOf = id => `sweet_home_${FORMAT}_${id.replace('.', '__')}`;
+export const entityOfIssue = issueId => {
+  const m = /^(?:user_)?sweet_home_(?:(\d+)_)?([a-z][a-z0-9_]*?)__([a-z0-9_]+)$/.exec(issueId || '');
+  return m ? { id: `${m[2]}.${m[3]}`, current: Number(m[1]) === FORMAT } : null;
+};
 
-// what to send: { create: [broken…] ready and not raised yet, remove: [issue IDs (without user_)] whose entity is fine again
-// or no longer used by the card }. issues: repairs/list_issues (ignored ones included, so one the user ignored is not raised
-// again while its entity stays broken).
+// what to send: { create: [broken…] ready and not raised yet (in this format), remove: [issue IDs (without user_)] whose entity
+// is fine again or no longer used by the card, or raised in an older format }. issues: repairs/list_issues (ignored ones
+// included, so one the user ignored is not raised again while its entity stays broken).
 export function repairsPlan(broken, issues) {
-  const ours = new Map();
-  for (const i of issues || []) { const id = entityOfIssue(i.issue_id); if (id) ours.set(id, i); }
+  const ours = new Map(), old = [];
+  for (const i of issues || []) {
+    const e = entityOfIssue(i.issue_id); if (!e) continue;
+    if (e.current) ours.set(e.id, i); else old.push(String(i.issue_id).replace(/^user_/, ''));
+  }
   const bad = new Set(broken.map(b => b.id));
   return {
     create: broken.filter(b => b.ready && !ours.has(b.id)),
-    remove: [...ours.keys()].filter(id => !bad.has(id)).map(issueIdOf),
+    remove: [...old, ...[...ours.keys()].filter(id => !bad.has(id)).map(issueIdOf)],
   };
 }

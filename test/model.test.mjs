@@ -990,9 +990,8 @@ test('HA Repairs: the entities the config names, with where', () => {
   assert.deepEqual(m.get('lock.back'), ['Security']);
   assert.deepEqual(m.get('sensor.phone_battery'), ['Needs Attention']);
   assert.ok(!m.has('light.hidden') && !m.has('notify.mobile_app_x') && !m.has('file.glb'), 'hidden ones, actions and file names left out');
-  assert.equal(buildModel({ ha_repairs: true }, hass).E.alerts.haRepairs, true, 'on at the top level');
-  assert.equal(buildModel({ panels: { attention: { ha_repairs: true } } }, hass).E.alerts.haRepairs, true, 'older configs: under Needs Attention');
-  assert.equal(buildModel({ panels: { attention: false } }, hass).E.alerts.haRepairs, false);
+  // always on now: the old switch is dropped from the config (at the top level and under Needs Attention)
+  assert.deepEqual(cleanConfig({ ha_repairs: true, panels: { attention: { ha_repairs: true, tunnels: false } } }), { panels: { attention: { tunnels: false } } });
   assert.ok(isEntityId('sensor.x_1') && !isEntityId('mdi:home') && !isEntityId('sensor.X'));
 });
 test('HA Repairs: broken entities, after the delay; raised once, removed when back', () => {
@@ -1010,9 +1009,13 @@ test('HA Repairs: broken entities, after the delay; raised once, removed when ba
   const nl = brokenEntities(new Map([['light.nl', ['Room: A']]]), states, { ...reg, 'light.nl': {} }, { now, seen: {} });
   assert.deepEqual(nl.map(x => [x.why, x.ready]), [['not_loaded', false]]);
   assert.deepEqual(brokenEntities(used, states, {}, { now }), [], 'the entity registry not loaded yet: nothing');
-  assert.equal(issueIdOf('binary_sensor.front_door'), 'sweet_home_binary_sensor__front_door');
-  assert.equal(entityOfIssue('user_sweet_home_binary_sensor__front_door'), 'binary_sensor.front_door');
+  assert.equal(issueIdOf('binary_sensor.front_door'), 'sweet_home_2_binary_sensor__front_door');
+  assert.deepEqual(entityOfIssue('user_sweet_home_2_binary_sensor__front_door'), { id: 'binary_sensor.front_door', current: true });
+  assert.deepEqual(entityOfIssue('user_sweet_home_binary_sensor__front_door'), { id: 'binary_sensor.front_door', current: false }, 'the first format (no place in the title)');
   assert.equal(entityOfIssue('user_battery_low'), null);
+  // an issue in the older format: removed and raised again (so its title gets the place), even while still broken
+  const re = repairsPlan(brokenEntities(used, states, reg, { now, seen: {} }), [{ issue_id: 'user_sweet_home_light__a' }]);
+  assert.deepEqual([re.remove, re.create.map(x => x.id)], [['sweet_home_light__a'], ['light.a', 'light.gone', 'light.dis']]);
   // back, or no longer in the config: removed; still broken (even before the delay): kept
   const issues = ['light.a', 'light.ok', 'light.old', 'light.off'].map(id => ({ issue_id: 'user_' + issueIdOf(id) }));
   b = brokenEntities(used, states, reg, { now, seen: {} });
