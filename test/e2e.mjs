@@ -1827,6 +1827,15 @@ try {
     card._hass = h; card._applyLook();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }) === true);
+  check('PC speed: Home Assistant changes in a burst are drawn together (the first at once), room labels without a blur, the 3D view draws at most ~2.4 million pixels', await p.evaluate(async () => {
+    const h = card._hass, ids = Object.keys(h.states), u0 = card._update; let n = 0; card._update = function () { n++; return u0.call(this); };
+    await new Promise(r => setTimeout(r, 400));
+    for (let i = 0; i < 12; i++) { card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 15)); }
+    const first = n; await new Promise(r => setTimeout(r, 400)); const all = n; card._update = u0; card.hass = h;
+    const lbl = card.shadowRoot.querySelector('.lbl'), blur = lbl ? getComputedStyle(lbl).backdropFilter : 'none';
+    const S = card._three, vp = S.vp, w = vp.clientWidth, hh = vp.clientHeight, pr = S.renderer.getPixelRatio();
+    return first >= 1 && all <= 3 && (!blur || blur === 'none') && w * hh * pr * pr <= 2.4e6 * 1.01 + (pr === 1 ? Infinity : 0) || JSON.stringify({ first, all, blur, w, hh, pr });
+  }) === true);
   check('editor, Look: French is one of the languages', await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const s = editor.querySelector('ha-form select[name=language]'), ok = !!s && [...s.options].map(o => o.value).includes('fr');
