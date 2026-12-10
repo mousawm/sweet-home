@@ -11,6 +11,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.78-beta.6 — 2026-12-10
+
+### Changed
+
+- Christmas decorations, a richer look: pine and holly with berries and pine cones over each card's top corners under thicker snow, warm-white fairy lights looping along each card's top and down its sides, a pine swag with a big red bow and baubles on each tab's main card, fairy lights along the bottom of the header, thicker snow with sparkles on the header chips, a gold outline on the cards' status pills, and on the Energy card the flow lines as strings of bulbs, holly on the Home circle and snow on the totals. The bows under the tab icons and the bow on the open tab's wreath are gone.
+
 ## v0.6.78-beta.5 — 2026-12-10
 
 ### Added
