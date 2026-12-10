@@ -432,12 +432,15 @@ try {
     out.card = t.includes('Tesla') && t.includes('Model Y') && t.includes('64') && t.includes('310') && !!v.querySelector('svg.cartop');
     out.tyre = [...v.querySelectorAll('.vtire')].some(x => x.textContent.includes('1.8') && x.classList.contains('low'));
     out.acts = v.querySelectorAll('[data-act=car]').length >= 5;
-    const cl = R.getElementById('carclimate'); out.cabin = !!cl?.querySelector('svg.cabin') && cl.querySelectorAll('.vseat').length >= 2;
+    out.noCard = !R.getElementById('carclimate');
+    v.querySelector('.vact[data-kind=carclim]')?.click(); await wait(50); // A/C opens Climate & comfort
+    const cl = R.querySelector('#sheet .sheet'); out.cabin = card._info === 'carclim' && !!cl?.querySelector('svg.cabin') && cl.querySelectorAll('.vseat').length >= 2 && !!cl.querySelector('[data-act=actemp]');
     window.calls = [];
     cl.querySelector('.vseat[data-id="select.model_y_seat_heater_front_right"]')?.click(); await wait(50);
+    out.live = !!R.querySelector('#sheet .sheet .vcap'); card._closeSheet();
     out.seat = window.calls.some(c => c[0] === 'select' && c[1] === 'select_option' && c[2].entity_id === 'select.model_y_seat_heater_front_right' && c[2].option === 'low');
     return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }); check('Car tab: the car card from the car’s device (picture, tyres, battery, actions), seats step off → low → high', r === true, r); }
+  }); check('Car tab: the car card from the car’s device (picture, tyres, battery, actions); A/C opens Climate & comfort, seats step off → low → high', r === true, r); }
   { const r = await p.evaluate(async () => {
     // the Music card on the Media tab: Music Assistant players found, now playing, controls, the library
     const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));

@@ -1085,7 +1085,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([tablabels=icons]) .tabs{gap:2px}
 
 /* ---------- Car tab (panels/car.js) ---------- */
-.tgrid.carg{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}.carg #vehicle{grid-row:span 3}
+.tgrid.carg{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}.carg #vehicle{grid-row:span 2}
 @media (max-width:900px){.tgrid.carg{grid-template-columns:minmax(0,1fr)}.carg #vehicle{grid-row:auto}}
 .vbrand{font-size:11px;font-weight:700;letter-spacing:2.4px;text-transform:uppercase;color:var(--teal)}
 .vname{margin:4px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.3px;line-height:1.1}

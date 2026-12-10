@@ -13,7 +13,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
-- New **Car** tab: your car with a realistic top-down picture of its model (about 75 models to choose from in the card editor, or guessed from the car's device), tyre pressures, lock, open doors and boot, battery and range, and buttons for unlock, A/C, flash, find car, windows and boot; a **Climate & comfort** card (cabin target, A/C, fresh air, steering wheel and battery heating, seats that step off → low → high); the Charging card (moved from the Energy tab); and **Since last charge** (battery used, distance driven and consumption). Pick the car's device and the rest is found on it.
+- New **Car** tab: your car with a realistic top-down picture of its model (about 75 models to choose from in the card editor, or guessed from the car's device), tyre pressures, lock, open doors and boot, battery and range, and buttons for unlock, A/C, flash, find car, windows and boot; a **Climate & comfort** popup opened from the car's A/C button (cabin target, A/C, fresh air, steering wheel and battery heating, seats that step off → low → high); the Charging card (moved from the Energy tab); and **Since last charge** (battery used, distance driven and consumption). Pick the car's device and the rest is found on it.
 - Media tab: new **Music** card for Home Assistant's music players (Music Assistant, Sonos, Cast, HomePod and others): now playing with cover art, seek, previous / play / next, shuffle, repeat, volume, source, and Browse library to pick what to play.
 
 ## v0.6.78-beta.2 — 2026-12-10

@@ -251,7 +251,7 @@ Each 3D view uses the device's graphics. One or two on a dashboard is fine; it p
 | `view_allow` | What they can still control, by kind: `lights`, `switches`, `climate`, `media`, `covers`, `locks`, `alarm`, `scenes`, `buttons`, `other`, `system` (restart, updates, reboots, Zigbee scan) |
 | `view_pin` | A PIN (digits) that unlocks everything else: touching a control they may not use shows a PIN pad. Once the PIN is right, the controls stay unlocked until nobody has touched the card for `view_pin_seconds` (default 30), and the PIN pad closes by itself after `view_pin_close_seconds` (default 15) without a key. Five wrong PINs in a row wait 30 s. Without a PIN, such controls just say "View only". **Not a password:** the dashboard's settings (with the PIN) can be read by any signed-in user, and Home Assistant still lets them control their devices from its app or other dashboards (it has no per-device permissions). |
 | `kiosk` | Kiosk mode: hides Home Assistant's top bar and/or sidebar around the card, for a wall tablet. `true` (everyone), `non_admins` (everyone but the admins), or settings per person, described [below](#kiosk-mode). Card editor: Look → Kiosk mode. |
-| `card_order` | The order of the cards on each tab, e.g. `system: [zigbee, alerts, devices]` (named cards first, the rest after them as usual). Tabs and cards: `home` (`glance`, `modes`), `calendar` (`calendar`, `todo`), `security` (`security`, `cams`), `energy` (`energy`, `ehist`), `car` (`vehicle`, `carclimate`, `car`, `cartrip`), `water` (`water`, `irrigation`), `media` (`media`, `music`, `mserver`, `tvlight`), `system` (`alerts`, `zigbee`, `zblist`, `zbmap`, `lab`, `devices`). Card editor: Panels → Card order |
+| `card_order` | The order of the cards on each tab, e.g. `system: [zigbee, alerts, devices]` (named cards first, the rest after them as usual). Tabs and cards: `home` (`glance`, `modes`), `calendar` (`calendar`, `todo`), `security` (`security`, `cams`), `energy` (`energy`, `ehist`), `car` (`vehicle`, `car`, `cartrip`), `water` (`water`, `irrigation`), `media` (`media`, `music`, `mserver`, `tvlight`), `system` (`alerts`, `zigbee`, `zblist`, `zbmap`, `lab`, `devices`). Card editor: Panels → Card order |
 | `default_view` | where the 3D view starts, per kind of device: `{phone: top, tablet: top, pc: 3d}` (`top` = floor plan from above, `3d` = angled view; not set: 3D on a computer, the floor plan on phones and tablets) |
 | `default_floor` | the floor shown first, per kind of device: `{phone: 0, tablet: 1, pc: 0}` (the floor's level; not set: the ground floor) |
 | `names` | Names for this dashboard only, for any entity: `{sensor.ev_power: Car charging}`. They replace the entity's name on every panel of the card (Home Assistant is not changed). Room names (`names` inside a room) work the same way. |
@@ -491,13 +491,13 @@ listed below).
   doors, boot, frunk, windows, sunroof, charge port and cable, Sentry, flash / horn buttons, climate, seat heating and
   cooling, steering wheel and battery heating, defrost. Any of them can be set by hand (same names as in the card
   editor). With no `device`, a car is found on its own (a device with an odometer or range, and a lock or a location;
-  `auto: false` turns that off). The tab shows four cards:
+  `auto: false` turns that off). The tab shows three cards and a popup:
   - **Car**: brand and body type, location and last update, chips (outside temperature, PM2.5, sunroof, car on / off,
     Sentry), a top-down picture of your car with the tyre pressures at its corners (amber when one is low) and a lock in
     the middle, open doors / boot / windows drawn on it, a segmented battery bar with the range, and buttons for Unlock,
     A/C, Flash, Find car, windows, boot, frunk, charge port and horn (the ones the car has; opening and unlocking ask for
     a second tap).
-  - **Climate & comfort**: the cabin seen from above with the seats glowing as they heat or cool, the climate target
+  - **Climate & comfort** (a popup: tap the car's **A/C** button or its cabin temperature): the cabin seen from above with the seats glowing as they heat or cool, the climate target
     (− / +), A/C, fresh air, steering wheel and battery heating, defrost, and each seat (tap to step off → low → high).
   - **Charging**: charging power, time left, battery and range, and this charge / month / year with their cost
     (`charging`, `power`, `battery`, `range`, `status`, `time`, `energy_per_charge`, `cost_per_charge`, `energy_month`,

@@ -2380,7 +2380,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const C = this._config, det = document.createElement('details'); det.className = 'sh-panel';
     det.open = !!this._coOpen; det.addEventListener('toggle', () => { this._coOpen = det.open; });
     const TAB = { home: 'Home', calendar: 'Calendar & To-do', security: 'Security', energy: 'Energy', water: 'Water & Garden', media: 'Media', system: 'System' };
-    const NAME = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', energy: 'Energy', car: 'Charging', vehicle: 'Car', carclimate: 'Climate & comfort', cartrip: 'Since last charge', music: 'Music', ehist: 'Energy history', water: 'Water',
+    const NAME = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', energy: 'Energy', car: 'Charging', vehicle: 'Car', cartrip: 'Since last charge', music: 'Music', ehist: 'Energy history', water: 'Water',
       irrigation: 'Irrigation', media: 'Media', mserver: 'Media Server', tvlight: 'TV light', alerts: 'Needs Attention', devlog: 'Online / offline timeline', zigbee: 'Zigbee', zblist: 'Zigbee Devices', zbmap: 'Zigbee Network', lab: 'Home Lab', devices: 'Devices' };
     const cur = tab => { const ids = CARD_ORDER[tab], o = arr(C.card_order?.[tab]).filter(x => ids.includes(x)); return [...o, ...ids.filter(x => !o.includes(x))]; };
     det.innerHTML = `<summary><span><b>${t('Card order')}</b><br><small>${t('The order of the cards on each tab')}</small></span></summary>`

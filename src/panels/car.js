@@ -1,5 +1,5 @@
-// Sweet Home — the Car tab: the car (picture, lock, tyres, where it is, battery, actions), Climate & comfort (target,
-// A/C, heaters, seats), Charging and Since last charge.
+// Sweet Home — the Car tab: the car (picture, lock, tyres, where it is, battery, actions), Charging and Since last charge;
+// Climate & comfort (target, A/C, heaters, seats) is a popup opened from the car's A/C button.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
 import { E, esc, ic, clamp, BAD, pretty, bidi, tc, CAR_SVG, fmtW, ago } from '../core.js';
@@ -30,6 +30,8 @@ export class CarPanels {
     const names = { doors: 'Door open', boot: 'Boot open', frunk: 'Frunk open', windows: 'Windows open', sunroof: 'Sunroof open', port: 'Charge port open' };
     return { o, list: Object.keys(o).filter(k => o[k]).map(k => tr(names[k])) };
   }
+  // anything for the Climate & comfort popup: a climate entity, an A/C switch, heaters, seats
+  _carHasClim() { const C = E.car; return !!(C.climate || C.ac || C.steering || C.freshAir || C.batteryHeat || C.defrost || C.defrostRear || Object.values(C.seats.heat).some(Boolean) || Object.values(C.seats.vent).some(Boolean)); }
   _carWhere() {
     const st = this.s(E.car.location); if (!st || BAD.includes(st.state)) return null;
     return st.state === 'home' ? tr('Home') : st.state === 'not_home' ? tr('Away') : tc(pretty(st.state));
@@ -81,7 +83,7 @@ export class CarPanels {
     const since = this.s(C.location)?.last_changed;
     const locStat = stat(C.location, 'mdi:map-marker', esc(where || '—'), esc([since ? tr('since {0}', new Date(since).toLocaleTimeString(this._hass?.locale?.language || 'en', { hour: '2-digit', minute: '2-digit' })) : '', tr('Map')].filter(Boolean).join(' · ')), 'loc');
     const inT = this.n(C.inside), outT = this.n(C.outside);
-    const cabStat = stat(C.inside, 'mdi:thermometer', inT != null ? bidi(`${inT.toFixed(1)}°`) : '—', esc([tr('Cabin'), outT != null ? tr('{0}° out', Math.round(outT)) : ''].filter(Boolean).join(' · ')), 'temp');
+    const cabStat = stat(C.inside, 'mdi:thermometer', inT != null ? bidi(`${inT.toFixed(1)}°`) : '—', esc([tr('Cabin'), outT != null ? tr('{0}° out', Math.round(outT)) : ''].filter(Boolean).join(' · ')), 'temp', this._carHasClim() ? 'info" data-kind="carclim' : 'more');
     const odo = this.n(C.odometer), odoU = this.s(C.odometer)?.attributes.unit_of_measurement || '';
     const odoStat = stat(C.odometer, 'mdi:speedometer', odo != null ? bidi(Math.round(odo).toLocaleString(this._hass?.locale?.language || 'en')) : '—', esc(odoU));
     // the battery: % with a bar of 25 segments, the range beside it
@@ -93,7 +95,8 @@ export class CarPanels {
     // the actions
     const acts = [
       C.lock && this.s(C.lock) ? `<button class="vact ${locked ? '' : 'warn'}" data-act="lock" data-id="${C.lock}">${ic(locked ? 'mdi:lock-open-variant-outline' : 'mdi:lock-outline')}<span>${tr(locked ? 'Unlock' : 'Lock')}</span></button>` : '',
-      C.climate && this.s(C.climate) ? `<button class="vact ${this.climOn(C.climate) ? 'on' : ''}" data-act="acpow" data-id="${C.climate}">${ic('mdi:snowflake')}<span>${tr('A/C')}</span></button>` : C.ac ? this._carTile(C.ac, 'mdi:snowflake', 'A/C', 'A/C') : '',
+      // A/C opens Climate & comfort (its on / off is in there); it glows while the climate or a seat / wheel heater is on
+      this._carHasClim() ? `<button class="vact ${this._carClimOn() ? 'on' : ''}" data-act="info" data-kind="carclim" aria-haspopup="dialog">${ic('mdi:snowflake')}<span>${tr('A/C')}</span></button>` : '',
       C.flash ? this._carTile(C.flash, 'mdi:car-light-high', 'Flash', 'Flash') : '',
       C.horn ? this._carTile(C.horn, 'mdi:bullhorn-outline', 'Horn', 'Horn', 'ask') : '',
       C.location && this.s(C.location) ? `<button class="vact" data-act="more" data-id="${C.location}">${ic('mdi:map-search-outline')}<span>${tr('Find car')}</span></button>` : '',
@@ -120,8 +123,12 @@ export class CarPanels {
       ${plugTxt || lockTxt ? `<div class="vfoot"><span class="${charging ? 'on' : ''}">${plugTxt}</span><span class="${locked && allClosed ? '' : 'warn'}">${esc(lockTxt)}</span></div>` : ''}`;
   }
 
-  /* ---------- Climate & comfort ---------- */
-  _rCarClimate() {
+  /* ---------- Climate & comfort (a popup) ---------- */
+  _carClimOn() {
+    const C = E.car, lv = id => (id && this.s(id) ? seatLevel(this.s(id)).level : 0);
+    return (C.climate && this.s(C.climate) ? this.climOn(C.climate) : this.on(C.ac)) || [C.steering, ...Object.values(C.seats.heat), ...Object.values(C.seats.vent)].some(id => lv(id) > 0);
+  }
+  _carClimSheet(head) {
     const C = E.car, cl = this.s(C.climate), a = cl?.attributes || {};
     const inT = this.n(C.inside) ?? (a.current_temperature != null ? Number(a.current_temperature) : null);
     const lv = id => (id && this.s(id) ? seatLevel(this.s(id)) : null);
@@ -169,12 +176,12 @@ export class CarPanels {
     const group = (name, ids) => { const b = ids.map(([id, hot]) => seatBtn(id, hot)).join(''); return b ? `<div class="vsg"><span>${esc(tr(name))}</span><div>${b}</div></div>` : ''; };
     const seats = [group('Driver', [[H.driver, true], [V.driver, false]]), group('Passenger', [[H.passenger, true], [V.passenger, false]]),
       group('Rear', [[H.rear_left, true], [H.rear_center, true], [H.rear_right, true]])].filter(Boolean);
-    return `<div class="ch">${ic('mdi:car-seat-heater')}<h3>${tr('Climate & comfort')}</h3>${inT != null ? `<span class="pill" style="--c:#5eead4" data-act="more" data-id="${C.inside || C.climate}">${ic('mdi:thermometer')} ${tr('Cabin')} ${bidi(`${inT.toFixed(0)} °`)}</span>` : ''}</div>
-      <div class="vsub2">${tr('Cabin temperature, climate target and comfort controls')}</div>
+    const sub = [inT != null ? `${tr('Cabin')} ${Math.round(inT)}°` : '', stTxt || (climOn ? tr('Climate on') : '')].filter(Boolean).join(' · ') || tr('Cabin temperature, climate target and comfort controls');
+    return `${head('mdi:car-seat-heater', tr('Climate & comfort'), sub)}<div class="carclim">
       <div class="vcabin${C.cabinImage ? ' photo' : ''}">${pic}<span class="vcap">${esc(caption)}</span></div>
       ${target || tiles.length ? `<div class="dsec">${tr('Temperature')}</div>${target}` : ''}
       ${tiles.length ? `<div class="vcts">${tiles.join('')}</div>` : ''}
-      ${seats.length ? `<div class="dsec">${tr('Seats · tap to step off → low → high')}</div><div class="vsgs">${seats.join('')}</div>` : ''}`;
+      ${seats.length ? `<div class="dsec">${tr('Seats · tap to step off → low → high')}</div><div class="vsgs">${seats.join('')}</div>` : ''}</div>`;
   }
 
   /* ---------- Charging (the charger, the battery, energy and cost) ---------- */
