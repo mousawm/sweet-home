@@ -217,7 +217,10 @@ export class SystemPanels {
       if (this._hrCfg !== this._config) { this._hrCfg = this._config; this._hrUsed = configEntities(this._config, h.areas || {}); }
       const broken = brokenEntities(this._hrUsed, h.states, h.entities, { seen: (this._hrSeen ||= {}) });
       const { issues = [] } = await h.callWS({ type: 'repairs/list_issues' });
-      const plan = repairsPlan(broken, issues);
+      // the dashboard this card is on (its URL's first part) and its name in the sidebar (the default one: Overview)
+      const dash = (typeof location !== 'undefined' && decodeURIComponent(location.pathname.split('/')[1] || '')) || 'lovelace';
+      const dashName = h.panels?.[dash]?.title || (dash === 'lovelace' ? tr('Overview') : dash);
+      const plan = repairsPlan(broken, issues, dash);
       const name = id => h.states[id]?.attributes?.friendly_name || h.entities?.[id]?.name || h.entities?.[id]?.original_name || id;
       const WHY = { missing: 'does not exist any more (removed or renamed)', disabled: 'is disabled', not_loaded: 'was not loaded by its integration', unavailable: 'is unavailable' };
       const TITLE = { missing: 'Sweet Home: {0} is missing', disabled: 'Sweet Home: {0} is disabled', not_loaded: 'Sweet Home: {0} is not loaded', unavailable: 'Sweet Home: {0} is unavailable' };
@@ -227,9 +230,10 @@ export class SystemPanels {
       for (const id of plan.remove) await h.callService('repairs', 'remove', { issue_id: id }).catch(() => {});
       for (const b of plan.create) {
         const description = [`**\`${b.id}\` ${tr(WHY[b.why])}.**`, tr('Used by the Sweet Home card in: {0}.', b.places.map(place).join(', ')),
+          tr('Dashboard: {0}', `[${dashName.replace(/[[\]]/g, '')}](/${encodeURIComponent(dash)})`),
           tr(FIX[b.why]), tr('This issue clears by itself once the entity is back.')].join('\n\n');
-        const where = b.places[0] ? ` · ${b.places[0].startsWith('Room: ') ? b.places[0].slice(6) : place(b.places[0])}${b.places.length > 1 ? ` +${b.places.length - 1}` : ''}` : ''; // the room or tab it is in
-        await h.callService('repairs', 'create', { issue_id: issueIdOf(b.id), title: tr(TITLE[b.why], name(b.id)) + where, description,
+        const where = ` · ${dashName}` + (b.places[0] ? ` › ${b.places[0].startsWith('Room: ') ? b.places[0].slice(6) : place(b.places[0])}${b.places.length > 1 ? ` +${b.places.length - 1}` : ''}` : ''); // the dashboard, then the room or tab it is in
+        await h.callService('repairs', 'create', { issue_id: issueIdOf(b.id, dash), title: tr(TITLE[b.why], name(b.id)) + where, description,
           severity: b.why === 'unavailable' ? 'warning' : 'error', persistent: false }).catch(() => {});
       }
     } catch (e) { /* not an admin, or Spook refused: try again on the next run */ }

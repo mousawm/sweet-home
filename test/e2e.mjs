@@ -2129,7 +2129,7 @@ try {
       const h = card._hass._raw || card._hass, c0 = card._config, out = {}, calls = [], wait = ms => new Promise(r => setTimeout(r, ms));
       const light = Object.keys(h.states).find(id => id.startsWith('light.'));
       const long = new Date(Date.now() - 30 * 60e3).toISOString();
-      const issues = [{ issue_id: 'user_sweet_home_2_switch__x_back', domain: 'spook', ignored: false }, { issue_id: 'user_battery_low', domain: 'spook', ignored: false }];
+      const issues = [{ issue_id: 'user_sweet_home_3_test___switch__x_back', domain: 'spook', ignored: false }, { issue_id: 'user_battery_low', domain: 'spook', ignored: false }];
       const fake = (admin, spook = true) => ({ ...h, user: { ...(h.user || {}), is_admin: admin }, services: spook ? { ...(h.services || {}), repairs: { create: {}, remove: {} } } : h.services,
         states: { ...h.states, [light]: { ...h.states[light], state: 'unavailable', last_changed: long }, 'switch.x_back': { entity_id: 'switch.x_back', state: 'on', attributes: {} } },
         callWS: async m => m.type === 'repairs/list_issues' ? { issues } : h.callWS(m), callService: async (d, sv, data) => { calls.push([d, sv, data]); } });
@@ -2138,10 +2138,10 @@ try {
       card.hass = fake(false); card._hrSeen = { 'sensor.x_tank_gone': Date.now() - 11 * 60e3 }; await card._syncHaRepairs(); out.notAdmin = calls.length === 0;
       card.hass = fake(true, false); await card._syncHaRepairs(); out.noSpook = calls.length === 0;
       card.hass = fake(true); card._hrSeen = {}; await card._syncHaRepairs(); // a missing entity: raised at once, no 10-minute wait
-      const made = calls.filter(c => c[0] === 'repairs' && c[1] === 'create'), gone = made.find(c => c[2].issue_id === 'sweet_home_2_sensor__x_tank_gone'), un = made.find(c => c[2].issue_id === `sweet_home_2_${light.replace('.', '__')}`);
-      out.missing = !!gone && gone[2].title.startsWith('Sweet Home:') && / · /.test(gone[2].title) && gone[2].description.includes('`sensor.x_tank_gone`') && gone[2].severity === 'error' && gone[2].persistent === false;
+      const made = calls.filter(c => c[0] === 'repairs' && c[1] === 'create'), gone = made.find(c => c[2].issue_id === 'sweet_home_3_test___sensor__x_tank_gone'), un = made.find(c => c[2].issue_id === `sweet_home_3_test___${light.replace('.', '__')}`);
+      out.missing = !!gone && gone[2].title.startsWith('Sweet Home:') && / · test › /.test(gone[2].title) && gone[2].description.includes('](/test)') && gone[2].description.includes('`sensor.x_tank_gone`') && gone[2].severity === 'error' && gone[2].persistent === false;
       out.unavail = !!un && un[2].title.includes(card._hass.states[light]?.attributes?.friendly_name || light) && un[2].severity === 'warning';
-      out.removed = calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_2_switch__x_back') && !calls.some(c => c[1] === 'remove' && /battery_low/.test(c[2].issue_id));
+      out.removed = calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_3_test___switch__x_back') && !calls.some(c => c[1] === 'remove' && /battery_low/.test(c[2].issue_id));
       card.setConfig(c0); await wait(1300); card.hass = h;
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('Report problems to Home Assistant Repairs: raised through Spook, cleared when back', r === true, r); }

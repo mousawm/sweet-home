@@ -569,12 +569,14 @@ listed below).
   - An update being installed shows its progress ("Updating to 2026.12.0", a bar and its percentage, or a moving bar
     when Home Assistant reports no percentage).
 - **Home Assistant Repairs** (always on, nothing to set): every entity the card's config names (rooms, doors, panels…) that
-  is broken gets an issue in **Settings → System → Repairs**, saying where the card uses it: at once when it no longer
+  is broken gets an issue in **Settings → System → Repairs**, titled with the dashboard and where on it the card uses it
+  ("Sweet Home: Zone 1 is unavailable · Home › Irrigation", with a link to the dashboard): at once when it no longer
   exists (removed or renamed) or is disabled, after 10 minutes when it is unavailable or its integration has not loaded it.
   The issue clears by itself once the entity is back or no longer in the card. Needs [Spook](https://github.com/frenck/spook)
   (HACS): a dashboard card cannot raise a repair itself, so the card calls Spook's `repairs.create` / `repairs.remove`.
   It runs while a dashboard with the card is open by an admin; the issues are not kept across a Home Assistant restart
-  (they come back once the card runs again). The card editor (Panels → Home Assistant Repairs) lists what is reported now.
+  (they come back once the card runs again). Each dashboard keeps its own issues (a card clears only those of its dashboard).
+  The card editor (Panels → Home Assistant Repairs) lists what is reported now.
 - **timeline** (System tab → Online / Offline; card editor: Panels → Online / offline timeline): when each device
   dropped off the network and when it came back, from Home Assistant's history. Tap an event to follow that device.
   - `hours`: `6`, `12`, `24` (default), `48`, `72` or `168`. `layout`: `split` (default: offline on one side of the

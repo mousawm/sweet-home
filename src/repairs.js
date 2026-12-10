@@ -75,29 +75,32 @@ export function brokenEntities(used, states, registry, { now = Date.now(), delay
   return out;
 }
 
-// the issue ID given to Spook (it adds "user_"): "sweet_home_<n>_" + the entity ID with its dot as "__" (an entity ID never
-// has two underscores in a row, so it reads back). <n> is the issue's format: an issue raised in an older format (no number:
-// a title without the place) is removed and raised again, so its title and text follow the card.
-// entityOfIssue: back from what repairs/list_issues gives ({ id, current }), or null when it is not one of ours.
-const FORMAT = 2;
-export const issueIdOf = id => `sweet_home_${FORMAT}_${id.replace('.', '__')}`;
+// the issue ID given to Spook (it adds "user_"): "sweet_home_<n>_<dashboard>___" + the entity ID with its dot as "__" (an
+// entity ID never has two underscores in a row, nor does the dashboard key, so it reads back). The dashboard keeps each
+// dashboard's issues apart: a card clears only the ones of its own dashboard. <n> is the issue's format: an issue raised in
+// an older one (1: no number, no place in the title; 2: no dashboard) is removed and raised again, so its title follows.
+// entityOfIssue: back from what repairs/list_issues gives ({ id, dash, current }), or null when it is not one of ours.
+const FORMAT = 3;
+export const dashKey = path => String(path || 'lovelace').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'lovelace';
+export const issueIdOf = (id, dash) => `sweet_home_${FORMAT}_${dashKey(dash)}___${id.replace('.', '__')}`;
 export const entityOfIssue = issueId => {
-  const m = /^(?:user_)?sweet_home_(?:(\d+)_)?([a-z][a-z0-9_]*?)__([a-z0-9_]+)$/.exec(issueId || '');
-  return m ? { id: `${m[2]}.${m[3]}`, current: Number(m[1]) === FORMAT } : null;
+  const m = /^(?:user_)?sweet_home_(?:(\d+)_)?(?:([a-z0-9_]+?)___)?([a-z][a-z0-9_]*?)__([a-z0-9_]+)$/.exec(issueId || '');
+  return m ? { id: `${m[3]}.${m[4]}`, dash: m[2] || null, current: Number(m[1]) === FORMAT && !!m[2] } : null;
 };
 
-// what to send: { create: [broken…] ready and not raised yet (in this format), remove: [issue IDs (without user_)] whose entity
-// is fine again or no longer used by the card, or raised in an older format }. issues: repairs/list_issues (ignored ones
-// included, so one the user ignored is not raised again while its entity stays broken).
-export function repairsPlan(broken, issues) {
-  const ours = new Map(), old = [];
+// what to send for the card on dashboard `dash`: { create: [broken…] ready and not raised yet, remove: [issue IDs (without
+// user_)] of this dashboard whose entity is fine again or no longer used by the card, and any raised in an older format }.
+// issues: repairs/list_issues (ignored ones included, so one the user ignored is not raised again while still broken).
+export function repairsPlan(broken, issues, dash) {
+  const ours = new Map(), old = [], key = dashKey(dash);
   for (const i of issues || []) {
     const e = entityOfIssue(i.issue_id); if (!e) continue;
-    if (e.current) ours.set(e.id, i); else old.push(String(i.issue_id).replace(/^user_/, ''));
+    if (!e.current) old.push(String(i.issue_id).replace(/^user_/, ''));
+    else if (e.dash === key) ours.set(e.id, i); // another dashboard's issues are its own card's business
   }
   const bad = new Set(broken.map(b => b.id));
   return {
     create: broken.filter(b => b.ready && !ours.has(b.id)),
-    remove: [...old, ...[...ours.keys()].filter(id => !bad.has(id)).map(issueIdOf)],
+    remove: [...old, ...[...ours.keys()].filter(id => !bad.has(id)).map(id => issueIdOf(id, dash))],
   };
 }

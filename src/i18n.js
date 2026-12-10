@@ -392,6 +392,7 @@ const AR = {
   "Reorder": "إعادة الترتيب", "Save the order": "حفظ الترتيب", "Order saved": "تم حفظ الترتيب", "Drag rows by their grip or use the arrows, then tap ✓ to save the order.": "اسحب الصفوف من مقبضها أو استخدم الأسهم، ثم اضغط ✓ لحفظ الترتيب.",
   "missing": "مفقود", "disabled": "معطّل", "not loaded yet": "لم يُحمَّل بعد", "unavailable": "غير متاح", "reported after 10 minutes": "يُبلَّغ عنه بعد 10 دقائق", "Only an admin’s dashboard raises the issues.": "لا ترفع المشاكل إلا لوحة مسؤول.", "Reported now in Settings → Repairs ({0}):": "يُبلَّغ عنها الآن في الإعدادات ← الإصلاحات ({0}):", "Nothing to report right now: every entity this card uses is working.": "لا شيء للإبلاغ عنه الآن: كل الكيانات التي تستخدمها هذه البطاقة تعمل.",
   "Home Assistant Repairs": "إصلاحات Home Assistant", "Entities this card uses that are missing or unavailable show in Settings → Repairs (needs Spook)": "تظهر الكيانات التي تستخدمها هذه البطاقة وهي مفقودة أو غير متاحة في الإعدادات ← الإصلاحات (يتطلب Spook)",
+  "Overview": "نظرة عامة", "Dashboard: {0}": "لوحة التحكم: {0}",
 };
 const FR = {
   'Shows and Movies count': 'Nombre de séries et de films', 'All in {0}, unreleased included': 'Tout dans {0}, non sortis compris', 'Only what is in {0}': 'Seulement ce qui est dans {0}', 'In {0} / all in {1}': 'Dans {0} / tout dans {1}', 'Only downloaded movies': 'Seulement les films téléchargés', 'Downloaded / all movies': 'Téléchargés / tous les films',
@@ -783,6 +784,7 @@ const FR = {
   "Reorder": "Réordonner", "Save the order": "Enregistrer l’ordre", "Order saved": "Ordre enregistré", "Drag rows by their grip or use the arrows, then tap ✓ to save the order.": "Faites glisser les lignes par leur poignée ou utilisez les flèches, puis touchez ✓ pour enregistrer l’ordre.",
   "missing": "introuvable", "disabled": "désactivé", "not loaded yet": "pas encore chargé", "unavailable": "indisponible", "reported after 10 minutes": "signalé après 10 minutes", "Only an admin’s dashboard raises the issues.": "Seul le tableau de bord d’un administrateur signale les problèmes.", "Reported now in Settings → Repairs ({0}):": "Signalés maintenant dans Paramètres → Réparations ({0}) :", "Nothing to report right now: every entity this card uses is working.": "Rien à signaler pour l’instant : toutes les entités utilisées par cette carte fonctionnent.",
   "Home Assistant Repairs": "Réparations de Home Assistant", "Entities this card uses that are missing or unavailable show in Settings → Repairs (needs Spook)": "Les entités utilisées par cette carte, manquantes ou indisponibles, apparaissent dans Paramètres → Réparations (nécessite Spook)",
+  "Overview": "Aperçu", "Dashboard: {0}": "Tableau de bord : {0}",
 };
 export const DICTS = { ar: AR, fr: FR };
 let DICT = null, LANG = 'en';
