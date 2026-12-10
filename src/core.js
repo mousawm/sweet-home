@@ -167,47 +167,6 @@ export const guestInfo = (states, g) => {
   const icon = (GUEST_ICONS.find(([re]) => re.test(key)) || [0, vm ? 'mdi:monitor' : 'mdi:cube-outline'])[1];
   return { name, icon, id: m ? m[3] : '', vm };
 };
-// Side view of the car: first-generation Kia Niro EV in dark metallic grey, facing right —
-// flat roof with silver roof rails and a small spoiler, three side windows with a chrome surround and a body-coloured
-// C-pillar, black arch / sill cladding, blue accent low on the front bumper, two-tone twin-spoke wheels
-// the car drawing's body gradient for a colour (default: graphite)
-export const carGrad = hex => {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return ['#7a8089', '#5a5f67', '#3a3e44', '#202327'];
-  const n = parseInt(m[1], 16), c = [n >> 16, (n >> 8) & 255, n & 255];
-  const mix = f => '#' + c.map(v => Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f)).toString(16).padStart(2, '0')).join('');
-  return [mix(0.32), mix(0), mix(-0.38), mix(-0.68)];
-};
-export const CAR_SVG = (ch, color) => {
-  const g = carGrad(color);
-  const wheel = (cx, cy) => `<g transform="translate(${cx} ${cy})"><circle class="tire" r="13.5"/><circle class="rim" r="9.2"/>`
-    + [0, 72, 144, 216, 288].map(a => [-7, 7].map(d => `<line class="spoke" x1="0" y1="-3" x2="0" y2="-8.6" transform="rotate(${a + d})"/>`).join('')).join('')
-    + `<circle class="lip" r="9.2"/><circle class="hub" r="2.6"/></g>`;
-  return `<svg viewBox="0 0 240 92" aria-label="Car">
-    <defs>
-      <linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
-      <linearGradient id="cbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset=".28" stop-color="${g[1]}"/><stop offset=".62" stop-color="${g[2]}"/><stop offset="1" stop-color="${g[3]}"/></linearGradient>
-      <linearGradient id="cglass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2230"/><stop offset=".55" stop-color="#2c3646"/><stop offset="1" stop-color="#0d1219"/></linearGradient>
-    </defs>
-    <ellipse cx="120" cy="82.5" rx="106" ry="3.2" fill="rgba(0,0,0,.55)"/>
-    <path class="body" d="M22 68.5 L19.6 60 C18.6 52 18.8 44 20.2 36 L23.4 25.6 C24.6 22.4 27 21 31 20.6 L38 20 C62 18.2 96 16.8 118 16.8 C130 16.8 138 18.4 145 22.6 L162 35.6 C180 37.4 198 40 210 43.6 C218 46.2 222.2 50.6 222.2 57 L221.4 64.6 C220.6 67.4 217.6 68.5 212.4 68.5 L196 68.5 A18 18 0 0 0 160 68.5 L76 68.5 A18 18 0 0 0 40 68.5 Z"/>
-    <path class="spoiler" d="M24.8 23.4 C26.2 21.6 28.4 20.8 31.6 20.6 L41 20 L40.4 21.6 L29.2 22.6 C27.4 22.8 26.2 23.6 25.4 24.6 Z"/>
-    <path class="glass" d="M37.8 37.4 L40.8 26 C41.6 24 43.4 23.2 46.2 23 L112 20.3 C125 19.8 133 21 139.8 24.8 L155.6 37.4 Z"/>
-    <path class="cpil" d="M60.6 22.2 L69.4 21.8 L67.4 37.4 L57.6 37.4 Z"/>
-    <rect class="pillar" x="106.4" y="20.1" width="3.2" height="17.3"/>
-    <path class="chrome" d="M37.8 37.4 L40.8 26 C41.6 24 43.4 23.2 46.2 23 L112 20.3 C125 19.8 133 21 139.8 24.8 L155.6 37.4 L37.8 37.4"/>
-    <path class="rail" d="M40 19.2 C70 17.4 100 16 121 15.9"/><path class="rail feet" d="M44 19.1 L44 20.2 M117 16 L117 17"/>
-    <path class="clad" d="M40 68.5 A18 18 0 0 1 76 68.5 L76 70.2 L73.8 70.2 A15.8 15.8 0 0 0 42.2 70.2 L40 70.2 Z M160 68.5 A18 18 0 0 1 196 68.5 L196 70.2 L193.8 70.2 A15.8 15.8 0 0 0 162.2 70.2 L160 70.2 Z M76 63.6 L160 63.6 L160 70 L76 70 Z M19.6 60.2 L40 62 L40 68.5 L22 68.5 Z M196 63 L221.2 61.8 L220.6 65.2 C219.8 67.6 217.4 68.5 212.4 68.5 L196 68.5 Z"/>
-    <path class="accent" d="M204 63.8 L220.6 62.6"/>
-    <path class="tail" d="M20.4 31.6 L26.6 30.6 L25.6 42.6 L20 43.6 Z"/>
-    <path class="head" d="M198.8 42.8 L215.6 46.2 L214.4 49.4 L202 47.2 Z"/><path class="drl" d="M214.6 54.2 L219 53.6 L218.6 58.6 L214.6 59 Z"/>
-    <path class="line" d="M28 44 C80 42 150 41.4 206 45.6"/>
-    <path class="line" d="M109 37.4 L108.4 63.6 M150.6 39.8 L152.6 63.6 M66.6 37.6 C64.4 46 64.8 55 67.6 63.6"/>
-    <rect class="handle" x="90" y="42.6" width="9" height="1.6" rx=".8"/><rect class="handle" x="134" y="42.4" width="9" height="1.6" rx=".8"/>
-    <path class="mirror" d="M148.6 33.2 L157.6 31.4 L160 36.2 L151.4 37.6 Z"/>
-    ${wheel(58, 68.5)}${wheel(178, 68.5)}
-    <rect class="cbar" x="88" y="87" width="64" height="3.4" rx="1.7"/><rect class="cbarf" x="88" y="87" width="${ch ? 64 : 0}" height="3.4" rx="1.7"/>
-  </svg>`;
-};
 // white tones for colour-temperature-only bulbs
 export const WHITES = [
   { n: 'Candle', k: 2200, css: '#ffb46b' }, { n: 'Warm', k: 2700, css: '#ffc98f' }, { n: 'Soft', k: 3000, css: '#ffd6aa' },

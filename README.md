@@ -491,7 +491,9 @@ listed below).
   doors, boot, frunk, windows, sunroof, charge port and cable, Sentry, flash / horn buttons, climate, seat heating and
   cooling, steering wheel and battery heating, defrost. Any of them can be set by hand (same names as in the card
   editor). With no `device`, a car is found on its own (a device with an odometer or range, and a lock or a location;
-  `auto: false` turns that off). The tab shows three cards and a popup:
+  `auto: false` turns that off). The tab shows three cards and a popup. Each card has its own switch in the card editor
+  (Panels → Car: a box per card with the fields only it uses), stored only when off: `vehicle_card: false`,
+  `charging_card: false`, `trip_card: false`; with all three off the Car tab goes:
   - **Car**: brand and body type, location and last update, chips (outside temperature, PM2.5, sunroof, car on / off,
     Sentry), a top-down picture of your car with the tyre pressures at its corners (amber when one is low) and a lock in
     the middle, open doors / boot / windows drawn on it, a segmented battery bar with the range, and buttons for Unlock,
@@ -502,7 +504,7 @@ listed below).
     see the release notes and install).
   - **Climate & comfort** (a popup: tap the car's **A/C** button or its cabin temperature): the cabin seen from above with the seats glowing as they heat or cool, the climate target
     (− / +), A/C, fresh air, steering wheel and battery heating, defrost, and each seat (tap to step off → low → high).
-  - **Charging**: charging power, time left, battery and range, **Start / Stop charging** (`charge_switch`, or
+  - **Charging**: your car from the side (the same model, body style and colour as the Car card), charging power, time left, battery and range, **Start / Stop charging** (`charge_switch`, or
     `charge_start` / `charge_stop` buttons), sliders for the **charge limit** (`charge_limit`) and the **charging current**
     (`charge_current`), and this charge / month / year with their cost
     (`charging`, `power`, `battery`, `range`, `status`, `time`, `energy_per_charge`, `cost_per_charge`, `energy_month`,
@@ -602,10 +604,10 @@ listed below).
     when Home Assistant reports no percentage).
 - **Home Assistant Repairs** (always on, nothing to set): the entities the card's config names (rooms, doors, panels…) that
   are broken show in **Settings → System → Repairs**, like Spook's own dashboard check: one issue per dashboard and kind
-  ("Unknown entities used in: Home", "Disabled entities used in: Home", "Unavailable entities used in: Home"), listing each
+  ("Unknown entities used in: Home", "Disabled entities used in: Home"), listing each
   entity with the room or tab that uses it ("did you mean …?" for an unknown one), with links to the dashboard and to edit it.
-  Unknown (removed or renamed) and disabled entities are listed at once; unavailable ones, and ones their integration has not
-  loaded, after 10 minutes. An issue clears by itself once its entities are back or no longer in the card, and an entity
+  Unknown (removed or renamed) and disabled entities are listed at once. Unavailable entities are not raised as repairs:
+  Needs Attention lists them. An issue clears by itself once its entities are back or no longer in the card, and an entity
   Spook's own check already lists is not listed again. Needs [Spook](https://github.com/frenck/spook) (HACS): a dashboard
   card cannot raise a repair itself, so the card calls Spook's `repairs.create` / `repairs.remove`. It runs while a
   dashboard with the card is open by an admin; the issues are not kept across a Home Assistant restart (they come back once

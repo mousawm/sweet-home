@@ -54,38 +54,32 @@ export function configEntities(config, areas = {}) {
   return out;
 }
 
-// which of them are broken now: [{ id, places, why, since, ready }]. why: 'missing' (Home Assistant has no such entity:
-// removed or renamed), 'disabled', 'not_loaded' (in the entity registry but its integration has not set it up) or
-// 'unavailable'. ready: time to raise it. A missing or disabled one is ready at once (it is not in the registry, or switched
-// off: a restart does not bring it back). An unavailable one waits `delay` ms from its last change (Home Assistant's own
-// time, so a reload of the page does not start it again); a not-loaded one waits `delay` ms from `seen[id]` (when this card
-// first found it; filled in here, kept by the caller), as an integration can still be setting up after a restart.
-// Nothing is reported before both the states and the entity registry have arrived (everything would look missing).
-export function brokenEntities(used, states, registry, { now = Date.now(), delay = 10 * 60e3, seen = {} } = {}) {
+// which of them are broken now: [{ id, places, why }]. why: 'missing' (Home Assistant has no such entity: removed or
+// renamed) or 'disabled'. Both are reported at once (a restart does not bring them back). An unavailable entity is not
+// reported here: Needs Attention already lists it, and it usually comes back by itself. Nothing is reported before both the
+// states and the entity registry have arrived (everything would look missing).
+export function brokenEntities(used, states, registry) {
   const out = [];
   if (!states || !Object.keys(states).length || !registry || !Object.keys(registry).length) return out; // not connected yet
-  for (const id of Object.keys(seen)) if (states[id] || !used.has(id)) delete seen[id];
   for (const [id, places] of used) {
-    const st = states[id], reg = registry?.[id];
-    let why = null, since = null;
-    if (st) { if (st.state === 'unavailable') { why = 'unavailable'; since = Date.parse(st.last_changed) || now; } }
-    else {
-      why = !reg ? 'missing' : reg.disabled_by ? 'disabled' : 'not_loaded';
-      since = seen[id] ??= now;
-    }
-    if (why) out.push({ id, places, why, since: new Date(since).toISOString(), ready: why === 'missing' || why === 'disabled' || now - since >= delay });
+    if (states[id]) continue;
+    const reg = registry[id];
+    if (!reg) out.push({ id, places, why: 'missing' });
+    else if (reg.disabled_by) out.push({ id, places, why: 'disabled' });
+    // in the registry, not disabled, no state: its integration has not set it up (unavailable), not reported
   }
   return out;
 }
 
 // One issue per dashboard and kind, the way Spook reports unknown entities in dashboards ("Unknown entities used in: Home"):
-// unknown (no such entity: removed or renamed), disabled, and unavailable (with the ones their integration has not loaded).
-export const KINDS = { missing: 'unknown', disabled: 'disabled', not_loaded: 'unavailable', unavailable: 'unavailable' };
-export const KIND_ORDER = ['unknown', 'disabled', 'unavailable'];
+// unknown (no such entity: removed or renamed) and disabled.
+export const KINDS = { missing: 'unknown', disabled: 'disabled' };
+export const KIND_ORDER = ['unknown', 'disabled'];
 export const dashKey = path => String(path || 'lovelace').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'lovelace';
 // the issue ID given to Spook (it adds "user_"): "sweet_home_4_<dashboard>___<kind>". The dashboard keeps each dashboard's
 // issues apart: a card clears only its own dashboard's. Issues raised in older formats (one per entity: "sweet_home_…__…",
-// "sweet_home_2_…", "sweet_home_3_<dashboard>___<entity>") are removed, the new ones take their place.
+// "sweet_home_2_…", "sweet_home_3_<dashboard>___<entity>") and the "Unavailable entities used in" ones (no longer raised:
+// "sweet_home_4_<dashboard>___unavailable") are removed by the card on any dashboard.
 const FORMAT = 4;
 export const issueIdOf = (kind, dash) => `sweet_home_${FORMAT}_${dashKey(dash)}___${kind}`;
 // what an issue ID from repairs/list_issues is: { dash, kind } (this format), { old: true } (an older one of ours) or null
@@ -120,9 +114,8 @@ export function repairsPlan(broken, issues, dash, { skip = new Set(), sent = {} 
     else if (e.dash === key) have.set(issueIdOf(e.kind, dash), i);
   }
   const groups = new Map();
-  for (const b of broken) { // a not-loaded one (its wait counted by this page) stays on an issue already raised after a reload
-    if ((!b.ready && !(b.why === 'not_loaded' && have.has(issueIdOf(KINDS[b.why], dash)))) || (b.why === 'missing' && skip.has(b.id))) continue;
-    const k = KINDS[b.why]; (groups.get(k) || groups.set(k, []).get(k)).push(b);
+  for (const b of broken) {
+    const k = KINDS[b.why]; if (!k || (b.why === 'missing' && skip.has(b.id))) continue; (groups.get(k) || groups.set(k, []).get(k)).push(b);
   }
   const create = [];
   for (const kind of KIND_ORDER) {

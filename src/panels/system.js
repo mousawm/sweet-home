@@ -203,9 +203,9 @@ export class SystemPanels {
     }
     this._repBusy = false; this._repAt = Date.now(); this._alertCount = null; this._rerender('alerts', 'tabs'); // count again with the repairs
   }
-  // Home Assistant Repairs, always on: the entities the card's config names that no longer exist or are disabled (at once),
-  // or are unavailable / not loaded by their integration for 10 minutes, are listed in Settings → Repairs through Spook's
-  // repairs.create, one issue per dashboard and kind like Spook's own ("Unavailable entities used in: Home"), each entity
+  // Home Assistant Repairs, always on: the entities the card's config names that no longer exist or are disabled are listed
+  // in Settings → Repairs through Spook's repairs.create (unavailable ones are not: Needs Attention lists them), one issue
+  // per dashboard and kind like Spook's own ("Unknown entities used in: Home"), each entity
   // with where the card uses it; an issue goes (repairs.remove) once its entities are back or no longer used. Only with Spook installed
   // and an admin's dashboard open: a card can't raise a repair itself (repairs.js). Run from _tick: at once, then every 30 s.
   async _syncHaRepairs() {
@@ -216,7 +216,7 @@ export class SystemPanels {
     this._hrBusy = true; this._hrDone = true;
     try {
       if (this._hrCfg !== this._config) { this._hrCfg = this._config; this._hrUsed = configEntities(this._config, h.areas || {}); }
-      const broken = brokenEntities(this._hrUsed, h.states, h.entities, { seen: (this._hrSeen ||= {}) });
+      const broken = brokenEntities(this._hrUsed, h.states, h.entities);
       const { issues = [] } = await h.callWS({ type: 'repairs/list_issues' });
       // the dashboard this card is on (its URL's first part) and its name in the sidebar (the default one: Overview)
       const dash = (typeof location !== 'undefined' && decodeURIComponent(location.pathname.split('/')[1] || '')) || 'lovelace';
@@ -227,23 +227,21 @@ export class SystemPanels {
       const plan = repairsPlan(broken, issues, dash, { skip, sent: (this._hrSent ||= {}) });
       const name = id => h.states[id]?.attributes?.friendly_name || h.entities?.[id]?.name || h.entities?.[id]?.original_name || '';
       const place = p => { const [a, ...b] = p.split(': '); return b.length ? b.join(': ') : tr(p); }; // "Room: Kitchen" → Kitchen
-      const TITLE = { unknown: 'Unknown entities used in: {0}', disabled: 'Disabled entities used in: {0}', unavailable: 'Unavailable entities used in: {0}' };
-      const WHAT = { unknown: 'uses the following entities, which are unknown to Home Assistant:', disabled: 'uses the following entities, which are disabled:',
-        unavailable: 'uses the following entities, which are unavailable:' };
+      const TITLE = { unknown: 'Unknown entities used in: {0}', disabled: 'Disabled entities used in: {0}' };
+      const WHAT = { unknown: 'uses the following entities, which are unknown to Home Assistant:', disabled: 'uses the following entities, which are disabled:' };
       const FIX = { unknown: 'To fix this, [edit the dashboard]({0}) and pick the new entity in the Sweet Home card, or remove it there.',
-        disabled: 'To fix this, enable them in Settings → Entities, or [edit the dashboard]({0}) and remove them from the Sweet Home card.',
-        unavailable: 'To fix this, check that these devices are powered and connected, or reload their integration in Settings → Devices & services.' };
+        disabled: 'To fix this, enable them in Settings → Entities, or [edit the dashboard]({0}) and remove them from the Sweet Home card.' };
       const link = `/${encodeURIComponent(dash)}`, edit = `${link}/0?edit=1`, md = x => String(x).replace(/[[\]*_`]/g, '\\$&');
       for (const id of plan.remove) await h.callService('repairs', 'remove', { issue_id: id }).catch(() => {});
       for (const g of plan.create) {
         const rows = g.items.map(b => {
           const nm = name(b.id), alt = b.why === 'missing' ? similarEntity(b.id, h.states) : null;
-          return `- \`${b.id}\`${nm ? ` ${md(nm)}` : ''} · ${b.places.map(p => md(place(p))).join(', ')}${b.why === 'not_loaded' ? ` (${tr('not loaded by its integration')})` : ''}${alt ? ` (${tr('did you mean {0}?', '`' + alt + '`')})` : ''}`;
+          return `- \`${b.id}\`${nm ? ` ${md(nm)}` : ''} · ${b.places.map(p => md(place(p))).join(', ')}${alt ? ` (${tr('did you mean {0}?', '`' + alt + '`')})` : ''}`;
         });
         const description = [tr('Sweet Home has found a problem in your dashboards 🏠'), tr('The Sweet Home card on this dashboard:'), `[${md(dashName)}](${link})`,
           tr(WHAT[g.kind]), rows.join('\n'), tr(FIX[g.kind], edit), tr('This issue clears by itself once every entity is back.')].join('\n\n');
         const ok = await h.callService('repairs', 'create', { issue_id: g.issue_id, domain: 'lovelace', title: tr(TITLE[g.kind], dashName), description,
-          severity: g.kind === 'unavailable' ? 'warning' : 'error', persistent: false }).then(() => true, () => false);
+          severity: 'error', persistent: false }).then(() => true, () => false);
         if (ok) this._hrSent[g.issue_id] = g.sig;
       }
     } catch (e) { /* not an admin, or Spook refused: try again on the next run */ }

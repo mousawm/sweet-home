@@ -173,3 +173,75 @@ export function carCabin(s = {}, o = {}) {
   ${air}
 </svg>`;
 }
+
+/* ---------- from the side, front to the right (Charging card) ---------- */
+// The outline of each body style seen from the side, in a 240 × 92 picture (rear end x 20, front x 222, wheels at x 58
+// and 178 on the ground line y 68.5): the top line from the rear bumper over the boot, roof and bonnet to the nose,
+// g: [rear glass base, windscreen base] (indexes in top: the side glass sits under the points between them),
+// tail: the tail lights' height, rails: roof rails, clad: black arch cladding, bed: a pickup's open load bed
+const SIDE = {
+  sedan: { top: [[20, 58], [20.5, 44], [23, 35.5], [46, 33], [58, 34], [86, 21], [112, 18.5], [136, 20.5], [164, 37], [196, 41], [214, 45], [221, 50], [222.4, 58]], g: [4, 8], tail: 36 },
+  fastback: { top: [[20, 58], [20.6, 45], [22.5, 37], [36, 34], [70, 24], [100, 18.8], [130, 20], [162, 37], [196, 41], [214, 45], [221, 50], [222.4, 58]], g: [3, 7], tail: 37 },
+  coupe: { top: [[20, 58], [20.6, 45], [23, 37], [44, 34.5], [82, 23], [106, 21], [128, 23], [160, 37.5], [196, 42], [214, 46], [221, 51], [222.4, 58]], g: [3, 7], tail: 38 },
+  hatch: { top: [[21, 60], [20.4, 44], [22, 33], [27, 21.5], [40, 18], [120, 17.2], [136, 19.5], [164, 37], [198, 41.5], [215, 45], [221.5, 51], [222.4, 58]], g: [2, 7], tail: 33 },
+  estate: { top: [[21, 60], [19.8, 44], [21, 33], [25, 22.5], [36, 19.8], [118, 17], [140, 22], [160, 36.5], [200, 42], [216, 46], [222, 52], [222.4, 58]], g: [2, 7], tail: 31, rails: true },
+  crossover: { top: [[21, 60], [20, 44], [22, 32], [30, 21], [46, 17], [118, 15.6], [138, 19], [162, 36], [200, 40.5], [216, 44.5], [222, 51], [222.4, 58]], g: [2, 7], tail: 31, clad: true },
+  suv: { top: [[21, 60], [19.8, 42], [20.6, 30], [23, 17], [34, 14], [124, 13], [140, 16], [160, 34], [200, 37.5], [217, 41.5], [222.4, 48], [222.6, 58]], g: [2, 7], tail: 29, rails: true, clad: true },
+  van: { top: [[21, 62], [19.6, 40], [20, 24], [23, 10.5], [34, 9], [166, 9.5], [180, 14], [198, 34], [214, 39], [221, 45], [222.6, 58]], g: [2, 7], tail: 26 },
+  pickup: { top: [[20, 60], [20.2, 41], [23, 38.4], [96, 38], [99, 36.5], [101, 18], [106, 16.5], [140, 16.5], [150, 19], [170, 36], [203, 40], [218, 44], [222.4, 50], [222.6, 58]], g: [4, 9], tail: 39, bed: true, clad: true },
+};
+// a smooth line through points (Catmull-Rom as cubic Béziers), not closed: the " C…" segments after the first point
+const through = P => {
+  let d = '';
+  for (let i = 0; i < P.length - 1; i++) {
+    const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+    d += ` C${r1(p1[0] + (p2[0] - p0[0]) / 6)} ${r1(p1[1] + (p2[1] - p0[1]) / 6)} ${r1(p2[0] - (p3[0] - p1[0]) / 6)} ${r1(p2[1] - (p3[1] - p1[1]) / 6)} ${r1(p2[0])} ${r1(p2[1])}`;
+  }
+  return d;
+};
+// m: { body, color, roof } (a CAR_MODELS entry or the same fields); ch: charging (the bar under the car fills)
+export function carSide(m, ch = false) {
+  const S = SIDE[m?.body] || SIDE.suv, T = S.top, c = m?.color || '#8d949b', roof = m?.roof || 'body';
+  const g = [shade(c, 0.32), c, shade(c, -0.38), shade(c, -0.68)];
+  const yAt = x => { for (let i = 1; i < T.length; i++) if (T[i][0] >= x) { const [a, b] = [T[i - 1], T[i]]; return a[1] + (b[1] - a[1]) * ((x - a[0]) / ((b[0] - a[0]) || 1)); } return T[T.length - 1][1]; };
+  // the body: the top line, the front bumper, the sill with both wheel arches, the rear bumper
+  const body = `M${T[0][0]} ${T[0][1]}${through(T)} L221.4 64.6 C220.6 67.4 217.6 68.5 212.4 68.5 L196 68.5 A18 18 0 0 0 160 68.5 L76 68.5 A18 18 0 0 0 40 68.5 L24.6 68.5 C21.8 68.5 20.6 66.8 20.4 64.4 Z`;
+  // the side glass: the top line between the rear glass and the windscreen, a little inside it
+  const [gi, gj] = S.g, GR = T[gi], GF = T[gj], inset = roof === 'glass' ? 1 : 2.6;
+  const gl = T.slice(gi, gj + 1).map(([x, y], i, a) => (i === 0 ? [x + 4, y] : i === a.length - 1 ? [x - 5, y] : [x, y + inset]));
+  const glass = `M${r1(gl[0][0])} ${r1(gl[0][1])}${through(gl)} Z`;
+  const belt = Math.max(GR[1], GF[1]);
+  const bx = r1(GR[0] + (GF[0] - GR[0]) * 0.55), by = r1(yAt(bx) + inset - 0.5); // the B pillar
+  const roofLine = roof === 'glass' || roof === 'black' ? `<path class="roofk" d="M${r1(gl[1][0])} ${r1(yAt(gl[1][0]) + 0.6)}${through(T.slice(gi + 1, gj).map(([x, y]) => [x, y + 0.6]))}"/>` : '';
+  const rails = S.rails ? `<path class="rail" d="M${r1(T[gi + 2][0])} ${r1(T[gi + 2][1] - 1.6)}${through(T.slice(gi + 2, gj - 1).map(([x, y]) => [x, y - 1.6]))}"/>` : '';
+  const clad = S.clad ? `<path class="clad" d="M40 68.5 A18 18 0 0 1 76 68.5 L76 70.2 L73.8 70.2 A15.8 15.8 0 0 0 42.2 70.2 L40 70.2 Z M160 68.5 A18 18 0 0 1 196 68.5 L196 70.2 L193.8 70.2 A15.8 15.8 0 0 0 162.2 70.2 L160 70.2 Z M76 64.4 L160 64.4 L160 70 L76 70 Z"/>` : '';
+  const hx = Math.min(GF[0] + 36, 198), hy = r1(yAt(hx + 2) + 1.6), ty = S.tail, sh = r1(belt + 6.5), fd = r1(GF[0] - 6);
+  const wheel = (cx, cy) => `<g transform="translate(${cx} ${cy})"><circle class="tire" r="13.5"/><circle class="rim" r="9.2"/>`
+    + [0, 72, 144, 216, 288].map(a => [-7, 7].map(d => `<line class="spoke" x1="0" y1="-3" x2="0" y2="-8.6" transform="rotate(${a + d})"/>`).join('')).join('')
+    + `<circle class="lip" r="9.2"/><circle class="hub" r="2.6"/></g>`;
+  const doors = m?.body === 'coupe' ? `M${fd} ${r1(belt + 1)} C${fd - 3} ${sh + 4} ${fd - 2} 58 ${fd} 63.6 M${r1(bx - 26)} ${r1(belt + 1)} L${r1(bx - 26)} 63.6`
+    : `M${bx} ${r1(belt + 1)} L${r1(bx - 0.6)} 63.6 M${fd} ${r1(belt + 1)} C${fd - 3} ${sh + 4} ${fd - 2} 58 ${fd} 63.6 M${r1(GR[0] + 8)} ${r1(GR[1] + 2)} C${r1(GR[0] + 5)} ${sh + 4} ${r1(GR[0] + 6)} 58 ${r1(GR[0] + 9)} 63.6`;
+  return `<svg viewBox="0 0 240 92" aria-label="Car">
+    <defs>
+      <linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+      <linearGradient id="cbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset=".28" stop-color="${g[1]}"/><stop offset=".62" stop-color="${g[2]}"/><stop offset="1" stop-color="${g[3]}"/></linearGradient>
+      <linearGradient id="cglass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2230"/><stop offset=".55" stop-color="#2c3646"/><stop offset="1" stop-color="#0d1219"/></linearGradient>
+    </defs>
+    <ellipse cx="120" cy="82.5" rx="106" ry="3.2" fill="rgba(0,0,0,.55)"/>
+    <path class="body" d="${body}"/>
+    ${roofLine}
+    <path class="glass" d="${glass}"/>
+    <rect class="pillar" x="${r1(bx - 1.6)}" y="${by}" width="3.2" height="${r1(belt - by)}"/>
+    ${S.bed ? `<path class="line" d="M24 40 L95 40"/>` : ''}
+    ${rails}${clad}
+    <path class="tail" d="M20.4 ${ty} L26.4 ${r1(ty - 0.6)} L25.8 ${r1(ty + 6)} L20.2 ${r1(ty + 6.8)} Z"/>
+    <path class="head" d="M${r1(hx)} ${hy} L215.6 ${r1(hy + 3.4)} L214.4 ${r1(hy + 6.6)} L${r1(hx + 3)} ${r1(hy + 4.4)} Z"/><path class="drl" d="M215 ${r1(hy + 11)} L219.4 ${r1(hy + 10.4)} L219 ${r1(hy + 15)} L215 ${r1(hy + 15.4)} Z"/>
+    <path class="accent" d="M204 63.8 L220.6 62.6"/>
+    <path class="line" d="M${r1(T[1][0] + 4)} ${sh} C80 ${r1(sh - 1.5)} 150 ${r1(sh - 2)} ${r1(Math.min(GF[0] + 42, 212))} ${r1(sh + 2)}"/>
+    <path class="line" d="${doors}"/>
+    <rect class="handle" x="${r1(bx - 18)}" y="${r1(sh - 1)}" width="9" height="1.6" rx=".8"/>${m?.body === 'coupe' ? '' : `<rect class="handle" x="${r1(fd - 16)}" y="${r1(sh - 1)}" width="9" height="1.6" rx=".8"/>`}
+    <path class="mirror" d="M${r1(GF[0] - 15)} ${r1(GF[1] - 4)} L${r1(GF[0] - 6)} ${r1(GF[1] - 5.8)} L${r1(GF[0] - 3.6)} ${r1(GF[1] - 1)} L${r1(GF[0] - 12.2)} ${r1(GF[1] + 0.4)} Z"/>
+    ${wheel(58, 68.5)}${wheel(178, 68.5)}
+    <rect class="cbar" x="88" y="87" width="64" height="3.4" rx="1.7"/><rect class="cbarf" x="88" y="87" width="${ch ? 64 : 0}" height="3.4" rx="1.7"/>
+  </svg>`;
+}
