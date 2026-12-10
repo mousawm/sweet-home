@@ -9,6 +9,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+### Added
+
+## v0.6.78-beta.4 — 2026-12-10
+
+### Changed
+
 - Home Assistant Repairs: unavailable entities are no longer raised as repairs ("Unavailable entities used in: …"), as Needs Attention already lists them; only unknown and disabled entities are, and the Unavailable issues raised before clear by themselves.
 - Car tab: the Charging card now draws your car from the side as the model picked for the Car card (sedan, SUV, hatchback, van, pickup…, in its colour), in place of the same estate car for every model.
 
