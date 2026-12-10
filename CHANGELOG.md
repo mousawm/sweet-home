@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Home Assistant Repairs: an entity only renamed on the dashboard (`names`), or only given a light effect, place or row order, is no longer listed as used by the card, so a dashboard no longer reports entities it does not show (e.g. valves listed under "Unavailable entities used in" with "Names" as their place).
+
 ### Changed
 
 - The electric car's Charging card moved from the Energy tab to the new Car tab.
