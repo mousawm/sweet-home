@@ -11,7 +11,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
-- Home Assistant Repairs: an issue's title now says which dashboard and where on it the entity is used ("Sweet Home: Zone 1 is unavailable · Home › Irrigation"), and the issue links to that dashboard. Each dashboard keeps its own issues, so a card on one dashboard no longer clears another's. Issues raised before are replaced with the new title.
+- Home Assistant Repairs: problems now show like Spook's own dashboard check: one issue per dashboard and kind ("Unavailable entities used in: Home", "Unknown entities used in: Home", "Disabled entities used in: Home") with the dashboard's icon, a link to it, each entity with the room or tab that uses it (and "did you mean …?" for an unknown one), and an "edit the dashboard" link. An entity Spook's own check already lists is not listed twice, each dashboard keeps its own issues, and the issues raised one per entity before are replaced.
 - Home Assistant Repairs is now always on (no switch to turn on, and it works with Needs Attention switched off): with Spook installed, broken entities the card uses show in Settings → Repairs. The card editor's Panels → Home Assistant Repairs lists what is being reported right now.
 
 ### Added

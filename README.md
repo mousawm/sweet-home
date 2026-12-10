@@ -568,15 +568,17 @@ listed below).
     lists; the card editor (Panels → Needs Attention) shows them and puts a device back.
   - An update being installed shows its progress ("Updating to 2026.12.0", a bar and its percentage, or a moving bar
     when Home Assistant reports no percentage).
-- **Home Assistant Repairs** (always on, nothing to set): every entity the card's config names (rooms, doors, panels…) that
-  is broken gets an issue in **Settings → System → Repairs**, titled with the dashboard and where on it the card uses it
-  ("Sweet Home: Zone 1 is unavailable · Home › Irrigation", with a link to the dashboard): at once when it no longer
-  exists (removed or renamed) or is disabled, after 10 minutes when it is unavailable or its integration has not loaded it.
-  The issue clears by itself once the entity is back or no longer in the card. Needs [Spook](https://github.com/frenck/spook)
-  (HACS): a dashboard card cannot raise a repair itself, so the card calls Spook's `repairs.create` / `repairs.remove`.
-  It runs while a dashboard with the card is open by an admin; the issues are not kept across a Home Assistant restart
-  (they come back once the card runs again). Each dashboard keeps its own issues (a card clears only those of its dashboard).
-  The card editor (Panels → Home Assistant Repairs) lists what is reported now.
+- **Home Assistant Repairs** (always on, nothing to set): the entities the card's config names (rooms, doors, panels…) that
+  are broken show in **Settings → System → Repairs**, like Spook's own dashboard check: one issue per dashboard and kind
+  ("Unknown entities used in: Home", "Disabled entities used in: Home", "Unavailable entities used in: Home"), listing each
+  entity with the room or tab that uses it ("did you mean …?" for an unknown one), with links to the dashboard and to edit it.
+  Unknown (removed or renamed) and disabled entities are listed at once; unavailable ones, and ones their integration has not
+  loaded, after 10 minutes. An issue clears by itself once its entities are back or no longer in the card, and an entity
+  Spook's own check already lists is not listed again. Needs [Spook](https://github.com/frenck/spook) (HACS): a dashboard
+  card cannot raise a repair itself, so the card calls Spook's `repairs.create` / `repairs.remove`. It runs while a
+  dashboard with the card is open by an admin; the issues are not kept across a Home Assistant restart (they come back once
+  the card runs again). Each dashboard keeps its own issues. The card editor (Panels → Home Assistant Repairs) lists what is
+  reported now.
 - **timeline** (System tab → Online / Offline; card editor: Panels → Online / offline timeline): when each device
   dropped off the network and when it came back, from Home Assistant's history. Tap an event to follow that device.
   - `hours`: `6`, `12`, `24` (default), `48`, `72` or `168`. `layout`: `split` (default: offline on one side of the
