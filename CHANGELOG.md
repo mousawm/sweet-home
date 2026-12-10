@@ -11,6 +11,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.78-beta.8 — 2026-12-10
+
+### Fixed
+
+- Smoother on a PC browser: changes from Home Assistant that come in a burst (power sensors, server monitoring…) are drawn together, at most 4 times a second; the first one still shows at once, so a tap's result isn't delayed.
+- Smoother on a PC browser: the 3D view draws at most 60 frames a second, also on 120 / 144 Hz monitors, and at most about 2.4 million pixels per frame on a large or high-resolution screen.
+- Smoother on a PC browser: a robot vacuum cleaning no longer keeps the 3D view at full speed (it moves at the 30 frames a second of the other small animations), and the room labels on the 3D view no longer blur what's behind them.
+
 ## v0.6.78-beta.7 — 2026-12-10
 
 ### Fixed

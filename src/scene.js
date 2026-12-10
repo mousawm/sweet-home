@@ -14,7 +14,8 @@ export class HouseScene {
     const r = this.renderer = new T.WebGLRenderer({ canvas: this.cv, antialias: lite < 2, alpha: true, powerPreference: lite ? 'default' : 'high-performance', stencil: true }); // stencil: stairwells
     // battery: 1.5× resolution on touch devices (phones / tablets), 2× on a PC; with no edge smoothing (light step 2),
     // 2× so the edges stay soft (cheap at a phone's size)
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite === 2 ? 2 : matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
+    this._prMax = Math.min(window.devicePixelRatio || 1, lite === 2 ? 2 : matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
+    r.setPixelRatio(this._prMax); // and at most ~2.4 million pixels drawn (a large view on a PC): see _resize
     r.shadowMap.enabled = !lite; r.shadowMap.type = T.PCFSoftShadowMap;
     // battery: the sun and the furniture never move, so shadows are drawn once and only redrawn while a door moves
     r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;
@@ -74,8 +75,8 @@ export class HouseScene {
       const dt = this.clock.getDelta();
       if (!this.running || this.held || !this.visible || document.hidden) { this.__dirty = true; return; } // asleep until woken
       acc += dt;
-      const need = isActive() ? 0 : this._anim ? animDt : 0.5;
-      if (acc >= need - (need ? 0.012 : 0)) { this.__dirty = false; this._frame(Math.min(acc, 0.1)); acc = 0; } // up to 12 ms early is fine
+      const act = isActive(), need = act ? 1 / 60 : this._anim ? animDt : 0.5; // at most ~60 fps (a 120 / 144 Hz monitor draws every other frame)
+      if (acc >= need - (act ? 0.004 : 0.012)) { this.__dirty = false; this._frame(Math.min(acc, 0.1)); acc = 0; } // up to 12 ms early is fine
       schedule(isActive() ? 0 : Math.max(0, ((this._anim ? animDt : 0.5) - acc) * 1000 - 17)); // wake one display frame early: the rAF after the timer adds ~16 ms
     };
     this.__dirty = true; this._wake();
@@ -1547,6 +1548,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   _resize() {
     this._dirty = true; if (this.renderer) this.renderer.shadowMap.needsUpdate = true;
     const w = this.vp.clientWidth, h = this.vp.clientHeight; if (!w || !h) return;
+    // speed: a large view (a PC's big window, a high-resolution screen) draws at most ~2.4 million pixels per frame
+    const pr = Math.max(1, Math.min(this._prMax || 1, Math.sqrt(2.4e6 / (w * h))));
+    if (Math.abs(this.renderer.getPixelRatio() - pr) > 0.01) this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false); this.cam.aspect = w / h;
     const a = w / h;
     this.cam.fov = a < 0.75 ? 46 : 38; this.cam.updateProjectionMatrix();
@@ -1763,7 +1767,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       } else V.goal = V.st === 'returning' || Math.hypot(V.dock[0] - p.x, V.dock[1] - p.z) > 0.02 ? V.dock : null;
       if (V.goal) {
         const dx = V.goal[0] - p.x, dz = V.goal[1] - p.z, d = Math.hypot(dx, dz), step = Math.min(d, dt * 0.45);
-        if (d > 0.001) { p.x += dx / d * step; p.z += dz / d * step; V.g.rotation.y = Math.atan2(dx, dz); anim = true; mv += step; }
+        if (d > 0.001) { p.x += dx / d * step; p.z += dz / d * step; V.g.rotation.y = Math.atan2(dx, dz); anim = true; } // a looping effect (30 fps), not full speed
       }
       V.led.material.emissive.setHex(cleaning ? 0x2dd4bf : V.st === 'error' ? 0xf43f5e : V.st === 'returning' ? 0xfbbf24 : 0x64748b);
       V.led.material.emissiveIntensity = cleaning ? 1 + 0.6 * Math.sin(tt * 4) : 0.5; if (cleaning) anim = true;
