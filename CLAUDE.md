@@ -40,6 +40,8 @@
   grid's layout, the New event form's data, to-do sorting; pure, unit-tested); `src/panels/calendar.js` loads and draws them.
 - `src/repairs.js`: the entities the card's config names → which are broken → the Spook `repairs.create` / `repairs.remove`
   calls for Home Assistant's Repairs (pure, unit-tested); `_syncHaRepairs` in `src/panels/system.js` sends them.
+- `src/christmas.js`: the optional Christmas decorations (`christmas`): when they show, the outside walls' string lights and
+  where the tree stands (pure, unit-tested); drawn by `setXmas` in `src/scene.js` and the `xmas` attribute in `src/styles.js`.
 - `src/car.js`: the car models list (body shape, size, colour), guessing the model, the car device's entities → roles,
   seat levels and steps, and Since last charge (pure, unit-tested); `src/carart.js` draws the car from above and its cabin
   (SVG); `src/panels/car.js` draws the Car tab (car, Climate & comfort, Charging, Since last charge).

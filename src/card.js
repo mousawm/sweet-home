@@ -25,6 +25,7 @@ import { CalendarPanels } from './panels/calendar.js';
 import { CarPanels } from './panels/car.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
+import { xmasOn } from './christmas.js';
 import './strategy.js';
 
 // The card editor is its own file (sweet-home-editor.js, next to this one): only someone editing the card downloads it.
@@ -338,7 +339,7 @@ export class SweetHomeCard extends HTMLElement {
     const modeBar = `<div class="seg" id="modeSeg"${VM.length < 2 ? ' hidden' : ''}>${VM.map(m => `<button data-act="mode" data-mode="${m}"${m === this._mode ? ' class="on"' : ''}>${ic(MI[m][0])}<span>${tr(MI[m][1])}</span></button>`).join('')}</div>`;
     this.shadowRoot.innerHTML = `<style>${CSS}</style>
     ${this._solo ? '<ha-card class="sh-card">' : ''}<div class="app${this._solo ? ' solo' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(this._hass?.locale?.language || 'en')}">
-      <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div>
+      <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div><div class="xsnow" aria-hidden="true"></div>
       <header class="top">
         <div class="hello">
           <div class="greet" id="greet"></div>
@@ -547,6 +548,8 @@ export class SweetHomeCard extends HTMLElement {
     if (this.getAttribute('look') !== (light ? 'light' : 'dark')) this.setAttribute('look', light ? 'light' : 'dark');
     const tl = tabLabels(this._config?.tab_labels); if (this.getAttribute('tablabels') !== tl) this.setAttribute('tablabels', tl); // the tab bar's labels
     const tb = tabBadge(this._config?.tab_badge); if (this.getAttribute('tabbadge') !== tb) this.setAttribute('tabbadge', tb); // its counters: top or bottom corner
+    const xm = xmasOn(this._config); if (this.hasAttribute('xmas') !== xm) this.toggleAttribute('xmas', xm); // Christmas decorations (christmas.js)
+    this._three?.setXmas?.(xm);
   }
   // Sweet Home 3D `room`: the room it is zoomed on (its id, Home Assistant area or name)
   _focusId() {
@@ -876,6 +879,7 @@ export class SweetHomeCard extends HTMLElement {
   _rerender(...ids) { for (const s of this._sections) if (!ids.length || ids.includes(s.el.id)) s.force = true; this._update(); }
 
   _tick() {
+    if (!(this._xmT = ((this._xmT || 0) + 1) % 60)) this._applyLook(); // once a minute: the Christmas season may have started or ended
     if (this._tab === 'media') this._musTick(); // the music track's progress
     if (this._tab === 'water') this.shadowRoot?.querySelectorAll('.ptime[data-since]').forEach(el => { const t = pumpTime(Date.now() - Number(el.dataset.since)); if (el.textContent !== t) el.textContent = t; });
     if (!this.$) return;
@@ -1333,6 +1337,7 @@ export class SweetHomeCard extends HTMLElement {
     try { scene = new HouseScene(THREE, this); scene.arrange = !!this._arrange; await scene.ready; }
     catch (e) { console.warn('sweet-home: 3D view', e); setLiteGL(); /* the GPU may have crashed: light graphics next time */ this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")} ${tr('Close and reopen the app (or reload the page) to try again.')}</span>`; return; }
     this._three = scene; scene._key = this._houseJSON; // the house it shows
+    scene.setXmas(xmasOn(this._config)); // Christmas decorations
     scene._focusWas = this._focus;
     const V = this._view; this._view = null;
     if (V) { for (const k of ['orbit', 'goal']) { Object.assign(scene[k], { theta: V[k].theta, phi: V[k].phi, radius: V[k].radius }); scene[k].target.copy(V[k].target); } scene.vmode = V.vmode; scene._dirty = true; }

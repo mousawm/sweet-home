@@ -6,6 +6,7 @@ import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayL
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
 import { carSide } from '../src/carart.js';
+import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from '../src/christmas.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts } from '../src/model.js';
@@ -1098,6 +1099,39 @@ test('car: since the last charge, from the charging history or the battery alone
   assert.equal(sinceCharge({ battery: [] }), null); assert.equal(sinceCharge({ battery: [[0, 50], [h, 49]] }), null, 'never charged: nothing');
 });
 
+console.log('christmas');
+test('christmas: on, off, or only in the season (1 December to 6 January)', () => {
+  assert.equal(xmasMode(true), 'on'); assert.equal(xmasMode('on'), 'on'); assert.equal(xmasMode('season'), 'season');
+  for (const v of [undefined, false, 'off', 1, {}]) assert.equal(xmasMode(v), '');
+  const at = (m, d) => new Date(2026, m, d, 12);
+  assert.ok(xmasOn({ christmas: true }, at(6, 1)), 'always on, in July too');
+  assert.ok(!xmasOn({}, at(11, 25)) && !xmasOn(null, at(11, 25)), 'off unless asked for');
+  assert.ok(xmasOn({ christmas: 'season' }, at(11, 1)) && xmasOn({ christmas: 'season' }, at(11, 31)) && xmasOn({ christmas: 'season' }, at(0, 6)));
+  assert.ok(!xmasOn({ christmas: 'season' }, at(10, 30)) && !xmasOn({ christmas: 'season' }, at(0, 7)));
+});
+test('christmas: string lights along the outside walls only, just outside them', () => {
+  const rooms = [{ id: 'a', name: 'Living', level: 0, rects: [[0, 0, 4, 3]] }, { id: 'b', name: 'Kitchen', level: 0, rects: [[4, 0, 7, 3]] }];
+  const walls = [[0, 0, 4, 0, 'wall', 0], [4, 0, 4, 3, 'wall', 0], [0, 0, 0, 3, 'win', 0], [7, 0, 7, 3, 'fence', 0], [0, 3, 4, 3, 'wall', 0], [0, 6, 4, 6, 'wall', 0]];
+  const out = outerWalls([...walls, [4, 3, 7, 3, 'wall', 0]], [...rooms, { id: 'g', name: 'Garden', level: 0, rects: [[0, 3, 7, 6]] }]);
+  assert.equal(out.length, 4, "the wall between the two rooms, the fence and the garden's far edge are left out; the walls onto the garden count");
+  assert.equal(outerWalls(walls, rooms).length, 3);
+  const top = outerWalls(walls, rooms).find(s => s.z1 === 0 && s.z2 === 0); assert.deepEqual([Math.round(top.ox), Math.round(top.oz)], [0, -1], 'the outside of the top wall is towards -z');
+  const left = outerWalls(walls, rooms).find(s => s.x1 === 0 && s.x2 === 0); assert.deepEqual([Math.round(left.ox), Math.round(left.oz)], [-1, 0]);
+  const b = bulbsAlong(outerWalls(walls, rooms), 0.5);
+  assert.equal(b.length, 8 + 6 + 8);
+  assert.ok(b.every(p => p.z < 0.01 || p.x < 0.01 || p.z > 2.99), 'every bulb sits on an outside wall');
+  assert.ok(b.filter(p => p.z < 0.01).every(p => p.z < 0 && p.z > -0.2), 'just outside the wall');
+  assert.deepEqual(b.slice(0, 5).map(p => p.c), BULB_COLORS, 'the colours take turns');
+});
+test('christmas: the tree goes in the living room, in the corner furthest from its furniture', () => {
+  const rooms = [{ id: 'k', name: 'Kitchen', rects: [[0, 0, 6, 6]] }, { id: 'l', name: 'Living room', rects: [[6, 0, 10, 4]] }, { id: 'g', name: 'Garden', rects: [[0, 6, 20, 20]] }];
+  const s = treeSpot(rooms, [{ room: 'l', x: 6.5, z: 0.5 }, { room: 'l', x: 9.5, z: 0.5 }]);
+  assert.equal(s.room, 'l'); assert.deepEqual([s.x, s.z], [6.45, 3.55]);
+  const t2 = treeSpot([rooms[0], rooms[2]]); assert.equal(t2.room, 'k', 'no living room: the largest indoor room (not the garden)');
+  assert.equal(treeSpot([{ id: 'x', name: 'Closet', rects: [[0, 0, 1, 1]] }]), null, 'too small');
+  assert.equal(treeSpot([]), null);
+});
+
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');
 
@@ -1109,3 +1143,4 @@ test('Charging card: the car from the side, drawn from its body style and colour
   assert.ok(!/NaN|undefined/.test(bodies.map(b => carSide({ body: b }) + carSide({ body: b, roof: 'black' })).join('')), 'every number drawn');
   assert.ok(carSide({ body: 'suv' }).includes('class="rail"') && !carSide({ body: 'sedan' }).includes('class="rail"'));
 });
+

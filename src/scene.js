@@ -2,6 +2,7 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
 import { t as tr } from './i18n.js';
+import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL } from './core.js';
 
 export class HouseScene {
@@ -94,6 +95,84 @@ export class HouseScene {
     const l = this._cl ?? 0; let g = this.lv[l];
     if (!g) { g = this.lv[l] = new this.T.Group(); g.userData.level = l; g.visible = l === this.level; this.scene.add(g); }
     return g;
+  }
+  // Christmas decorations (`christmas`, see christmas.js): string lights along the outside walls of every floor, a tree
+  // with baubles and a star in the living room, and light snow falling over the house. Built the first time they are
+  // turned on, then only shown or hidden. A 3D file (.glb) house gets the snow only.
+  setXmas(on) {
+    on = !!on; if (on === !!this.xmas) return;
+    this.xmas = on; if (on && !this.xm) this._buildXmas();
+    for (const g of this.xm?.groups || []) g.visible = on;
+    this._dirty = true;
+  }
+  _buildXmas() {
+    const T = this.T, X = this.xm = { groups: [], bulbs: [], snow: null }, cl = this._cl;
+    const level = l => { this._cl = l; const g = new T.Group(); this._at().add(g); X.groups.push(g); return g; };
+    if (!MODEL.gltf) {
+      const byLv = {}; for (const b of bulbsAlong(outerWalls(WALLS, ROOMS))) (byLv[b.level] ||= []).push(b);
+      const geo = new T.SphereGeometry(0.055, 8, 6), wire = new T.LineBasicMaterial({ color: 0x14532d });
+      for (const l in byLv) {
+        const list = byLv[l], g = level(Number(l)), y = WALL_H + 0.03;
+        const m = new T.InstancedMesh(geo, new T.MeshBasicMaterial({ toneMapped: false }), list.length), M = new T.Matrix4(), c = new T.Color();
+        list.forEach((b, i) => { const [x, z] = this.w(b.x, b.z); M.makeTranslation(x, y - 0.03 * Math.abs(Math.sin(i * 1.7)), z); m.setMatrixAt(i, M); m.setColorAt(i, c.setHex(b.c)); });
+        m.instanceColor.needsUpdate = true; g.add(m);
+        X.bulbs.push({ m, list, base: list.map(b => new T.Color(b.c)) });
+        // the wire between the bulbs, one line per wall
+        const pts = []; for (let i = 0; i + 1 < list.length; i++) { const [ax, az] = this.w(list[i].x, list[i].z), [bx, bz] = this.w(list[i + 1].x, list[i + 1].z); if (Math.hypot(bx - ax, bz - az) < 0.5) pts.push(ax, y, az, bx, y, bz); }
+        if (pts.length) { const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); g.add(new T.LineSegments(lg, wire)); }
+      }
+      const spot = treeSpot(ROOMS, FURN);
+      if (spot) {
+        const g = level(spot.level), [x, z] = this.w(spot.x, spot.z), H = Math.min(1.6, Math.max(0.8, WALL_H * 0.82)), tree = new T.Group();
+        tree.position.set(x, 0, z); g.add(tree);
+        const green = new T.MeshStandardMaterial({ color: 0x1f7a3d, roughness: 0.8 }), trunk = new T.Mesh(new T.CylinderGeometry(0.04, 0.05, H * 0.14, 8), new T.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 }));
+        trunk.position.y = H * 0.07; tree.add(trunk);
+        const pot = new T.Mesh(new T.CylinderGeometry(0.11, 0.09, H * 0.1, 12), new T.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 })); pot.position.y = H * 0.05; tree.add(pot);
+        const tiers = [[0.34, 0.42, 0.1], [0.27, 0.36, 0.36], [0.19, 0.3, 0.58]];
+        for (const [r, h, y0] of tiers) { const cone = new T.Mesh(new T.ConeGeometry(r * H, h * H, 14), green); cone.position.y = (y0 + h / 2) * H; cone.castShadow = !this.lite; tree.add(cone); }
+        const star = new T.Mesh(new T.OctahedronGeometry(0.07 * H, 0), new T.MeshBasicMaterial({ color: 0xffd54a, toneMapped: false })); star.position.y = 0.92 * H; tree.add(star); X.star = star;
+        // baubles round the tiers, and a few small lights between them (they twinkle with the walls' lights)
+        const list = [], bg = new T.SphereGeometry(0.028 * H, 8, 6);
+        tiers.forEach(([r, h, y0], t) => { const n = 7 - t * 2; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + t * 0.7, y = y0 + h * 0.18, rr = r * 0.8 * H; /* on the cone, a fifth of the way up the tier */ list.push({ x: Math.cos(a) * rr, y: y * H, z: Math.sin(a) * rr, c: BULB_COLORS[(i + t) % BULB_COLORS.length], phase: i * 1.3 + t }); } });
+        const m = new T.InstancedMesh(bg, new T.MeshBasicMaterial({ toneMapped: false }), list.length), M = new T.Matrix4(), c = new T.Color();
+        list.forEach((b, i) => { M.makeTranslation(b.x, b.y, b.z); m.setMatrixAt(i, M); m.setColorAt(i, c.setHex(b.c)); });
+        m.instanceColor.needsUpdate = true; tree.add(m); X.bulbs.push({ m, list, base: list.map(b => new T.Color(b.c)) });
+      }
+    }
+    // snow: flakes falling over the house (fewer with light graphics, none on the lightest step)
+    const n = this.lite === 2 ? 0 : this.lite ? 160 : COARSE ? 260 : 420;
+    if (n) {
+      const w = PLAN_W + 6, d = PLAN_D + 6, top = Math.max(5, WALL_H * 3), pos = new Float32Array(n * 3), sp = new Float32Array(n);
+      for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * w; pos[i * 3 + 1] = Math.random() * top; pos[i * 3 + 2] = (Math.random() - 0.5) * d; sp[i] = 0.25 + Math.random() * 0.35; }
+      const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+      const pts = new T.Points(geo, new T.PointsMaterial({ size: 0.09, map: new T.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.85 }));
+      pts.position.set(PLAN_W / 2 - CX, 0, PLAN_D / 2 - CZ); pts.frustumCulled = false; pts.renderOrder = 5;
+      this.scene.add(pts); X.groups.push(pts); X.snow = { pts, pos, sp, top, w, d };
+    }
+    this._cl = cl;
+  }
+  // each frame while the decorations show: the lights twinkle, the star glows, the snow falls (true: keep animating)
+  _xmasFrame(dt, tt) {
+    const X = this.xm; if (!this.xmas || !X) return false;
+    const c = new this.T.Color();
+    for (const B of X.bulbs) {
+      B.list.forEach((b, i) => { const k = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(tt * 2.2 + b.phase)); B.m.setColorAt(i, c.copy(B.base[i]).multiplyScalar(k)); });
+      B.m.instanceColor.needsUpdate = true;
+    }
+    if (X.star) { X.star.rotation.y = tt * 0.8; X.star.scale.setScalar(1 + 0.12 * Math.sin(tt * 3)); }
+    const S = X.snow;
+    if (S) {
+      for (let i = 0; i < S.sp.length; i++) {
+        let y = S.pos[i * 3 + 1] - S.sp[i] * dt;
+        if (y < 0) y += S.top;
+        S.pos[i * 3 + 1] = y; S.pos[i * 3] += Math.sin(tt * 0.7 + i) * dt * 0.08;
+        if (Math.abs(S.pos[i * 3]) > S.w / 2) S.pos[i * 3] *= -0.98;
+      }
+      S.pts.geometry.attributes.position.needsUpdate = true;
+    }
+    return true;
   }
   setLevel(l) {
     this.level = l; for (const k in this.lv) this.lv[k].visible = Number(k) === l;
@@ -1695,6 +1774,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       P.glow.material.opacity = P.t === 1 ? 0.25 : 0; if (P.t === 1) anim = true;
     }
     if (this.tvOn || this.stairDots.some(s => s.on) || this.mode === 'presence') anim = true;
+    if (this._xmasFrame(dt, tt)) anim = true; // Christmas: twinkling lights and falling snow
     this._busy = mv > 0.002; this._anim = anim;
     for (const s of this.stairDots) { s.m.material.opacity = s.on ? 0.6 + 0.4 * Math.sin(tt * 6) : 0.12; s.m.scale.setScalar(s.on ? 1.6 : 1); }
 
