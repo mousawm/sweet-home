@@ -26,7 +26,7 @@
 ## Code layout
 
 - `src/card.js`: the card element (config, hass, build, tabs, clicks, room selection, sheets) and `SweetHome3DCard`.
-- `src/panels/*.js`: one file per area (home, security, energy, water, media, system, zigbee, access, rename). Each exports a class
+- `src/panels/*.js`: one file per area (home, security, energy, car, water, media, system, zigbee, access, rename). Each exports a class
   whose methods are installed on `SweetHomeCard.prototype` in `card.js`, so `this` is the card.
 - `src/scene.js`: the Three.js scene (`HouseScene`). `src/styles.js`: the stylesheet. `src/core.js`: shared helpers
   and the current model (`MODEL`, `E`, `ROOMS`…, switched with `useModel`); change `FAHR` / `SHARED` / `SMART` only
@@ -40,6 +40,9 @@
   grid's layout, the New event form's data, to-do sorting; pure, unit-tested); `src/panels/calendar.js` loads and draws them.
 - `src/repairs.js`: the entities the card's config names → which are broken → the Spook `repairs.create` / `repairs.remove`
   calls for Home Assistant's Repairs (pure, unit-tested); `_syncHaRepairs` in `src/panels/system.js` sends them.
+- `src/car.js`: the car models list (body shape, size, colour), guessing the model, the car device's entities → roles,
+  seat levels and steps, and Since last charge (pure, unit-tested); `src/carart.js` draws the car from above and its cabin
+  (SVG); `src/panels/car.js` draws the Car tab (car, Climate & comfort, Charging, Since last charge).
 - `src/model.js`: config + Home Assistant → model (pure, unit-tested). `src/editor.js`: the card editor. `src/i18n.js`:
   translations (`t()`).
 - Tests: `test/model.test.mjs` (model), `test/e2e.mjs` (card and editor in a browser, fake WebGL), `test/visual.mjs`

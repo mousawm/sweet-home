@@ -4,6 +4,7 @@ import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, 
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
+import { CAR_MODELS, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts } from '../src/model.js';
@@ -1032,6 +1033,67 @@ test('HA Repairs: broken entities, after the delay; one issue per dashboard and 
   // "did you mean": the entity of the same kind whose name starts the same
   assert.equal(similarEntity('light.gone', states), 'light.gone_lamp'); assert.equal(similarEntity('light.xyz', states), null);
   assert.deepEqual(brokenEntities(used, {}, reg, { now }), [], 'not connected yet: nothing');
+});
+
+test('car: the model list, guessing the model from a device, its kind', () => {
+  assert.ok(CAR_MODELS.length > 50 && new Set(CAR_MODELS.map(m => m.key)).size === CAR_MODELS.length, 'keys are unique');
+  assert.equal(carModel('byd_atto_3').body, 'suv'); assert.equal(carModel('nope'), null);
+  assert.equal(guessModel('BYD', 'ATTO 3'), 'byd_atto_3'); assert.equal(guessModel('Tesla', 'Model Y Long Range'), 'tesla_model_y');
+  assert.equal(guessModel('Tesla', 'Model 3'), 'tesla_model_3'); assert.equal(guessModel('My phone'), null); assert.equal(guessModel(), null);
+  assert.equal(carKind(carModel('byd_atto_3')), 'Electric SUV');
+});
+test('car: entities found on the car’s device by role', () => {
+  const e = (id, text = '', dc) => ({ id, text, dc });
+  const f = carFind([
+    e('sensor.atto_battery', 'Battery', 'battery'), e('sensor.atto_battery_power', 'Battery power', 'power'), e('sensor.atto_range', 'Range'), e('sensor.atto_odometer', 'Odometer'),
+    e('lock.atto_doors', 'Doors'), e('device_tracker.atto_location', 'Location'), e('sensor.atto_tire_pressure_front_left', '', 'pressure'), e('sensor.atto_tire_pressure_rear_right', '', 'pressure'),
+    e('binary_sensor.atto_door_front_left', '', 'door'), e('binary_sensor.atto_charge_port', 'Charge port', 'door'), e('cover.atto_trunk', 'Trunk'), e('climate.atto', 'HVAC'),
+    e('select.atto_seat_heater_front_left', 'Seat heater front left'), e('select.atto_seat_heater_front_right', 'Seat heater front right'), e('switch.atto_steering_wheel_heater', 'Steering wheel heater'),
+    e('button.atto_flash_lights', 'Flash lights'), e('sensor.atto_outside_temperature', 'Outside temperature', 'temperature'), e('sensor.atto_inside_temperature', 'Inside temperature', 'temperature'),
+  ]);
+  assert.equal(f.battery, 'sensor.atto_battery', 'the battery level, not its power'); assert.equal(f.range, 'sensor.atto_range'); assert.equal(f.odometer, 'sensor.atto_odometer');
+  assert.equal(f.lock, 'lock.atto_doors'); assert.equal(f.location, 'device_tracker.atto_location'); assert.equal(f.boot, 'cover.atto_trunk'); assert.equal(f.climate, 'climate.atto');
+  assert.deepEqual(f.tires, { fl: 'sensor.atto_tire_pressure_front_left', rr: 'sensor.atto_tire_pressure_rear_right' });
+  assert.deepEqual(f.doors, ['binary_sensor.atto_door_front_left'], 'the charge port is not a door');
+  assert.equal(f.seat_heat_driver, 'select.atto_seat_heater_front_left'); assert.equal(f.seat_heat_passenger, 'select.atto_seat_heater_front_right');
+  assert.equal(f.steering_heat, 'switch.atto_steering_wheel_heater'); assert.equal(f.flash, 'button.atto_flash_lights');
+  assert.equal(f.outside_temp, 'sensor.atto_outside_temperature'); assert.equal(f.inside_temp, 'sensor.atto_inside_temperature');
+});
+test('car: charging controls, health and fuel found on the device', () => {
+  const e = (id, text = '', dc) => ({ id, text, dc });
+  const f = carFind([
+    e('sensor.model_y_battery_level', 'Battery level', 'battery'), e('switch.model_y_charge', 'Charge'), e('binary_sensor.model_y_charging', 'Charging', 'battery_charging'),
+    e('number.model_y_charge_limit', 'Charge limit'), e('number.model_y_charge_current', 'Charge current'), e('sensor.model_y_12v_battery', '12V battery', 'voltage'),
+    e('sensor.model_y_next_service', 'Next service', 'timestamp'), e('update.model_y_software', 'Software'), e('sensor.model_y_range', 'Range'), e('sensor.model_y_sentry_mode', 'Sentry mode'),
+  ]);
+  assert.equal(f.charge_switch, 'switch.model_y_charge'); assert.equal(f.charging, 'binary_sensor.model_y_charging'); assert.equal(f.battery, 'sensor.model_y_battery_level');
+  assert.equal(f.charge_limit, 'number.model_y_charge_limit'); assert.equal(f.charge_current, 'number.model_y_charge_current');
+  assert.equal(f.battery_12v, 'sensor.model_y_12v_battery'); assert.equal(f.service, 'sensor.model_y_next_service', '"model" is not the word "mode"'); assert.equal(f.software, 'update.model_y_software');
+  const g = carFind([e('sensor.golf_fuel_level', 'Fuel level'), e('sensor.golf_fuel_range', 'Fuel range'), e('sensor.golf_range', 'Range'), e('button.golf_start_charging', 'Start charging'), e('button.golf_stop_charging', 'Stop charging'), e('sensor.golf_service_status', 'Service status')]);
+  assert.equal(g.fuel, 'sensor.golf_fuel_level'); assert.equal(g.fuel_range, 'sensor.golf_fuel_range'); assert.equal(g.range, 'sensor.golf_range', 'the EV range is not the fuel range');
+  assert.equal(g.charge_start, 'button.golf_start_charging'); assert.equal(g.charge_stop, 'button.golf_stop_charging'); assert.equal(g.service, undefined, 'a service status is not the next service');
+});
+test('car: seat levels and the step a tap makes (off → low → high → off)', () => {
+  const sel = (state, options = ['off', 'low', 'medium', 'high']) => ({ entity_id: 'select.seat', state, attributes: { options } });
+  assert.deepEqual(seatLevel(sel('medium')), { level: 2, max: 3 }); assert.deepEqual(seatLevel(sel('off')), { level: 0, max: 3 });
+  assert.deepEqual(seatStep(sel('low')), ['select', 'select_option', { option: 'medium' }]); assert.deepEqual(seatStep(sel('high')), ['select', 'select_option', { option: 'off' }]);
+  const num = state => ({ entity_id: 'number.seat', state, attributes: { min: 0, max: 3, step: 1 } });
+  assert.deepEqual(seatLevel(num('1')), { level: 1, max: 3 }); assert.deepEqual(seatStep(num('3')), ['number', 'set_value', { value: 0 }]); assert.deepEqual(seatStep(num('1')), ['number', 'set_value', { value: 2 }]);
+  assert.deepEqual(seatLevel({ entity_id: 'switch.wheel', state: 'on' }), { level: 1, max: 1 }); assert.deepEqual(seatLevel(null), { level: 0, max: 0 });
+  assert.equal(levelWord(0, 3), 'Off'); assert.equal(levelWord(1, 1), 'On'); assert.equal(levelWord(2, 2), 'High'); assert.equal(levelWord(2, 3), 'Medium');
+});
+test('car: since the last charge, from the charging history or the battery alone', () => {
+  const h = 3600e3, now = 100 * h;
+  // charged to 90 %, unplugged 20 h ago, driven 120 km down to 70 %
+  const charging = [[60 * h, false], [70 * h, true], [80 * h, false]], battery = [[60 * h, 40], [79 * h, 89], [80 * h, 90], [90 * h, 80], [now, 70]], odo = [[60 * h, 1000], [80 * h, 1000], [now, 1120]];
+  const r = sinceCharge({ charging, battery, odo, now, capacity: 60 });
+  assert.equal(r.charging, false); assert.equal(r.at, 80 * h); assert.equal(r.level, 90); assert.equal(r.used, 20); assert.equal(r.driven, 120);
+  assert.equal(r.kwh, 12); assert.equal(r.per100, 10); assert.equal(r.perFull, 600);
+  const c = sinceCharge({ charging: [...charging, [95 * h, true]], battery: [...battery.slice(0, -1), [95 * h, 60], [now, 75]], now });
+  assert.equal(c.charging, true); assert.equal(c.at, 95 * h); assert.equal(c.added, 15);
+  const b = sinceCharge({ battery: [[0, 30], [10 * h, 85], [20 * h, 70]], now: 20 * h }); // no charging sensor: the battery's last peak
+  assert.equal(b.at, 10 * h); assert.equal(b.level, 85); assert.equal(b.used, 15); assert.equal(b.driven, null);
+  assert.equal(sinceCharge({ battery: [] }), null); assert.equal(sinceCharge({ battery: [[0, 50], [h, 49]] }), null, 'never charged: nothing');
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

@@ -9,6 +9,7 @@
  * added in the code editor and is kept untouched.
  */
 import { configEntities, brokenEntities } from './repairs.js';
+import { CAR_MODELS } from './car.js';
 import { t, setLang, isRTL } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
@@ -44,10 +45,11 @@ const PANELS = [
   ['security', 'Security', 'Alarm, locks, doors and cameras'],
   ['climate', 'Climate', 'Air conditioners, temperatures'],
   ['energy', 'Energy', 'Live power, history (from HA’s Energy settings)'],
-  ['car', 'Electric car', 'Charging, battery, energy and cost (Energy tab)'],
+  ['car', 'Car', 'Your car on its own tab: its picture (pick the model), lock, tyres, location, climate, seats, charging and since the last charge'],
   ['water', 'Water', 'Tank and pumps'],
   ['irrigation', 'Irrigation', 'Valves and schedule'],
   ['media', 'Media', 'TV, speakers, screen-time limits'],
+  ['music', 'Music', 'Music players on the Media tab: Music Assistant, Spotify, Sonos, speakers (found on their own)'],
   ['tv_light', 'TV light', 'The TV backlight and its mode / effect selectors (Media tab)'],
   ['media_server', 'Media Server', 'Jellyfin, Plex, Sonarr, Radarr, qBittorrent'],
   ['homelab', 'Home Lab', 'Proxmox VE node and guests'],
@@ -60,7 +62,7 @@ const PANELS = [
   ['people', 'People', 'Who shows at the top, and each person’s phone panel (long press their picture)'],
 ];
 // the tabs, in their usual order (Look → First tab, Panels → Tab order)
-const TAB_KEYS = [['home', 'Home'], ['calendar', 'Calendar & To-do'], ['security', 'Security'], ['climate', 'Climate'], ['energy', 'Energy'], ['water', 'Water & Garden'], ['media', 'Media'], ['system', 'System']];
+const TAB_KEYS = [['home', 'Home'], ['calendar', 'Calendar & To-do'], ['security', 'Security'], ['climate', 'Climate'], ['energy', 'Energy'], ['car', 'Car'], ['water', 'Water & Garden'], ['media', 'Media'], ['system', 'System']];
 // room settings that hold entities, as the Entities mode shows them: [YAML key, title, key in the discovered set, icon]
 const ROLES = [
   ['lights', 'Lights', 'lights', 'mdi:lightbulb-group'], ['climate', 'Air conditioner / thermostat', 'climate', 'mdi:air-conditioner'],
@@ -2002,13 +2004,32 @@ class SweetHomeCardEditor extends HTMLElement {
         { name: 'stored_sensor', selector: { entity: { domain: 'sensor' } } },
         { name: 'energy_dashboard_totals', selector: { boolean: {} } }, { name: 'month_sensor', selector: { entity: { domain: 'sensor' } } }, { name: 'year_sensor', selector: { entity: { domain: 'sensor' } } },
         { name: 'extra', selector: { entity: { domain: 'sensor', multiple: true } } }, { name: 'exclude', selector: { entity: { domain: 'sensor', multiple: true } } }],
-      car: [{ name: 'name', selector: { text: {} } }, { name: 'color', selector: { color_rgb: {} } },
+      // the car: the model its picture is drawn as, a photo of your own, its device (everything else is found on it)
+      car: [{ name: 'model', selector: { select: { mode: 'dropdown', options: [{ value: '', label: t('Automatic (from the car’s device)') }, ...CAR_MODELS.map(m => ({ value: m.key, label: m.brand ? m.name : t('Other: {0}', t(m.model)) }))] } } },
+        { name: 'name', selector: { text: {} } }, { name: 'color', selector: { color_rgb: {} } },
+        { name: 'device', selector: { device: {} } }, { name: 'image', selector: { text: {} } }, { name: 'cabin_image', selector: { text: {} } },
+        { type: 'grid', name: '', schema: [{ name: 'drive', selector: sel([['', t('Automatic (from your country)')], ['left', t('Left-hand drive')], ['right', t('Right-hand drive')]]) },
+          { name: 'capacity', selector: { number: { min: 10, max: 250, step: 0.1, unit_of_measurement: 'kWh', mode: 'box' } } }] },
         { name: 'charging', selector: { entity: { domain: ['binary_sensor', 'switch', 'input_boolean', 'sensor'] } } }, { name: 'power', selector: { entity: { domain: 'sensor', device_class: 'power' } } },
         { name: 'battery', selector: { entity: { domain: 'sensor' } } }, { name: 'range', selector: { entity: { domain: 'sensor' } } },
         { name: 'status', selector: { entity: { domain: ['sensor', 'device_tracker', 'binary_sensor', 'select'] } } }, { name: 'time', selector: { entity: { domain: 'sensor' } } },
+        { type: 'grid', name: '', schema: [['charge_switch', ['switch', 'input_boolean']], ['charge_start', ['button', 'script']], ['charge_stop', ['button', 'script']],
+          ['charge_limit', ['number', 'input_number', 'sensor']], ['charge_current', ['number', 'input_number']]].map(([name, domain]) => ({ name, selector: { entity: { domain } } })) },
+        { type: 'grid', name: '', schema: [['fuel', 'sensor'], ['fuel_range', 'sensor'], ['battery_12v', ['sensor', 'binary_sensor']], ['service', ['sensor', 'binary_sensor']],
+          ['software', 'update']].map(([name, domain]) => ({ name, selector: { entity: { domain } } })) },
         { type: 'grid', name: '', schema: [{ name: 'energy_per_charge', selector: { entity: { domain: 'sensor' } } }, { name: 'cost_per_charge', selector: { entity: { domain: 'sensor' } } },
           { name: 'energy_month', selector: { entity: { domain: 'sensor' } } }, { name: 'cost_month', selector: { entity: { domain: 'sensor' } } },
-          { name: 'energy_year', selector: { entity: { domain: 'sensor' } } }, { name: 'cost_year', selector: { entity: { domain: 'sensor' } } }] }],
+          { name: 'energy_year', selector: { entity: { domain: 'sensor' } } }, { name: 'cost_year', selector: { entity: { domain: 'sensor' } } }] },
+        { type: 'grid', name: '', schema: [['lock', 'lock'], ['location', 'device_tracker'], ['odometer', 'sensor'], ['inside_temp', 'sensor'], ['outside_temp', 'sensor'], ['pm25', 'sensor'],
+          ['power_state', ['binary_sensor', 'sensor']], ['sentry', ['switch', 'input_boolean']], ['sunroof', ['cover', 'binary_sensor', 'sensor']], ['windows', ['cover', 'button', 'switch']],
+          ['boot', ['cover', 'button', 'switch', 'lock', 'binary_sensor']], ['frunk', ['cover', 'button', 'switch', 'binary_sensor']], ['charge_port', ['cover', 'switch', 'button', 'binary_sensor', 'lock']],
+          ['plugged', ['binary_sensor', 'sensor']], ['flash', ['button', 'script']], ['horn', ['button', 'script']]].map(([name, domain]) => ({ name, selector: { entity: { domain } } })) },
+        { name: 'doors', selector: { entity: { domain: 'binary_sensor', multiple: true } } },
+        { type: 'grid', name: '', schema: ['tire_fl', 'tire_fr', 'tire_rl', 'tire_rr'].map(name => ({ name, selector: { entity: { domain: 'sensor' } } })) },
+        { type: 'grid', name: '', schema: [['climate', 'climate'], ['ac', ['switch', 'input_boolean', 'button']], ...['fresh_air', 'steering_heat', 'battery_heat', 'defrost', 'defrost_rear'].map(n => [n, ['switch', 'select', 'number', 'button', 'input_boolean']]),
+          ...['seat_heat_driver', 'seat_vent_driver', 'seat_heat_passenger', 'seat_vent_passenger', 'seat_heat_rear_left', 'seat_heat_rear_center', 'seat_heat_rear_right'].map(n => [n, ['select', 'number', 'switch', 'input_select']])]
+          .map(([name, domain]) => ({ name, selector: { entity: { domain } } })) }],
+      music: [{ name: 'players', selector: { entity: { domain: 'media_player', multiple: true } } }],
       water: [{ name: 'tank', selector: { entity: { domain: 'sensor' } } }, { name: 'trend_hours', selector: { select: { mode: 'dropdown', options: [2, 6, 12, 24].map(h => ({ value: String(h), label: t('Last {0} hours', h) })) } } }, { name: 'quality', selector: { entity: { domain: 'sensor' } } }, { name: 'temperature', selector: { entity: { domain: 'sensor' } } },
         { name: 'pumps', selector: { entity: { domain: ['switch', 'input_boolean'], multiple: true } } }, { name: 'entities', selector: { entity: { multiple: true } } }],
       irrigation: [{ name: 'zones', selector: { entity: { domain: ['valve', 'switch', 'input_boolean'], multiple: true } } }, { name: 'interval', selector: { entity: { domain: ['select', 'input_select'] } } }, { name: 'weekday', selector: { entity: { domain: ['select', 'input_select'] } } }, { name: 'tomorrow', selector: { entity: { domain: ['input_boolean', 'switch'] } } }, { name: 'next', selector: { entity: {} } }, { name: 'notification', selector: { entity: {} } }, { name: 'time', selector: { entity: {} } }],
@@ -2279,6 +2300,16 @@ class SweetHomeCardEditor extends HTMLElement {
           name: k === 'car' ? 'Name' : undefined, color: 'Colour', charging: 'Charging (on while it charges)', power: 'Charging power', battery: 'Battery level', range: 'Range',
           status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
           cost_month: 'This month: cost', energy_year: 'This year: energy', cost_year: 'This year: cost',
+          model: 'Car model (draws its picture)', device: 'The car’s device (empty: found from the entities below)', image: 'Your own picture of the car from above (URL, e.g. /local/car.png; empty: drawn)',
+          cabin_image: 'Your own picture of the cabin (URL; empty: drawn)', drive: 'Steering wheel side', capacity: 'Battery capacity (for kWh used since the last charge)',
+          lock: k === 'car' ? 'Lock' : undefined, location: 'Location tracker', odometer: 'Odometer', inside_temp: 'Cabin temperature', outside_temp: 'Outside temperature', pm25: 'PM2.5 (air quality)',
+          power_state: 'Car on / off (or gear)', sentry: 'Sentry / guard mode', sunroof: 'Sunroof', windows: 'Windows', boot: 'Boot / trunk', frunk: 'Frunk', charge_port: 'Charge port', plugged: 'Cable plugged in',
+          charge_switch: 'Start / stop charging (switch)', charge_start: 'Start charging (button)', charge_stop: 'Stop charging (button)', charge_limit: 'Charge limit', charge_current: 'Charging current',
+          fuel: 'Fuel level (hybrid, petrol, diesel)', fuel_range: 'Fuel range', battery_12v: '12V battery', service: 'Next service (date, distance or days)', software: 'Software update',
+          flash: 'Flash the lights', horn: 'Horn', doors: k === 'car' ? 'Doors (open / closed)' : undefined, tire_fl: 'Tyre front left', tire_fr: 'Tyre front right', tire_rl: 'Tyre rear left', tire_rr: 'Tyre rear right',
+          climate: k === 'car' ? 'Climate' : undefined, ac: 'A/C (when there is no climate entity)', fresh_air: 'Fresh air / recirculation', steering_heat: 'Heated steering wheel', battery_heat: 'Battery heating',
+          defrost: 'Defrost', defrost_rear: 'Rear defrost', seat_heat_driver: 'Driver seat heating', seat_vent_driver: 'Driver seat cooling', seat_heat_passenger: 'Passenger seat heating', seat_vent_passenger: 'Passenger seat cooling',
+          seat_heat_rear_left: 'Rear left seat heating', seat_heat_rear_center: 'Rear middle seat heating', seat_heat_rear_right: 'Rear right seat heating', players: 'Music players (empty: found on their own)',
           energy_dashboard_totals: 'Month and Year from Home Assistant’s Energy data (like Energy History); off: pick your own sensors', month_sensor: 'Month total sensor', year_sensor: 'Year total sensor',
           stored_sensor: 'Energy stored (shown as Stored on the Energy card; empty: not shown)',
           extra: 'More rows on the Energy card', exclude: 'Meters to leave out (e.g. a charger that is not behind the house meter)',
@@ -2299,7 +2330,11 @@ class SweetHomeCardEditor extends HTMLElement {
           pumps: 'Pumps', entities: k === 'calendar' ? 'Calendars' : k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition: the last recognised face (badge on the Cameras card; empty: the cameras’ own face sensors)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' };
         if (k === 'calendar') this._calForms(det, P, schema, data, onForm, formLabels); // grouped: the tab, then Calendars, then To-do lists
         else det.appendChild(this._form(schema, data, onForm, formLabels));
-        if (['security', 'media', 'irrigation', 'energy'].includes(k)) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Leave every field empty and they are found on their own. Once you pick one, only what you pick shows.')}</div>`);
+        if (k === 'car') { // what was found on the car's device, so it is clear what is left to pick
+          const C = buildModel(this._config, this._hass).E.car, found = [C.lock, C.location, C.battery, C.range, C.odometer, C.climate, ...Object.values(C.tires), ...Object.values(C.seats.heat)].filter(Boolean).length;
+          det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${C.device ? t('Found on {0}: {1} entities. Pick one only to use another.', esc(this._hass.devices?.[C.device]?.name_by_user || this._hass.devices?.[C.device]?.name || C.device), found) : t('Pick the car’s device (or its battery sensor) and the rest is found on it.')}${C.model ? ' ' + t('Picture: {0}.', esc(C.model.name)) : ''}</div>`);
+        }
+        if (['security', 'media', 'irrigation', 'energy', 'music'].includes(k)) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Leave every field empty and they are found on their own. Once you pick one, only what you pick shows.')}</div>`);
         if (k === 'security') { this._lockOptions(det, P); this._entranceSensors(det, P); }
         if (k === 'irrigation') this._zoneOptions(det, P);
         if (k === 'water') this._pumpOptions(det, P);
@@ -2351,7 +2386,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const C = this._config, det = document.createElement('details'); det.className = 'sh-panel';
     det.open = !!this._coOpen; det.addEventListener('toggle', () => { this._coOpen = det.open; });
     const TAB = { home: 'Home', calendar: 'Calendar & To-do', security: 'Security', energy: 'Energy', water: 'Water & Garden', media: 'Media', system: 'System' };
-    const NAME = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', energy: 'Energy', car: 'Electric car', ehist: 'Energy history', water: 'Water',
+    const NAME = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', energy: 'Energy', car: 'Charging', vehicle: 'Car', cartrip: 'Since last charge', music: 'Music', ehist: 'Energy history', water: 'Water',
       irrigation: 'Irrigation', media: 'Media', mserver: 'Media Server', tvlight: 'TV light', alerts: 'Needs Attention', devlog: 'Online / offline timeline', zigbee: 'Zigbee', zblist: 'Zigbee Devices', zbmap: 'Zigbee Network', lab: 'Home Lab', devices: 'Devices' };
     const cur = tab => { const ids = CARD_ORDER[tab], o = arr(C.card_order?.[tab]).filter(x => ids.includes(x)); return [...o, ...ids.filter(x => !o.includes(x))]; };
     det.innerHTML = `<summary><span><b>${t('Card order')}</b><br><small>${t('The order of the cards on each tab')}</small></span></summary>`

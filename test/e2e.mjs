@@ -419,10 +419,71 @@ try {
     card._setTab(tab0); await new Promise(r => setTimeout(r, 100));
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('tabs: a swipe on the footer or the empty space under the cards changes tab, not one on the header', r === true, r); }
-  check('EV car card on the Energy tab: name, charging power, battery and range, colour', await p.evaluate(() => {
-    const c = card.shadowRoot.getElementById('car'), t = c?.textContent || '';
-    return c.style.display !== 'none' && t.includes('Model Y') && t.includes('7.20') && t.includes('64%') && t.includes('310') && !!c.querySelector('stop[stop-color="#dc2626"]');
+  await p.evaluate(() => card._setTab('car')); await p.waitForTimeout(150);
+  check('EV charging card on the Car tab: name, charging power, battery and range, colour', await p.evaluate(() => {
+    const c = card.shadowRoot.getElementById('car'), t = c?.textContent || '', v = card.shadowRoot.getElementById('vehicle')?.textContent || '';
+    return c.style.display !== 'none' && v.includes('Model Y') && t.includes('7.20') && t.includes('64%') && t.includes('310') && !!c.querySelector('stop[stop-color="#dc2626"]');
   }));
+  { const r = await p.evaluate(async () => {
+    // the Car tab: the car card (brand, picture, tyres, battery, actions), Climate & comfort (seat steps) and the device's entities found
+    const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), C = card._model.E.car;
+    const v = R.getElementById('vehicle'), t = v?.textContent.replace(/\s+/g, ' ') || '';
+    out.found = C.lock === 'lock.model_y_lock' && !!C.location && !!C.odometer && Object.keys(C.tires || {}).length === 4 && !!C.climate;
+    out.card = t.includes('Tesla') && t.includes('Model Y') && t.includes('64') && t.includes('310') && !!v.querySelector('svg.cartop');
+    out.tyre = [...v.querySelectorAll('.vtire')].some(x => x.textContent.includes('1.8') && x.classList.contains('low'));
+    out.acts = v.querySelectorAll('[data-act=car]').length >= 5;
+    out.noCard = !R.getElementById('carclimate');
+    v.querySelector('.vact[data-kind=carclim]')?.click(); await wait(50); // A/C opens Climate & comfort
+    const cl = R.querySelector('#sheet .sheet'); out.cabin = card._info === 'carclim' && !!cl?.querySelector('svg.cabin') && cl.querySelectorAll('.vseat').length >= 2 && !!cl.querySelector('[data-act=actemp]');
+    window.calls = [];
+    cl.querySelector('.vseat[data-id="select.model_y_seat_heater_front_right"]')?.click(); await wait(50);
+    out.live = !!R.querySelector('#sheet .sheet .vcap'); card._closeSheet();
+    out.seat = window.calls.some(c => c[0] === 'select' && c[1] === 'select_option' && c[2].entity_id === 'select.model_y_seat_heater_front_right' && c[2].option === 'low');
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('Car tab: the car card from the car’s device (picture, tyres, battery, actions); A/C opens Climate & comfort, seats step off → low → high', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // charging controls (start / stop, charge limit, current), the car's health (12 V, service, software) and a fuel bar
+    const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+    card._setTab('car'); await wait(150); window.calls = [];
+    const c = R.getElementById('car'), stop = c.querySelector('.cbtn.stop[data-id="switch.model_y_charge"]');
+    out.stopTxt = !!stop && stop.textContent.includes('Stop charging'); stop?.click(); await wait(30);
+    out.stop = window.calls.some(x => x[0] === 'homeassistant' && x[1] === 'toggle' && x[2].entity_id === 'switch.model_y_charge');
+    const sl = c.querySelector('input[data-num="number.model_y_charge_limit"]'); out.limit = !!sl && sl.min === '50' && sl.value === '80';
+    if (sl) { sl.value = '90'; sl.dispatchEvent(new Event('input', { bubbles: true, composed: true })); out.label = c.querySelector(`#${sl.dataset.lbl}`)?.textContent === '90%'; sl.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }
+    out.set = window.calls.some(x => x[0] === 'number' && x[1] === 'set_value' && x[2].entity_id === 'number.model_y_charge_limit' && x[2].value === 90);
+    out.current = !!c.querySelector('input[data-num="number.model_y_charge_current"]');
+    const v = R.getElementById('vehicle'), hl = v.querySelector('.vhealth')?.textContent.replace(/\s+/g, ' ') || '';
+    out.health = hl.includes('12V battery') && hl.includes('12.6') && hl.includes('in 45 days') && hl.includes('2026.44.3 available');
+    v.querySelector('.vhealth [data-kind="upd:update.model_y_software"]')?.click(); await wait(50); out.upd = card._info === 'upd:update.model_y_software'; card._closeSheet();
+    // a plug-in hybrid: the fuel bar under the battery's; a petrol car: the fuel bar alone
+    const h = card._hass._raw || card._hass, c0 = card._config, S = (id, state, a) => ({ entity_id: id, state, attributes: a, last_updated: new Date().toISOString(), last_changed: new Date().toISOString() });
+    card.hass = { ...h, states: { ...h.states, 'sensor.x_fuel': S('sensor.x_fuel', '18', { unit_of_measurement: '%', friendly_name: 'Fuel level' }), 'sensor.x_fuel_range': S('sensor.x_fuel_range', '210', { unit_of_measurement: 'km', friendly_name: 'Fuel range' }) } };
+    card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, fuel: 'sensor.x_fuel', fuel_range: 'sensor.x_fuel_range' } } }); await wait(1300); card._setTab('car'); await wait(150);
+    const bars = () => [...R.querySelectorAll('#vehicle .vbat')];
+    out.phev = bars().length === 2 && bars()[1].classList.contains('small') && bars()[1].textContent.includes('18') && bars()[1].textContent.includes('Fuel range') && bars()[0].textContent.includes('64');
+    card.setConfig({ ...c0, panels: { ...c0.panels, car: { auto: false, name: 'Golf', model: 'generic_hatch', lock: 'lock.model_y_lock', fuel: 'sensor.x_fuel', fuel_range: 'sensor.x_fuel_range' } } }); await wait(1300); card._setTab('car'); await wait(150);
+    out.ice = bars().length === 1 && bars()[0].classList.contains('fuel') && !bars()[0].classList.contains('small') && bars()[0].textContent.includes('210') && R.getElementById('car').style.display === 'none';
+    card.setConfig(c0); await wait(1300); card.hass = h; card._setTab('car'); await wait(150);
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('Car tab: start / stop charging, charge limit and current sliders, 12 V battery, service and software, fuel bars (hybrid, petrol)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // the Music card on the Media tab: Music Assistant players found, now playing, controls, the library
+    const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+    card._setTab('media'); await wait(150);
+    const m = R.getElementById('music'), t = m?.textContent.replace(/\s+/g, ' ') || '';
+    out.players = m.querySelectorAll('.mpl button').length === 2;
+    out.now = t.includes('Clair de Lune') && !!m.querySelector('.mprog');
+    window.calls = []; window.ws = [];
+    m.querySelector('[data-op=next]')?.click(); await wait(30);
+    out.next = window.calls.some(c => c[0] === 'media_player' && c[1] === 'media_next_track' && c[2].entity_id === 'media_player.kitchen_speaker');
+    m.querySelector('[data-op=lib]')?.click(); await wait(100);
+    out.lib = window.ws.some(x => x.type === 'media_player/browse_media' && x.entity_id === 'media_player.kitchen_speaker') && !!card._mlib;
+    card._closeSheet();
+    R.getElementById('music').querySelector('.mpl button[data-k="media_player.bedroom_speaker"]')?.click(); await wait(50);
+    out.sel = R.getElementById('music').textContent.includes('Nothing playing');
+    card._musId = null; card._rerender('music');
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('Media tab: the Music card (players, now playing, next track, the library, picking another player)', r === true, r); }
   await p.evaluate(() => card._setTab('home'));
   check('doors without a sensor are drawn', await p.evaluate(() => card._model.doors.filter(d => !d.id).length === 6));
   check('a door placed off its wall snaps onto it and opens a gap', await p.evaluate(() => { const d = card._model.doors[5]; return d.z === 5 && !card._model.walls.some(w => w[5] === 0 && w[1] === 5 && w[3] === 5 && Math.min(w[0], w[2]) < d.x + 0.9 && Math.max(w[0], w[2]) > d.x + 0.1); }));
@@ -583,7 +644,7 @@ try {
   check('unknown states with no attributes show "—", never NaN', await p.evaluate(async () => {
     const h = JSON.parse(JSON.stringify(window.hassObj)); for (const k in h.states) { h.states[k].state = 'unknown'; h.states[k].attributes = {}; }
     card.hass = h; let ok = true;
-    for (const t of ['home', 'security', 'climate', 'energy', 'water', 'system']) { card._setTab(t); await new Promise(r => setTimeout(r, 120)); if (/NaN|undefined/.test(card.shadowRoot.textContent)) ok = false; }
+    for (const t of ['home', 'security', 'climate', 'energy', 'car', 'water', 'system']) { card._setTab(t); await new Promise(r => setTimeout(r, 120)); if (/NaN|undefined/.test(card.shadowRoot.textContent)) ok = false; }
     card.hass = window.hassObj; card._setTab('home'); await new Promise(r => setTimeout(r, 150)); return ok;
   }));
   // names and states come from users and integrations: markup in them must show as text, never become HTML
@@ -604,7 +665,7 @@ try {
       h.callWS = async m => m.type === 'history/history_during_period' ? Object.fromEntries(m.entity_ids.map(id => [id, [{ s: 'off', lu: ago(1440) }, { s: 'on', lu: ago(180) }, { s: 'off', lu: ago(179) }]])) : window.hassObj.callWS(m);
       const c2 = JSON.parse(JSON.stringify(cfg)); c2.panels = { ...(c2.panels || {}), energy: { ...(c2.panels?.energy || {}), consumers: [{ entity: 'sensor.ev_power' }] } };
       card.hass = h; card.setConfig(c2); card.hass = h; await wait(600); // the config is read again: names it keeps (pumps, devices) come from these states
-      for (const t of ['home', 'security', 'climate', 'energy', 'water', 'media', 'system']) { card._setTab(t); await wait(200); scan(`${mode} · ${t} tab`); }
+      for (const t of ['home', 'security', 'climate', 'energy', 'car', 'water', 'media', 'system']) { card._setTab(t); await wait(200); scan(`${mode} · ${t} tab`); }
       for (const k of ['lights', 'temps', 'weather', 'power', 'jflib:movies', 'jflib:shows']) { card._openInfo(k); await wait(250); scan(`${mode} · ${k} sheet`); card._closeSheet(); }
       // Security → Doors: the details view and the lists of openings (all, one door's, at night) carry door names
       card._setTab('security'); await card._loadDoorHist(card._doorItems()); await wait(300); card._doorsFlip(); await wait(400); scan(`${mode} · doors details`); card._doorsFlip(); await wait(400);
@@ -1823,7 +1884,7 @@ try {
     // every panel, rendered in French: no text the dictionary can translate is left in English
     const { t, setLang } = await import('/src/i18n.js'); setLang('fr');
     const left = new Set(), R = card.shadowRoot;
-    for (const tab of ['home', 'security', 'climate', 'energy', 'water', 'media', 'system']) {
+    for (const tab of ['home', 'security', 'climate', 'energy', 'car', 'water', 'media', 'system']) {
       if (!card._tabOn(tab)) continue;
       card._setTab(tab); await new Promise(r => setTimeout(r, 300));
       const w = document.createTreeWalker(R, NodeFilter.SHOW_TEXT);
@@ -1845,7 +1906,7 @@ try {
     // every panel, rendered in Arabic: no text the dictionary can translate is left in English
     const { t, setLang } = await import('/src/i18n.js'); setLang('ar');
     const left = new Set(), R = card.shadowRoot;
-    for (const tab of ['home', 'security', 'climate', 'energy', 'water', 'media', 'system']) {
+    for (const tab of ['home', 'security', 'climate', 'energy', 'car', 'water', 'media', 'system']) {
       if (!card._tabOn(tab)) continue;
       card._setTab(tab); await new Promise(r => setTimeout(r, 300));
       const w = document.createTreeWalker(R, NodeFilter.SHOW_TEXT);
@@ -2161,8 +2222,9 @@ try {
       const run = async (key, id, onSt, offSt) => { if (!id || !card.shadowRoot.querySelector(`.tb[data-tab="${key}"]`)) return; await set(id, offSt); const a = bd(key); await set(id, onSt); const b = bd(key); await set(id, offSt); const c = bd(key); out[key] = a !== b && a === c || [a, b, c]; };
       await run('security', E.doors[0]?.id, E.doors[0]?.open || 'on', 'off');
       await run('climate', E.acs[0]?.id, 'cool', 'off');
-      await run('energy', E.car.charging, 'on', 'off');
+      await run('car', E.car.charging, 'on', 'off');
       await run('water', E.water.tank, '10', '80');
+      for (const m of E.music?.players || []) await set(m, 'paused'); // music playing keeps the Media tab glowing
       await run('media', E.media.tv, 'playing', 'idle');
       await run('system', 'sensor.x_live_battery', '4', '90'); // a battery going low
       card.hass = H; card._tab === 'home' || (out.tab = false); await new Promise(r => setTimeout(r, 300));

@@ -1,4 +1,4 @@
-// Sweet Home — Media and Media Server (Jellyfin, Plex, Sonarr, Radarr, qBittorrent), TV light.
+// Sweet Home — Media, Music and Media Server (Jellyfin, Plex, Sonarr, Radarr, qBittorrent), TV light.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
 import { E, tc, esc, ic, clamp, BAD, skl, skPill, pretty, bidi, ago } from '../core.js';
@@ -476,6 +476,125 @@ export class MediaPanels {
         </div>
       </div>`}
 `;
+  }
+
+  // ---------- Music: Music Assistant, Spotify, Sonos, speakers… (E.music.players) ----------
+  // the player shown: the one picked on the card (while it is still there), else one that plays, then one paused
+  _musPlayers() { return E.music.players.filter(id => this.s(id) && !BAD.includes(this.v(id))); }
+  _musSel() {
+    const L = this._musPlayers(); if (this._musId && L.includes(this._musId)) return this._musId;
+    return L.find(id => this.v(id) === 'playing') || L.find(id => this.v(id) === 'paused') || L[0] || null;
+  }
+  // m:ss (h:mm:ss from an hour)
+  _mTime(sec) { sec = Math.max(0, Math.round(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = String(sec % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; }
+  // where the track is now: the reported position plus the time since it was reported, while it plays
+  _musPos(st) {
+    const a = st?.attributes || {}; if (a.media_position == null) return null;
+    const at = Date.parse(a.media_position_updated_at || '') || Date.now();
+    return Math.min(a.media_duration || Infinity, a.media_position + (st.state === 'playing' ? (Date.now() - at) / 1000 : 0));
+  }
+  _rMusic() {
+    const L = this._musPlayers(), id = this._musSel(), st = this.s(id), a = st?.attributes || {}, F = a.supported_features || 0;
+    const playing = st?.state === 'playing', idle = !st || ['off', 'idle', 'standby', 'on'].includes(st.state) && !a.media_title;
+    const has = bit => (F & bit) === bit;
+    const name = x => tc(this.s(x)?.attributes.friendly_name || x);
+    const head = `<div class="ch">${ic('mdi:music-circle')}<h3>${tr('Music')}</h3><span class="pill" style="--c:${playing ? '#a78bfa' : '#94a3b8'}">${esc(st ? tr(pretty(st.state)) : '—')}</span></div>`;
+    if (!st) return head + `<div class="mempty">${ic('mdi:speaker-off')}<span>${tr('No music player is available right now')}</span></div>`;
+    const players = L.length > 1 ? `<div class="mpl" role="tablist">${L.map(x => { const v = this.v(x); return `<button class="${x === id ? 'on' : ''} ${v === 'playing' ? 'playing' : ''}" data-act="mus" data-op="sel" data-k="${x}" role="tab" aria-selected="${x === id}">${ic(v === 'playing' ? 'mdi:music' : /group|all|everywhere/i.test(name(x)) ? 'mdi:speaker-multiple' : 'mdi:speaker')}<span>${esc(name(x))}</span></button>`; }).join('')}</div>` : '';
+    const pic = a.entity_picture_local || a.entity_picture;
+    const dur = Number(a.media_duration) || 0, pos = this._musPos(st);
+    const sub = [a.media_artist || a.media_album_artist, a.media_album_name].filter(Boolean);
+    const now = `<div class="mnp ${playing ? 'playing' : ''}"${pic ? ` style="--art:url('${esc(pic).replace(/'/g, '%27')}')"` : ''}>
+        <div class="mart" data-act="more" data-id="${id}">${pic ? `<img src="${esc(pic)}" alt="">` : ic(idle ? 'mdi:music-note-off' : 'mdi:music-note')}</div>
+        <div class="mtx"><b>${esc(idle ? tr('Nothing playing') : a.media_title || a.app_name || name(id))}</b><span>${esc(idle ? name(id) : sub[0] || a.app_name || name(id))}</span>${!idle && sub[1] ? `<em>${esc(sub[1])}</em>` : ''}
+          <div class="eq"><i></i><i></i><i></i><i></i></div></div>
+      </div>`;
+    const prog = !idle && dur > 0 && pos != null ? `<div class="mprog${has(2) ? ' seek' : ''}" data-mpos="${a.media_position}" data-at="${Date.parse(a.media_position_updated_at || '') || Date.now()}" data-dur="${dur}" data-play="${playing ? 1 : 0}"${has(2) ? ` data-act="mus" data-op="seek" data-id="${id}" role="slider" aria-label="${tr('Position')}" aria-valuemin="0" aria-valuemax="${Math.round(dur)}" aria-valuenow="${Math.round(pos)}"` : ''}>
+        <div class="bar"><i style="width:${(pos / dur * 100).toFixed(2)}%"></i></div><div class="mtime"><span class="mel">${this._mTime(pos)}</span><span>${this._mTime(dur)}</span></div></div>` : '';
+    const btn = (op, icon, label, on = false, big = false) => `<button class="ibtn ${big ? 'big' : ''} ${on ? 'on' : ''}" data-act="mus" data-op="${op}" data-id="${id}" aria-label="${tr(label)}" title="${tr(label)}">${ic(icon)}</button>`;
+    const rep = a.repeat || 'off';
+    const ctl = `<div class="mctl">
+        ${has(32768) ? btn('shuffle', a.shuffle ? 'mdi:shuffle' : 'mdi:shuffle-disabled', 'Shuffle', !!a.shuffle) : ''}
+        ${has(16) ? btn('prev', 'mdi:skip-previous', 'Previous') : ''}
+        ${has(1) || has(16384) ? btn('play', playing ? 'mdi:pause' : 'mdi:play', playing ? 'Pause' : 'Play', false, true) : ''}
+        ${has(32) ? btn('next', 'mdi:skip-next', 'Next') : ''}
+        ${has(262144) ? btn('repeat', rep === 'one' ? 'mdi:repeat-once' : rep === 'all' ? 'mdi:repeat' : 'mdi:repeat-off', 'Repeat', rep !== 'off') : ''}
+      </div>`;
+    const vol = a.volume_level != null && has(4) ? `<div class="mvol">${has(8) ? btn('mute', a.is_volume_muted ? 'mdi:volume-off' : 'mdi:volume-high', a.is_volume_muted ? 'Unmute' : 'Mute', !!a.is_volume_muted) : ''}${this.slider(id, 'vol', Math.max(1, Math.round(a.volume_level * 100)), '#a78bfa')}</div>` : '';
+    const picks = `${has(2048) ? this.pickChip(id, 'source', 'Source', 'mdi:import') : ''}${has(65536) ? this.pickChip(id, 'sound', 'Sound mode', 'mdi:equalizer') : ''}`;
+    const foot = [
+      has(131072) ? `<button class="mbtn" data-act="mus" data-op="lib" data-id="${id}">${ic('mdi:music-box-multiple-outline')}<span>${tr('Browse library')}</span></button>` : '',
+      st.state === 'off' && has(128) ? `<button class="mbtn" data-act="mus" data-op="on" data-id="${id}">${ic('mdi:power')}<span>${tr('Turn on')}</span></button>` : '',
+      st.state !== 'off' && has(256) ? `<button class="mbtn" data-act="mus" data-op="off" data-id="${id}">${ic('mdi:power')}<span>${tr('Turn off')}</span></button>` : '',
+    ].filter(Boolean).join('');
+    return `${head}${players}${now}${prog}${idle && !has(16384) ? '' : ctl}${vol}${picks ? `<div class="picks col">${picks}</div>` : ''}${foot ? `<div class="mfoot">${foot}</div>` : ''}`;
+  }
+  // the progress bars move every second (from _tick)
+  _musTick() {
+    const now = Date.now();
+    this.shadowRoot?.querySelectorAll('.mprog[data-dur]').forEach(el => {
+      const d = el.dataset, dur = Number(d.dur), p = Math.min(dur, Number(d.mpos) + (d.play === '1' ? (now - Number(d.at)) / 1000 : 0));
+      const bar = el.querySelector('.bar i'), t = el.querySelector('.mel'), w = `${(p / dur * 100).toFixed(2)}%`;
+      if (bar && bar.style.width !== w) bar.style.width = w; const s = this._mTime(p); if (t && t.textContent !== s) t.textContent = s;
+    });
+  }
+  _musAct(t, e) {
+    const op = t.dataset.op, id = t.dataset.id, st = this.s(id), a = st?.attributes || {};
+    const M = (svc, data = {}) => this.call('media_player', svc, { entity_id: id, ...data });
+    switch (op) {
+      case 'sel': this._musId = t.dataset.k; this._rerender('music'); break;
+      case 'play': M('media_play_pause'); break;
+      case 'prev': M('media_previous_track'); break;
+      case 'next': M('media_next_track'); break;
+      case 'shuffle': M('shuffle_set', { shuffle: !a.shuffle }); break;
+      case 'repeat': M('repeat_set', { repeat: { off: 'all', all: 'one', one: 'off' }[a.repeat || 'off'] || 'off' }); break;
+      case 'mute': M('volume_mute', { is_volume_muted: !a.is_volume_muted }); break;
+      case 'on': M('turn_on'); break;
+      case 'off': M('turn_off'); break;
+      case 'seek': { // where the bar was tapped (from the right in a right-to-left layout)
+        const b = t.querySelector('.bar')?.getBoundingClientRect(), dur = Number(t.dataset.dur); if (!b || !dur || e?.clientX == null) break;
+        let f = clamp((e.clientX - b.left) / b.width, 0, 1); if (getComputedStyle(t).direction === 'rtl') f = 1 - f;
+        M('media_seek', { seek_position: Math.round(f * dur) }); t.dataset.mpos = String(f * dur); t.dataset.at = String(Date.now()); this._musTick(); break;
+      }
+      case 'lib': this._openInfo('mlib:' + id); this._mlib = { id, stack: [{ cid: null, type: null, title: tr('Library') }] }; this._renderInfo(); break; // (opening a sheet clears the last one's state)
+      case 'lopen': this._mlib?.stack.push({ cid: t.dataset.cid, type: t.dataset.ctype, title: t.dataset.title }); this._renderInfo(); { const sh = this.$('sheet')?.querySelector('.sheet'); if (sh) sh.scrollTop = 0; } break;
+      case 'lback': if (this._mlib?.stack.length > 1) this._mlib.stack.pop(); this._renderInfo(); break;
+      case 'lplay': M('play_media', { media_content_id: t.dataset.cid, media_content_type: t.dataset.ctype }).then(ok => { if (ok) { this._toast(tr('Playing {0}', t.dataset.title || '')); this._closeSheet(); } }); break;
+    }
+  }
+  // the library (media_player/browse_media): a folder at a time, cached while the sheet is open
+  _mlibBrowse(id, cid, type) {
+    const c = this._mlibC || (this._mlibC = {}), k = `${id}|${cid || ''}|${type || ''}`;
+    if (c[k]) return c[k].data;
+    c[k] = { data: null };
+    this._hass.callWS({ type: 'media_player/browse_media', entity_id: id, ...(cid ? { media_content_id: cid, media_content_type: type } : {}) })
+      .then(r => { c[k].data = r || { children: [] }; }, () => { c[k].data = { children: [], error: true }; })
+      .then(() => { if (this._info?.startsWith('mlib:')) this._renderInfo(); });
+    return null;
+  }
+  // a thumbnail Home Assistant serves itself (/api/…) needs a signed address
+  _mlibThumb(u) {
+    if (!u) return ''; if (!u.startsWith('/api/')) return u;
+    const c = this._mthumb || (this._mthumb = {}); if (c[u] !== undefined) return c[u] || '';
+    c[u] = null; this._hass.callWS({ type: 'auth/sign_path', path: u, expires: 3600 }).then(r => { c[u] = r?.path || ''; }, () => { c[u] = ''; }).then(() => { if (this._info?.startsWith('mlib:')) this._renderInfo(); });
+    return '';
+  }
+  _mlibHTML(head) {
+    const L = this._mlib; if (!L) return head('mdi:music-box-multiple-outline', tr('Library'), '');
+    const cur = L.stack[L.stack.length - 1], d = this._mlibBrowse(L.id, cur.cid, cur.type);
+    const back = L.stack.length > 1 ? `<button class="mlback" data-act="mus" data-op="lback" data-id="${L.id}">${ic('mdi:chevron-left')}<span>${esc(L.stack[L.stack.length - 2].title)}</span></button>` : '';
+    const top = head('mdi:music-box-multiple-outline', cur.title, tc(this.s(L.id)?.attributes.friendly_name || L.id)) + back;
+    if (!d) return top + `<div class="mlwait"><div class="spinner"></div></div>`;
+    if (d.error) return top + `<div class="mempty">${ic('mdi:alert-circle-outline')}<span>${tr('The library could not be opened')}</span></div>`;
+    const kids = d.children || [];
+    if (!kids.length) return top + `<div class="mempty">${ic('mdi:folder-outline')}<span>${tr('Nothing here')}</span></div>`;
+    const ICON = { album: 'mdi:album', artist: 'mdi:account-music', playlist: 'mdi:playlist-music', track: 'mdi:music-note', podcast: 'mdi:podcast', radio: 'mdi:radio', genre: 'mdi:tag-music', directory: 'mdi:folder-music' };
+    const grid = kids.map(x => {
+      const th = this._mlibThumb(x.thumbnail), attrs = `data-act="mus" data-id="${L.id}" data-cid="${esc(x.media_content_id)}" data-ctype="${esc(x.media_content_type)}" data-title="${esc(x.title)}"`;
+      return `<div class="mli"><button class="mlt" ${attrs} data-op="${x.can_expand ? 'lopen' : 'lplay'}">${th ? `<img src="${esc(th)}" alt="" loading="lazy">` : ic(ICON[x.media_class] || (x.can_expand ? 'mdi:folder-music' : 'mdi:music-note'))}</button>
+        ${x.can_play && x.can_expand ? `<button class="mlp" ${attrs} data-op="lplay" aria-label="${tr('Play')}">${ic('mdi:play')}</button>` : ''}<span>${esc(x.title)}</span></div>`;
+    }).join('');
+    return top + `<div class="mlgrid">${grid}</div>`;
   }
 
   // ---------- Media Server card: Jellyfin now watching, downloads, coming up, library ----------

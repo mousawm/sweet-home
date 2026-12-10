@@ -82,6 +82,39 @@ const lang = new URLSearchParams(location.search).get('lang') || 'en';
 const hass = { states, entities, devices: { ac1: { id: 'ac1', name: 'Bedroom AC' }, ds1: { id: 'ds1', name: 'Door Sensor' }, pump1: { id: 'pump1', name: 'Well Pump' }, ipad1: { id: 'ipad1', name: 'Mousa’s iPad', model: 'iPad Air' }, px1: { id: 'px1', name: 'Pixel 8', model: 'Pixel 8' }, gw1: { id: 'gw1', name: 'Galaxy Watch', model: 'Galaxy Watch6' } }, areas, floors, locale: { language: lang }, language: lang, user: { name: 'Test', is_admin: true }, themes: { darkMode: true },
   callService: async () => {}, callWS: async m => { (window.ws ||= []).push(m); return m.type === 'energy/get_prefs' ? { energy_sources: [], device_consumption: [] } : m.type === 'todo/item/list' ? { items: (window.todoItems?.[m.entity_id] || []).map(x => ({ ...x })) } : []; }, callApi: async (m, path) => { (window.api ||= []).push(path); const id = /^calendars\/([^?]+)/.exec(path)?.[1]; return (id && window.calEvents?.[id]) || []; },
   connection: { subscribeEvents: async () => () => {}, subscribeMessage: async () => () => {} }, formatEntityState: s => s.state };
+// a made-up car on its own device (Car tab): found from the battery sensor the car panel names; Music Assistant players (Music card)
+{
+  const car = (id, state, attrs = {}) => { states[id] = st(id, state, attrs); entities[id] = { entity_id: id, device_id: 'car1', platform: 'tesla_fleet' }; };
+  hass.devices.car1 = { id: 'car1', name: 'Model Y', manufacturer: 'Tesla', model: 'Model Y' };
+  for (const id of ['sensor.ev_battery', 'sensor.ev_range']) entities[id] = { entity_id: id, device_id: 'car1', platform: 'tesla_fleet' };
+  car('lock.model_y_lock', 'locked', { friendly_name: 'Model Y Lock' }); car('device_tracker.model_y_location', 'home', { friendly_name: 'Model Y Location' });
+  car('sensor.model_y_odometer', '25175', { unit_of_measurement: 'km', device_class: 'distance', friendly_name: 'Model Y Odometer' });
+  car('sensor.model_y_inside_temperature', '16', { unit_of_measurement: '°C', device_class: 'temperature', friendly_name: 'Model Y Inside temperature' });
+  car('sensor.model_y_outside_temperature', '12', { unit_of_measurement: '°C', device_class: 'temperature', friendly_name: 'Model Y Outside temperature' });
+  car('sensor.model_y_pm2_5', '9', { unit_of_measurement: 'µg/m³', device_class: 'pm25', friendly_name: 'Model Y PM2.5' });
+  for (const [c, v] of [['front_left', '2.4'], ['front_right', '2.4'], ['rear_left', '1.8'], ['rear_right', '2.4']]) car(`sensor.model_y_tire_pressure_${c}`, v, { unit_of_measurement: 'bar', device_class: 'pressure', friendly_name: `Model Y Tire pressure ${c.replace('_', ' ')}` });
+  car('climate.model_y_climate', 'off', { friendly_name: 'Model Y Climate', temperature: 22, current_temperature: 16, hvac_modes: ['off', 'heat_cool'], min_temp: 15, max_temp: 28, target_temp_step: 0.5 });
+  car('select.model_y_seat_heater_front_left', 'high', { friendly_name: 'Model Y Seat heater front left', options: ['off', 'low', 'medium', 'high'] });
+  car('select.model_y_seat_heater_front_right', 'off', { friendly_name: 'Model Y Seat heater front right', options: ['off', 'low', 'medium', 'high'] });
+  car('select.model_y_seat_cooler_front_right', 'off', { friendly_name: 'Model Y Seat cooler front right', options: ['off', 'low', 'high'] });
+  car('switch.model_y_steering_wheel_heater', 'off', { friendly_name: 'Model Y Steering wheel heater' }); car('switch.model_y_sentry_mode', 'on', { friendly_name: 'Model Y Sentry mode' });
+  car('switch.model_y_defrost', 'off', { friendly_name: 'Model Y Defrost' });
+  car('button.model_y_flash_lights', 'unknown', { friendly_name: 'Model Y Flash lights' }); car('button.model_y_honk_horn', 'unknown', { friendly_name: 'Model Y Honk horn' });
+  car('cover.model_y_trunk', 'closed', { friendly_name: 'Model Y Trunk', device_class: 'door' }); car('cover.model_y_frunk', 'closed', { friendly_name: 'Model Y Frunk', device_class: 'door' });
+  car('cover.model_y_windows', 'closed', { friendly_name: 'Model Y Windows', device_class: 'window' }); car('cover.model_y_charge_port_door', 'open', { friendly_name: 'Model Y Charge port door', device_class: 'door' });
+  car('binary_sensor.model_y_front_driver_door', 'off', { friendly_name: 'Model Y Front driver door', device_class: 'door' });
+  car('binary_sensor.model_y_charge_cable', 'on', { friendly_name: 'Model Y Charge cable', device_class: 'plug' });
+  car('switch.model_y_charge', 'on', { friendly_name: 'Model Y Charge' });
+  car('number.model_y_charge_limit', '80', { friendly_name: 'Model Y Charge limit', unit_of_measurement: '%', min: 50, max: 100, step: 1 });
+  car('number.model_y_charge_current', '16', { friendly_name: 'Model Y Charge current', unit_of_measurement: 'A', min: 5, max: 32, step: 1 });
+  car('sensor.model_y_12v_battery', '12.6', { friendly_name: 'Model Y 12V battery', unit_of_measurement: 'V', device_class: 'voltage' });
+  car('sensor.model_y_next_service', new Date(Date.now() + 45 * 864e5).toISOString(), { friendly_name: 'Model Y Next service', device_class: 'timestamp' });
+  car('update.model_y_software', 'on', { friendly_name: 'Model Y Software', installed_version: '2026.38.6', latest_version: '2026.44.3', supported_features: 1 });
+  const now = new Date(Date.now() - 83e3).toISOString();
+  const mus = (id, state, attrs) => { states[id] = { ...st(id, state, attrs) }; entities[id] = { entity_id: id, platform: 'music_assistant' }; };
+  mus('media_player.kitchen_speaker', 'playing', { friendly_name: 'Kitchen', media_title: 'Clair de Lune', media_artist: 'Claude Debussy', media_album_name: 'Suite bergamasque', media_duration: 300, media_position: 40, media_position_updated_at: now, volume_level: 0.35, is_volume_muted: false, shuffle: false, repeat: 'off', supported_features: 1 | 2 | 4 | 8 | 16 | 32 | 128 | 256 | 512 | 2048 | 16384 | 32768 | 131072 | 262144, source_list: ['Music Assistant', 'Line in'], source: 'Music Assistant' });
+  mus('media_player.bedroom_speaker', 'idle', { friendly_name: 'Bedroom', volume_level: 0.2, supported_features: 1 | 4 | 8 | 16 | 32 | 512 | 16384 | 131072 });
+}
 // ?zigbee=1: a small made-up Zigbee2MQTT network (a bridge, two routers, two battery sensors: one offline, one weak).
 // MQTT is faked too: the card's mqtt/subscribe calls are kept in window.mqttSubs and window.mqttSend(topic, payload) plays a message.
 if (new URLSearchParams(location.search).get('zigbee')) {

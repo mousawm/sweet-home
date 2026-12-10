@@ -1,7 +1,7 @@
-// Sweet Home — Energy, Energy History, the car.
+// Sweet Home — Energy and Energy History.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
-import { E, tc, esc, ic, clamp, skl, skPill, CAR_SVG, pretty, fmtW, bidi } from '../core.js';
+import { E, tc, esc, ic, clamp, skl, skPill, pretty, fmtW, bidi } from '../core.js';
 
 export class EnergyPanels {
   // Power sheet: from the header "… now" chip, instead of HA's more-info of the grid sensor
@@ -411,24 +411,5 @@ export class EnergyPanels {
     R.addEventListener('pointerdown', e => { if (at(e) && e.pointerType !== 'mouse') this._spkTouch = true; });
     R.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || this._spkTouch) { if (!at(e) && e.pointerType === 'mouse' && this._spkI != null) clear(0); } });
     for (const ev of ['pointerup', 'pointercancel']) R.addEventListener(ev, () => { if (this._spkTouch) { this._spkTouch = false; clear(2500); } });
-  }
-
-  _rCar() {
-    const C = E.car; const ch = this.on(C.charging);
-    const p = this.n(C.power) ?? 0;
-    const soc = this.n(C.battery), rng = C.range && this.ok(C.range) ? this.f(C.range, 0) : '';
-    const color = Array.isArray(C.color) ? '#' + C.color.map(v => Number(v).toString(16).padStart(2, '0')).join('') : C.color;
-    const kpi = (id, id2, label, d) => (id || id2 ? `<div data-act="more" data-id="${id || id2}"${id && id2 ? ` data-id2="${id2}"` : ''}><span>${tr(label)}</span><b>${this.f(id, d)}</b><em>${id2 ? this.f(id2, 2) : ''}</em></div>` : '');
-    const kpis = [kpi(C.perCharge, C.costCharge, 'This charge', 1), kpi(C.month, C.costMonth, 'This month', 0), kpi(C.year, C.costYear, 'This year', 0)].filter(Boolean);
-    return `<div class="ch">${ic('mdi:car-electric')}<h3>${esc(C.name || tr('Car'))}</h3><span class="pill" style="--c:${ch ? '#34d399' : '#94a3b8'}" ${C.parking ? `data-act="more" data-id="${C.parking}"` : ''}>${ch ? tr('Charging') : esc(tr(pretty(this.v(C.parking) || 'Idle')))}</span></div>
-      <div class="car ${ch ? 'charging' : ''}">
-        <div class="carviz" data-act="more" data-id="${C.power || C.charging}"${C.time ? ` data-id2="${C.time}"` : ''}>
-          ${CAR_SVG(ch, color)}
-          <div class="cpow"><b>${fmtW(p)}</b><span>${ch ? tr('charging') + (C.time && this.ok(C.time) ? ' · ' + esc(this.v(C.time)) : '') : tr('charger idle')}</span>
-            ${soc != null ? `<div class="csoc" data-act="more" data-id="${C.battery}"${C.range ? ` data-id2="${C.range}"` : ''}><div class="bar"><i style="width:${clamp(soc, 0, 100)}%;background:${soc < 20 ? '#f43f5e' : soc < 40 ? '#fbbf24' : '#34d399'}"></i></div><em>${Math.round(soc)}%${rng ? ` · ${rng}` : ''}</em></div>` : rng ? `<div class="csoc"><em>${rng}</em></div>` : ''}
-          </div>
-        </div>
-        ${kpis.length ? `<div class="kpis">${kpis.join('')}</div>` : ''}
-      </div>`;
   }
 }
