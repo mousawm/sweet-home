@@ -98,8 +98,8 @@ export class HouseScene {
     return g;
   }
   // Christmas decorations (`christmas`, see christmas.js): string lights along the outside walls of every floor, a tree
-  // with baubles and a star in the living room, and light snow falling over the house. Built the first time they are
-  // turned on, then only shown or hidden. A 3D file (.glb) house gets the snow only.
+  // with baubles and a star in the living room (no snow inside the 3D view). Built the first time they are turned on,
+  // then only shown or hidden. A 3D file (.glb) house gets none.
   setXmas(on) {
     on = !!on; if (on === !!this.xmas) return;
     this.xmas = on; if (on && !this.xm) this._buildXmas();
@@ -107,7 +107,7 @@ export class HouseScene {
     this._dirty = true;
   }
   _buildXmas() {
-    const T = this.T, X = this.xm = { groups: [], bulbs: [], snow: null }, cl = this._cl;
+    const T = this.T, X = this.xm = { groups: [], bulbs: [] }, cl = this._cl;
     const level = l => { this._cl = l; const g = new T.Group(); this._at().add(g); X.groups.push(g); return g; };
     if (!MODEL.gltf) {
       const byLv = {}; for (const b of bulbsAlong(outerWalls(WALLS, ROOMS))) (byLv[b.level] ||= []).push(b);
@@ -140,21 +140,9 @@ export class HouseScene {
         m.instanceColor.needsUpdate = true; tree.add(m); X.bulbs.push({ m, list, base: list.map(b => new T.Color(b.c)) });
       }
     }
-    // snow: flakes falling over the house (fewer with light graphics, none on the lightest step)
-    const n = this.lite === 2 ? 0 : this.lite ? 160 : COARSE ? 260 : 420;
-    if (n) {
-      const w = PLAN_W + 6, d = PLAN_D + 6, top = Math.max(5, WALL_H * 3), pos = new Float32Array(n * 3), sp = new Float32Array(n);
-      for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * w; pos[i * 3 + 1] = Math.random() * top; pos[i * 3 + 2] = (Math.random() - 0.5) * d; sp[i] = 0.25 + Math.random() * 0.35; }
-      const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
-      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
-      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
-      const pts = new T.Points(geo, new T.PointsMaterial({ size: 0.09, map: new T.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.85 }));
-      pts.position.set(PLAN_W / 2 - CX, 0, PLAN_D / 2 - CZ); pts.frustumCulled = false; pts.renderOrder = 5;
-      this.scene.add(pts); X.groups.push(pts); X.snow = { pts, pos, sp, top, w, d };
-    }
     this._cl = cl;
   }
-  // each frame while the decorations show: the lights twinkle, the star glows, the snow falls (true: keep animating)
+  // each frame while the decorations show: the lights twinkle, the star glows (true: keep animating)
   _xmasFrame(dt, tt) {
     const X = this.xm; if (!this.xmas || !X) return false;
     const c = new this.T.Color();
@@ -163,16 +151,6 @@ export class HouseScene {
       B.m.instanceColor.needsUpdate = true;
     }
     if (X.star) { X.star.rotation.y = tt * 0.8; X.star.scale.setScalar(1 + 0.12 * Math.sin(tt * 3)); }
-    const S = X.snow;
-    if (S) {
-      for (let i = 0; i < S.sp.length; i++) {
-        let y = S.pos[i * 3 + 1] - S.sp[i] * dt;
-        if (y < 0) y += S.top;
-        S.pos[i * 3 + 1] = y; S.pos[i * 3] += Math.sin(tt * 0.7 + i) * dt * 0.08;
-        if (Math.abs(S.pos[i * 3]) > S.w / 2) S.pos[i * 3] *= -0.98;
-      }
-      S.pts.geometry.attributes.position.needsUpdate = true;
-    }
     return true;
   }
   setLevel(l) {
@@ -1778,7 +1756,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       P.glow.material.opacity = P.t === 1 ? 0.25 : 0; if (P.t === 1) anim = true;
     }
     if (this.tvOn || this.stairDots.some(s => s.on) || this.mode === 'presence') anim = true;
-    if (this._xmasFrame(dt, tt)) anim = true; // Christmas: twinkling lights and falling snow
+    if (this._xmasFrame(dt, tt)) anim = true; // Christmas: twinkling lights
     this._busy = mv > 0.002; this._anim = anim;
     for (const s of this.stairDots) { s.m.material.opacity = s.on ? 0.6 + 0.4 * Math.sin(tt * 6) : 0.12; s.m.scale.setScalar(s.on ? 1.6 : 1); }
 
