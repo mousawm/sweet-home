@@ -6,7 +6,7 @@ import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayL
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
 import { carSide } from '../src/carart.js';
-import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, smallBow, wreath, holly, snowCorner, snowStrip, strand, hollySmall, xmasCss } from '../src/christmas.js';
+import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts } from '../src/model.js';
@@ -1132,14 +1132,17 @@ test('christmas: the tree goes in the living room, in the corner furthest from i
   assert.equal(treeSpot([]), null);
 });
 
-test("christmas: the cards' pictures (garland, hat, bow, wreath, holly, snow, lights) and their CSS", () => {
-  const all = [garland(), santaHat(), smallBow(), wreath(), holly(0), holly(270), snowCorner(), snowCorner(true), snowStrip(), strand(['#f00', '#0f0', '#00f', '#ff0']), hollySmall()];
+test("christmas: the cards' pictures (garland, hat, wreath, pine and holly corners, swag, snow, fairy lights) and their CSS", () => {
+  const all = [garland(), santaHat(), wreath(), holly(0), holly(270), snowCorner(), snowCorner(true), snowStrip(), snowCap(), cornerSprig(), cornerSprig(true), warmStrand(), warmStrand(true), sideStrand(), sideStrand(true), swag(), hollyBadge()];
   for (const s of all) { assert.ok(/^<svg [^>]*xmlns="http:\/\/www.w3.org\/2000\/svg"/.test(s) && s.endsWith('</svg>')); assert.ok(!/NaN|undefined|Infinity/.test(s), s.slice(0, 80)); }
   assert.equal(garland(), garland(), 'the same picture every time');
   assert.ok(garland().length < 30000, 'the garland stays small');
   const css = xmasCss();
-  assert.ok(!/\$\{|NaN|undefined/.test(css) && (css.match(/url\("data:image\/svg\+xml,/g) || []).length === 17, 'every picture is in the CSS');
-  assert.ok(/:host\(\[xmas\]\) \.top::after/.test(css) && /\.person:last-child::before/.test(css) && /\.tb\.on \.ti::before/.test(css) && /\.viewport::after/.test(css));
+  assert.ok(!/\$\{|NaN|undefined/.test(css) && (css.match(/url\("data:image\/svg\+xml,/g) || []).length === 19, 'every picture is in the CSS, the shared ones once (as variables)');
+  assert.ok(css.length < 90000, 'small enough: ' + css.length);
+  assert.ok(!/bow|hollySmall/.test(css) && !/\.tb \.ti::after/.test(css) && !/\.title b::after/.test(css), 'no bows under the tab icons, no holly after titles');
+  assert.ok(/^url\("data:image\/svg\+xml,<svg xmlns='http:\/\/www\.w3\.org\/2000\/svg'/.test(svgUrl(santaHat()).replace(/%3C/g, '<')) && !/["#<>]/.test(svgUrl(garland()).slice(5, -2)), 'escaped for a CSS url()');
+  assert.ok(/:host\(\[xmas\]\) \.top::after/.test(css) && /\.person:last-child::before/.test(css) && /\.tb\.on \.ti::before/.test(css) && /\.viewport::after/.test(css) && /\.n-home::after/.test(css) && /\.kpis>div::before/.test(css) && /--xmas-card/.test(css) && /:is\(\.sheet,\.drawer\)::before/.test(css));
 });
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');
