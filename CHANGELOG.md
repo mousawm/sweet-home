@@ -9,9 +9,26 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
-- Christmas decorations: no more falling snow inside the 3D view (the lights and the tree stay on the house).
+### Added
+
+## v0.6.78 — 2026-12-10
+
+### Fixed
+
+- Smoother on a PC browser: changes from Home Assistant that come in a burst (power sensors, server monitoring…) are drawn together, at most 4 times a second, while the first one still shows at once; the 3D view draws at most 60 frames a second (also on 120 / 144 Hz monitors) and at most about 2.4 million pixels per frame on a large or high-resolution screen; a cleaning robot vacuum no longer keeps the 3D view at full speed; and the room labels on the 3D view no longer blur what's behind them.
+- Home Assistant Repairs: an entity only renamed on the dashboard (`names`), or only given a light effect, place or row order, is no longer listed as used by the card, so a dashboard no longer reports entities it does not show.
+
+### Changed
+
+- The electric car's Charging card moved from the Energy tab to the new Car tab, and now draws your car from the side as the model picked for the Car card (sedan, SUV, hatchback, van, pickup…, in its colour).
 
 ### Added
+
+- New **Car** tab: your car with a realistic top-down picture of its model (about 75 models to choose from in the card editor, or guessed from the car's device), tyre pressures, lock, open doors and boot, battery and range, and buttons for unlock, A/C, flash, find car, windows and boot; a **Climate & comfort** popup from the car's A/C button (cabin target, A/C, fresh air, steering wheel and battery heating, seats that step off → low → high); the **Charging** card with Start / Stop charging, charge limit and charging current; and **Since last charge** (battery used, distance driven and consumption). Also 12V battery, next service and software update chips, and a fuel bar for hybrid, petrol and diesel cars. Pick the car's device and the rest is found on it; each card has its own on / off switch in the card editor (Panels → Car).
+- Media tab: new **Music** card for Home Assistant's music players (Music Assistant, Sonos, Cast, HomePod and others): now playing with cover art, seek, previous / play / next, shuffle, repeat, volume, source, and Browse library to pick what to play.
+- Room popup: in edit mode, the new Reorder button (⇅) lets admins move each section's rows (Lights, Entrance, Plugs, Devices, Sensors, Other) by dragging their grip or with ▲ ▼; ✓ saves the order on this dashboard.
+- **Home Assistant Repairs** (with the Spook integration from HACS): entities the card uses that no longer exist or are disabled show in Settings → Repairs at once, like Spook's own dashboard check: one issue per dashboard and kind ("Unknown entities used in: Home", "Disabled entities used in: Home") with the dashboard's icon and a link to it, each entity with the room or tab that uses it ("did you mean …?" for an unknown one), and an "edit the dashboard" link. Issues clear themselves once the entity is back; an entity Spook already lists is not listed twice; unavailable entities stay in Needs Attention. Always on; the card editor's Panels → Home Assistant Repairs lists what is being reported right now.
+- **Christmas decorations**, on by default from 1 December to 6 January (card editor → Look → Christmas decorations: only in the season, always, or off): a pine garland with baubles in the header's corner, fairy lights along the header, a Santa hat on the last person's photo and snow on the header chips; pine and holly with berries and pine cones over each card's top corners under snow, warm fairy lights along each card's top and down its sides, a pine swag with a red bow on each tab's main card, a wreath round the open tab's icon, a gold outline on the status pills, a gold frame round the 3D view and light snow falling behind the cards; on the Energy card, the flow lines as strings of bulbs; on popups, snow and pine and holly sprigs along the top. On the 3D house: string lights along the outside walls of each floor and a decorated tree with a star in the living room. The first time they show on a device, admins get a tip on how to turn them off (shown once).
 
 ## v0.6.78-beta.8 — 2026-12-10
 
