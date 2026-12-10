@@ -104,6 +104,12 @@ const hass = { states, entities, devices: { ac1: { id: 'ac1', name: 'Bedroom AC'
   car('cover.model_y_windows', 'closed', { friendly_name: 'Model Y Windows', device_class: 'window' }); car('cover.model_y_charge_port_door', 'open', { friendly_name: 'Model Y Charge port door', device_class: 'door' });
   car('binary_sensor.model_y_front_driver_door', 'off', { friendly_name: 'Model Y Front driver door', device_class: 'door' });
   car('binary_sensor.model_y_charge_cable', 'on', { friendly_name: 'Model Y Charge cable', device_class: 'plug' });
+  car('switch.model_y_charge', 'on', { friendly_name: 'Model Y Charge' });
+  car('number.model_y_charge_limit', '80', { friendly_name: 'Model Y Charge limit', unit_of_measurement: '%', min: 50, max: 100, step: 1 });
+  car('number.model_y_charge_current', '16', { friendly_name: 'Model Y Charge current', unit_of_measurement: 'A', min: 5, max: 32, step: 1 });
+  car('sensor.model_y_12v_battery', '12.6', { friendly_name: 'Model Y 12V battery', unit_of_measurement: 'V', device_class: 'voltage' });
+  car('sensor.model_y_next_service', new Date(Date.now() + 45 * 864e5).toISOString(), { friendly_name: 'Model Y Next service', device_class: 'timestamp' });
+  car('update.model_y_software', 'on', { friendly_name: 'Model Y Software', installed_version: '2026.38.6', latest_version: '2026.44.3', supported_features: 1 });
   const now = new Date(Date.now() - 83e3).toISOString();
   const mus = (id, state, attrs) => { states[id] = { ...st(id, state, attrs) }; entities[id] = { entity_id: id, platform: 'music_assistant' }; };
   mus('media_player.kitchen_speaker', 'playing', { friendly_name: 'Kitchen', media_title: 'Clair de Lune', media_artist: 'Claude Debussy', media_album_name: 'Suite bergamasque', media_duration: 300, media_position: 40, media_position_updated_at: now, volume_level: 0.35, is_volume_muted: false, shuffle: false, repeat: 'off', supported_features: 1 | 2 | 4 | 8 | 16 | 32 | 128 | 256 | 512 | 2048 | 16384 | 32768 | 131072 | 262144, source_list: ['Music Assistant', 'Line in'], source: 'Music Assistant' });

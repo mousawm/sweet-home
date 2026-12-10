@@ -413,6 +413,11 @@ const AR = {
   'Hybrid SUV': 'SUV هجينة', 'Hybrid Sedan': 'سيدان هجينة', 'Hybrid Hatchback': 'هاتشباك هجينة', 'Hybrid Crossover': 'كروس أوفر هجينة',
   'Automatic (from the car’s device)': 'تلقائي (من جهاز السيارة)', 'Other: {0}': 'أخرى: {0}', 'Automatic (from your country)': 'تلقائي (حسب بلدك)', 'Left-hand drive': 'المقود على اليسار', 'Right-hand drive': 'المقود على اليمين',
   'Found on {0}: {1} entities. Pick one only to use another.': 'تم العثور على {1} كيانات في {0}. اختر كيانًا فقط إذا أردت استخدام غيره.', 'Pick the car’s device (or its battery sensor) and the rest is found on it.': 'اختر جهاز السيارة (أو مستشعر بطاريتها) وسيُعثر على الباقي تلقائيًا.', 'Picture: {0}.': 'الصورة: {0}.',
+  // car: charging controls, health, fuel
+  'Fuel range': 'مدى الوقود', Fuel: 'الوقود', 'Charge limit': 'حد الشحن', 'Charging current': 'تيار الشحن', 'Start charging': 'بدء الشحن', 'Stop charging': 'إيقاف الشحن',
+  '12V battery': 'بطارية 12 فولت', Service: 'الصيانة', Software: 'البرنامج', 'Up to date': 'محدَّث', '{0} available': 'الإصدار {0} متاح', Overdue: 'متأخرة', 'in {0} days': 'بعد {0} يوم', Due: 'مستحقة',
+  'Start / stop charging (switch)': 'بدء / إيقاف الشحن (مفتاح)', 'Start charging (button)': 'بدء الشحن (زر)', 'Stop charging (button)': 'إيقاف الشحن (زر)',
+  'Fuel level (hybrid, petrol, diesel)': 'مستوى الوقود (هجينة، بنزين، ديزل)', 'Next service (date, distance or days)': 'الصيانة القادمة (تاريخ أو مسافة أو أيام)', 'Software update': 'تحديث البرنامج',
   // music
   Music: 'الموسيقى', 'No music player is available right now': 'لا يوجد مشغّل موسيقى متاح حاليًا', 'Nothing playing': 'لا شيء قيد التشغيل', 'Browse library': 'تصفّح المكتبة', 'Turn on': 'تشغيل', 'Turn off': 'إيقاف',
   'Playing {0}': 'يتم تشغيل {0}', 'The library could not be opened': 'تعذّر فتح المكتبة', 'Nothing here': 'لا شيء هنا', Play: 'تشغيل', Pause: 'إيقاف مؤقت', Shuffle: 'تشغيل عشوائي', Repeat: 'تكرار', Mute: 'كتم الصوت', Unmute: 'إلغاء الكتم', 'Sound mode': 'وضع الصوت',
@@ -828,6 +833,11 @@ const FR = {
   'Hybrid SUV': 'SUV hybride', 'Hybrid Sedan': 'Berline hybride', 'Hybrid Hatchback': 'Compacte hybride', 'Hybrid Crossover': 'Crossover hybride',
   'Automatic (from the car’s device)': 'Automatique (d’après l’appareil de la voiture)', 'Other: {0}': 'Autre : {0}', 'Automatic (from your country)': 'Automatique (d’après votre pays)', 'Left-hand drive': 'Conduite à gauche', 'Right-hand drive': 'Conduite à droite',
   'Found on {0}: {1} entities. Pick one only to use another.': 'Trouvé sur {0} : {1} entités. N’en choisissez une que pour en utiliser une autre.', 'Pick the car’s device (or its battery sensor) and the rest is found on it.': 'Choisissez l’appareil de la voiture (ou son capteur de batterie) : le reste y est trouvé.', 'Picture: {0}.': 'Image : {0}.',
+  // car: charging controls, health, fuel
+  'Fuel range': 'Autonomie carburant', Fuel: 'Carburant', 'Charge limit': 'Limite de charge', 'Charging current': 'Courant de charge', 'Start charging': 'Démarrer la charge', 'Stop charging': 'Arrêter la charge',
+  '12V battery': 'Batterie 12 V', Service: 'Entretien', Software: 'Logiciel', 'Up to date': 'À jour', '{0} available': '{0} disponible', Overdue: 'En retard', 'in {0} days': 'dans {0} jours', Due: 'À faire',
+  'Start / stop charging (switch)': 'Démarrer / arrêter la charge (interrupteur)', 'Start charging (button)': 'Démarrer la charge (bouton)', 'Stop charging (button)': 'Arrêter la charge (bouton)',
+  'Fuel level (hybrid, petrol, diesel)': 'Niveau de carburant (hybride, essence, diesel)', 'Next service (date, distance or days)': 'Prochain entretien (date, distance ou jours)', 'Software update': 'Mise à jour logicielle',
   // music
   Music: 'Musique', 'No music player is available right now': 'Aucun lecteur de musique disponible pour le moment', 'Nothing playing': 'Aucune lecture', 'Browse library': 'Parcourir la bibliothèque', 'Turn on': 'Allumer', 'Turn off': 'Éteindre',
   'Playing {0}': 'Lecture de {0}', 'The library could not be opened': 'Impossible d’ouvrir la bibliothèque', 'Nothing here': 'Rien ici', Play: 'Lecture', Pause: 'Pause', Shuffle: 'Aléatoire', Repeat: 'Répéter', Mute: 'Couper le son', Unmute: 'Rétablir le son', 'Sound mode': 'Mode son',

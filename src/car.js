@@ -115,12 +115,25 @@ const ROLES = [
   ['windows', ['cover', 'button', 'switch'], /window|vent_?windows/, /charge|port|heat|defrost|rear_window_heat/],
   ['windows_open', ['binary_sensor'], /window/, /charge|port|heat|defrost/],
   ['lock', ['lock'], /./, /charge|port|cable|frunk|trunk|boot|glove|tailgate/],
+  // charging controls: a switch that starts / stops it (or a start and a stop button), the charge limit, the current
+  ['charge_switch', ['switch', 'input_boolean'], /charg(e|ing|er)(_|$)|charge_?(control|enable)|enable_?charg/, /limit|current|amp|port|cable|plug|schedul|timer|sentry|climate|heat|precondition|lock|light|door|off_?peak|solar|surplus/],
+  ['charge_start', ['button'], /start_?charg|charg(e|ing)_?start|resume_?charg/],
+  ['charge_stop', ['button'], /stop_?charg|charg(e|ing)_?stop|pause_?charg/],
+  ['charge_limit', ['number', 'input_number', 'sensor'], /charg(e|ing)_?limit|charge_?target|target_?(soc|charge|level|battery)|max_?(charge|soc)|soc_?(limit|target|max)|charge_?level_?(limit|target|max)/, /current|amp|range|min_|minimum|departure/],
+  ['charge_current', ['number', 'input_number'], /charg(e|ing|er)_?(current|amps?)|max_?(charging_?)?current|(^|_)amps?(_|$)|current_?limit/, /voltage|power/],
+  // the car's health: the 12 V battery, the next service, its software
+  ['battery_12v', ['sensor', 'binary_sensor'], /12_?v|aux(iliary)?_?batt|lv_?batt|low_?voltage_?batt|starter_?batt|lead_?acid/],
+  ['service', ['sensor', 'binary_sensor'], /service|maintenance|inspection|oil_?change/, /(^|_)(status|mode|key|data|connected|online|api|mobile|server)(_|$)/],
+  ['software', ['update'], /./],
+  // fuel (a hybrid or a petrol / diesel car): its level and the range it gives
+  ['fuel_range', ['sensor'], /fuel_?range|range_?fuel|(petrol|gas(oline)?|diesel|combustion|ice)_?range|fuel_?(distance|autonomy)|remaining_?fuel_?(distance|range)/],
+  ['fuel', ['sensor'], /fuel_?(level|percent|tank|remaining)|(^|_)fuel(_|$)|(petrol|gasoline|diesel)_?level|tank_?level/, /range|consumption|type|cost|price|economy|efficiency|distance|autonomy|used/],
   ['plugged', ['binary_sensor', 'sensor'], /plug(ged)?(_|$|_in|_status)|charge_?cable|charging_?cable|cable_?connected|charger_?connected|connector|charge_?connector/, /door|port_?door/, null, 'plug'],
   ['charging', ['binary_sensor', 'sensor', 'switch'], /charging|charge_?state|charging_?status|charger$|(^|_)charge(_|$)/, /time|power|rate|energy|limit|current|voltage|cable|plug|port|connect|amp|added|speed|range|cost|session|schedule|target|done|complete|remain|duration|level|kwh|distance/, null, 'battery_charging'],
   ['power', ['sensor'], /charg(er|ing|e)_?power|charge_?rate|charging_?rate|power/, /battery_power|12v|consumption/, null, 'power'],
   ['time', ['sensor'], /time_?to_?(full|charge)|charge_?time|charging_?time|remaining_?charg|time_?charge_?complete|full_?charge|charge_?remaining|time_?left|charge_?complete_?time|charging_?end/],
   ['battery', ['sensor'], /battery_?level|state_?of_?charge|(^|_)soc(_|$)|battery(_|$)|charge_?level|battery_?percent|elec_?percent/, /12v|aux|voltage|temp|capacity|health|range|heat|key|phone|tpms|tire|tyre|lock|power|energy|kwh|current/, null, 'battery'],
-  ['range', ['sensor'], /range|autonomy|remaining_?(distance|mileage)|ev_?distance|endurance/, /limit|target|ideal|charge_?range_?added|added|full/],
+  ['range', ['sensor'], /range|autonomy|remaining_?(distance|mileage)|ev_?distance|endurance/, /limit|target|ideal|charge_?range_?added|added|full|fuel|petrol|gasoline|diesel|combustion/],
   ['odometer', ['sensor'], /odometer|mileage|total_?(distance|mileage|km)|odo(_|$)/, /trip|since|remaining/],
   // (a temperature sensor needs its name to say which: the device class alone only ranks)
   ['inside_temp', ['sensor'], /inside|cabin|interior|in_?car|indoor|inner|internal/, /target|set/, s => /inside|cabin|interior|in_?car|indoor|inner|internal/.test(s), 'temperature'],

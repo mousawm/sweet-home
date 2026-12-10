@@ -1059,6 +1059,20 @@ test('car: entities found on the car’s device by role', () => {
   assert.equal(f.steering_heat, 'switch.atto_steering_wheel_heater'); assert.equal(f.flash, 'button.atto_flash_lights');
   assert.equal(f.outside_temp, 'sensor.atto_outside_temperature'); assert.equal(f.inside_temp, 'sensor.atto_inside_temperature');
 });
+test('car: charging controls, health and fuel found on the device', () => {
+  const e = (id, text = '', dc) => ({ id, text, dc });
+  const f = carFind([
+    e('sensor.model_y_battery_level', 'Battery level', 'battery'), e('switch.model_y_charge', 'Charge'), e('binary_sensor.model_y_charging', 'Charging', 'battery_charging'),
+    e('number.model_y_charge_limit', 'Charge limit'), e('number.model_y_charge_current', 'Charge current'), e('sensor.model_y_12v_battery', '12V battery', 'voltage'),
+    e('sensor.model_y_next_service', 'Next service', 'timestamp'), e('update.model_y_software', 'Software'), e('sensor.model_y_range', 'Range'), e('sensor.model_y_sentry_mode', 'Sentry mode'),
+  ]);
+  assert.equal(f.charge_switch, 'switch.model_y_charge'); assert.equal(f.charging, 'binary_sensor.model_y_charging'); assert.equal(f.battery, 'sensor.model_y_battery_level');
+  assert.equal(f.charge_limit, 'number.model_y_charge_limit'); assert.equal(f.charge_current, 'number.model_y_charge_current');
+  assert.equal(f.battery_12v, 'sensor.model_y_12v_battery'); assert.equal(f.service, 'sensor.model_y_next_service', '"model" is not the word "mode"'); assert.equal(f.software, 'update.model_y_software');
+  const g = carFind([e('sensor.golf_fuel_level', 'Fuel level'), e('sensor.golf_fuel_range', 'Fuel range'), e('sensor.golf_range', 'Range'), e('button.golf_start_charging', 'Start charging'), e('button.golf_stop_charging', 'Stop charging'), e('sensor.golf_service_status', 'Service status')]);
+  assert.equal(g.fuel, 'sensor.golf_fuel_level'); assert.equal(g.fuel_range, 'sensor.golf_fuel_range'); assert.equal(g.range, 'sensor.golf_range', 'the EV range is not the fuel range');
+  assert.equal(g.charge_start, 'button.golf_start_charging'); assert.equal(g.charge_stop, 'button.golf_stop_charging'); assert.equal(g.service, undefined, 'a service status is not the next service');
+});
 test('car: seat levels and the step a tap makes (off → low → high → off)', () => {
   const sel = (state, options = ['off', 'low', 'medium', 'high']) => ({ entity_id: 'select.seat', state, attributes: { options } });
   assert.deepEqual(seatLevel(sel('medium')), { level: 2, max: 3 }); assert.deepEqual(seatLevel(sel('off')), { level: 0, max: 3 });

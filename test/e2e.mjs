@@ -442,6 +442,31 @@ try {
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Car tab: the car card from the car’s device (picture, tyres, battery, actions); A/C opens Climate & comfort, seats step off → low → high', r === true, r); }
   { const r = await p.evaluate(async () => {
+    // charging controls (start / stop, charge limit, current), the car's health (12 V, service, software) and a fuel bar
+    const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+    card._setTab('car'); await wait(150); window.calls = [];
+    const c = R.getElementById('car'), stop = c.querySelector('.cbtn.stop[data-id="switch.model_y_charge"]');
+    out.stopTxt = !!stop && stop.textContent.includes('Stop charging'); stop?.click(); await wait(30);
+    out.stop = window.calls.some(x => x[0] === 'homeassistant' && x[1] === 'toggle' && x[2].entity_id === 'switch.model_y_charge');
+    const sl = c.querySelector('input[data-num="number.model_y_charge_limit"]'); out.limit = !!sl && sl.min === '50' && sl.value === '80';
+    if (sl) { sl.value = '90'; sl.dispatchEvent(new Event('input', { bubbles: true, composed: true })); out.label = c.querySelector(`#${sl.dataset.lbl}`)?.textContent === '90%'; sl.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }
+    out.set = window.calls.some(x => x[0] === 'number' && x[1] === 'set_value' && x[2].entity_id === 'number.model_y_charge_limit' && x[2].value === 90);
+    out.current = !!c.querySelector('input[data-num="number.model_y_charge_current"]');
+    const v = R.getElementById('vehicle'), hl = v.querySelector('.vhealth')?.textContent.replace(/\s+/g, ' ') || '';
+    out.health = hl.includes('12V battery') && hl.includes('12.6') && hl.includes('in 45 days') && hl.includes('2026.44.3 available');
+    v.querySelector('.vhealth [data-kind="upd:update.model_y_software"]')?.click(); await wait(50); out.upd = card._info === 'upd:update.model_y_software'; card._closeSheet();
+    // a plug-in hybrid: the fuel bar under the battery's; a petrol car: the fuel bar alone
+    const h = card._hass._raw || card._hass, c0 = card._config, S = (id, state, a) => ({ entity_id: id, state, attributes: a, last_updated: new Date().toISOString(), last_changed: new Date().toISOString() });
+    card.hass = { ...h, states: { ...h.states, 'sensor.x_fuel': S('sensor.x_fuel', '18', { unit_of_measurement: '%', friendly_name: 'Fuel level' }), 'sensor.x_fuel_range': S('sensor.x_fuel_range', '210', { unit_of_measurement: 'km', friendly_name: 'Fuel range' }) } };
+    card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, fuel: 'sensor.x_fuel', fuel_range: 'sensor.x_fuel_range' } } }); await wait(1300); card._setTab('car'); await wait(150);
+    const bars = () => [...R.querySelectorAll('#vehicle .vbat')];
+    out.phev = bars().length === 2 && bars()[1].classList.contains('small') && bars()[1].textContent.includes('18') && bars()[1].textContent.includes('Fuel range') && bars()[0].textContent.includes('64');
+    card.setConfig({ ...c0, panels: { ...c0.panels, car: { auto: false, name: 'Golf', model: 'generic_hatch', lock: 'lock.model_y_lock', fuel: 'sensor.x_fuel', fuel_range: 'sensor.x_fuel_range' } } }); await wait(1300); card._setTab('car'); await wait(150);
+    out.ice = bars().length === 1 && bars()[0].classList.contains('fuel') && !bars()[0].classList.contains('small') && bars()[0].textContent.includes('210') && R.getElementById('car').style.display === 'none';
+    card.setConfig(c0); await wait(1300); card.hass = h; card._setTab('car'); await wait(150);
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('Car tab: start / stop charging, charge limit and current sliders, 12 V battery, service and software, fuel bars (hybrid, petrol)', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // the Music card on the Media tab: Music Assistant players found, now playing, controls, the library
     const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
     card._setTab('media'); await wait(150);

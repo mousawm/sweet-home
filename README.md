@@ -496,10 +496,15 @@ listed below).
     Sentry), a top-down picture of your car with the tyre pressures at its corners (amber when one is low) and a lock in
     the middle, open doors / boot / windows drawn on it, a segmented battery bar with the range, and buttons for Unlock,
     A/C, Flash, Find car, windows, boot, frunk, charge port and horn (the ones the car has; opening and unlocking ask for
-    a second tap).
+    a second tap). Under the battery: a **fuel** bar for a plug-in hybrid (`fuel`, `fuel_range`; a petrol or diesel car
+    shows the fuel bar alone), and health chips: the **12V battery** (`battery_12v`), the next **service** (`service`: a
+    date, a distance or days; amber when it is close) and the **software** (`software`, an `update` entity: tap it to
+    see the release notes and install).
   - **Climate & comfort** (a popup: tap the car's **A/C** button or its cabin temperature): the cabin seen from above with the seats glowing as they heat or cool, the climate target
     (− / +), A/C, fresh air, steering wheel and battery heating, defrost, and each seat (tap to step off → low → high).
-  - **Charging**: charging power, time left, battery and range, and this charge / month / year with their cost
+  - **Charging**: charging power, time left, battery and range, **Start / Stop charging** (`charge_switch`, or
+    `charge_start` / `charge_stop` buttons), sliders for the **charge limit** (`charge_limit`) and the **charging current**
+    (`charge_current`), and this charge / month / year with their cost
     (`charging`, `power`, `battery`, `range`, `status`, `time`, `energy_per_charge`, `cost_per_charge`, `energy_month`,
     `cost_month`, `energy_year`, `cost_year`).
   - **Since last charge**: from the last 30 days of history: the level it was charged to, the battery used, the distance

@@ -1177,7 +1177,7 @@ export function buildModel(cfg = {}, hass) {
     const byDev = {};
     for (const id of Object.keys(states)) { const d = R.ents[id]?.device_id; if (d) (byDev[d] ||= []).push(id); }
     const look = d => (byDev[d] || []).filter(id => !R.ents[id]?.hidden).map(id => ({ id, dc: R.dc(id), text: `${R.name(id)} ${R.ents[id]?.translation_key || ''} ${R.ents[id]?.original_name || ''}` }));
-    let dev = off ? null : CAR.device || ['battery', 'range', 'lock', 'location', 'odometer', 'climate'].map(k => devOf(CAR[k])).find(Boolean) || null;
+    let dev = off ? null : CAR.device || ['battery', 'range', 'lock', 'location', 'odometer', 'climate', 'fuel'].map(k => devOf(CAR[k])).find(Boolean) || null;
     if (!dev && !off && CAR.auto !== false) {
       dev = Object.keys(byDev).filter(d => byDev[d].some(id => /^sensor\..*(odometer|mileage|range)/.test(id))).find(d => { const f = carFind(look(d)); return (f.odometer || (f.range && f.battery)) && (f.lock || f.location); }) || null;
     }
@@ -1196,7 +1196,11 @@ export function buildModel(cfg = {}, hass) {
       brand: CAR.brand || M?.brand || D.manufacturer || '', kind: CAR.kind || carKind(M),
       color: hex(CAR.color) || M?.color || null, capacity: Number(CAR.capacity) > 0 ? Number(CAR.capacity) : null,
       rhd: CAR.drive === 'right' || (CAR.drive !== 'left' && RHD.includes(String(hass?.config?.country || '').toUpperCase())),
-      charging: pick('charging'), power: pick('power'), time: pick('time'), perCharge: given('energy_per_charge'), costCharge: given('cost_per_charge'),
+      // charging: the state (a sensor, else the switch that starts it), its controls
+      charging: pick('charging') || pick('charge_switch'), chargeSwitch: pick('charge_switch'), chargeStart: pick('charge_start'), chargeStop: pick('charge_stop'),
+      chargeLimit: pick('charge_limit'), chargeCurrent: pick('charge_current'),
+      battery12: pick('battery_12v'), service: pick('service'), software: pick('software'), fuel: pick('fuel'), fuelRange: pick('fuel_range'),
+      power: pick('power'), time: pick('time'), perCharge: given('energy_per_charge'), costCharge: given('cost_per_charge'),
       month: given('energy_month'), costMonth: given('cost_month'), year: given('energy_year'), costYear: given('cost_year'), parking: pick('status'),
       battery: pick('battery'), range: pick('range'), odometer: pick('odometer'), lock: pick('lock'), location: pick('location'),
       inside: pick('inside_temp'), outside: pick('outside_temp'), pm25: pick('pm25'), sunroof: pick('sunroof'), powerState: pick('power_state'), sentry: pick('sentry'),
@@ -1348,7 +1352,7 @@ export function buildModel(cfg = {}, hass) {
     energy: panel('energy'),
     water: !!(E.water.tank || E.water.pumps.length || E.water.entities.length || E.irrigation.valves.length),
     media: (panel('media') && !!(E.media.tv || E.tvLight.light)) || (panel('media_server') && hasMS) || E.music.players.length > 0,
-    car: P.car !== false && !!(E.car.battery || E.car.lock || E.car.location || E.car.odometer || E.car.charging || E.car.climate),
+    car: P.car !== false && !!(E.car.battery || E.car.fuel || E.car.lock || E.car.location || E.car.odometer || E.car.charging || E.car.climate),
     system: panel('system'),
   };
 

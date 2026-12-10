@@ -140,7 +140,7 @@ export class HomePanels {
     const acOn = E.acs.filter(a => this.climOn(a.id)).length;
     const home = Math.max(0, (this.n(E.energy.grid) ?? 0) + Math.max(0, this.n(E.energy.solar) ?? 0));
     const tank = this.n(E.water.tank);
-    const ch = this.carCharging(), soc = this.n(E.car.battery);
+    const ch = this.carCharging(), soc = this.n(E.car.battery) ?? (this.s(E.car.fuel)?.attributes.unit_of_measurement === '%' ? this.n(E.car.fuel) : null);
     const det = E.cameras.filter(c => this.on(c.person)).length;
     const tv = this.s(E.media.tv);
     const cpu = this.n(E.lab.cpu);
@@ -153,7 +153,7 @@ export class HomePanels {
       ${this._secOff('climate') ? '' : tile('climate', 'mdi:home-thermometer', '#22d3ee', 'Climate', avg != null ? avg.toFixed(1) + '°' : '—', acOn ? tr('{0} AC running', acOn) : tr('All ACs off'))}
       ${this._secOff('energy') ? '' : tile('energy', 'mdi:lightning-bolt', '#fbbf24', 'Power now', fmtW(home), tr('Today {0}', this._eKwh('d', 1)))}
       ${this._secOff('water') || !E.water.tank ? '' : tile('water', 'mdi:water', '#38bdf8', 'Water Tank', tank != null ? tank.toFixed(0) + '%' : '—', E.water.pumps.some(p => this.on(p.id)) ? tr('Pump running') : tr('Pumps idle'))}
-      ${this._secOff('car') && this._secOff('vehicle') ? '' : tile('car', 'mdi:car-electric', '#34d399', 'Car', ch ? tr('Charging') : soc != null ? `${Math.round(soc)}%` : esc(tr(pretty(this.v(E.car.parking) || '—'))), ch ? fmtW(this.n(E.car.power) * (/^kw$/i.test(this.s(E.car.power)?.attributes.unit_of_measurement || '') ? 1000 : 1)) : this._secOff('vehicle') ? tr('Charger idle') : esc([this.v(E.car.lock) === 'unlocked' ? tr('Unlocked') : this.v(E.car.lock) === 'locked' ? tr('Locked') : '', this._carWhere() || ''].filter(Boolean).join(' · ') || tr('Charger idle')), this._secOff('vehicle') ? 'car' : 'vehicle')}
+      ${this._secOff('car') && this._secOff('vehicle') ? '' : tile('car', E.car.battery || !E.car.fuel ? 'mdi:car-electric' : 'mdi:car', '#34d399', 'Car', ch ? tr('Charging') : soc != null ? `${Math.round(soc)}%` : esc(tr(pretty(this.v(E.car.parking) || '—'))), ch ? fmtW(this.n(E.car.power) * (/^kw$/i.test(this.s(E.car.power)?.attributes.unit_of_measurement || '') ? 1000 : 1)) : this._secOff('vehicle') ? tr('Charger idle') : esc([this.v(E.car.lock) === 'unlocked' ? tr('Unlocked') : this.v(E.car.lock) === 'locked' ? tr('Locked') : '', this._carWhere() || ''].filter(Boolean).join(' · ') || tr('Charger idle')), this._secOff('vehicle') ? 'car' : 'vehicle')}
       ${this._secOff('cams') || !E.cameras.length ? '' : tile('security', 'mdi:cctv', det ? '#fb7185' : '#94a3b8', 'Cameras', det ? (det > 1 ? tr('{0} persons', det) : tr('1 person')) : tr('All quiet'), tr('{0} cameras live', E.cameras.length), 'cams')}
       ${this._secOff('media') || !tv ? '' : tile('media', 'mdi:television-play', '#f472b6', 'TV', esc(tr(pretty(tv?.state))), esc(tv?.attributes.app_name || tc(tv?.attributes.friendly_name || '')))}
       ${this._calTile()}

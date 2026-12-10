@@ -606,10 +606,11 @@ export class SweetHomeCard extends HTMLElement {
     if (commit && el.dataset?.color) { const v = el.value; this.call('light', 'turn_on', { entity_id: el.dataset.color, rgb_color: [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)) }); return; }
     if (!el.matches?.('input[type=range]')) return;
     const v = Number(el.value); el.style.setProperty('--p', `${(v - el.min) / (el.max - el.min) * 100}%`);
-    const lbl = el.dataset.lbl && this.shadowRoot.getElementById(el.dataset.lbl); if (lbl) lbl.textContent = `${v}%`;
+    const lbl = el.dataset.lbl && this.shadowRoot.getElementById(el.dataset.lbl); if (lbl) lbl.textContent = `${v}${el.dataset.unit ?? '%'}`;
     if (!commit) return;
     if (el.dataset.bright) this.call('light', 'turn_on', { entity_id: el.dataset.bright, brightness_pct: v });
     if (el.dataset.vol) this.call('media_player', 'volume_set', { entity_id: el.dataset.vol, volume_level: v / 100 });
+    if (el.dataset.num) { const id = el.dataset.num; this.call(id.split('.')[0], 'set_value', { entity_id: id, value: v }); } // a number (the car's charge limit, current)
     if (el.dataset.pos) { const d = el.dataset.pos.split('.')[0]; this.call(d, `set_${d}_position`, { entity_id: el.dataset.pos, position: v }); } // a cover or valve
   }
   _openPicker(id, kind) {

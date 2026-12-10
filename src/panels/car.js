@@ -86,12 +86,24 @@ export class CarPanels {
     const cabStat = stat(C.inside, 'mdi:thermometer', inT != null ? bidi(`${inT.toFixed(1)}°`) : '—', esc([tr('Cabin'), outT != null ? tr('{0}° out', Math.round(outT)) : ''].filter(Boolean).join(' · ')), 'temp', this._carHasClim() ? 'info" data-kind="carclim' : 'more');
     const odo = this.n(C.odometer), odoU = this.s(C.odometer)?.attributes.unit_of_measurement || '';
     const odoStat = stat(C.odometer, 'mdi:speedometer', odo != null ? bidi(Math.round(odo).toLocaleString(this._hass?.locale?.language || 'en')) : '—', esc(odoU));
-    // the battery: % with a bar of 25 segments, the range beside it
+    // the battery: % with a bar of 25 segments, the range beside it; a car with fuel (hybrid, petrol, diesel): a fuel
+    // bar under it, or in its place when there is no battery
     const soc = this.n(C.battery), rng = C.range && this.ok(C.range) ? this.f(C.range, 0) : '';
-    const segs = soc == null ? '' : Array.from({ length: 25 }, (_, i) => `<i class="${i < Math.round(clamp(soc, 0, 100) / 4) ? 'on' : ''}"></i>`).join('');
+    const bar = (id, rid, lvl, rTxt, col, cls, icon, label) => {
+      const pct = this.s(id)?.attributes.unit_of_measurement === '%' || (C.battery && id === C.battery);
+      const segs = lvl == null || !pct ? '' : Array.from({ length: 25 }, (_, i) => `<i class="${i < Math.round(clamp(lvl, 0, 100) / 4) ? 'on' : ''}"></i>`).join('');
+      const big = lvl == null ? '—' : pct ? bidi(`${Math.round(lvl)}<small>%</small>`) : bidi(`${Math.round(lvl)}<small>${esc(this.s(id)?.attributes.unit_of_measurement || '')}</small>`);
+      return `<div class="vbat ${cls}" data-act="more" data-id="${id || rid}"${id && rid ? ` data-id2="${rid}"` : ''} style="--bc:${col}">${icon ? ic(icon) : ''}
+        <b>${big}</b><div class="segs">${segs}</div>${rTxt ? `<div class="vrng"><span>${tr(label)}</span><b>${rTxt}</b></div>` : ''}</div>`;
+    };
+    const fuel = this.n(C.fuel), fRid = C.fuelRange || (soc == null && !C.battery ? C.range : null), fRng = fRid && this.ok(fRid) ? this.f(fRid, 0) : '';
+    const fCol = fuel == null ? '#94a3b8' : fuel < 15 ? '#f43f5e' : fuel < 25 ? '#fbbf24' : '#f59e0b';
     const col = soc == null ? '#94a3b8' : soc < 20 ? '#f43f5e' : soc < 40 ? '#fbbf24' : '#34d399';
-    const bat = soc != null || rng ? `<div class="vbat${charging ? ' charging' : ''}" data-act="more" data-id="${C.battery || C.range}"${C.battery && C.range ? ` data-id2="${C.range}"` : ''} style="--bc:${col}">
-        <b>${soc != null ? bidi(`${Math.round(soc)}<small>%</small>`) : '—'}</b><div class="segs">${segs}</div>${rng ? `<div class="vrng"><span>${tr('Range')}</span><b>${rng}</b></div>` : ''}</div>` : '';
+    const hasBat = soc != null || (C.battery && rng);
+    const bat = [hasBat ? bar(C.battery, C.range, soc, rng, col, charging ? 'charging' : '', '', 'Range') : '',
+      C.fuel && this.s(C.fuel) ? bar(C.fuel, fRid, fuel, fRng, fCol, hasBat ? 'fuel small' : 'fuel', 'mdi:gas-station', hasBat ? 'Fuel range' : 'Range') : '',
+      !hasBat && !C.fuel && rng ? bar(null, C.range, null, rng, col, '', '', 'Range') : ''].join('');
+    const health = this._carHealth();
     // the actions
     const acts = [
       C.lock && this.s(C.lock) ? `<button class="vact ${locked ? '' : 'warn'}" data-act="lock" data-id="${C.lock}">${ic(locked ? 'mdi:lock-open-variant-outline' : 'mdi:lock-outline')}<span>${tr(locked ? 'Unlock' : 'Lock')}</span></button>` : '',
@@ -118,9 +130,41 @@ export class CarPanels {
         <div class="vcar${C.image ? ' photo' : ''}">${pic}${tp.map(tire).join('')}${lockBtn}</div>
         <div class="vcol r">${locStat}${odoStat}</div>
       </div>
-      ${bat}
+      ${bat}${health}
       ${acts.length ? `<div class="vacts">${acts.join('')}</div>` : ''}
       ${plugTxt || lockTxt ? `<div class="vfoot"><span class="${charging ? 'on' : ''}">${plugTxt}</span><span class="${locked && allClosed ? '' : 'warn'}">${esc(lockTxt)}</span></div>` : ''}`;
+  }
+
+  /* ---------- the car's health: 12 V battery, the next service, its software ---------- */
+  _carHealth() {
+    const C = E.car, out = [];
+    const chip = (id, icon, label, val, cls = '', act = 'more') => `<button class="vchip ${cls}" data-act="${act}" ${act === 'info' ? `data-kind="upd:${id}"` : `data-id="${id}"`}>${ic(icon)}<span>${esc(tr(label))}</span><b>${val}</b></button>`;
+    const b12 = this.s(C.battery12);
+    if (b12 && this.ok(C.battery12)) {
+      const u = b12.attributes.unit_of_measurement || '', x = this.n(C.battery12);
+      const low = C.battery12.startsWith('binary_sensor.') ? b12.state === 'on' : u === 'V' ? x < 12 : u === '%' ? x < 30 : false;
+      const val = C.battery12.startsWith('binary_sensor.') ? tr(low ? 'Low' : 'OK') : this.f(C.battery12, u === 'V' ? 1 : 0);
+      out.push(chip(C.battery12, 'mdi:car-battery', '12V battery', val, low ? 'warn' : 'ok'));
+    }
+    const sv = this.s(C.service);
+    if (sv && this.ok(C.service)) {
+      const a = sv.attributes, dc = a.device_class, u = String(a.unit_of_measurement || '');
+      let val, warn = false;
+      if (C.service.startsWith('binary_sensor.')) { warn = sv.state === 'on'; val = tr(warn ? 'Due' : 'OK'); }
+      else if (dc === 'timestamp' || dc === 'date' || /^\d{4}-\d\d-\d\d/.test(sv.state)) {
+        const d = Math.ceil((Date.parse(sv.state) - Date.now()) / 864e5); warn = d < 30;
+        val = d < 0 ? tr('Overdue') : d === 0 ? tr('Today') : tr('in {0} days', d);
+      } else if (/^(km|mi|m)$/i.test(u) || dc === 'distance') { const x = this.n(C.service); warn = x != null && x < (/mi/i.test(u) ? 600 : 1000); val = x != null && x <= 0 ? tr('Overdue') : this.f(C.service, 0); }
+      else if (/^d(ays?)?$/i.test(u)) { const x = this.n(C.service); warn = x != null && x < 30; val = x != null && x <= 0 ? tr('Overdue') : tr('in {0} days', Math.round(x)); }
+      else val = esc(tc(pretty(sv.state)));
+      out.push(chip(C.service, 'mdi:car-wrench', 'Service', val, warn ? 'warn' : ''));
+    }
+    const up = this.s(C.software);
+    if (up && this.ok(C.software)) {
+      const a = up.attributes, has = up.state === 'on';
+      out.push(chip(C.software, has ? 'mdi:package-up' : 'mdi:check-decagram-outline', 'Software', esc(has ? tr('{0} available', a.latest_version || tr('Update')) : a.installed_version ? `${tr('Up to date')} · ${a.installed_version}` : tr('Up to date')), has ? 'on' : 'ok', 'info'));
+    }
+    return out.length ? `<div class="vchips vhealth">${out.join('')}</div>` : '';
   }
 
   /* ---------- Climate & comfort (a popup) ---------- */
@@ -201,7 +245,29 @@ export class CarPanels {
           </div>
         </div>
         ${kpis.length ? `<div class="kpis">${kpis.join('')}</div>` : ''}
-      </div>`;
+      </div>${this._carChargeCtl(ch)}`;
+  }
+
+  // start / stop charging (a switch, or a start and a stop button), the charge limit and the charging current (number
+  // entities: a slider each; a charge limit that is only a sensor is shown as text)
+  _carChargeCtl(ch) {
+    const C = E.car, rows = [];
+    let btn = '';
+    const b = (op, id, icon, label, cls = '') => `<button class="cbtn ${cls}" data-act="car" data-op="${op}" data-id="${id}">${ic(icon)}<span>${tr(label)}</span></button>`;
+    if (C.chargeSwitch && this.s(C.chargeSwitch)) btn = this.on(C.chargeSwitch) ? b('toggle', C.chargeSwitch, 'mdi:stop', 'Stop charging', 'stop') : b('toggle', C.chargeSwitch, 'mdi:play', 'Start charging');
+    else if (ch && C.chargeStop && this.s(C.chargeStop)) btn = b('press', C.chargeStop, 'mdi:stop', 'Stop charging', 'stop');
+    else if (!ch && C.chargeStart && this.s(C.chargeStart)) btn = b('press', C.chargeStart, 'mdi:play', 'Start charging');
+    const num = (id, icon, label, unit) => {
+      const st = this.s(id); if (!st || !this.ok(id)) return '';
+      const v = this.n(id), u = st.attributes.unit_of_measurement || unit;
+      if (!/^(number|input_number)\./.test(id)) return `<div class="cnum" data-act="more" data-id="${id}">${ic(icon)}<span>${tr(label)}</span><b>${bidi(`${Math.round(v)}${u === '%' ? '%' : ' ' + esc(u)}`)}</b></div>`;
+      const a = st.attributes, lo = Number(a.min ?? 0), hi = Number(a.max ?? 100), step = Number(a.step || 1);
+      const p = hi > lo ? Math.round((v - lo) / (hi - lo) * 100) : 0, lid = this.sliderLabel(id, 'num');
+      return `<div class="cnum">${ic(icon)}<span>${tr(label)}</span><input type="range" class="sl" min="${lo}" max="${hi}" step="${step}" value="${v}" style="--p:${p}%;--c:#34d399" data-num="${id}" data-unit="${u === '%' ? '%' : ' ' + esc(u)}" data-lbl="${lid}" aria-label="${tr(label)}"><em id="${lid}">${bidi(`${v}${u === '%' ? '%' : ' ' + esc(u)}`)}</em></div>`;
+    };
+    rows.push(num(C.chargeLimit, 'mdi:battery-charging-high', 'Charge limit', '%'), num(C.chargeCurrent, 'mdi:current-ac', 'Charging current', 'A'));
+    const body = rows.filter(Boolean).join('');
+    return btn || body ? `<div class="cctl">${btn}${body}</div>` : '';
   }
 
   /* ---------- Since last charge ---------- */
