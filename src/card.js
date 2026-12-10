@@ -25,7 +25,7 @@ import { CalendarPanels } from './panels/calendar.js';
 import { CarPanels } from './panels/car.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
-import { xmasOn } from './christmas.js';
+import { xmasOn, xmasCss } from './christmas.js';
 import './strategy.js';
 
 // The card editor is its own file (sweet-home-editor.js, next to this one): only someone editing the card downloads it.
@@ -337,7 +337,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!VM.includes(this._mode)) this._mode = VM[0] || 'lights';
     this._noModes = !VM.length; // no mode picked: the view stays as Lights, with no legend
     const modeBar = `<div class="seg" id="modeSeg"${VM.length < 2 ? ' hidden' : ''}>${VM.map(m => `<button data-act="mode" data-mode="${m}"${m === this._mode ? ' class="on"' : ''}>${ic(MI[m][0])}<span>${tr(MI[m][1])}</span></button>`).join('')}</div>`;
-    this.shadowRoot.innerHTML = `<style>${CSS}</style>
+    this.shadowRoot.innerHTML = `<style>${CSS}</style><style id="xcss"></style>
     ${this._solo ? '<ha-card class="sh-card">' : ''}<div class="app${this._solo ? ' solo' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(this._hass?.locale?.language || 'en')}">
       <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div><div class="xsnow" aria-hidden="true"></div>
       <header class="top">
@@ -405,6 +405,7 @@ export class SweetHomeCard extends HTMLElement {
     if (K3) this._moveViewport(this.shadowRoot.getElementById('viewport'), K3.vp);
     const $ = id => this.shadowRoot.getElementById(id);
     this.$ = $;
+    this._applyLook(); // the new page: Christmas decorations' pictures again
     this._swipeClose($('drawer'));
     this._swipeTabs(this.shadowRoot.querySelector('.app'));
     this._lockBehindSheet();
@@ -549,6 +550,7 @@ export class SweetHomeCard extends HTMLElement {
     const tl = tabLabels(this._config?.tab_labels); if (this.getAttribute('tablabels') !== tl) this.setAttribute('tablabels', tl); // the tab bar's labels
     const tb = tabBadge(this._config?.tab_badge); if (this.getAttribute('tabbadge') !== tb) this.setAttribute('tabbadge', tb); // its counters: top or bottom corner
     const xm = xmasOn(this._config); if (this.hasAttribute('xmas') !== xm) this.toggleAttribute('xmas', xm); // Christmas decorations (christmas.js)
+    const xs = xm && this.shadowRoot?.getElementById('xcss'); if (xs && !xs.textContent) xs.textContent = xmasCss(); // their pictures: only once they show
     this._three?.setXmas?.(xm);
   }
   // Sweet Home 3D `room`: the room it is zoomed on (its id, Home Assistant area or name)

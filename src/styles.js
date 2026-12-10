@@ -1209,21 +1209,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
   background-size:320px 220px;opacity:.55;animation:xsnow 26s linear infinite}
 .xsnow::after{background-size:420px 300px;opacity:.35;animation-duration:40s;transform:translateX(-60px)}
 @keyframes xsnow{from{transform:translateY(0)}to{transform:translateY(50%)}}
-:host([xmas]) .card::before,:host([xmas]) .card::after{content:'';position:absolute;top:-7px;left:22px;right:22px;height:16px;pointer-events:none;z-index:2;
-  background:radial-gradient(circle at 12px 9px,#ff3b3b 0 3.5px,rgba(255,59,59,.35) 4.5px,transparent 7px) 0 0/96px 16px repeat-x,
-    radial-gradient(circle at 36px 11px,#ffc94a 0 3.5px,rgba(255,201,74,.35) 4.5px,transparent 7px) 0 0/96px 16px repeat-x,
-    radial-gradient(circle at 60px 9px,#3ee87a 0 3.5px,rgba(62,232,122,.35) 4.5px,transparent 7px) 0 0/96px 16px repeat-x,
-    radial-gradient(circle at 84px 11px,#4aa8ff 0 3.5px,rgba(74,168,255,.35) 4.5px,transparent 7px) 0 0/96px 16px repeat-x,
-    linear-gradient(#14532d,#14532d) 0 6px/100% 1.5px no-repeat}
-:host([xmas]) .card::after{background:radial-gradient(circle at 12px 9px,#fff1d6 0 3.5px,rgba(255,241,214,.4) 4.5px,transparent 7px) 0 0/96px 16px repeat-x,
-    radial-gradient(circle at 36px 11px,#ff3b3b 0 3.5px,rgba(255,59,59,.4) 4.5px,transparent 7px) 0 0/96px 16px repeat-x,
-    radial-gradient(circle at 60px 9px,#ffc94a 0 3.5px,rgba(255,201,74,.4) 4.5px,transparent 7px) 0 0/96px 16px repeat-x,
-    radial-gradient(circle at 84px 11px,#3ee87a 0 3.5px,rgba(62,232,122,.4) 4.5px,transparent 7px) 0 0/96px 16px repeat-x;
-  opacity:0;animation:xblink 2.4s ease-in-out infinite alternate}
 @keyframes xblink{to{opacity:1}}
-:host([xmas]) .card{margin-top:4px}
-:host([xmas][look=light]) .card::before{filter:saturate(1.2) brightness(.95)}
-:host([xmas][look=light]) .xsnow::before,:host([xmas][look=light]) .xsnow::after{filter:drop-shadow(0 0 1px rgba(15,23,42,.35))}
+/* the pictures of the decorations (garland, holly, snow, bows…) are put in by the card from christmas.js (xmasCss) */
 @media (pointer:coarse){:host([xmas]) .card::after{animation-timing-function:steps(4)}}
 @media (prefers-reduced-motion:reduce){.xsnow::before,.xsnow::after,:host([xmas]) .card::after{animation:none}}
 `;
