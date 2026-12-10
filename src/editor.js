@@ -2351,10 +2351,10 @@ class SweetHomeCardEditor extends HTMLElement {
     const H = this._hass, spook = !!H?.services?.repairs?.create;
     const det = document.createElement('details'); det.className = 'sh-panel';
     det.open = !!this._hrOpen; det.addEventListener('toggle', () => { this._hrOpen = det.open; });
-    const broken = spook ? brokenEntities(configEntities(this._config, H.areas || {}), H.states, H.entities, { seen: {} }) : [];
-    const WHY = { missing: 'missing', disabled: 'disabled', not_loaded: 'not loaded yet', unavailable: 'unavailable' };
-    const now = broken.length ? `<ul style="margin:4px 0 0;padding-inline-start:18px">${broken.map(b => `<li><code>${esc(b.id)}</code>: ${t(WHY[b.why])}${b.ready ? '' : ` (${t('reported after 10 minutes')})`}</li>`).join('')}</ul>` : '';
-    det.innerHTML = `<summary><span><b>${t('Home Assistant Repairs')}</b><br><small>${t('Entities this card uses that are missing or unavailable show in Settings → Repairs (needs Spook)')}</small></span></summary>`
+    const broken = spook ? brokenEntities(configEntities(this._config, H.areas || {}), H.states, H.entities) : [];
+    const WHY = { missing: 'missing', disabled: 'disabled' };
+    const now = broken.length ? `<ul style="margin:4px 0 0;padding-inline-start:18px">${broken.map(b => `<li><code>${esc(b.id)}</code>: ${t(WHY[b.why])}</li>`).join('')}</ul>` : '';
+    det.innerHTML = `<summary><span><b>${t('Home Assistant Repairs')}</b><br><small>${t('Entities this card uses that are missing or disabled show in Settings → Repairs (needs Spook)')}</small></span></summary>`
       + `<div class="sh-hint" style="margin-top:6px">${!spook
         ? t('This needs Spook (a free integration from HACS): a card cannot raise a repair itself. Install Spook, restart Home Assistant, and issues start to show.')
         : !H?.user?.is_admin ? t('Only an admin’s dashboard raises the issues.')

@@ -602,10 +602,10 @@ listed below).
     when Home Assistant reports no percentage).
 - **Home Assistant Repairs** (always on, nothing to set): the entities the card's config names (rooms, doors, panels…) that
   are broken show in **Settings → System → Repairs**, like Spook's own dashboard check: one issue per dashboard and kind
-  ("Unknown entities used in: Home", "Disabled entities used in: Home", "Unavailable entities used in: Home"), listing each
+  ("Unknown entities used in: Home", "Disabled entities used in: Home"), listing each
   entity with the room or tab that uses it ("did you mean …?" for an unknown one), with links to the dashboard and to edit it.
-  Unknown (removed or renamed) and disabled entities are listed at once; unavailable ones, and ones their integration has not
-  loaded, after 10 minutes. An issue clears by itself once its entities are back or no longer in the card, and an entity
+  Unknown (removed or renamed) and disabled entities are listed at once. Unavailable entities are not raised as repairs:
+  Needs Attention lists them. An issue clears by itself once its entities are back or no longer in the card, and an entity
   Spook's own check already lists is not listed again. Needs [Spook](https://github.com/frenck/spook) (HACS): a dashboard
   card cannot raise a repair itself, so the card calls Spook's `repairs.create` / `repairs.remove`. It runs while a
   dashboard with the card is open by an admin; the issues are not kept across a Home Assistant restart (they come back once

@@ -2186,11 +2186,11 @@ try {
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('the System tab counts repairs on load, before the System tab is opened', r === true, r); }
   { const r = await p.evaluate(async () => {
-      // Report problems to Home Assistant Repairs: through Spook's repairs.create / repairs.remove, admins only, after 10 minutes
+      // Report problems to Home Assistant Repairs: through Spook's repairs.create / repairs.remove, admins only; not unavailable ones
       const h = card._hass._raw || card._hass, c0 = card._config, out = {}, calls = [], wait = ms => new Promise(r => setTimeout(r, ms));
       const light = Object.keys(h.states).find(id => id.startsWith('light.'));
       const long = new Date(Date.now() - 30 * 60e3).toISOString();
-      const issues = [{ issue_id: 'user_sweet_home_4_test___disabled', domain: 'spook', ignored: false }, { issue_id: 'user_sweet_home_3_test___switch__x_back', domain: 'spook', ignored: false }, { issue_id: 'user_battery_low', domain: 'spook', ignored: false },
+      const issues = [{ issue_id: 'user_sweet_home_4_test___disabled', domain: 'spook', ignored: false }, { issue_id: 'user_sweet_home_3_test___switch__x_back', domain: 'spook', ignored: false }, { issue_id: 'user_sweet_home_4_test___unavailable', domain: 'spook', ignored: false }, { issue_id: 'user_battery_low', domain: 'spook', ignored: false },
         { issue_id: 'dashboard_unknown_entity_references_x', domain: 'spook', ignored: false, translation_placeholders: { entities: '- `sensor.x_spook_knows`' } }];
       const fake = (admin, spook = true) => ({ ...h, user: { ...(h.user || {}), is_admin: admin }, services: spook ? { ...(h.services || {}), repairs: { create: {}, remove: {} } } : h.services,
         states: { ...h.states, [light]: { ...h.states[light], state: 'unavailable', last_changed: long }, 'switch.x_back': { entity_id: 'switch.x_back', state: 'on', attributes: {} } },
@@ -2198,16 +2198,16 @@ try {
         callService: async (d, sv, data) => { calls.push([d, sv, data]); if (d === 'repairs' && sv === 'create' && !issues.some(i => i.issue_id === 'user_' + data.issue_id)) issues.push({ issue_id: 'user_' + data.issue_id, domain: 'spook' }); } }); // Spook keeps what was raised
       const panels = { ...(c0.panels || {}), water: { ...(c0.panels?.water || {}), tank: 'sensor.x_tank_gone', quality: 'sensor.x_spook_knows', pumps: [light] } };
       card.setConfig({ ...c0, panels: { ...panels, attention: false } }); await wait(1300); // always on, Needs Attention off too
-      card.hass = fake(false); card._hrSeen = { 'sensor.x_tank_gone': Date.now() - 11 * 60e3 }; await card._syncHaRepairs(); out.notAdmin = calls.length === 0;
+      card.hass = fake(false); await card._syncHaRepairs(); out.notAdmin = calls.length === 0;
       card.hass = fake(true, false); await card._syncHaRepairs(); out.noSpook = calls.length === 0;
-      card.hass = fake(true); card._hrSeen = {}; await card._syncHaRepairs(); // a missing entity: raised at once, no 10-minute wait
+      card.hass = fake(true); await card._syncHaRepairs(); // a missing entity: raised at once
       const made = calls.filter(c => c[0] === 'repairs' && c[1] === 'create'), gone = made.find(c => c[2].issue_id === 'sweet_home_4_test___unknown'), un = made.find(c => c[2].issue_id === 'sweet_home_4_test___unavailable');
       const D = x => x?.[2].description || '';
       out.missing = !!gone && gone[2].title.endsWith(': test') && gone[2].domain === 'lovelace' && D(gone).includes('[test](/test)') && D(gone).includes('](/test/0?edit=1)')
         && D(gone).includes('`sensor.x_tank_gone`') && gone[2].severity === 'error' && gone[2].persistent === false;
       out.spookKnows = !D(gone).includes('x_spook_knows'); // Spook's own dashboard check already lists it
-      out.unavail = !!un && D(un).includes('`' + light + '`') && un[2].severity === 'warning' && made.length === 2;
-      out.removed = calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_3_test___switch__x_back') && calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_4_test___disabled')
+      out.unavail = !un && made.length === 1; // an unavailable one is not raised (Needs Attention lists it)
+      out.removed = calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_3_test___switch__x_back') && calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_4_test___disabled') && calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_4_test___unavailable')
         && !calls.some(c => c[1] === 'remove' && /battery_low|dashboard_unknown/.test(c[2].issue_id));
       const n = calls.filter(c => c[1] === 'create').length; await card._syncHaRepairs(); out.once = calls.filter(c => c[1] === 'create').length === n; // not sent again while nothing changed
       card.setConfig(c0); await wait(1300); card.hass = h;
