@@ -9,6 +9,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- Christmas decorations: no more falling snow inside the 3D view (the lights and the tree stay on the house).
+
 ### Added
 
 ## v0.6.78-beta.8 — 2026-12-10

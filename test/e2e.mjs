@@ -1806,7 +1806,7 @@ try {
     sel().value = 'on'; sel().dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 700));
     const X = card._three?.xm;
     out.on = editor._config.christmas === true && card.hasAttribute('xmas') && card._three.xmas === true;
-    out.house = !!X && X.bulbs.length >= 2 && X.bulbs[0].list.length > 10 && !!X.star && !!X.snow, out.snowLayer = getComputedStyle(card.shadowRoot.querySelector('.xsnow')).display === 'block';
+    out.house = !!X && X.bulbs.length >= 2 && X.bulbs[0].list.length > 10 && !!X.star && !X.snow && !X.groups.some(g => g.isPoints), out.snowLayer = getComputedStyle(card.shadowRoot.querySelector('.xsnow')).display === 'block';
     out.garland = getComputedStyle(card.shadowRoot.querySelector('.card'), '::before').content !== 'none';
     out.pictures = card.shadowRoot.getElementById('xcss').textContent.includes('data:image/svg+xml') && getComputedStyle(card.shadowRoot.querySelector('.top'), '::after').backgroundImage.startsWith('url(');
     sel().value = 'season'; sel().dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 700));
