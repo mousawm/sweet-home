@@ -986,6 +986,8 @@ export class SweetHomeCard extends HTMLElement {
       case 'furn': if (performance.now() - (this._cvTap || 0) < 600) break; this._selectFurn(Number(t.dataset.idx)); break;
       case 'run': this.call('homeassistant', 'turn_on', { entity_id: id }); this._toast(tr(id.startsWith('scene.') ? tr("Scene activated") : tr("Script started"))); break;
       case 'press': this.call(id.split('.')[0], 'press', { entity_id: id }); this._toast(tr('Pressed')); break;
+      case 'dsec': this._dsecFlip(t.dataset.k, t.dataset.d === '1'); break; // a section of the room pop-up folds / opens
+      case 'roomlights': { const r = ROOM[this._sel], ids = (r?.lights || []).filter(l => this.s(l)); if (ids.length) this.call('homeassistant', t.dataset.on === '1' ? 'turn_on' : 'turn_off', { entity_id: ids }); break; }
       case 'dfold': { const k = t.dataset.k; (this._dOpen ||= new Set()).has(k) ? this._dOpen.delete(k) : this._dOpen.add(k); this._rerender('drawer'); break; }
       case 'hintx': this._hintDone(); break;
       case 'level': this._setLevel(Number(t.dataset.level)); break;

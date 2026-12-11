@@ -9,6 +9,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- Room pop-up: a summary line under the room's name (lights on, the AC, open doors, the last motion); quick actions at the top (**All lights off** / **on**, the room's scenes and scripts); temperature, humidity and AC power as a small grid; lights and the room's fan as tiles, two per row, with a level bar to drag; sections show their count and fold, and this device remembers what you folded.
+
 ### Added
 
 ## v0.6.79-beta.4 — 2026-12-11
