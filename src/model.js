@@ -573,11 +573,15 @@ export function wallsFromRooms(rooms, house = {}) {
       const uniq = [...new Set(on)];
       if (!uniq.length) continue;
       let type = 'w';
+      // a room without walls beside one with walls: the other room keeps its own (an outer wall, or its railing)
+      const walled = uniq.filter(r => !r.noWalls);
+      if (uniq.length >= 2 && walled.length === 1) { const o = walled[0]; segs.push({ l, a, b, type: o.outdoor ? 'rail' : 'w', rooms: [o] }); continue; }
       if (uniq.length >= 2) {
+        if (!walled.length) continue;
         if (uniq.every(r => r.outdoor)) continue;
         if (isOpen(uniq[0], uniq[1])) continue;
       } else if (on.length >= 2) continue; // inside one room: two of its parts meet here
-      else if (uniq[0]?.garage === 'open') continue; // an open garage (parking): no wall and no railing, a gate if any
+      else if (uniq[0]?.noWalls) continue; // a room without walls (a garden, an open garage): no wall and no railing, a gate if any
       else if (uniq[0]?.outdoor) type = 'rail';
       segs.push({ l, a, b, type, rooms: uniq });
     }
@@ -762,7 +766,9 @@ export function buildModel(cfg = {}, hass) {
     const r = {
       id: roomIdOf(rc, i, R), name, area: rc.area || null, icon: rc.icon || (rc.stairs ? 'mdi:stairs' : garage ? (garage === 'open' ? 'mdi:car' : 'mdi:garage') : roomIcon(name)), level: lvl, ci: auto ? null : i, stairs: rc.stairs ?? null,
       rects, poly: poly || undefined, floorRects: rc.floor_rects || rc.floorRects || undefined, floor: rc.floor || (garage ? 'asphalt' : roomFloor(roomWords(name))),
-      outdoor: rc.outdoor ?? (garage ? garage === 'open' : isOutdoor(name)), garage: garage || undefined, anchor: rc.anchor || undefined,
+      outdoor: rc.outdoor ?? (garage ? garage === 'open' : isOutdoor(name)), garage: garage || undefined,
+      // `walls: false`: a room without walls of its own (a garden, a lawn, a yard); rooms it touches keep theirs
+      noWalls: rc.walls === false || garage === 'open' || undefined, anchor: rc.anchor || undefined,
       lights: arr(pick('lights')), temp: pick('temperature', 'temp') || null, hum: pick('humidity', 'hum') || null,
       motion: arr(pick('motion')), doors: arr(pick('doors')), locks: arr(pick('locks')),
       climate: pick('climate') || null, fan: pick('fan') || null, count: rc.count || null,

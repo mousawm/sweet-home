@@ -531,6 +531,14 @@ test('garage: a building keeps its walls and gets a roller garage door; an open 
   assert.equal(b.furniture.filter(f => f.type === 'car' && f.room === gb.id).length, 2);
   assert.equal(buildModel({ house: { rooms: [{ name: 'G', garage: true, rects: [[0, 0, 3, 6]] }] } }, hass).rooms[0].garage, 'building', 'true is a building');
 });
+test('walls: false: a room without walls of its own; the rooms it touches keep theirs (a wall, a railing)', () => {
+  const m = buildModel({ house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 4]] }, { name: 'Deck', outdoor: true, rects: [[4, 0, 6, 4]] }, { name: 'Lawn', walls: false, floor: 'grass', rects: [[0, 4, 6, 9]] }] } }, hass);
+  const at = (z, x0, x1) => m.walls.filter(w => Math.abs(w[1] - z) < 1e-6 && Math.abs(w[3] - z) < 1e-6 && Math.min(w[0], w[2]) >= x0 - 1e-6 && Math.max(w[0], w[2]) <= x1 + 1e-6).map(w => w[4]);
+  assert.ok(at(4, 0, 4).length && at(4, 0, 4).every(t => t === 'w' || t === 'win'), 'room A keeps its wall on the lawn side');
+  assert.deepEqual(at(4, 4, 6), ['rail'], 'the deck keeps its railing');
+  assert.deepEqual(at(9, 0, 6), [], 'the lawn has no wall of its own');
+  assert.ok(!m.walls.some(w => Math.abs(w[0] - 6) < 1e-6 && Math.abs(w[2] - 6) < 1e-6 && Math.min(w[1], w[3]) >= 4 - 1e-6), 'nor on its sides');
+});
 test('water trend_hours: the tank trend is worked out from 2, 6, 12 or 24 hours (6 by default, or for anything else)', () => {
   const H = w => buildModel({ panels: { water: w } }, hass).E.water.trendHours;
   assert.deepEqual([H({}), H({ trend_hours: 2 }), H({ trend_hours: '12' }), H({ trend_hours: 24 }), H({ trend_hours: 3 }), H({ trend_hours: 'x' })], [6, 2, 12, 24, 6, 6]);

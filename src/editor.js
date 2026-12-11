@@ -529,7 +529,7 @@ class SweetHomeCardEditor extends HTMLElement {
         ${rooms.length ? `<button class="sh-btn" data-grid title="${t('Snap size')}">${t('Grid')} ${this._grid} m</button>` : ''}</div>
       <div class="sh-lvname-slot"></div>
       <div class="sh-rcards">${here.map(([x, i]) => { const [st, warn] = this._roomStatus(x, i, probs); return `<button data-room="${i}" class="sh-rc${i === this._sel ? ' on' : ''}" aria-pressed="${i === this._sel}"><b><i style="background:${COLORS[i % COLORS.length]}"></i><span>${esc(this._roomName(x, i))}</span></b><small class="${warn ? 'warn' : ''}">${esc(st)}</small></button>`; }).join('')}
-        <div class="sh-rc add"><button data-add><ha-icon icon="mdi:plus"></ha-icon>${t('Add room')}</button><small>${free && !this._wiz ? `<button class="lnk" data-wiz>${t('Room by room')}</button>` : ''}${free ? `${free && !this._wiz ? ' · ' : ''}<button class="lnk" data-import>${rooms.length ? t('Other areas ({0})', free) : t('All my areas ({0})', free)}</button>` : `<span>${t('Draw it on the plan')}</span>`} · <button class="lnk" data-addgarage>${t('Add a garage')}</button></small></div></div>
+        <div class="sh-rc add"><button data-add><ha-icon icon="mdi:plus"></ha-icon>${t('Add room')}</button><small>${free && !this._wiz ? `<button class="lnk" data-wiz>${t('Room by room')}</button>` : ''}${free ? `${free && !this._wiz ? ' · ' : ''}<button class="lnk" data-import>${rooms.length ? t('Other areas ({0})', free) : t('All my areas ({0})', free)}</button>` : `<span>${t('Draw it on the plan')}</span>`} · <button class="lnk" data-addgarage>${t('Add a garage')}</button> · <button class="lnk" data-addgarden>${t('Add a garden')}</button></small></div></div>
       <div class="sh-warn-slot"></div>
       ${rooms.length && !r ? `<div class="sh-hint">${t('No rooms on this floor yet: add one, or add your areas.')}</div>` : ''}
       ${r ? `<div class="sh-modes">${MODES.map(([k, n, i]) => `<button data-mode="${k}" class="${this._mode === k ? 'on' : ''}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>` : ''}
@@ -552,6 +552,14 @@ class SweetHomeCardEditor extends HTMLElement {
     body.querySelector('[data-addgarage]').addEventListener('click', () => {
       const bs = rooms.filter(x => this._lvOf(x) === this._lvl).map(roomBox).filter(Boolean), ox = bs.length ? Math.max(...bs.map(q => q[2])) : 0, oz = bs.length ? Math.min(...bs.map(q => q[1])) : 0;
       const nr = { name: t('Garage'), garage: 'building', rects: [[ox, oz, ox + 6, oz + 6]] }; this._setLv(nr, this._lvl); rooms.push(nr); this._setGarage(nr, 'building');
+      this._sel = rooms.length - 1; this._mode = 'shape'; this._rsel = null; this._emit(); this._render();
+    });
+    // a garden, ready made: no walls of its own, outdoor, grass, a tree, a hedge and a table, along the front of the rooms on this floor
+    body.querySelector('[data-addgarden]').addEventListener('click', () => {
+      const bs = rooms.filter(x => this._lvOf(x) === this._lvl).map(roomBox).filter(Boolean);
+      const x0 = bs.length ? Math.min(...bs.map(q => q[0])) : 0, z0 = bs.length ? Math.max(...bs.map(q => q[3])) : 0, w = bs.length ? Math.max(6, Math.max(...bs.map(q => q[2])) - x0) : 8;
+      const nr = { name: t('Garden'), walls: false, outdoor: true, floor: 'grass', rects: [[x0, z0, x0 + w, z0 + 5]] };
+      nr.furniture = autoFurnitureConfig(nr, 'Garden'); this._setLv(nr, this._lvl); rooms.push(nr);
       this._sel = rooms.length - 1; this._mode = 'shape'; this._rsel = null; this._emit(); this._render();
     });
     body.querySelector('[data-import]')?.addEventListener('click', () => this._importAreas());
@@ -894,7 +902,7 @@ class SweetHomeCardEditor extends HTMLElement {
   _walls() {
     const H = this._H;
     if (Array.isArray(H.walls) && H.walls.length) return H.walls;
-    const rooms = this._rooms.map((r, i) => ({ id: roomIdOf(r, i, this._hass), ...shapeOf(r), outdoor: r.outdoor ?? (garageOf(r) ? garageOf(r) === 'open' : /garden|yard|patio|terrace|balcony|outside|outdoor/.test(roomWords(this._roomName(r, i)))), garage: garageOf(r), lv: this._lvOf(r) })).filter(r => r.rects.length && r.lv === this._lvl);
+    const rooms = this._rooms.map((r, i) => ({ id: roomIdOf(r, i, this._hass), ...shapeOf(r), outdoor: r.outdoor ?? (garageOf(r) ? garageOf(r) === 'open' : /garden|yard|patio|terrace|balcony|outside|outdoor/.test(roomWords(this._roomName(r, i)))), garage: garageOf(r), noWalls: r.walls === false || garageOf(r) === 'open', lv: this._lvOf(r) })).filter(r => r.rects.length && r.lv === this._lvl);
     const doorSegs = arr(H.doors).filter(d => d.from && d.to && this._onLv(d)).map(d => this._snapSeg([...d.from, ...d.to]));
     const wins = Array.isArray(H.windows) ? H.windows.filter(w => this._onLv(w)) : null;
     try { const gaps = [...arr(H.openings).filter(o => this._onLv(o)).map(o => o.slice(0, 4)), ...doorSegs.map(q => q.slice(0, 4))]; return cutNear(wallsFromRooms(rooms, { ...H, doorways: H.doorways ?? 'none', openings: gaps, windows: wins ? (wins.length ? wins : 'none') : H.windows }), gaps); } catch (e) { return []; }
@@ -1274,11 +1282,13 @@ class SweetHomeCardEditor extends HTMLElement {
     box.insertAdjacentHTML('beforeend',
       srow('Floor surface', esc(t(fl[1])), `<div class="sh-swatches" role="radiogroup" aria-label="${t('Floor surface')}">${FLOORS.map(([v, n, c]) => `<button data-surf="${v}" role="radio" aria-checked="${fl[0] === v}" class="${fl[0] === v ? 'on' : ''}${v ? '' : ' auto'}" title="${t(n)}" aria-label="${t(n)}"${c ? ` style="background:${c}"` : ''}>${v ? '' : 'A'}</button>`).join('')}</div>`)
       + srow('Garage', t(garageNow === 'open' ? 'A parking space outside: no walls, just a gate' : garageNow ? 'Walls and a garage door that rolls up' : 'A building with a garage door, or an open parking space with a gate'), seg('data-garage', garageNow, [['', 'No'], ['building', 'Building'], ['open', 'Open (no walls)']]))
+      + (garageNow === 'open' ? '' : srow('Walls', t(r.walls === false ? 'None: a garden, a lawn, a yard. Rooms it touches keep their walls.' : 'Turn off for a garden, a lawn or a yard'), `<button class="sh-switch${r.walls !== false ? ' on' : ''}" data-walls role="switch" aria-checked="${r.walls !== false}" aria-label="${t('Walls')}"><i></i></button>`))
       + (garageNow === 'open' ? '' : srow('Outdoor', t('Balcony, garden: no ceiling light, glass railing'), `<button class="sh-switch${r.outdoor ? ' on' : ''}" data-outdoor role="switch" aria-checked="${!!r.outdoor}" aria-label="${t('Outdoor')}"><i></i></button>`))
       + srow('Stairs', t('Auto: only a room named Stairs. Yes: up or down, by the floors.'), seg('data-stairs', stairsNow, [['', 'Auto'], ['auto', 'Yes'], ['up', 'Up'], ['down', 'Down'], ['both', 'Both'], ['none', 'None']]))
       + (L.length > 1 ? srow('Floor', '', seg('data-level', String(this._lvOf(r)), L.map(l => [String(l.level), l.given ? l.name : l.name.startsWith('Floor ') ? t('Floor {0}', l.level) : l.name]))) : ''));
     box.querySelectorAll('[data-surf]').forEach(b => b.addEventListener('click', () => { if (b.dataset.surf) r.floor = b.dataset.surf; else delete r.floor; this._emit(); this._render(); }));
     box.querySelectorAll('[data-garage]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.garage; if (v === garageNow) return; this._setGarage(r, v); this._emit(); this._render(); }));
+    box.querySelector('[data-walls]')?.addEventListener('click', () => { if (r.walls === false) delete r.walls; else r.walls = false; this._emit(); this._render(); });
     box.querySelector('[data-outdoor]')?.addEventListener('click', () => { if (r.outdoor) delete r.outdoor; else r.outdoor = true; this._emit(); this._render(); });
     box.querySelectorAll('[data-stairs]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.stairs; if (v === stairsNow) return; if (!v) delete r.stairs; else r.stairs = v === 'auto' ? true : v === 'none' ? false : v; this._emit(); this._render(); }));
     box.querySelectorAll('[data-level]').forEach(b => b.addEventListener('click', () => { const l = Number(b.dataset.level); if (l === this._lvOf(r)) return; this._setLv(r, l); this._lvl = l; this._emit(); this._render(); }));

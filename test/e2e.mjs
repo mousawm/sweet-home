@@ -1135,6 +1135,10 @@ try {
     check('…and No makes it a room again', await p.evaluate(() => editor._config.house.rooms[0].garage === undefined));
     await p.evaluate(() => editor.querySelector('[data-addgarage]').click());
     check('…Add a garage: a 6 × 6 m garage with its garage door', await p.evaluate(() => { const rs = editor._config.house.rooms, g = rs[rs.length - 1], q = g.rects[0]; return g.garage === 'building' && q[2] - q[0] === 6 && q[3] - q[1] === 6 && editor._sel === rs.length - 1 && (editor._config.house.doors || []).some(d => d.garage); }));
+    await p.evaluate(() => editor.querySelector('[data-addgarden]').click());
+    check('…Add a garden: no walls, outdoor, grass, a tree, a hedge and a table, along the front of the rooms', await p.evaluate(() => { const rs = editor._config.house.rooms, g = rs[rs.length - 1], f = (g.furniture || []).map(x => x.type).join(); return g.walls === false && g.outdoor === true && g.floor === 'grass' && f === 'tree,hedge,table' && editor._sel === rs.length - 1 && g.rects[0][3] - g.rects[0][1] === 5; }));
+    await p.evaluate(() => editor.querySelector('[data-walls]').click());
+    check('…the Walls switch turns its walls back on', await p.evaluate(() => { const rs = editor._config.house.rooms; return rs[rs.length - 1].walls === undefined && editor.querySelector('[data-walls]').getAttribute('aria-checked') === 'true'; }));
     await p.evaluate(([k, dk]) => { editor._config.house.rooms = JSON.parse(k); editor._config.house.doors = JSON.parse(dk); editor._goLevel(0); editor._sel = 0; editor._emit(); editor._render(); }, [keep, keepDoors]);
   }
   await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'entities'; editor._render(); });

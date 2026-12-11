@@ -462,7 +462,7 @@ const AR = {
   'Start on': 'البدء على', 'The view and the floor the 3D view opens on, on each kind of device': 'طريقة العرض والطابق اللذان يفتح عليهما العرض ثلاثي الأبعاد على كل نوع من الأجهزة',
   'The view the 3D view opens on, on each kind of device': 'طريقة العرض التي يفتح عليها العرض ثلاثي الأبعاد على كل نوع من الأجهزة', 'Start floor': 'طابق البدء', Phones: 'الهواتف',
   // garages
-  Garage: 'المرآب', 'Add a garage': 'إضافة مرآب', Building: 'مبنى', 'Open (no walls)': 'مكشوف (بلا جدران)', No: 'لا',
+  Garage: 'المرآب', 'Add a garage': 'إضافة مرآب', 'Add a garden': 'إضافة حديقة', Walls: 'الجدران', 'Turn off for a garden, a lawn or a yard': 'أوقفه للحديقة أو المرج أو الفناء', 'None: a garden, a lawn, a yard. Rooms it touches keep their walls.': 'بلا جدران: حديقة أو مرج أو فناء. تحتفظ الغرف الملاصقة بجدرانها.', Building: 'مبنى', 'Open (no walls)': 'مكشوف (بلا جدران)', No: 'لا',
   'A building with a garage door, or an open parking space with a gate': 'مبنى بباب مرآب، أو موقف مكشوف ببوابة',
   'Walls and a garage door that rolls up': 'جدران وباب مرآب يُطوى للأعلى', 'A parking space outside: no walls, just a gate': 'موقف خارجي: بلا جدران، بوابة فقط',
   'Drag along a wall of the garage to add its garage door. Pick its sensor or cover to make it roll up in 3D.': 'اسحب على طول أحد جدران المرآب لإضافة بابه. اختر حسّاسه أو الستارة الخاصة به ليُطوى للأعلى في العرض ثلاثي الأبعاد.',
@@ -928,7 +928,7 @@ const FR = {
   'Start on': 'Démarrer sur', 'The view and the floor the 3D view opens on, on each kind of device': 'La vue et l’étage sur lesquels s’ouvre la vue 3D, pour chaque type d’appareil',
   'The view the 3D view opens on, on each kind of device': 'La vue sur laquelle s’ouvre la vue 3D, pour chaque type d’appareil', 'Start floor': 'Étage de départ', Phones: 'Téléphones',
   // garages
-  Garage: 'Garage', 'Add a garage': 'Ajouter un garage', Building: 'Bâtiment', 'Open (no walls)': 'Ouvert (sans murs)', No: 'Non',
+  Garage: 'Garage', 'Add a garage': 'Ajouter un garage', 'Add a garden': 'Ajouter un jardin', Walls: 'Murs', 'Turn off for a garden, a lawn or a yard': 'À désactiver pour un jardin, une pelouse ou une cour', 'None: a garden, a lawn, a yard. Rooms it touches keep their walls.': 'Aucun : un jardin, une pelouse, une cour. Les pièces qu’elle touche gardent leurs murs.', Building: 'Bâtiment', 'Open (no walls)': 'Ouvert (sans murs)', No: 'Non',
   'A building with a garage door, or an open parking space with a gate': 'Un bâtiment avec une porte de garage, ou une place de parking ouverte avec un portail',
   'Walls and a garage door that rolls up': 'Des murs et une porte de garage qui s’enroule', 'A parking space outside: no walls, just a gate': 'Une place de parking dehors : sans murs, juste un portail',
   'Drag along a wall of the garage to add its garage door. Pick its sensor or cover to make it roll up in 3D.': 'Faites glisser le long d’un mur du garage pour ajouter sa porte. Choisissez son capteur ou son volet pour qu’elle s’enroule en 3D.',
