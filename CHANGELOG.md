@@ -9,6 +9,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- Room pop-up: back to the previous layout (light rows with full sliders, nothing folded).
+
 ### Added
 
 ## v0.6.79-beta.5 — 2026-12-11
