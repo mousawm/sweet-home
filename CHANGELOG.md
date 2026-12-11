@@ -11,6 +11,22 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.80-beta.1 — 2026-12-11
+
+### Fixed
+
+- Home Lab: the temperature box now says "temperature" under its value, like the other boxes.
+
+### Changed
+
+- Card editor: Delete is now a visible button next to Duplicate on the selected room (it still asks first), instead of being hidden in the ⋯ menu.
+
+### Added
+
+- Card editor: garages. A room's new **Garage** setting makes it a **Building** (walls and a roller garage door that rolls up in 3D while its sensor or cover says open) or **Open** (a parking space outside: no walls, just a gate); each gets its car, two side by side when there is room. **Add a garage** puts a ready 6 × 6 m one on the plan, and Doors & windows has a new **Garage door** tool.
+- Card editor: a room's new **Walls** switch: off, the room has no walls or railing of its own (a garden, a lawn, a yard), and the rooms it touches keep theirs. Pick **Grass** as its floor for a lawn.
+- Card editor: **Add a garden** puts a ready garden on the plan along the front of the house: no walls, grass, with a tree, a hedge and a table you can move or remove.
+
 ## v0.6.79 — 2026-12-11
 
 ### Fixed
