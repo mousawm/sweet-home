@@ -7,6 +7,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.80-beta.1 — 2026-12-11
+
+### Fixed
+
 - Home Lab: the temperature box now says "temperature" under its value, like the other boxes.
 
 ### Changed
