@@ -442,6 +442,17 @@ const AR = {
   'The TV backlight and its mode / effect selectors': 'الإضاءة الخلفية للتلفاز ومحددات الوضع / التأثير', 'Unavailable devices, low batteries, repairs, updates': 'الأجهزة غير المتاحة، البطاريات الضعيفة، الإصلاحات، التحديثات',
   'When devices went offline and came back': 'متى انقطعت الأجهزة ومتى عادت', 'Zigbee2MQTT or ZHA: offline devices, weak signal, last seen': 'Zigbee2MQTT أو ZHA: الأجهزة غير المتصلة، الإشارة الضعيفة، آخر ظهور',
   'Proxmox VE node and guests': 'عقدة Proxmox VE والأجهزة الافتراضية', 'Batteries of phones, tablets, watches and other devices': 'بطاريات الهواتف والأجهزة اللوحية والساعات وغيرها',
+  // card editor, Look & access: segmented buttons
+  'Same as Home Assistant': 'مثل Home Assistant', 'In season': 'في الموسم', Always: 'دائمًا', 'In season: 1 December to 6 January. Lights on the cards and the house, a tree, snow.': 'في الموسم: من 1 ديسمبر إلى 6 يناير. أضواء على البطاقات والمنزل، وشجرة، وثلج.',
+  'Follow Home Assistant': 'اتّباع Home Assistant', 'Under the icons': 'تحت الأيقونات', 'Auto: icons and labels, icons only on phones. Under the icons: small labels under the icons on phones.': 'تلقائي: أيقونات وتسميات، وأيقونات فقط على الهواتف. تحت الأيقونات: تسميات صغيرة تحت الأيقونات على الهواتف.',
+  'Top corner': 'الزاوية العلوية', 'Bottom corner': 'الزاوية السفلية', 'Drawn floor plan': 'مخطط مرسوم', '3D file (.glb)': 'ملف ثلاثي الأبعاد (.glb)', 'A 3D file goes in /config/www.': 'يوضع الملف ثلاثي الأبعاد في /config/www.',
+  'Everyone but admins': 'الجميع عدا المسؤولين', 'Picked people': 'أشخاص محددون', 'Off: everyone can control.': 'إيقاف: يمكن للجميع التحكم.', '3D': 'ثلاثي الأبعاد', 'The 3D house comes from': 'مصدر المنزل ثلاثي الأبعاد',
+  'Christmas decorations': 'زينة عيد الميلاد', 'Hides Home Assistant’s top bar and sidebar, for a wall tablet.': 'يُخفي الشريط العلوي والشريط الجانبي في Home Assistant، لجهاز لوحي على الحائط.',
+  'Header chips': 'شارات الترويسة', 'Modes on the 3D view': 'أوضاع العرض ثلاثي الأبعاد', 'Phones: room labels show while': 'الهواتف: تظهر تسمية الغرفة عندما',
+  'Alarm, doors and locks also hide with Security, temperature with Climate, power with Energy.': 'تختفي شارات الإنذار والأبواب والأقفال مع لوحة الأمان، والحرارة مع المناخ، والاستهلاك مع الطاقة.',
+  'It opens on the first one; with only one, there are no buttons.': 'يفتح على أولها؛ وإذا كان واحدًا فقط فلا تظهر الأزرار.', 'A room with a temperature, or the one selected, always shows its label.': 'تظهر تسمية الغرفة دائمًا إذا كان لها درجة حرارة أو كانت محددة.',
+  'Start on': 'البدء على', 'The view and the floor the 3D view opens on, on each kind of device': 'طريقة العرض والطابق اللذان يفتح عليهما العرض ثلاثي الأبعاد على كل نوع من الأجهزة',
+  'The view the 3D view opens on, on each kind of device': 'طريقة العرض التي يفتح عليها العرض ثلاثي الأبعاد على كل نوع من الأجهزة', 'Start floor': 'طابق البدء', Phones: 'الهواتف',
 };
 const FR = {
   'Shows and Movies count': 'Nombre de séries et de films', 'All in {0}, unreleased included': 'Tout dans {0}, non sortis compris', 'Only what is in {0}': 'Seulement ce qui est dans {0}', 'In {0} / all in {1}': 'Dans {0} / tout dans {1}', 'Only downloaded movies': 'Seulement les films téléchargés', 'Downloaded / all movies': 'Téléchargés / tous les films',
@@ -883,6 +894,17 @@ const FR = {
   'The TV backlight and its mode / effect selectors': 'Le rétroéclairage de la TV et ses sélecteurs de mode / d’effet', 'Unavailable devices, low batteries, repairs, updates': 'Appareils indisponibles, piles faibles, réparations, mises à jour',
   'When devices went offline and came back': 'Quand les appareils se sont déconnectés et sont revenus', 'Zigbee2MQTT or ZHA: offline devices, weak signal, last seen': 'Zigbee2MQTT ou ZHA : appareils hors ligne, signal faible, dernière activité',
   'Proxmox VE node and guests': 'Nœud Proxmox VE et invités', 'Batteries of phones, tablets, watches and other devices': 'Batteries des téléphones, tablettes, montres et autres appareils',
+  // card editor, Look & access: segmented buttons
+  'Same as Home Assistant': 'Comme Home Assistant', 'In season': 'En saison', Always: 'Toujours', 'In season: 1 December to 6 January. Lights on the cards and the house, a tree, snow.': 'En saison : du 1er décembre au 6 janvier. Guirlandes sur les cartes et la maison, un sapin, de la neige.',
+  'Follow Home Assistant': 'Suivre Home Assistant', 'Under the icons': 'Sous les icônes', 'Auto: icons and labels, icons only on phones. Under the icons: small labels under the icons on phones.': 'Auto : icônes et libellés, icônes seules sur téléphone. Sous les icônes : petits libellés sous les icônes sur téléphone.',
+  'Top corner': 'Coin supérieur', 'Bottom corner': 'Coin inférieur', 'Drawn floor plan': 'Plan dessiné', '3D file (.glb)': 'Fichier 3D (.glb)', 'A 3D file goes in /config/www.': 'Le fichier 3D se place dans /config/www.',
+  'Everyone but admins': 'Tous sauf les admins', 'Picked people': 'Personnes choisies', 'Off: everyone can control.': 'Désactivé : tout le monde peut commander.', 'The 3D house comes from': 'La maison 3D vient de',
+  'Christmas decorations': 'Décorations de Noël', 'Hides Home Assistant’s top bar and sidebar, for a wall tablet.': 'Masque la barre du haut et la barre latérale de Home Assistant, pour une tablette murale.',
+  'Header chips': 'Pastilles d’en-tête', 'Modes on the 3D view': 'Modes de la vue 3D', 'Phones: room labels show while': 'Téléphones : le nom d’une pièce s’affiche quand',
+  'Alarm, doors and locks also hide with Security, temperature with Climate, power with Energy.': 'Alarme, portes et serrures se masquent aussi avec Sécurité, la température avec Climat, la puissance avec Énergie.',
+  'It opens on the first one; with only one, there are no buttons.': 'Elle s’ouvre sur le premier ; avec un seul, pas de boutons.', 'A room with a temperature, or the one selected, always shows its label.': 'Une pièce avec une température, ou la pièce choisie, affiche toujours son nom.',
+  'Start on': 'Démarrer sur', 'The view and the floor the 3D view opens on, on each kind of device': 'La vue et l’étage sur lesquels s’ouvre la vue 3D, pour chaque type d’appareil',
+  'The view the 3D view opens on, on each kind of device': 'La vue sur laquelle s’ouvre la vue 3D, pour chaque type d’appareil', 'Start floor': 'Étage de départ', Phones: 'Téléphones',
 };
 export const DICTS = { ar: AR, fr: FR };
 let DICT = null, LANG = 'en';

@@ -408,6 +408,25 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-panel summary>span{flex:1;min-width:0}
       .sh-sec>summary{justify-content:flex-start}.sh-sec>summary>ha-icon{--mdc-icon-size:20px;color:var(--primary-color);flex:none}
       .sh-secb{display:flex;flex-direction:column;gap:8px}
+      .sh-segrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-bottom:1px dashed var(--divider-color)}
+      .sh-segrow>.l{flex:1 1 120px;min-width:0;display:flex;flex-direction:column;font-size:14px}.sh-segrow>.l small{font-size:12px;color:var(--secondary-text-color)}
+      .sh-segrow>.sh-seg{margin-inline-start:auto}.sh-segrow.wide>.l{flex-basis:100%}
+      .sh-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--divider-color);border-radius:10px;overflow:hidden;max-width:100%}
+      .sh-seg button{border:0;border-inline-start:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;font-size:13px;padding:6px 11px;min-height:36px;cursor:pointer;white-space:nowrap}
+      .sh-seg button:first-child{border-inline-start:0}.sh-seg button.on{background:rgba(var(--rgb-primary-color,3,169,244),.2);color:var(--primary-color);font-weight:600}
+      .sh-chips{display:flex;flex-wrap:wrap;gap:6px}
+      .sh-chips button{border:1px solid var(--divider-color);border-radius:999px;background:none;color:var(--primary-text-color);font:inherit;font-size:13px;padding:6px 12px;min-height:34px;cursor:pointer}
+      .sh-chips button.on{border-color:var(--primary-color);background:rgba(var(--rgb-primary-color,3,169,244),.14);color:var(--primary-color)}
+      .sh-seg button:focus-visible,.sh-chips button:focus-visible{outline:2px solid var(--primary-color);outline-offset:-2px}
+      .sh-sec>summary>ha-icon:first-child{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:rgba(var(--rgb-primary-color,3,169,244),.12)}
+      .sh-sec>summary>.chev{--mdc-icon-size:20px;color:var(--secondary-text-color);margin-inline-start:auto;transition:transform .2s}.sh-sec[open]>summary>.chev{transform:rotate(180deg)}
+      .sh-sec[open]>summary{padding-bottom:8px;border-bottom:1px solid var(--divider-color)}
+      .sh-secb>ha-form{display:block;padding:6px 0}
+      .sh-startm{padding:10px 0;border-bottom:1px dashed var(--divider-color);display:flex;flex-direction:column;gap:8px}
+      .sh-startm .h{display:flex;flex-direction:column;font-size:14px}.sh-startm .h small{font-size:12px;color:var(--secondary-text-color)}
+      .sh-startm .r{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sh-startm .d{flex:1 1 110px;display:flex;align-items:center;gap:6px;font-size:14px}.sh-startm .d ha-icon{--mdc-icon-size:18px;color:var(--secondary-text-color)}
+      .sh-startm select{min-height:36px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit;font-size:13px;padding:0 8px}
+      @media (prefers-reduced-motion:reduce){.sh-sec>summary>.chev{transition:none}}
       .sh-search{display:flex;align-items:center;gap:8px;border:1px solid var(--divider-color);border-radius:12px;padding:0 10px;margin-bottom:10px}
       .sh-search ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color)}
       .sh-search input{flex:1;min-width:0;border:0;background:none;color:var(--primary-text-color);font:inherit;font-size:16px;padding:10px 0;outline:none}
@@ -2512,50 +2531,47 @@ class SweetHomeCardEditor extends HTMLElement {
     for (const d of ['phone', 'tablet', 'pc']) { data['view_' + d] = C.default_view?.[d] || 'auto'; data['floor_' + d] = C.default_floor?.[d] != null ? String(C.default_floor[d]) : 'auto'; }
     // the floors to choose from: the ones the house has (Home Assistant floors, or the rooms' own levels)
     let floors = []; try { floors = buildModel(this._config, this._hass).levels || []; } catch (e) { /* not ready */ }
-    const VIEW = { select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Automatic' }, { value: 'top', label: 'Floor plan (from above)' }, { value: '3d', label: '3D view' }] } };
-    const FLOOR = { select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Automatic (ground floor)' }, ...floors.map(l => ({ value: String(l.level), label: l.name.startsWith('Floor ') ? t('Floor {0}', l.level) : l.name }))] } };
     body.innerHTML = '';
     const all = [
       { name: 'title', selector: { text: {} } },
       { name: 'weather', selector: { entity: { domain: 'weather' } } },
       // the card's language ('': Home Assistant's). French and Arabic are translated (Arabic laid out right to left); others fall back to English
-      { name: 'language', selector: sel([['', 'Home Assistant’s language'], ['en', 'English'], ['fr', 'Français (French)'], ['ar', 'العربية (Arabic)']]) },
+      { name: 'language', seg: [['', 'Same as Home Assistant'], ['en', 'English'], ['fr', 'Français'], ['ar', 'العربية']] },
       // Christmas decorations on the cards and the house (christmas.js): in the season only (the default), always, or off
-      { name: 'christmas', selector: sel([['season', 'Only in the Christmas season (1 December to 6 January)'], ['on', 'Always on'], ['off', 'Off: no decorations']]) },
+      { name: 'christmas', seg: [['season', 'In season'], ['on', 'Always'], ['off', 'Off']], help: 'In season: 1 December to 6 January. Lights on the cards and the house, a tree, snow.' },
       // Sweet Home 3D: the height of its 3D view (in a sections view, the size picked there wins); the full card: its first tab
       ...(this.solo ? [{ name: 'height', selector: { number: { min: 0, max: 1200, step: 10, unit_of_measurement: 'px', mode: 'box' } } },
         { name: 'room', selector: { select: { mode: 'dropdown', options: [{ value: '', label: t('Whole house') }, ...this._rooms.map((r, i) => ({ value: String(r.area || r.name || ''), label: this._roomName(r, i) })).filter(o => o.value)] } } }]
-        : [{ name: 'appearance', selector: { select: { mode: 'dropdown', options: [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Follow Home Assistant (light or dark theme)']].map(([value, label]) => ({ value, label: t(label) })) } } }, { name: 'start_tab', selector: { select: { mode: 'dropdown', options: TAB_KEYS.map(([value, label]) => ({ value, label: t(label) })) } } },
+        : [{ name: 'appearance', seg: [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Follow Home Assistant']] }, { name: 'start_tab', selector: { select: { mode: 'dropdown', options: TAB_KEYS.map(([value, label]) => ({ value, label: t(label) })) } } },
         // the tab bar: labels beside the icons, or icons only on phones / everywhere, or small labels under them on phones
-        { name: 'tab_labels', selector: { select: { mode: 'dropdown', options: [['auto', 'Icons and labels; icons only on phones'], ['always', 'Icons and labels everywhere'], ['icons', 'Icons only'], ['stacked', 'Icons and labels; on phones, small labels under the icons']].map(([value, label]) => ({ value, label: t(label) })) } } },
-        { name: 'tab_badge', selector: { select: { mode: 'dropdown', options: [['top', 'Top corner of the icon'], ['bottom', 'Bottom corner of the icon']].map(([value, label]) => ({ value, label: t(label) })) } } }]),
-      { name: 'type', selector: { select: { mode: 'list', options: [{ value: 'floorplan', label: 'Drawn floor plan (rooms)' }, { value: 'gltf', label: '3D file (.glb) from /config/www' }] } } },
+        { name: 'tab_labels', seg: [['auto', 'Auto'], ['always', 'Always'], ['icons', 'Icons only'], ['stacked', 'Under the icons']], help: 'Auto: icons and labels, icons only on phones. Under the icons: small labels under the icons on phones.' },
+        { name: 'tab_badge', seg: [['top', 'Top corner'], ['bottom', 'Bottom corner']] }]),
+      { name: 'type', seg: [['floorplan', 'Drawn floor plan'], ['gltf', '3D file (.glb)']], help: 'A 3D file goes in /config/www.' },
       ...(data.type === 'gltf' ? [{ name: 'url', selector: { text: {} } }] : [{ name: 'wall_height', selector: { number: { min: 0.4, max: 3, step: 0.05, unit_of_measurement: 'm', mode: 'slider' } } }, { name: 'auto_furniture', selector: { boolean: {} } }]),
       // the 3D view's mode buttons; it opens on the first one of them
-      { name: 'view_modes', selector: { select: { multiple: true, mode: 'list', options: [['lights', 'Lights'], ['climate', 'Climate'], ['presence', 'Presence'], ['zigbee', 'Zigbee']].map(([value, label]) => ({ value, label })) } } },
-      ...(this.solo ? [] : [{ name: 'header_chips', selector: { select: { multiple: true, mode: 'list', options: [['weather', 'Weather'], ['alarm', 'Alarm (while armed)'], ['doors', 'Doors'], ['locks', 'Unlocked locks'], ['lights', 'Lights on'], ['temperature', 'Inside temperature'], ['power', 'Power now'], ['people', 'People']].map(([value, label]) => ({ value, label })) } } }]),
+      { name: 'view_modes', help: 'It opens on the first one; with only one, there are no buttons.', chips: [['lights', 'Lights'], ['climate', 'Climate'], ['presence', 'Presence'], ['zigbee', 'Zigbee']] },
+      ...(this.solo ? [] : [{ name: 'header_chips', help: 'Alarm, doors and locks also hide with Security, temperature with Climate, power with Energy.', chips: [['weather', 'Weather'], ['alarm', 'Alarm (while armed)'], ['doors', 'Doors'], ['locks', 'Unlocked locks'], ['lights', 'Lights on'], ['temperature', 'Inside temperature'], ['power', 'Power now'], ['people', 'People']] }]),
       // phones: what keeps the label of a room with no temperature on the 3D view
-      { name: 'phone_badges', selector: { select: { multiple: true, mode: 'list', options: [['lights', 'Lights on'], ['motion', 'Motion'], ['climate', 'AC on'], ['doors', 'Door open'], ['unlocked', 'Lock unlocked'], ['charging', 'Phone charging'], ['plugs', 'Plug in use'], ['locked', 'All locks locked'], ['always', 'Always (every room)']].map(([value, label]) => ({ value, label })) } } },
+      { name: 'phone_badges', help: 'A room with a temperature, or the one selected, always shows its label.', chips: [['lights', 'Lights on'], ['motion', 'Motion'], ['climate', 'AC on'], ['doors', 'Door open'], ['unlocked', 'Lock unlocked'], ['charging', 'Phone charging'], ['plugs', 'Plug in use'], ['locked', 'All locks locked'], ['always', 'Always (every room)']] },
       { name: 'hide_hint', selector: { boolean: {} } },
       // View only: who can look but not control, what they may still control, and the PIN that unlocks the rest
-      { name: 'view_only', selector: sel([['', 'Off: everyone can control'], ['non_admins', 'Everyone who is not an admin'], ['users', 'Only the people picked below']]) },
+      { name: 'view_only', seg: [['', 'Off'], ['non_admins', 'Everyone but admins'], ['users', 'Picked people']], help: 'Off: everyone can control.' },
       ...(voMode === 'users' ? [{ name: 'view_users', selector: { select: { multiple: true, mode: 'list', options: [...(this._users || []), ...arr(C.view_only).filter(x => !(this._users || []).some(u => u.value === x)).map(x => ({ value: x, label: x }))] } } }] : []),
-      ...(voMode ? [{ name: 'view_allow', selector: { select: { multiple: true, mode: 'list', options: [['lights', 'Lights'], ['switches', 'Switches and helpers'], ['climate', 'Climate (AC, fans)'], ['media', 'Media (TV, speakers)'], ['covers', 'Blinds, covers and valves'], ['locks', 'Locks'], ['alarm', 'Alarm'], ['scenes', 'Scenes and scripts'], ['buttons', 'Buttons'], ['other', 'Everything else (selectors, vacuums…)'], ['system', 'System (restart, updates, reboots, Zigbee scan)']].map(([value, label]) => ({ value, label })) } } },
+      ...(voMode ? [{ name: 'view_allow', chips: [['lights', 'Lights'], ['switches', 'Switches and helpers'], ['climate', 'Climate (AC, fans)'], ['media', 'Media (TV, speakers)'], ['covers', 'Blinds, covers and valves'], ['locks', 'Locks'], ['alarm', 'Alarm'], ['scenes', 'Scenes and scripts'], ['buttons', 'Buttons'], ['other', 'Everything else (selectors, vacuums…)'], ['system', 'System (restart, updates, reboots, Zigbee scan)']] },
         { name: 'view_pin', selector: { text: { type: 'password' } } }, { name: 'view_pin_seconds', selector: { number: { min: 5, max: 600, step: 5, unit_of_measurement: 's', mode: 'box' } } },
         { name: 'view_pin_close_seconds', selector: { number: { min: 5, max: 600, step: 5, unit_of_measurement: 's', mode: 'box' } } }] : []),
       // Kiosk mode: Home Assistant's top bar and sidebar hidden, for admins, for everyone else, for named people
-      { name: 'kiosk', selector: sel([['', 'Off: Home Assistant’s bars as usual'], ['on', 'On']]) },
+      { name: 'kiosk', seg: [['', 'Off'], ['on', 'On']], help: 'Hides Home Assistant’s top bar and sidebar, for a wall tablet.' },
       ...(kOn ? [{ name: 'kiosk_admins', selector: KIOSK_SEL }, { name: 'kiosk_others', selector: KIOSK_SEL },
         ...(kMixed ? [] : [{ name: 'kiosk_people', selector: { select: { multiple: true, mode: 'list', options: [...(this._users || []), ...Object.keys(K.users).filter(x => !(this._users || []).some(u => u.value === x)).map(x => ({ value: x, label: x }))] } } },
           ...(Object.keys(K.users).length ? [{ name: 'kiosk_people_hide', selector: KIOSK_SEL }] : [])]),
-        { name: 'kiosk_devices', selector: { select: { multiple: true, mode: 'list', options: [['phone', 'Phones'], ['tablet', 'Tablets'], ['pc', 'Computers']].map(([value, label]) => ({ value, label })) } } },
+        { name: 'kiosk_devices', chips: [['phone', 'Phones'], ['tablet', 'Tablets'], ['pc', 'Computers']] },
         { name: 'kiosk_entity', selector: { entity: { domain: ['input_boolean', 'switch', 'binary_sensor', 'schedule'] } } },
         // the entity as a tile in the Modes card, for admins (only one the card can switch)
         ...(KIOSK_TOGGLE.includes(K.entity.split('.')[0]) ? [{ name: 'kiosk_tile', selector: { boolean: {} } }] : [])] : []),
       ...(this.solo ? [] : [{ name: 'room_backdrop', selector: { boolean: {} } }]),
       { name: 'smart_icons', selector: { boolean: {} } },
-      { type: 'grid', name: '', schema: ['phone', 'tablet', 'pc'].map(d => ({ name: 'view_' + d, selector: VIEW })) },
-      ...(floors.length > 1 ? [{ type: 'grid', name: '', schema: ['phone', 'tablet', 'pc'].map(d => ({ name: 'floor_' + d, selector: FLOOR })) }] : []),
+      { name: 'start_on', matrix: true }, // where the 3D view starts on phones, tablets and computers: a small table (_startMatrix)
     ];
     const apply = (v, typing) => {
       if (C.house !== H) C.house = H; // an empty house is dropped after each change (below): put it back so this one lands in the config
@@ -2614,7 +2630,7 @@ class SweetHomeCardEditor extends HTMLElement {
       this._emit(typing);
       if (was !== H.type) this._render();
     };
-    const labels = { appearance: 'Appearance', language: 'Language', christmas: 'Christmas decorations (lights on the cards and the house, a tree, snow)', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', header_chips: 'Header chips (also hidden with their panel: alarm, doors and locks with Security, temperature with Climate, power with Energy)', view_modes: 'Modes on the 3D view (it opens on the first one; with one, no buttons)', phone_badges: 'Phones: show the label of a room with no temperature while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_pin: 'PIN to unlock everything else (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode (hide Home Assistant’s top bar and sidebar)', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', kiosk_tile: 'Show this switch in the Modes card (admins only): one tap turns kiosk mode off', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' };
+    const labels = { type: 'The 3D house comes from', appearance: 'Appearance', language: 'Language', christmas: 'Christmas decorations', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', header_chips: 'Header chips', view_modes: 'Modes on the 3D view', phone_badges: 'Phones: room labels show while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_pin: 'PIN to unlock everything else (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', kiosk_tile: 'Show this switch in the Modes card (admins only): one tap turns kiosk mode off', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' };
     const parts = this._lookSections(body, all, data, apply, labels, { voMode, kOn, floors });
     { const h = document.createElement('div'); h.className = 'sh-hint'; parts.house.appendChild(h); h.textContent = t('One phone or tablet can have its own start view or floor: on that device, long press a floor button (or the floor plan / 3D button) in the 3D view. Long press it again to follow these settings.'); }
     if (kOn) { // kiosk mode, in one panel: a warning when admins lose the bars too, the ways back, then who decides
@@ -2673,7 +2689,7 @@ class SweetHomeCardEditor extends HTMLElement {
   // Every section's form shares one `data` and one handler (`apply`): a change in one form is copied into `data` for its
   // own fields only, then the whole of `data` is applied, as one form did before. Returns each section's box, for what
   // the step adds under the fields (kiosk notes, names, repairs).
-  _lookSections(body, all, data, apply, labels, { voMode, kOn }) {
+  _lookSections(body, all, data, apply, labels, { voMode, kOn, floors = [] }) {
     const C = this._config, open = (this._lookOpen ||= new Set(['general']));
     const sec = name => ({ title: 'general', weather: 'general', language: 'general', christmas: 'general', appearance: 'general', height: 'general', room: 'general',
       start_tab: 'tabs', tab_labels: 'tabs', tab_badge: 'tabs', header_chips: 'tabs', hide_hint: 'advanced', smart_icons: 'advanced' })[name]
@@ -2695,12 +2711,20 @@ class SweetHomeCardEditor extends HTMLElement {
       const schema = all.filter(x => sec(own(x)[0]) === key);
       const det = document.createElement('details'); det.className = 'sh-panel sh-sec'; det.dataset.sec = key; det.open = open.has(key);
       det.addEventListener('toggle', () => { if (this._lookQ) return; if (det.open) open.add(key); else open.delete(key); });
-      det.innerHTML = `<summary><ha-icon icon="${icon}"></ha-icon><span><b>${esc(t(title))}</b><br><small>${esc(sum.join(' · '))}</small></span></summary><div class="sh-secb"></div>`;
+      det.innerHTML = `<summary><ha-icon icon="${icon}"></ha-icon><span><b>${esc(t(title))}</b><br><small>${esc(sum.join(' · '))}</small></span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></summary><div class="sh-secb"></div>`;
       const box = det.querySelector('.sh-secb'); parts[key] = box;
-      words[key] = [t(title), ...sum, ...schema.flatMap(own).map(n => t(labels[n] || n.replace(/_/g, ' ')))].join(' ').toLowerCase();
-      if (schema.length) {
-        const names = schema.flatMap(own);
-        box.appendChild(this._form(schema, data, (v, typing) => { for (const n of names) data[n] = v[n]; apply(data, typing); }, labels, true));
+      words[key] = [t(title), ...sum, ...schema.flatMap(own).map(n => t(labels[n] || n.replace(/_/g, ' '))), ...schema.flatMap(x => (x.seg || x.chips || []).map(o => t(o[1])))].join(' ').toLowerCase();
+      // in order: each run of fields is one Home Assistant form, each choice with a few short options a row of buttons
+      for (let i = 0; i < schema.length;) {
+        const mine = x => x.seg || x.chips || x.matrix;
+        if (mine(schema[i])) {
+          const f = schema[i++], set = (k, v) => { data[k] = v; apply(data, false); this._render(); };
+          box.appendChild(f.matrix ? this._startMatrix(data, floors, set) : f.chips ? this._chipRow(f, data, labels, v => set(f.name, v)) : this._segRow(f, data, labels, v => set(f.name, v)));
+          continue;
+        }
+        const run = []; while (i < schema.length && !mine(schema[i])) run.push(schema[i++]);
+        const names = run.flatMap(own);
+        box.appendChild(this._form(run, data, (v, typing) => { for (const n of names) data[n] = v[n]; apply(data, typing); }, labels, true));
       }
       if (this.solo && key === 'tabs') continue; // Sweet Home 3D has no tabs
       body.appendChild(det);
@@ -2719,6 +2743,43 @@ class SweetHomeCardEditor extends HTMLElement {
       none.hidden = any;
     });
     return parts;
+  }
+  // a choice with a few short options as segmented buttons (Look): its label (and a line of help), then one button per
+  // option, the picked one lit. `pick(value)` gets the option picked.
+  _segRow(f, data, labels, pick) {
+    const row = document.createElement('div'); row.className = 'sh-segrow'; row.dataset.seg = f.name;
+    const cur = String(data[f.name] ?? f.seg[0][0]), label = t(labels[f.name] || f.name.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()));
+    row.innerHTML = `<span class="l">${esc(label)}${f.help ? `<small>${esc(t(f.help))}</small>` : ''}</span><div class="sh-seg" role="radiogroup" aria-label="${esc(label)}">`
+      + f.seg.map(([v, l]) => `<button type="button" role="radio" data-v="${esc(v)}" aria-checked="${v === cur}" class="${v === cur ? 'on' : ''}">${esc(t(l))}</button>`).join('') + '</div>';
+    row.querySelectorAll('button').forEach(b => b.addEventListener('click', e => { e.preventDefault(); if (b.dataset.v !== cur) pick(b.dataset.v); }));
+    return row;
+  }
+  // a choice of several (Look): toggle chips, the ones picked lit. `pick(list)` gets the values picked, in the options' order.
+  _chipRow(f, data, labels, pick) {
+    const row = document.createElement('div'); row.className = 'sh-segrow wide'; row.dataset.chips = f.name;
+    const cur = arr(data[f.name]).map(String), label = t(labels[f.name] || f.name.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()));
+    row.innerHTML = `<span class="l">${esc(label)}${f.help ? `<small>${esc(t(f.help))}</small>` : ''}</span><div class="sh-chips" role="group" aria-label="${esc(label)}">`
+      + f.chips.map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${cur.includes(v)}" class="${cur.includes(v) ? 'on' : ''}">${esc(t(l))}</button>`).join('') + '</div>';
+    row.querySelectorAll('button').forEach(b => b.addEventListener('click', e => {
+      e.preventDefault(); const v = b.dataset.v, next = cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v];
+      pick(f.chips.map(o => o[0]).filter(x => next.includes(x)));
+    }));
+    return row;
+  }
+  // Look → 3D house: where the 3D view starts, one row per kind of device: the view (buttons) and, with several floors,
+  // the floor (a list). `set(key, value)` gets view_<device> / floor_<device>.
+  _startMatrix(data, floors, set) {
+    const box = document.createElement('div'); box.className = 'sh-startm';
+    const DEV = [['phone', 'Phones', 'mdi:cellphone'], ['tablet', 'Tablets', 'mdi:tablet'], ['pc', 'Computers', 'mdi:monitor']], V = [['auto', 'Automatic'], ['top', 'Floor plan'], ['3d', '3D']];
+    const many = floors.length > 1, fl = [['auto', t('Ground floor')], ...floors.map(l => [String(l.level), l.name.startsWith('Floor ') ? t('Floor {0}', l.level) : l.name])];
+    box.innerHTML = `<div class="h">${esc(t('Start on'))}<small>${esc(t(many ? 'The view and the floor the 3D view opens on, on each kind of device' : 'The view the 3D view opens on, on each kind of device'))}</small></div>`
+      + DEV.map(([d, n, ic]) => `<div class="r"><span class="d"><ha-icon icon="${ic}"></ha-icon>${esc(t(n))}</span>`
+        + `<div class="sh-seg" role="radiogroup" data-seg="view_${d}" aria-label="${esc(t('Start view on ' + { phone: 'phones', tablet: 'tablets', pc: 'computers' }[d]))}">`
+        + V.map(([v, l]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${data['view_' + d] === v}" class="${data['view_' + d] === v ? 'on' : ''}">${esc(t(l))}</button>`).join('') + '</div>'
+        + (many ? `<select data-floor="${d}" aria-label="${esc(t('Start floor'))}">${fl.map(([v, l]) => `<option value="${esc(v)}" ${String(data['floor_' + d]) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : '') + '</div>').join('');
+    box.querySelectorAll('[data-seg] button').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const k = b.parentNode.dataset.seg; if (data[k] !== b.dataset.v) set(k, b.dataset.v); }));
+    box.querySelectorAll('select[data-floor]').forEach(s => s.addEventListener('change', () => set('floor_' + s.dataset.floor, s.value)));
+    return box;
   }
   // a search box at the top of a step: `run(q)` gets the lower-case text typed ('' when cleared); it is kept across redraws
   _searchBox(body, place, run) {
