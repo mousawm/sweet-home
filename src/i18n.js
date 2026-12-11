@@ -461,6 +461,12 @@ const AR = {
   'It opens on the first one; with only one, there are no buttons.': 'يفتح على أولها؛ وإذا كان واحدًا فقط فلا تظهر الأزرار.', 'A room with a temperature, or the one selected, always shows its label.': 'تظهر تسمية الغرفة دائمًا إذا كان لها درجة حرارة أو كانت محددة.',
   'Start on': 'البدء على', 'The view and the floor the 3D view opens on, on each kind of device': 'طريقة العرض والطابق اللذان يفتح عليهما العرض ثلاثي الأبعاد على كل نوع من الأجهزة',
   'The view the 3D view opens on, on each kind of device': 'طريقة العرض التي يفتح عليها العرض ثلاثي الأبعاد على كل نوع من الأجهزة', 'Start floor': 'طابق البدء', Phones: 'الهواتف',
+  // garages
+  Garage: 'المرآب', 'Add a garage': 'إضافة مرآب', Building: 'مبنى', 'Open (no walls)': 'مكشوف (بلا جدران)', No: 'لا',
+  'A building with a garage door, or an open parking space with a gate': 'مبنى بباب مرآب، أو موقف مكشوف ببوابة',
+  'Walls and a garage door that rolls up': 'جدران وباب مرآب يُطوى للأعلى', 'A parking space outside: no walls, just a gate': 'موقف خارجي: بلا جدران، بوابة فقط',
+  'Drag along a wall of the garage to add its garage door. Pick its sensor or cover to make it roll up in 3D.': 'اسحب على طول أحد جدران المرآب لإضافة بابه. اختر حسّاسه أو الستارة الخاصة به ليُطوى للأعلى في العرض ثلاثي الأبعاد.',
+  'Sensor or cover (optional: the garage door rolls up in 3D while it is open)': 'حسّاس أو ستارة (اختياري: يُطوى باب المرآب للأعلى في العرض ثلاثي الأبعاد ما دام مفتوحًا)',
 };
 const FR = {
   'Shows and Movies count': 'Nombre de séries et de films', 'All in {0}, unreleased included': 'Tout dans {0}, non sortis compris', 'Only what is in {0}': 'Seulement ce qui est dans {0}', 'In {0} / all in {1}': 'Dans {0} / tout dans {1}', 'Only downloaded movies': 'Seulement les films téléchargés', 'Downloaded / all movies': 'Téléchargés / tous les films',
@@ -921,6 +927,12 @@ const FR = {
   'It opens on the first one; with only one, there are no buttons.': 'Elle s’ouvre sur le premier ; avec un seul, pas de boutons.', 'A room with a temperature, or the one selected, always shows its label.': 'Une pièce avec une température, ou la pièce choisie, affiche toujours son nom.',
   'Start on': 'Démarrer sur', 'The view and the floor the 3D view opens on, on each kind of device': 'La vue et l’étage sur lesquels s’ouvre la vue 3D, pour chaque type d’appareil',
   'The view the 3D view opens on, on each kind of device': 'La vue sur laquelle s’ouvre la vue 3D, pour chaque type d’appareil', 'Start floor': 'Étage de départ', Phones: 'Téléphones',
+  // garages
+  Garage: 'Garage', 'Add a garage': 'Ajouter un garage', Building: 'Bâtiment', 'Open (no walls)': 'Ouvert (sans murs)', No: 'Non',
+  'A building with a garage door, or an open parking space with a gate': 'Un bâtiment avec une porte de garage, ou une place de parking ouverte avec un portail',
+  'Walls and a garage door that rolls up': 'Des murs et une porte de garage qui s’enroule', 'A parking space outside: no walls, just a gate': 'Une place de parking dehors : sans murs, juste un portail',
+  'Drag along a wall of the garage to add its garage door. Pick its sensor or cover to make it roll up in 3D.': 'Faites glisser le long d’un mur du garage pour ajouter sa porte. Choisissez son capteur ou son volet pour qu’elle s’enroule en 3D.',
+  'Sensor or cover (optional: the garage door rolls up in 3D while it is open)': 'Capteur ou volet (facultatif : la porte de garage s’enroule en 3D tant qu’elle est ouverte)',
 };
 export const DICTS = { ar: AR, fr: FR };
 let DICT = null, LANG = 'en';

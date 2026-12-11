@@ -179,6 +179,8 @@ const ROOM_ICONS = [[/stair/, 'mdi:stairs'], [/parking|carport|driveway/, 'mdi:c
   [/room/, 'mdi:bed']]; // a plain "… room" last: a bathroom, laundry room or storage room has its own icon
 export const roomIcon = n => (ROOM_ICONS.find(([re]) => re.test(roomWords(n))) || [0, 'mdi:home-outline'])[1];
 const roomFloor = n => /bath|toilet|wc|shower|kitchen|laundry/.test(n) ? 'tile' : /bed|kid|nursery/.test(n) ? 'carpet' : /garage|parking|carport|driveway/.test(n) ? 'asphalt' : /garden|yard|patio|terrace|balcony|outside|outdoor/.test(n) ? 'stone' : /living|dining|lounge|office|study/.test(n) ? 'wood' : 'marble';
+// a room's garage setting: 'building' or 'open' (true = 'building'), else null
+export const garageOf = rc => (rc?.garage === 'open' ? 'open' : rc?.garage === 'building' || rc?.garage === true ? 'building' : null);
 const isOutdoor = n => /garden|yard|patio|terrace|balcony|outside|outdoor|driveway|carport|parking/.test(roomWords(n));
 
 /* ------------------------------------------------------------------ */
@@ -222,7 +224,13 @@ export function autoFurniture(room) {
   const [x1, z1, x2, z2] = room.rects[0], w = x2 - x1, d = z2 - z1, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
   const n = roomWords(room.name), f = [];
   const R = room.id;
-  if (/living|lounge|family|salon/.test(n)) {
+  // a garage: a car in its bay, two side by side when there is room for both (5.4 m across)
+  const cars = () => {
+    const ns = d >= w, across = ns ? w : d, k = across >= 5.4 ? 2 : 1, cols = [0x2563eb, 0x94a3b8];
+    for (let i = 0; i < k; i++) { const o = across * ((i + 0.5) / k - 0.5); f.push({ type: 'car', room: R, x: ns ? cx + o : cx, z: ns ? cz : cz + o, facing: ns ? 'n' : 'e', color: cols[i] }); }
+  };
+  if (room.garage) cars();
+  else if (/living|lounge|family|salon/.test(n)) {
     f.push({ type: 'rug', room: R, x: cx, z: cz, w: w * 0.6, d: d * 0.5, color: 0x6b6253 });
     f.push({ type: 'sofa', room: R, x0: x1 + w * 0.15, z0: z1 + 0.15, x1: x2 - w * 0.15, z1: z1 + 1.1, back: 'n', color: 0x475569, cushion: 0x64748b, pillow: 0xe2e8f0 });
     f.push({ type: 'box', room: R, x: cx, z: cz, w: 1.1, d: 0.6, h: 0.4, color: 0x1f2937 });
@@ -278,7 +286,7 @@ export function autoFurnitureConfig(rc, name) {
   const poly = roomOutline(rc), rects = poly ? polyRects(poly) : arr(rc.rects || (rc.rect ? [rc.rect] : [])); if (!rects.length) return [];
   const r2 = x => Math.round(x * 100) / 100;
   const hex = c => '#' + Number(c).toString(16).padStart(6, '0');
-  return autoFurniture({ id: 'x', name: name || rc.name || rc.area || '', rects, media: typeof rc.media === 'string' ? rc.media : null }).map(f => {
+  return autoFurniture({ id: 'x', name: name || rc.name || rc.area || '', garage: garageOf(rc), rects, media: typeof rc.media === 'string' ? rc.media : null }).map(f => {
     const o = {};
     for (const [k, v] of Object.entries(f)) {
       if (k === 'room' || v === undefined) continue;
@@ -569,6 +577,7 @@ export function wallsFromRooms(rooms, house = {}) {
         if (uniq.every(r => r.outdoor)) continue;
         if (isOpen(uniq[0], uniq[1])) continue;
       } else if (on.length >= 2) continue; // inside one room: two of its parts meet here
+      else if (uniq[0]?.garage === 'open') continue; // an open garage (parking): no wall and no railing, a gate if any
       else if (uniq[0]?.outdoor) type = 'rail';
       segs.push({ l, a, b, type, rooms: uniq });
     }
@@ -748,10 +757,12 @@ export function buildModel(cfg = {}, hass) {
     const pick = (k, key) => (rc[k] !== undefined ? rc[k] : found[key ?? k]);
     const lightFx = rc.light_fx || rc.lightFx || null;
     const lvl = rc.level != null && rc.level !== '' && !isNaN(Number(rc.level)) ? Number(rc.level) : 0;
+    // a garage (`garage`): 'building' (walls, a garage door) or 'open' (a parking space outside: no walls, a gate if any)
+    const garage = garageOf(rc);
     const r = {
-      id: roomIdOf(rc, i, R), name, area: rc.area || null, icon: rc.icon || (rc.stairs ? 'mdi:stairs' : roomIcon(name)), level: lvl, ci: auto ? null : i, stairs: rc.stairs ?? null,
-      rects, poly: poly || undefined, floorRects: rc.floor_rects || rc.floorRects || undefined, floor: rc.floor || roomFloor(roomWords(name)),
-      outdoor: rc.outdoor ?? isOutdoor(name), anchor: rc.anchor || undefined,
+      id: roomIdOf(rc, i, R), name, area: rc.area || null, icon: rc.icon || (rc.stairs ? 'mdi:stairs' : garage ? (garage === 'open' ? 'mdi:car' : 'mdi:garage') : roomIcon(name)), level: lvl, ci: auto ? null : i, stairs: rc.stairs ?? null,
+      rects, poly: poly || undefined, floorRects: rc.floor_rects || rc.floorRects || undefined, floor: rc.floor || (garage ? 'asphalt' : roomFloor(roomWords(name))),
+      outdoor: rc.outdoor ?? (garage ? garage === 'open' : isOutdoor(name)), garage: garage || undefined, anchor: rc.anchor || undefined,
       lights: arr(pick('lights')), temp: pick('temperature', 'temp') || null, hum: pick('humidity', 'hum') || null,
       motion: arr(pick('motion')), doors: arr(pick('doors')), locks: arr(pick('locks')),
       climate: pick('climate') || null, fan: pick('fan') || null, count: rc.count || null,
@@ -849,8 +860,10 @@ export function buildModel(cfg = {}, hass) {
       [x, z] = onLine(l, t0); vx = l.dx * s; vz = l.dz * s;
     }
     if (Math.abs(vz) < 1e-6) { axis = 'x'; dir = vx >= 0 ? 1 : -1; } else if (Math.abs(vx) < 1e-6) { axis = 'z'; dir = vz >= 0 ? 1 : -1; } else axis = 'a';
-    // gate: a gate leaf (rails and bars, about fence height) instead of a full-height door
-    return { id: d.entity || d.id || null, x, z, axis, dir, w, vx, vz, side: d.side ?? 1, main: !!d.main, level, gate: !!d.gate, gh: d.gate ? num(d.height, null) : null,
+    // gate: a gate leaf (rails and bars, about fence height) instead of a full-height door; garage: a roller door that
+    // rolls up while it is open
+    const garage = !d.gate && !!d.garage;
+    return { id: d.entity || d.id || null, x, z, axis, dir, w, vx, vz, side: d.side ?? 1, main: !!d.main, level, gate: !!d.gate, garage, gh: d.gate ? num(d.height, null) : null,
       seg: [x, z, rnd4(x + vx * w), rnd4(z + vz * w)] };
   }).filter(Boolean);
 
@@ -905,6 +918,8 @@ export function buildModel(cfg = {}, hass) {
   for (const r of rooms) {
     if (Array.isArray(r.furniture)) furniture.push(...r.furniture.map((f, i) => ({ ...shiftF({ room: r.id, ...f }), src: r.ci != null ? { room: r.ci, i } : null })));
     else if ((auto || r.auto || house.auto_furniture) && r.furniture !== false) furniture.push(...autoFurniture(r));
+    // a garage with no furniture of its own still gets its car (or two), unless a car is already placed in it
+    else if (r.garage && r.furniture !== false && !furniture.some(f => f.room === r.id && f.type === 'car')) furniture.push(...autoFurniture(r));
     // stairs: rooms marked `stairs`, or named "Stairs" / "Staircase", get a flight of stairs
     if (r.furniture !== false && r.stairs !== false && (r.stairs || /stair/.test(roomWords(r.name))) && !furniture.some(f => f.room === r.id && f.type === 'stairs')) furniture.push(stairsFor(r));
   }

@@ -515,6 +515,22 @@ test('fence and gate: a fence separate wall keeps its kind (and its height); a g
   assert.deepEqual(m.doors.map(d => [d.gate, d.gh]), [[true, 1.4], [false, null]]);
   assert.equal(m.walls.filter(w => w[4] === 'fence').length, 2, 'the gate cuts the fence in two');
 });
+test('garage: a building keeps its walls and gets a roller garage door; an open one has no walls or railing, only its gate', () => {
+  const house = g => ({ house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 4]] }, { name: 'Car', garage: g, rects: [[4, 0, 10, 6]] }], doors: [{ from: [5, 6], to: [9, 6], garage: true }] } });
+  const b = buildModel(house('building'), hass), o = buildModel(house('open'), hass);
+  const gb = b.rooms.find(r => r.name === 'Car'), go = o.rooms.find(r => r.name === 'Car');
+  assert.deepEqual([gb.garage, gb.outdoor, gb.floor, gb.icon], ['building', false, 'asphalt', 'mdi:garage']);
+  assert.deepEqual([go.garage, go.outdoor, go.icon], ['open', true, 'mdi:car']);
+  assert.deepEqual(b.doors.map(d => [d.garage, d.gate]), [[true, false]]);
+  // the building: walls all round (the door cuts the front one); open: only the wall it shares with room A
+  const onX = (w, x) => Math.abs(w[0] - x) < 1e-6 && Math.abs(w[2] - x) < 1e-6;
+  assert.ok(b.walls.some(w => onX(w, 10)), 'the building has its back wall');
+  assert.ok(!o.walls.some(w => onX(w, 10) || w[4] === 'rail' && w[0] >= 4), 'the open garage has no wall and no railing');
+  assert.ok(o.walls.some(w => onX(w, 4)), 'the wall it shares with a room stays');
+  // its car (two side by side: 6 m across), without furniture set for the room
+  assert.equal(b.furniture.filter(f => f.type === 'car' && f.room === gb.id).length, 2);
+  assert.equal(buildModel({ house: { rooms: [{ name: 'G', garage: true, rects: [[0, 0, 3, 6]] }] } }, hass).rooms[0].garage, 'building', 'true is a building');
+});
 test('water trend_hours: the tank trend is worked out from 2, 6, 12 or 24 hours (6 by default, or for anything else)', () => {
   const H = w => buildModel({ panels: { water: w } }, hass).E.water.trendHours;
   assert.deepEqual([H({}), H({ trend_hours: 2 }), H({ trend_hours: '12' }), H({ trend_hours: 24 }), H({ trend_hours: 3 }), H({ trend_hours: 'x' })], [6, 2, 12, 24, 6, 6]);

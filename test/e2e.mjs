@@ -1124,6 +1124,18 @@ try {
     await p.evaluate(() => { editor.querySelector('[data-delask]').click(); editor.querySelector('[data-del]').click(); });
     check('…Delete removes it', (await p.evaluate(() => editor._config.house.rooms.length)) === n - 1);
     await p.evaluate(k => { editor._config.house.rooms = JSON.parse(k); editor._goLevel(0); editor._sel = 0; editor._emit(); editor._render(); }, keep);
+    // a garage: Building gives it a garage door, Open turns that into a gate (no walls); Add a garage makes one ready
+    const keepDoors = await p.evaluate(() => JSON.stringify(editor._config.house.doors || []));
+    await p.evaluate(() => editor.querySelector('[data-garage="building"]').click());
+    const gd = await p.evaluate(() => { const r = editor._config.house.rooms[0], ds = (editor._config.house.doors || []).filter(d => d.garage); return [r.garage, ds.length]; });
+    await p.evaluate(() => editor.querySelector('[data-garage="open"]').click());
+    const go = await p.evaluate(() => { const r = editor._config.house.rooms[0], ds = editor._config.house.doors || []; return [r.garage, ds.filter(d => d.garage).length, ds.filter(d => d.gate).length, !editor.querySelector('[data-outdoor]')]; });
+    check('…Garage: Building adds a garage door, Open turns it into a gate', JSON.stringify(gd) === '["building",1]' && JSON.stringify(go) === '["open",0,1,true]');
+    await p.evaluate(() => editor.querySelector('[data-garage=""]').click());
+    check('…and No makes it a room again', await p.evaluate(() => editor._config.house.rooms[0].garage === undefined));
+    await p.evaluate(() => editor.querySelector('[data-addgarage]').click());
+    check('…Add a garage: a 6 × 6 m garage with its garage door', await p.evaluate(() => { const rs = editor._config.house.rooms, g = rs[rs.length - 1], q = g.rects[0]; return g.garage === 'building' && q[2] - q[0] === 6 && q[3] - q[1] === 6 && editor._sel === rs.length - 1 && (editor._config.house.doors || []).some(d => d.garage); }));
+    await p.evaluate(([k, dk]) => { editor._config.house.rooms = JSON.parse(k); editor._config.house.doors = JSON.parse(dk); editor._goLevel(0); editor._sel = 0; editor._emit(); editor._render(); }, [keep, keepDoors]);
   }
   await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'entities'; editor._render(); });
   { // two spot lights in one room: each picks its place, a place the other has is greyed out, the other moves on its own

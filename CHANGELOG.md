@@ -15,6 +15,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+- Card editor: garages. A room's new **Garage** setting makes it a **Building** (walls and a roller garage door that rolls up in 3D while its sensor or cover says open) or **Open** (a parking space outside: no walls, just a gate); each gets its car, two side by side when there is room. **Add a garage** puts a ready 6 × 6 m one on the plan, and Doors & windows has a new **Garage door** tool.
+
 ## v0.6.79 — 2026-12-11
 
 ### Fixed

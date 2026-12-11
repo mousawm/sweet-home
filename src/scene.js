@@ -1167,12 +1167,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       if (d.axis === 'a') { // on a slanted wall: a base turned along the wall, the leaf swings inside it
         const base = new T.Group(); base.position.copy(pivot.position); base.rotation.y = -Math.atan2(d.vz, d.vx); pivot.position.set(0, 0, 0); base.add(pivot); this._at().add(base);
         const mat = new T.MeshStandardMaterial({ color: d.main ? 0x5b3a1e : 0x6b4423, roughness: 0.5, emissive: 0xff3355, emissiveIntensity: 0 });
+        if (d.garage) { const g = this._garageLeaf(d); pivot.add(g.g); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: 0, roll: g }); continue; }
         if (d.gate) { pivot.add(this._gateLeaf(d, mat)); this.doors.push({ d, pivot, mat, a: 0, ang: -1.35 * d.side }); continue; }
         const dh = Math.max(0.5, WALL_H - 0.08), panel = new T.Mesh(new T.BoxGeometry(d.w - 0.04, dh, 0.06), mat); panel.castShadow = true;
         panel.position.set(d.w / 2, dh / 2, 0); pivot.add(panel);
         this.doors.push({ d, pivot, mat, a: 0, ang: -1.35 * d.side }); continue;
       }
       const mat = new T.MeshStandardMaterial({ color: d.main ? 0x5b3a1e : 0x6b4423, roughness: 0.5, emissive: 0xff3355, emissiveIntensity: 0 });
+      if (d.garage) { // a garage door: a roller door across the gap, turned along x / z; it rolls up while open
+        const g = this._garageLeaf(d); if (d.axis === 'z') g.g.rotation.y = -Math.PI / 2 * d.dir; else if (d.dir < 0) g.g.rotation.y = Math.PI;
+        pivot.add(g.g); this._at().add(pivot); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: 0, roll: g }); continue;
+      }
       if (d.gate) { // a gate: its leaf turned along x / z, swinging on the same hinge as a door
         const g = this._gateLeaf(d, mat); if (d.axis === 'z') g.rotation.y = -Math.PI / 2 * d.dir; else if (d.dir < 0) g.rotation.y = Math.PI;
         pivot.add(g); this._at().add(pivot); this.doors.push({ d, pivot, mat, a: 0, ang: -1.35 * d.side }); continue;
@@ -1197,6 +1202,21 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       return { b, m, t: 0, el, x: bx, z: bz };
     });
     // (the floor glow under the badge was removed on request, v1.12.26: the badge alone shows the state)
+  }
+
+  // a garage door, from 0 along +x to its width: a roller curtain with slats, under its box at the top. `roll(a)`
+  // rolls the curtain up into the box (a: 0 shut … 1 open).
+  _garageLeaf(d) {
+    const T = this.T, g = new T.Group(), w = d.w - 0.04, h = Math.max(0.5, WALL_H - 0.08), boxH = Math.min(0.14, h * 0.12), ch = h - boxH;
+    const mat = new T.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.35, emissive: 0xff3355, emissiveIntensity: 0 });
+    const slatMat = new T.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6, metalness: 0.3 });
+    const box = new T.Mesh(new T.BoxGeometry(w + 0.04, boxH, 0.12), slatMat); box.position.set(w / 2, h - boxH / 2, 0); box.castShadow = true; g.add(box);
+    // the curtain hangs from the box: scaled from the top, its slat lines with it
+    const cur = new T.Group(); cur.position.set(0, ch, 0); g.add(cur);
+    const panel = new T.Mesh(new T.BoxGeometry(w, ch, 0.05), mat); panel.position.set(w / 2, -ch / 2, 0); panel.castShadow = true; cur.add(panel);
+    const n = Math.max(3, Math.round(ch / 0.12));
+    for (let i = 1; i < n; i++) { const s = new T.Mesh(new T.BoxGeometry(w, 0.012, 0.062), slatMat); s.position.set(w / 2, -ch * i / n, 0); cur.add(s); }
+    return { g, mat, roll: a => { cur.scale.y = Math.max(0.04, 1 - a * 0.96); } };
   }
 
   // a gate's leaf, from its hinge (0) along +x to its width: a frame of two rails and two stiles, with bars between
@@ -1659,7 +1679,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const dd = Math.abs((D.openT || 0) - D.a); mv += dd; if (D.openT) anim = true;
       if (dd > 0.0005) this.renderer.shadowMap.needsUpdate = true; // a moving door changes its shadow
       D.a += ((D.openT || 0) - D.a) * Math.min(1, dt * 4);
-      D.pivot.rotation.y = D.a * D.ang;
+      if (D.roll) D.roll.roll(D.a); else D.pivot.rotation.y = D.a * D.ang;
       D.mat.emissiveIntensity = D.a * (0.4 + 0.3 * Math.sin(tt * 5));
     }
     for (const A of this.acs) {
