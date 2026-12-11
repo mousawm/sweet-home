@@ -550,12 +550,14 @@ export class SweetHomeCard extends HTMLElement {
   }
 
   get _solo() { return this.constructor.SOLO === true; }
-  // light or dark look: `appearance` dark (default) / light / auto (Home Assistant's light or dark theme). Sweet Home 3D
-  // always follows the theme, like the cards around it.
+  // light or dark look: `appearance` dark (default) / light / auto (Home Assistant's light or dark theme), in the `theme`
+  // picked (classic or terracotta). Sweet Home 3D always follows the Home Assistant theme, like the cards around it.
   _applyLook() {
     const a = this._solo ? 'auto' : this._config?.appearance || 'dark';
     const light = a === 'light' || (a === 'auto' && this._hass?.themes?.darkMode === false);
     if (this.getAttribute('look') !== (light ? 'light' : 'dark')) this.setAttribute('look', light ? 'light' : 'dark');
+    const th = !this._solo && this._config?.theme === 'terracotta' ? 'terracotta' : null; // `theme`: terracotta (its dark or light version, as above) or the classic look
+    if (this.getAttribute('theme') !== th) { if (th) this.setAttribute('theme', th); else this.removeAttribute('theme'); }
     const tl = tabLabels(this._config?.tab_labels); if (this.getAttribute('tablabels') !== tl) this.setAttribute('tablabels', tl); // the tab bar's labels
     const tb = tabBadge(this._config?.tab_badge); if (this.getAttribute('tabbadge') !== tb) this.setAttribute('tabbadge', tb); // its counters: top or bottom corner
     const xm = xmasOn(this._config); if (this.hasAttribute('xmas') !== xm) this.toggleAttribute('xmas', xm); // Christmas decorations (christmas.js)
