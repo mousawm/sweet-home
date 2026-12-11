@@ -1213,7 +1213,16 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* the pictures of the decorations (garland, holly, snow, bows…) are put in by the card from christmas.js (xmasCss) */
 @media (pointer:coarse){:host([xmas]) .card::after{animation-timing-function:steps(4)}}
 @media (prefers-reduced-motion:reduce){.xsnow::before,.xsnow::after,:host([xmas]) .card::after{animation:none}}
-/* phones and tablets: the popups' backdrop is a plain, darker tint, shown at once. A full-screen blur (over cards that
-   blur what is behind them too) made Android's WebView flash the page behind as a popup opened */
-@media (pointer:coarse){.sheet-bg,.rpop{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(2,6,23,.75)}.sheet-bg.open,.rpop.open{animation:none}}
+/* phones and tablets: Android's WebView flashed the page behind a popup as it opened. The popup faded in (the busy page
+   showed through it for a frame or two), and the blur sat on the same layer as the moving popup, so it was dropped and
+   redrawn. The blur and tint now sit on their own layer behind the popup, shown at once and never animated, and the
+   popup only moves in (no fade): up from the bottom on a phone, a small scale on a tablet */
+@media (pointer:coarse){
+.sheet-bg,.rpop{background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.sheet-bg::before,.rpop::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:rgba(2,6,23,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sheet-bg.open,.rpop.open{animation:none}
+.sheet,.rpop .drawer,.rpop .drawer.open,[dir=rtl].rpop .drawer{animation:popm .22s cubic-bezier(.2,.8,.2,1)}@keyframes popm{from{transform:scale(.96) translateY(10px)}}
+}
+@media (pointer:coarse) and (max-width:860px){.sheet,.rpop .drawer,.rpop .drawer.open,[dir=rtl].rpop .drawer{animation:shup .28s cubic-bezier(.2,.8,.2,1)}@keyframes shup{from{transform:translateY(100%)}}}
+@media (pointer:coarse) and (prefers-reduced-motion:reduce){.sheet,.rpop .drawer,.rpop .drawer.open,[dir=rtl].rpop .drawer{animation:none}}
 `;

@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Phones and tablets: popups open without the flash (they slide in instead of fading in over the page), and the page behind them is blurred again.
+
 ### Changed
 
 ### Added
