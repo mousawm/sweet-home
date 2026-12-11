@@ -83,7 +83,7 @@ open), grouped under *Open now*, *Last hour* and *Earlier*. **Show less** folds 
 <img src="docs/screenshots/doors-animation.webp" alt="Show details opens each door's row: a second line, the row cards and the group titles appear" width="380">
 
 The times come from Home Assistant's history (read every 5 minutes); a door that opens or closes shows at once. Choose
-what it shows with `doors_view` (card editor: Panels → Security → *Doors view*): `both` (default: the timeline, with
+what it shows with `doors_view` (card editor: Tabs & panels → Security → *Doors view*): `both` (default: the timeline, with
 Show details), `timeline` or `list`; the bars with `doors_timeline` (*Timeline bars*): `fill` (default) or
 `aligned`; and how far back the timeline goes with `doors_hours` (*Timeline span*): `6`, `12`, `18` or `24` (default)
 hours. The counts and the list of openings follow the same span.
@@ -186,8 +186,15 @@ The dashboard is generated for you until you take control of it:
 
       **Undo / Redo** (Ctrl+Z / Ctrl+Shift+Z) cover every change. *Things to check* lists entities that weren't found,
       rooms without a shape and devices that are in another room's area.
-   2. **Panels**: turn panels on or off and pick their entities. **Modes** adds one-tap buttons to the Home tab (guests, holiday, scenes, scripts).
-   3. **Look**: title, weather, start tab, wall height, automatic furniture, **Hide the "tap a room" tip** (on: the tip and the "tap a room" under the 3D view's title are not shown), or a 3D file.
+   2. **Tabs & panels**: one group per tab, in the order of the tab bar. **↑ / ↓** on a tab moves it, and each panel sits
+      under the tab it shows on, with a badge for what Home Assistant has for it (*Found*, *Nothing found*, *Automatic* or
+      *Off*). Turn panels on or off and pick their entities. A tab with several cards has a **Card order** box. **Modes**
+      (under Home) adds one-tap buttons to the Home tab (guests, holiday, scenes, scripts). The search box finds a panel by name.
+   3. **Look & access**: the settings in sections that fold, each showing what it is set to: **General** (title, weather,
+      language, appearance, Christmas), **Header & tab bar** (start tab, tab labels and counters, header chips), **3D house**
+      (wall height, automatic furniture, view modes, start view and floor per device, or a 3D file), **Access** (View only,
+      PIN, kiosk mode), **Names on this dashboard** and **Advanced** (automatic icons, **Hide the "tap a room" tip**,
+      Home Assistant Repairs). The search box opens the section that holds a setting (try "PIN" or "wall").
       **Names on this dashboard** lists every entity renamed here (in a room or on a panel). Change or clear a name,
       or rename any other entity.
 5. Click **Save**, then **Done**.
@@ -222,7 +229,7 @@ tap beside it, swipe it down or press Escape to close it. In a Sections view it 
 Its editor has the Rooms and Look steps of the full card. `default_view` and `default_floor` work the same way, so one
 card per floor is possible.
 
-**Room zoom.** With `room` (Look → *Zoom on one room*), the card opens framed on that room, on its floor, with no floor
+**Room zoom.** With `room` (Look & access → *Zoom on one room*), the card opens framed on that room, on its floor, with no floor
 buttons. That works in 3D and in the floor plan. Tapping another room still opens it; closing its pop-up, or tapping
 the 3D / floor plan buttons, comes back to your room. One card per room, such as a *Kitchen* card on the kitchen tablet, is
 possible.
@@ -236,31 +243,31 @@ Each 3D view uses the device's graphics. One or two on a dashboard is fine; it p
 | `title` | Name in the 3D view header (default `My Home`) |
 | `weather` | Weather entity for the header chip and weather sheet (default: the first one) |
 | `persons` | Person entities shown as avatars. Long press opens the phone panel when the person has a Companion app tracker. |
-| `people` | Each person's phone panel (long press their picture): `{person.x: {name, tracker, battery, charging, location, ringer, wifi, entities, buttons}}`. With none of `tracker`, `battery`, `charging`, `location`, `ringer`, `wifi` given they are all found on the person's phone (Companion app); once you give one, only the ones you give show; `entities` adds rows, `buttons` adds buttons (ring the phone, scripts…): `entity_id` or `{entity, name, icon}`. Without a name, a button shows its own name without "button" and the phone's name; without an icon, one is picked from what it does (ring → bell, location → target, flashlight, lock…). While the dashboard is edited, the pencil on the phone panel renames its rows and buttons for this dashboard. Set it up in the card editor: Panels → People. |
+| `people` | Each person's phone panel (long press their picture): `{person.x: {name, tracker, battery, charging, location, ringer, wifi, entities, buttons}}`. With none of `tracker`, `battery`, `charging`, `location`, `ringer`, `wifi` given they are all found on the person's phone (Companion app); once you give one, only the ones you give show; `entities` adds rows, `buttons` adds buttons (ring the phone, scripts…): `entity_id` or `{entity, name, icon}`. Without a name, a button shows its own name without "button" and the phone's name; without an icon, one is picked from what it does (ring → bell, location → target, flashlight, lock…). While the dashboard is edited, the pencil on the phone panel renames its rows and buttons for this dashboard. Set it up in the card editor: Tabs & panels → People. |
 | `room` | Sweet Home 3D only: zoom on one room, by its area, id or name (its floor buttons are hidden) |
 | `height` | Sweet Home 3D only: the height of the 3D view in pixels (default `420`; in a Sections view the card's size is used) |
-| `appearance` | The full card's look: `dark` (default), `light`, or `auto` (light or dark with your Home Assistant theme). The 3D view stays dark in both. Card editor: Look → Appearance. Sweet Home 3D always follows the theme. |
-| `christmas` | Christmas decorations: `season` (the default: only from 1 December to 6 January), `true` (always) or `false` (off). A pine garland with baubles in the header's corner, fairy lights along the header and a Santa hat on the last person's photo, snow on the chips; pine, holly, snow and warm fairy lights on every card, a swag with a bow on each tab's main card, snow and sprigs along the top of popups, a wreath round the open tab's icon, a gold frame round the 3D view and falling snow; on the 3D house, string lights along the outside walls, and a decorated tree in the living room (else the largest room); no snow inside the 3D view. The first time they show on a device, admins see a tip on how to turn them off. Card editor: Look → Christmas decorations. |
+| `appearance` | The full card's look: `dark` (default), `light`, or `auto` (light or dark with your Home Assistant theme). The 3D view stays dark in both. Card editor: Look & access → Appearance. Sweet Home 3D always follows the theme. |
+| `christmas` | Christmas decorations: `season` (the default: only from 1 December to 6 January), `true` (always) or `false` (off). A pine garland with baubles in the header's corner, fairy lights along the header and a Santa hat on the last person's photo, snow on the chips; pine, holly, snow and warm fairy lights on every card, a swag with a bow on each tab's main card, snow and sprigs along the top of popups, a wreath round the open tab's icon, a gold frame round the 3D view and falling snow; on the 3D house, string lights along the outside walls, and a decorated tree in the living room (else the largest room); no snow inside the 3D view. The first time they show on a device, admins see a tip on how to turn them off. Card editor: Look & access → Christmas decorations. |
 | `start_tab` | `home` / `calendar` / `security` / `climate` / `energy` / `water` / `media` / `system` |
-| `tab_order` | The order of the tabs, e.g. `[home, calendar, security]` (named tabs first, the rest after them as usual). Card editor: Panels → Tab order. |
-| `tab_labels` | The tab bar: `auto` (default: icons and labels; icons only when the card is 760 px wide or less), `always` (labels everywhere; the bar scrolls if they don't fit), `icons` (icons only, everywhere), `stacked` (on phones, a small label under each icon). A red counter on a tab's icon means something needs attention (doors open, water tank low, alerts); a glowing icon means something is running (AC, car charging, TV playing). Card editor: Look → Tab bar labels. |
-| `tab_badge` | Where a tab's counter sits on its icon: `top` (default, top corner) or `bottom` (bottom corner). Card editor: Look → Tab counters. |
-| `header_chips` | The chips at the top of the card, any of `weather`, `alarm`, `doors`, `locks`, `lights`, `temperature`, `power`, `people` (default: all). A chip is also hidden with its panel switched off: alarm, doors and locks with Security, temperature with Climate, power with Energy. Card editor: Look → Header chips |
-| `phone_badges` | Phones (card 820 px wide or less): a room with no temperature shows its label only while one of these is on: `lights`, `motion`, `climate` (AC on), `doors` (open), `unlocked`, `charging` (phone charger), `plugs` (plug in use), `locked` (all locks locked); or `always` for every room. Default: all but `locked` and `always`. A room with a temperature, or the selected room, always shows its label. Card editor: Look → Phones: show the label… |
-| `view_modes` | The 3D view's mode buttons, any of `lights`, `climate`, `presence`, `zigbee` (default: all; Zigbee shows only with Zigbee devices in rooms). It opens on the first one; with only one, no buttons. Card editor: Look → Modes on the 3D view |
-| `view_only` | Who can look but not control: `non_admins` (everyone who is not an admin) or a list of people (their Home Assistant user names or ids). Card editor: Look → View only. A "View only" chip shows in the header; a long press shows the device's details without its controls. Admins always control everything, and nobody is locked while the dashboard is being edited. |
+| `tab_order` | The order of the tabs, e.g. `[home, calendar, security]` (named tabs first, the rest after them as usual). Card editor: Tabs & panels → ↑ / ↓ on each tab. |
+| `tab_labels` | The tab bar: `auto` (default: icons and labels; icons only when the card is 760 px wide or less), `always` (labels everywhere; the bar scrolls if they don't fit), `icons` (icons only, everywhere), `stacked` (on phones, a small label under each icon). A red counter on a tab's icon means something needs attention (doors open, water tank low, alerts); a glowing icon means something is running (AC, car charging, TV playing). Card editor: Look & access → Tab bar labels. |
+| `tab_badge` | Where a tab's counter sits on its icon: `top` (default, top corner) or `bottom` (bottom corner). Card editor: Look & access → Tab counters. |
+| `header_chips` | The chips at the top of the card, any of `weather`, `alarm`, `doors`, `locks`, `lights`, `temperature`, `power`, `people` (default: all). A chip is also hidden with its panel switched off: alarm, doors and locks with Security, temperature with Climate, power with Energy. Card editor: Look & access → Header chips |
+| `phone_badges` | Phones (card 820 px wide or less): a room with no temperature shows its label only while one of these is on: `lights`, `motion`, `climate` (AC on), `doors` (open), `unlocked`, `charging` (phone charger), `plugs` (plug in use), `locked` (all locks locked); or `always` for every room. Default: all but `locked` and `always`. A room with a temperature, or the selected room, always shows its label. Card editor: Look & access → Phones: show the label… |
+| `view_modes` | The 3D view's mode buttons, any of `lights`, `climate`, `presence`, `zigbee` (default: all; Zigbee shows only with Zigbee devices in rooms). It opens on the first one; with only one, no buttons. Card editor: Look & access → Modes on the 3D view |
+| `view_only` | Who can look but not control: `non_admins` (everyone who is not an admin) or a list of people (their Home Assistant user names or ids). Card editor: Look & access → View only. A "View only" chip shows in the header; a long press shows the device's details without its controls. Admins always control everything, and nobody is locked while the dashboard is being edited. |
 | `view_allow` | What they can still control, by kind: `lights`, `switches`, `climate`, `media`, `covers`, `locks`, `alarm`, `scenes`, `buttons`, `other`, `system` (restart, updates, reboots, Zigbee scan) |
 | `view_pin` | A PIN (digits) that unlocks everything else: touching a control they may not use shows a PIN pad. Once the PIN is right, the controls stay unlocked until nobody has touched the card for `view_pin_seconds` (default 30), and the PIN pad closes by itself after `view_pin_close_seconds` (default 15) without a key. Five wrong PINs in a row wait 30 s. Without a PIN, such controls just say "View only". **Not a password:** the dashboard's settings (with the PIN) can be read by any signed-in user, and Home Assistant still lets them control their devices from its app or other dashboards (it has no per-device permissions). |
-| `kiosk` | Kiosk mode: hides Home Assistant's top bar and/or sidebar around the card, for a wall tablet. `true` (everyone), `non_admins` (everyone but the admins), or settings per person, described [below](#kiosk-mode). Card editor: Look → Kiosk mode. |
-| `card_order` | The order of the cards on each tab, e.g. `system: [zigbee, alerts, devices]` (named cards first, the rest after them as usual). Tabs and cards: `home` (`glance`, `modes`), `calendar` (`calendar`, `todo`), `security` (`security`, `cams`), `energy` (`energy`, `ehist`), `car` (`vehicle`, `car`, `cartrip`), `water` (`water`, `irrigation`), `media` (`media`, `music`, `mserver`, `tvlight`), `system` (`alerts`, `zigbee`, `zblist`, `zbmap`, `lab`, `devices`). Card editor: Panels → Card order |
+| `kiosk` | Kiosk mode: hides Home Assistant's top bar and/or sidebar around the card, for a wall tablet. `true` (everyone), `non_admins` (everyone but the admins), or settings per person, described [below](#kiosk-mode). Card editor: Look & access → Kiosk mode. |
+| `card_order` | The order of the cards on each tab, e.g. `system: [zigbee, alerts, devices]` (named cards first, the rest after them as usual). Tabs and cards: `home` (`glance`, `modes`), `calendar` (`calendar`, `todo`), `security` (`security`, `cams`), `energy` (`energy`, `ehist`), `car` (`vehicle`, `car`, `cartrip`), `water` (`water`, `irrigation`), `media` (`media`, `music`, `mserver`, `tvlight`), `system` (`alerts`, `zigbee`, `zblist`, `zbmap`, `lab`, `devices`). Card editor: Tabs & panels → the tab's Card order |
 | `default_view` | where the 3D view starts, per kind of device: `{phone: top, tablet: top, pc: 3d}` (`top` = floor plan from above, `3d` = angled view; not set: 3D on a computer, the floor plan on phones and tablets) |
 | `default_floor` | the floor shown first, per kind of device: `{phone: 0, tablet: 1, pc: 0}` (the floor's level; not set: the ground floor) |
 | `names` | Names for this dashboard only, for any entity: `{sensor.ev_power: Car charging}`. They replace the entity's name on every panel of the card (Home Assistant is not changed). Room names (`names` inside a room) work the same way. |
-| `modes` | Mode buttons on the Home tab, under At a glance (`entity_id` or `{entity, name, icon}`): switches, helpers, lights and automations light up while on; scenes, scripts and buttons run with one tap. Pick them in the card editor: Panels → Modes. |
+| `modes` | Mode buttons on the Home tab, under At a glance (`entity_id` or `{entity, name, icon}`): switches, helpers, lights and automations light up while on; scenes, scripts and buttons run with one tap. Pick them in the card editor: Tabs & panels → Modes. |
 | `devices` | Phones and tablets with battery and charging state (default: every Companion app battery sensor) |
 | `hint` | `false` hides the "tap a room" tip shown on first use |
 | `room_backdrop` | Phones: the 3D view behind an open room is dimmed and blurred, and a tap outside the room closes it (default). `false`: no blur, and a tap on another room switches to it. Card editor: Look |
-| `language` | Language of the card, such as `fr` or `ar` (default: your Home Assistant language). French and Arabic are translated, Arabic laid out right to left; other languages fall back to English. Card editor: Look → Language. |
+| `language` | Language of the card, such as `fr` or `ar` (default: your Home Assistant language). French and Arabic are translated, Arabic laid out right to left; other languages fall back to English. Card editor: Look & access → Language. |
 | `house` | The 3D model, described below |
 | `panels` | The panels, described below. `panels.<name>: false` hides one. |
 
@@ -393,7 +400,7 @@ furniture:
 | all types | `entity` / `entities`, `name`, `badge` |
 
 **Icons.** Switches, fans, plugs, modes, scripts and phone buttons get an icon that suits their name (a fan, a water heater,
-a guest mode…), in English or Arabic; a fan's icon turns while it is on. `smart_icons: false` (Look → *Automatic icons*
+a guest mode…), in English or Arabic; a fan's icon turns while it is on. `smart_icons: false` (Look & access → *Automatic icons*
 off) uses the icons set in Home Assistant instead. An icon you set in the card always wins.
 
 `facing` is the side a piece's front looks to; `w` and `d` are its size along x and z. In the editor, a toilet, sink, washer…
@@ -412,7 +419,7 @@ dashboard. Pieces from the automatic set can be moved once their room has its ow
 - **Garden**: draw a room for it, tick *Outdoor* and pick the *Grass* floor (rooms named Garden or Yard do this on
   their own). Add trees, hedges, a pool, plants and **sprinklers** in the card editor. Link each sprinkler to its
   irrigation valve or switch: it sprays water in 3D while the valve is open. The valves, their schedule and the water
-  tank are on the **Water & Garden** tab (Panels → Irrigation and Water in the card editor).
+  tank are on the **Water & Garden** tab (Tabs & panels → Irrigation and Water in the card editor).
 
 ### `panels`
 
@@ -426,30 +433,30 @@ hides its part of the card; it is stored only when off, as `<integration>: false
 listed below).
 
 - **security**: `alarm`, `locks`, `entrances`, `doors`, `doors_view`, `doors_timeline`, `cameras` (`entity`, `person`, `car`, `motion`, `face`, `plate`), `gate` (`relay`, `sensor`; an older way to add one entrance), `face` (a sensor with the last face recognised, shown as a badge on the Cameras card: the name, or *No face*. Without it, the cameras' own face sensors are used; Frigate's `sensor.<camera>_last_recognized_face` is found by itself)
-  - `locks`: `entity_id` or `{entity, name, kind, icon}`. A lock shows a padlock (green locked, red unlocked, amber locking or jammed). To show what it locks instead, with a small padlock for the state, set `kind`: `door`, `sliding`, `gate`, `garage`, `window`, `safe`, `car`, `locker`, or an `icon`. A lock's name, kind and icon are set in the card editor under Panels → Security.
+  - `locks`: `entity_id` or `{entity, name, kind, icon}`. A lock shows a padlock (green locked, red unlocked, amber locking or jammed). To show what it locks instead, with a small padlock for the state, set `kind`: `door`, `sliding`, `gate`, `garage`, `window`, `safe`, `car`, `locker`, or an `icon`. A lock's name, kind and icon are set in the card editor under Tabs & panels → Security.
   - `doors`: door sensors (`binary_sensor` with the door or garage door class; not given: all of them). `doors_view`: `both` (default), `timeline` or `list`; `doors_timeline`: `fill` (default) or `aligned`; `doors_hours`: `6`, `12`, `18` or `24` (default); see [Doors](#doors-the-last-24-hours).
-  - `entrances`: gates, garage doors, barriers and shutters next to the locks (pick them in the card editor under Panels → Security). A `cover` opens, closes, or stops while moving; a relay (`switch`, `button`, `script`) is pulsed, with an optional `sensor` that says whether it is open (without one it shows as closed). The sensor can be a door / contact sensor (on = open), a cover or lock, or a text sensor such as a camera's Frigate state classification (`open`, `closed`, `opening`…; words of your own with `open_states` / `closed_states`, which the card editor asks for once a text sensor is picked). `sensor_2` (or a list) is a backup used when the first gives no clear reading. In the card editor, Panels → Security shows two sensor pickers per gate, with suggestions: `{entity: switch.gate_relay, sensor: binary_sensor.gate, name: Main Gate, kind: gate}` (`kind`: `gate`, `garage`, `barrier`, `shutter`, `door`, for the icon; the name and kind are set there too). Every tap needs a second tap to confirm. Not given: every garage door and gate cover is shown.
+  - `entrances`: gates, garage doors, barriers and shutters next to the locks (pick them in the card editor under Tabs & panels → Security). A `cover` opens, closes, or stops while moving; a relay (`switch`, `button`, `script`) is pulsed, with an optional `sensor` that says whether it is open (without one it shows as closed). The sensor can be a door / contact sensor (on = open), a cover or lock, or a text sensor such as a camera's Frigate state classification (`open`, `closed`, `opening`…; words of your own with `open_states` / `closed_states`, which the card editor asks for once a text sensor is picked). `sensor_2` (or a list) is a backup used when the first gives no clear reading. In the card editor, Tabs & panels → Security shows two sensor pickers per gate, with suggestions: `{entity: switch.gate_relay, sensor: binary_sensor.gate, name: Main Gate, kind: gate}` (`kind`: `gate`, `garage`, `barrier`, `shutter`, `door`, for the icon; the name and kind are set there too). Every tap needs a second tap to confirm. Not given: every garage door and gate cover is shown.
 - **climate**: `entities`
 - **energy**: live power and history come from **Settings → Dashboards → Energy**. Options:
   - `grid_power`, `solar_power`: your own power sensors
   - `current`: a current sensor (A) shown next to Home on the energy flow (*Home · 2.2 A*); tapping Home opens it. Without it Home shows no extra value, and Home / Solar / Grid with no sensor do nothing when tapped
   - `energy_dashboard_totals` (on by default): Today, Month and Year come from Home Assistant's Energy data (the same
-    statistics as Energy History). Set it to `false` (card editor: Panels → Energy, switch off) to use your own
+    statistics as Energy History). Set it to `false` (card editor: Tabs & panels → Energy, switch off) to use your own
     `month_sensor` and `year_sensor` instead; their fields show in the editor only then
-  - `month_sensor`, `year_sensor`: your own total sensors (with `energy_dashboard_totals: false`); `stored_sensor`: energy stored, shown as **Stored** next to Today / Month / Year (pick it in the card editor under Panels → Energy; not set: no Stored box)
+  - `month_sensor`, `year_sensor`: your own total sensors (with `energy_dashboard_totals: false`); `stored_sensor`: energy stored, shown as **Stored** next to Today / Month / Year (pick it in the card editor under Tabs & panels → Energy; not set: no Stored box)
   - `solar_forecast: false`: hides the **Solar Forecast** box (today, tomorrow, still to come, peak time). It is found
     from the Forecast.Solar integration, with nothing to set
   - `extra`: more rows for the energy card (`entity_id` or `{entity, name, icon}`)
-  - `exclude`: meters to leave out (both in the card editor under Panels → Energy)
+  - `exclude`: meters to leave out (both in the card editor under Tabs & panels → Energy)
   - `devices`: names and colours for the history chart
 - **water**: `tank`, `quality`, `temperature`, `pumps` (entity IDs, or `entity`, `name`, `power`, `timer`, `show`,
   `presses`; the power sensor is found on the pump's device when not given), `entities` (anything else on the Water
   card: valves, flow, pressure…). While a pump runs its tile shows `show: power` (default), `time` (a live timer of how
   long it has been on) or `both`. `presses: 1` turns it on with one tap; the default is two (tap again to confirm).
-  Turning it off is always one tap. Both are set per pump in the card editor under Panels → Water.
+  Turning it off is always one tap. Both are set per pump in the card editor under Tabs & panels → Water.
   `trend_hours`: how much tank history the trend pill (rate and “empty in / full in”) uses: 2, 6 (default), 12 or 24.
-- **irrigation**: `zones` (the valves: `valve`, `switch` or `input_boolean` entities, or `{entity, name, duration}`, where `duration` is a number entity in seconds shown in minutes; pick them, and each zone's name and watering time, in the card editor under Panels → Irrigation; not given: every `valve` entity), `interval`, `weekday`, `tomorrow`, `next`, `notification`, `time`. A zone starts and stops with a second tap (a valve opens / closes, a switch turns on / off).
-- **calendar** (card editor → Panels → Calendar & To-do): your `calendar.*` entities (bin collection, a family
+- **irrigation**: `zones` (the valves: `valve`, `switch` or `input_boolean` entities, or `{entity, name, duration}`, where `duration` is a number entity in seconds shown in minutes; pick them, and each zone's name and watering time, in the card editor under Tabs & panels → Irrigation; not given: every `valve` entity), `interval`, `weekday`, `tomorrow`, `next`, `notification`, `time`. A zone starts and stops with a second tap (a valve opens / closes, a switch turns on / off).
+- **calendar** (card editor → Tabs & panels → Calendar & To-do): your `calendar.*` entities (bin collection, a family
   calendar…) and `todo.*` lists on their own **Calendar & To-do** tab. The tab shows once you pick at least one calendar
   or list, and is named after what it holds: *Calendar & To-do*, *Calendar* or *To-do*.
   - `mode`: `both` (default), `calendar` (calendars only) or `todo` (to-do lists only)
@@ -487,13 +494,13 @@ listed below).
       view: month
       badge: tomorrow
   ```
-- **car** (the **Car** tab; card editor → Panels → Car): pick the car's `device` (or just its battery sensor) and the
+- **car** (the **Car** tab; card editor → Tabs & panels → Car): pick the car's `device` (or just its battery sensor) and the
   rest is found on that device: lock, location, odometer, range, inside and outside temperature, PM2.5, tyre pressures,
   doors, boot, frunk, windows, sunroof, charge port and cable, Sentry, flash / horn buttons, climate, seat heating and
   cooling, steering wheel and battery heating, defrost. Any of them can be set by hand (same names as in the card
   editor). With no `device`, a car is found on its own (a device with an odometer or range, and a lock or a location;
   `auto: false` turns that off). The tab shows three cards and a popup. Each card has its own switch in the card editor
-  (Panels → Car: a box per card with the fields only it uses), stored only when off: `vehicle_card: false`,
+  (Tabs & panels → Car: a box per card with the fields only it uses), stored only when off: `vehicle_card: false`,
   `charging_card: false`, `trip_card: false`; with all three off the Car tab goes:
   - **Car**: brand and body type, location and last update, chips (outside temperature, PM2.5, sunroof, car on / off,
     Sentry), a top-down picture of your car with the tyre pressures at its corners (amber when one is low) and a lock in
@@ -521,12 +528,12 @@ listed below).
     `charge_port_side` (`left` / `right`).
 - **media**:
   - `player`, `speakers`
-- **music** (the **Music** card on the Media tab; card editor → Panels → Music): `players`, the `media_player` entities to
+- **music** (the **Music** card on the Media tab; card editor → Tabs & panels → Music): `players`, the `media_player` entities to
   show. Not set: your Music Assistant players (and Spotify), else the speakers found from Sonos, Cast, HomePod, Squeezebox,
   Bluesound, Linkplay, Yamaha, Denon / HEOS and similar integrations (not TVs). One chip per player, then the cover art,
   title, artist and album, a progress bar to seek, previous / play / next, shuffle, repeat, volume and mute, source and
   sound mode, power, and **Browse library** to pick something to play from the player's own media library.
-  - optional screen-time limits: `watch_timer` (watched today) and `watch_limit` (the daily limit), both as H:MM:SS, `limit_select` (a select to change the limit), `block_switch`, `unblock_switch` (Force Unblock). Pick them in the card editor under Panels → Media
+  - optional screen-time limits: `watch_timer` (watched today) and `watch_limit` (the daily limit), both as H:MM:SS, `limit_select` (a select to change the limit), `block_switch`, `unblock_switch` (Force Unblock). Pick them in the card editor under Tabs & panels → Media
 - **media_server**: found from the Jellyfin, Plex, Sonarr, Radarr and qBittorrent integrations. Tap a movie or an episode
   in the Shows / Movies browser and it plays on your TV, with no setup: the card finds a TV whose source list has
   Jellyfin (Android TV, Google TV and Fire TV over the Android TV integration first, then Android TV Remote, webOS,
@@ -534,7 +541,7 @@ listed below).
   Android TV app), waits for the app's session and sends it the video. If the TV asks who's watching, pick a user
   there and it starts. If Home Assistant doesn't see the app after 15 s, the sheet says so and offers **Reconnect**
   (reloads the Jellyfin integration; admins only).
-  Optional, in the card editor under Panels → Media Server, stored as `jellyfin_tv`: `app_player` (the TV to open
+  Optional, in the card editor under Tabs & panels → Media Server, stored as `jellyfin_tv`: `app_player` (the TV to open
   Jellyfin on), `session` (the name of the TV's Jellyfin app, when several TVs run Jellyfin), `name` (shown as
   "play on …"), `source` / `package` (when the app has another name or package), `quick_connect` (the TV's Jellyfin
   signs in with Quick Connect: after opening Jellyfin on the TV, the sheet asks you to sign in there and sends the video
@@ -543,7 +550,7 @@ listed below).
   Now Watching, the client count and the Shows / Movies library come from
   [JellyHA](https://github.com/zupancicmarko/JellyHA), and a tapped movie or episode is played on the TV through the
   official Jellyfin integration, so both have to be installed). Not set: `jellyfin` when the official integration is
-  installed, else `hybrid`. Pick it in the card editor under Panels → Media Server.
+  installed, else `hybrid`. Pick it in the card editor under Tabs & panels → Media Server.
   Several Sonarr, Radarr or qBittorrent servers (one Home Assistant integration entry each) are all used: their counts and speeds add up, their queues and calendars are combined.
   `jellyfin: false`, `sonarr: false`, `radarr: false`, `qbittorrent: false` (the **Found from** switches): leave that
   integration out. Jellyfin off hides Now Watching (Shows and Movies then show only their counts); Sonarr off hides
@@ -555,8 +562,8 @@ listed below).
   Assistant; they are off by default). With both servers, Shows / Movies open Jellyfin's library and the client count
   reads "N Jellyfin clients". Playing from the Shows / Movies browser stays Jellyfin-only. `plex: false` leaves Plex out.
   `clients_sensor`: the sensor for the "N clients" count next to Now Watching. Not set: `sensor.jellyfin_active_clients`
-  with Jellyfin, `sensor.jellyha_active_sessions` with Jellyfin + JellyHA. Pick it in the card editor under Panels → Media Server.
-- **homelab**: found from the Proxmox VE custom integration. With several Proxmox nodes, the card shows one chip per node to switch its gauges; `node` sets the one shown first (default: the first; card editor: Panels → Home Lab). Options (all in the card editor under Panels → Home Lab):
+  with Jellyfin, `sensor.jellyha_active_sessions` with Jellyfin + JellyHA. Pick it in the card editor under Tabs & panels → Media Server.
+- **homelab**: found from the Proxmox VE custom integration. With several Proxmox nodes, the card shows one chip per node to switch its gauges; `node` sets the one shown first (default: the first; card editor: Tabs & panels → Home Lab). Options (all in the card editor under Tabs & panels → Home Lab):
   - `cpu`, `memory`, `disk`, `swap`, `temperature`, `containers`, `vms`, `updates`: your own sensors in place of the
     node's (empty: found from the Proxmox node). With no Proxmox node, picking them still gives a Home Lab card
   - `auto_guests` (on by default): every container and VM is listed (the `pinned` ones first, the rest behind
@@ -564,14 +571,14 @@ listed below).
   - `pinned`: servers (Proxmox guest keys, e.g. `lxc_jellyfin_102`, or `{key, name, icon}`), `order`
   To arrange the servers, edit the dashboard and drag a server by its grip (it replaces the icon while editing); the
   order is saved as `order` (Proxmox ids). **Reset the order** under the list goes back to the automatic order.
-- **tv_light**: `light` (the TV backlight) and `selects` (its mode / effect selectors: `select` or `input_select`, as IDs or `{entity, name, icon}`). Pick them in the card editor under Panels → TV light; switching the panel off hides its card
-- **devices** (System tab): `entities`: battery level sensors to show, as `entity_id` or `{battery, name, icon, charging, charging_state, tracker}`. Pick them in the card editor: Panels → Devices, where each one also takes its own name, icon, charging sensor and tracker. For each one the device's name, a matching icon (phone, tablet, watch, laptop, lock…), its charging sensor and where it is (Home / Away / zone) are found on the same device. Not set: every phone, tablet and watch with the Home Assistant Companion app.
+- **tv_light**: `light` (the TV backlight) and `selects` (its mode / effect selectors: `select` or `input_select`, as IDs or `{entity, name, icon}`). Pick them in the card editor under Tabs & panels → TV light; switching the panel off hides its card
+- **devices** (System tab): `entities`: battery level sensors to show, as `entity_id` or `{battery, name, icon, charging, charging_state, tracker}`. Pick them in the card editor: Tabs & panels → Devices, where each one also takes its own name, icon, charging sensor and tracker. For each one the device's name, a matching icon (phone, tablet, watch, laptop, lock…), its charging sensor and where it is (Home / Away / zone) are found on the same device. Not set: every phone, tablet and watch with the Home Assistant Companion app.
 - <a id="zigbee"></a>**zigbee** (System tab): your Zigbee network from **Zigbee2MQTT** or **ZHA**, found on its own from Home Assistant's
   devices. A **Summary** (online devices, routers, healthy devices, the coordinator, the weakest link, the quietest device
   and the lowest battery), a **Device list** with problems first, and a sheet with every device (filters: problems,
   routers, battery; by area; sorted by problems, silence, signal or name; each device's kind, power, link quality, last
   seen, model and IEEE address). Needs Attention gets **Zigbee Offline** and **Weak Zigbee** sections; offline Zigbee
-  devices are then no longer listed again under Unavailable. Options (card editor: Panels → Zigbee):
+  devices are then no longer listed again under Unavailable. Options (card editor: Tabs & panels → Zigbee):
   - `source`: `z2m` or `zha` (not set: whichever Home Assistant has); `base_topic` (Zigbee2MQTT, default `zigbee2mqtt`)
   - `views`: what shows on the System tab, any of `summary`, `list`, `map` (default: all)
   - **Network map** (`map`, also a tab in the Zigbee sheet): the coordinator in the middle, routers around it, end
@@ -596,11 +603,11 @@ listed below).
     entities show: turn on Zigbee2MQTT's *Last seen* setting and the devices' link quality entities to get those.
 - **attention**:
   - `battery_threshold`, `wifi_threshold`, `tunnels`
-  - `unavailable_domains` (default: `light`, `switch`, `lock`, `climate`, `cover`, `fan`), `unavailable_integrations`: which unavailable entities are listed (card editor: Panels → Needs Attention)
+  - `unavailable_domains` (default: `light`, `switch`, `lock`, `climate`, `cover`, `fan`), `unavailable_integrations`: which unavailable entities are listed (card editor: Tabs & panels → Needs Attention)
   - `exclude_devices` (device IDs or names), `exclude_entities`, `battery_exclude_devices` (only left out of low
     batteries), `battery_exclude` (battery sensors left out of low batteries)
   - While the dashboard is edited, admins can hide a device straight from its row (the eye button, tap twice). It is added to these
-    lists; the card editor (Panels → Needs Attention) shows them and puts a device back.
+    lists; the card editor (Tabs & panels → Needs Attention) shows them and puts a device back.
   - An update being installed shows its progress ("Updating to 2026.12.0", a bar and its percentage, or a moving bar
     when Home Assistant reports no percentage).
 - **Home Assistant Repairs** (always on, nothing to set): the entities the card's config names (rooms, doors, panels…) that
@@ -612,9 +619,9 @@ listed below).
   Spook's own check already lists is not listed again. Needs [Spook](https://github.com/frenck/spook) (HACS): a dashboard
   card cannot raise a repair itself, so the card calls Spook's `repairs.create` / `repairs.remove`. It runs while a
   dashboard with the card is open by an admin; the issues are not kept across a Home Assistant restart (they come back once
-  the card runs again). Each dashboard keeps its own issues. The card editor (Panels → Home Assistant Repairs) lists what is
+  the card runs again). Each dashboard keeps its own issues. The card editor (Look & access → Advanced → Home Assistant Repairs) lists what is
   reported now.
-- **timeline** (System tab → Online / Offline; card editor: Panels → Online / offline timeline): when each device
+- **timeline** (System tab → Online / Offline; card editor: Tabs & panels → Online / offline timeline): when each device
   dropped off the network and when it came back, from Home Assistant's history. Tap an event to follow that device.
   - `hours`: `6`, `12`, `24` (default), `48`, `72` or `168`. `layout`: `split` (default: offline on one side of the
     line, back online on the other, on every screen), `auto` (two sides, one column on a phone-sized card) or `list`. `show`: `both` (default), `offline`
@@ -718,7 +725,7 @@ What decides, first rule first:
 | The person is in `users` | Their own setting |
 | Admin / everyone else | `admins` / `others` |
 
-The card editor (Look → Kiosk mode) says whether the kiosk-mode plugin is installed and who decides. People given
+The card editor (Look & access → Kiosk mode) says whether the kiosk-mode plugin is installed and who decides. People given
 different settings in YAML are kept as written; the editor then shows the rest of the fields only.
 Kiosk mode applies on the views that show the card: open another view or dashboard and the bars come back.
 

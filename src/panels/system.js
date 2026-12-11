@@ -47,7 +47,7 @@ export class SystemPanels {
     const P = (cfg.panels ||= {}), A = (P.attention = typeof P.attention === 'object' && P.attention ? P.attention : {});
     const key = dev ? (kind === 'battery' ? 'battery_exclude_devices' : 'exclude_devices') : (kind === 'battery' ? 'battery_exclude' : 'exclude_entities');
     const list = A[key] = [...(A[key] || [])]; if (!list.includes(dev || id)) list.push(dev || id);
-    if (await this._applyConfig(cfg)) { this.haptic('success'); this._toast(tr('Hidden. Show it again in the card editor (Panels → Needs Attention).')); }
+    if (await this._applyConfig(cfg)) { this.haptic('success'); this._toast(tr('Hidden. Show it again in the card editor (Tabs & panels → System → Needs Attention).')); }
   }
   // sections in priority order; each holds pre-rendered rows. Shared by the card and the System-tab badge.
   _alertSections() {

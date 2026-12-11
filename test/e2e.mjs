@@ -1181,11 +1181,11 @@ try {
   check('…and shown on the panel', await p.evaluate(() => { card._setTab('climate'); return card.shadowRoot.getElementById('climate').textContent.includes('Panel Name'); }));
   await p.evaluate(() => { card.editMode = false; card._setTab('home'); editor._step = 'look'; editor._render(); }); await p.waitForTimeout(100);
   check('Look: start view per device type and start floor (only picked values are kept)', await p.evaluate(() => {
-    const f = n => editor.querySelector(`ha-form [name=${n}]`); if (!f('view_phone') || !f('floor_tablet')) return false;
-    f('view_phone').value = '3d'; f('view_phone').dispatchEvent(new Event('change'));
-    f('floor_tablet').value = '1'; f('floor_tablet').dispatchEvent(new Event('change'));
-    const ok = JSON.stringify(editor._config.default_view) === '{"phone":"3d"}' && JSON.stringify(editor._config.default_floor) === '{"tablet":1}';
-    f('view_phone').value = 'auto'; f('view_phone').dispatchEvent(new Event('change')); f('floor_tablet').value = 'auto'; f('floor_tablet').dispatchEvent(new Event('change'));
+    const v = (d, x) => editor.querySelector(`.sh-startm [data-seg=view_${d}] [data-v="${x}"]`), fl = d => editor.querySelector(`.sh-startm select[data-floor=${d}]`);
+    if (!v('phone', '3d') || !fl('tablet')) return false;
+    v('phone', '3d').click(); const s = fl('tablet'); s.value = '1'; s.dispatchEvent(new Event('change'));
+    const ok = JSON.stringify(editor._config.default_view) === '{"phone":"3d"}' && JSON.stringify(editor._config.default_floor) === '{"tablet":1}' && v('phone', '3d').classList.contains('on');
+    v('phone', 'auto').click(); const s2 = fl('tablet'); s2.value = 'auto'; s2.dispatchEvent(new Event('change'));
     return ok && !editor._config.default_view && !editor._config.default_floor;
   }));
   check('Look: the tip switch is "Hide the tip", off by default', await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=hide_hint]'); return !!i && !i.checked && !editor.querySelector('ha-form input[name=hint]'); }));
@@ -1554,17 +1554,18 @@ try {
     const s = d.querySelector('ha-form [name=unavailable_integrations]'); s.value = 'mobile_app'; s.dispatchEvent(new Event('change'));
     const b = d.querySelector('ha-form input[name=battery_exclude]'); b.value = 'sensor.watch_battery_level'; b.dispatchEvent(new Event('change')); });
   check('…and the integrations and the hidden batteries are stored', await p.evaluate(() => { const a = editor._config.panels.attention; return JSON.stringify(a.unavailable_integrations) === '["mobile_app"]' && JSON.stringify(a.battery_exclude) === '["sensor.watch_battery_level"]' && JSON.stringify(a.unavailable_domains) === '["camera"]'; }));
-  check('Home Assistant Repairs: always on, no switch; the editor says what is reported now (Needs Attention off too), or that Spook is needed', await p.evaluate(() => {
-    const h0 = editor._hass, w0 = editor._config.panels.water, a0 = editor._config.panels.attention, out = {};
+  check('Home Assistant Repairs (Look & access → Advanced): always on, no switch; the editor says what is reported now (Needs Attention off too), or that Spook is needed', await p.evaluate(() => {
+    const h0 = editor._hass, w0 = editor._config.panels.water, a0 = editor._config.panels.attention, out = {}, st0 = editor._step; editor._step = 'look';
+    out.inAdvanced = false;
     const sec = () => [...editor.querySelectorAll('details.sh-panel')].find(x => x.querySelector('summary b')?.textContent === 'Home Assistant Repairs');
     const hint = () => [...sec().querySelectorAll('.sh-hint')].map(x => x.textContent).join(' ');
     editor._config.panels.attention = false; editor._config.panels.water = { ...(w0 || {}), tank: 'sensor.x_gone_tank' };
     editor._hass = { ...h0, services: { ...(h0.services || {}) } }; delete editor._hass.services.repairs; editor._render();
-    out.section = !!sec() && !sec().querySelector('ha-switch');
+    out.section = !!sec() && !sec().querySelector('ha-switch'); out.inAdvanced = !!sec()?.closest('details.sh-sec[data-sec=advanced]');
     out.noSpook = /Spook/.test(hint()) && !/x_gone_tank/.test(hint());
     editor._hass = { ...h0, user: { ...(h0.user || {}), is_admin: true }, services: { ...(h0.services || {}), repairs: { create: {}, remove: {} } } }; editor._render();
     out.listed = /sensor\.x_gone_tank: missing(?! \()/.test(hint());
-    editor._hass = h0; if (a0 !== undefined) editor._config.panels.attention = a0; else delete editor._config.panels.attention; if (w0) editor._config.panels.water = w0; else delete editor._config.panels.water; editor._render();
+    editor._hass = h0; if (a0 !== undefined) editor._config.panels.attention = a0; else delete editor._config.panels.attention; if (w0) editor._config.panels.water = w0; else delete editor._config.panels.water; editor._step = st0; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }));
   check('Car panel in the editor: the car first, then a box per card with its switch (stored only when off) and its own fields', await p.evaluate(() => {
@@ -1698,17 +1699,17 @@ try {
   check('…a lock gets a kind, and keeps its name', await p.evaluate(() => JSON.stringify(editor._config.panels.security.locks) === '[{"entity":"lock.front_door","name":"Front","kind":"safe"}]'));
   await p.evaluate(() => { const i = [...editor.querySelectorAll('ha-form input[name=locks]')][0]; i.value = 'lock.front_door,lock.back_door'; i.dispatchEvent(new Event('change')); });
   check('…adding a lock keeps the first one as it was', await p.evaluate(() => JSON.stringify(editor._config.panels.security.locks) === '[{"entity":"lock.front_door","name":"Front","kind":"safe"},"lock.back_door"]'));
-  await p.evaluate(() => { editor._render(); const k = [...editor.querySelectorAll('ha-form [name=kind]')]; const n = [...editor.querySelectorAll('ha-form input[name=name]')];
+  await p.evaluate(() => { editor._render(); const S = editor.querySelector('section.sh-tg[data-tab=security]'), k = [...S.querySelectorAll('ha-form [name=kind]')]; const n = [...S.querySelectorAll('ha-form input[name=name]')];
     k[2].value = 'garage'; k[2].dispatchEvent(new Event('change')); n[2].value = 'Back garage'; n[2].dispatchEvent(new Event('change')); });
-  await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=sensor]'); i.value = 'binary_sensor.gate'; i.dispatchEvent(new Event('change')); });
+  await p.evaluate(() => { const i = editor.querySelector('section.sh-tg[data-tab=security] ha-form input[name=sensor]'); i.value = 'binary_sensor.gate'; i.dispatchEvent(new Event('change')); });
   check('a gate gets a name and a kind, kept when its sensor is picked after', await p.evaluate(() => JSON.stringify(editor._config.panels.security.entrances) === '[{"entity":"switch.gate_relay","kind":"garage","name":"Back garage","sensor":"binary_sensor.gate"}]'));
   await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=extra]'); i.value = 'sensor.water_flow'; i.dispatchEvent(new Event('change'));
     const x = editor.querySelector('ha-form input[name=exclude]'); x.value = 'sensor.ev_power'; x.dispatchEvent(new Event('change')); });
   check('the Energy panel takes extra rows and meters to leave out', await p.evaluate(() => JSON.stringify(editor._config.panels.energy?.extra) === '["sensor.water_flow"]' && JSON.stringify(editor._config.panels.energy?.exclude) === '["sensor.ev_power"]'));
   await p.evaluate(() => { delete editor._config.panels.energy.extra; delete editor._config.panels.energy.exclude; if (!Object.keys(editor._config.panels.energy).length) delete editor._config.panels.energy; editor._emit(); editor._step = 'look'; editor._render(); });
-  await p.evaluate(() => { const i = editor.querySelector('ha-form [name=language]'); i.value = 'ar'; i.dispatchEvent(new Event('change')); });
+  await p.evaluate(() => editor.querySelector('[data-seg=language] [data-v=ar]').click());
   check('Look → Language sets the card\'s language, and the editor follows', await p.evaluate(() => editor._config.language === 'ar' && editor.textContent.includes('داكن')));
-  await p.evaluate(() => { const i = editor.querySelector('ha-form [name=language]'); i.value = ''; i.dispatchEvent(new Event('change')); });
+  await p.evaluate(() => editor.querySelector('[data-seg=language] [data-v=""]').click());
   check('…and back to Home Assistant\'s language', await p.evaluate(() => !('language' in editor._config) && !editor.textContent.includes('داكن')));
   await p.evaluate(() => { editor._step = 'rooms'; editor._render(); });
   // turning furniture: the robot vacuum, a cabinet at its default size, stairs (they climb the other way); round pieces have no Turn
@@ -1787,34 +1788,34 @@ try {
   check('the card draws the new shapes', await p.evaluate(() => card._model.rooms.find(r => r.id === 'kitchen').poly.length > 8 && card._model.walls.some(w => w[4] === 'half' && w[0] !== w[2] && w[1] !== w[3])));
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
-    const sel = () => editor.querySelector('ha-form select[name=appearance]'), out = {};
-    out.options = sel() && [...sel().options].map(o => o.value).join() === 'dark,light,auto';
-    sel().value = 'light'; sel().dispatchEvent(new Event('change'));
+    const row = () => editor.querySelector('[data-seg=appearance]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();
+    out.options = !!row() && [...row().querySelectorAll('[data-v]')].map(b => b.dataset.v).join() === 'dark,light,auto' && row().querySelector('.on').dataset.v === 'dark';
+    pick('light');
     await new Promise(r => setTimeout(r, 700)); out.light = editor._config.appearance === 'light' && card.getAttribute('look') === 'light';
     const h = card._hass._raw || card._hass;
-    sel().value = 'auto'; sel().dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 700));
+    pick('auto'); await new Promise(r => setTimeout(r, 700));
     card.hass = { ...h, themes: { darkMode: true } }; out.autoDark = card.getAttribute('look') === 'dark';
     card.hass = { ...h, themes: { darkMode: false } }; out.autoLight = card.getAttribute('look') === 'light';
-    sel().value = 'dark'; sel().dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 700));
+    pick('dark'); await new Promise(r => setTimeout(r, 700));
     out.dark = editor._config.appearance === undefined && card.getAttribute('look') === 'dark';
     card.hass = h; editor._step = 'rooms'; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('editor, Look: Appearance dark (default, not saved) / light / auto (follows the Home Assistant theme)', r === true, r); }
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
-    const sel = () => editor.querySelector('ha-form select[name=christmas]'), out = {};
+    const row = () => editor.querySelector('[data-seg=christmas]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();
     const dec = new Date().getMonth() === 11 || (new Date().getMonth() === 0 && new Date().getDate() <= 6);
-    out.options = sel() && [...sel().options].map(o => o.value).join() === 'season,on,off' && sel().value === 'season';
+    out.options = !!row() && [...row().querySelectorAll('[data-v]')].map(b => b.dataset.v).join() === 'season,on,off' && row().querySelector('.on').dataset.v === 'season';
     out.seasonFirst = editor._config.christmas === undefined && card.hasAttribute('xmas') === dec;
-    sel().value = 'on'; sel().dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 700));
+    pick('on'); await new Promise(r => setTimeout(r, 700));
     const X = card._three?.xm;
     out.on = editor._config.christmas === true && card.hasAttribute('xmas') && card._three.xmas === true;
     out.house = !!X && X.bulbs.length >= 2 && X.bulbs[0].list.length > 10 && !!X.star && !X.snow && !X.groups.some(g => g.isPoints), out.snowLayer = getComputedStyle(card.shadowRoot.querySelector('.xsnow')).display === 'block';
     out.garland = getComputedStyle(card.shadowRoot.querySelector('.card'), '::before').content !== 'none';
     out.pictures = card.shadowRoot.getElementById('xcss').textContent.includes('data:image/svg+xml') && getComputedStyle(card.shadowRoot.querySelector('.top'), '::after').backgroundImage.startsWith('url(');
-    sel().value = 'season'; sel().dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 700));
+    pick('season'); await new Promise(r => setTimeout(r, 700));
     out.season = editor._config.christmas === undefined && card.hasAttribute('xmas') === dec;
-    sel().value = 'off'; sel().dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 700));
+    pick('off'); await new Promise(r => setTimeout(r, 700));
     out.off = editor._config.christmas === false && !card.hasAttribute('xmas') && card._three.xmas === false && X.groups.every(g => !g.visible)
       && getComputedStyle(card.shadowRoot.querySelector('.xsnow')).display === 'none';
     editor._step = 'rooms'; editor._render();
@@ -1825,7 +1826,7 @@ try {
     localStorage.removeItem('sweet-home-xmas-tip'); card.toggleAttribute('xmas', true);
     card._hass = { ...h, user: { ...(h.user || {}), is_admin: false } }; card._xmasTip(); out.notKid = !el().classList.contains('show') && localStorage.getItem('sweet-home-xmas-tip') === null;
     card._hass = { ...h, user: { ...(h.user || {}), is_admin: true } }; card._xmasTip();
-    out.first = el().classList.contains('show') && /Look → Christmas decorations → Off/.test(el().textContent) && localStorage.getItem('sweet-home-xmas-tip') === '1';
+    out.first = el().classList.contains('show') && /Look & access → General → Christmas decorations → Off/.test(el().textContent) && localStorage.getItem('sweet-home-xmas-tip') === '1';
     el().className = 'toast'; card._xmasTip(); out.once = !el().classList.contains('show');
     card._hass = h; card._applyLook();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
@@ -1841,7 +1842,7 @@ try {
   }) === true);
   check('editor, Look: French is one of the languages', await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
-    const s = editor.querySelector('ha-form select[name=language]'), ok = !!s && [...s.options].map(o => o.value).includes('fr');
+    const s = editor.querySelector('[data-seg=language]'), ok = !!s && [...s.querySelectorAll('[data-v]')].map(b => b.dataset.v).includes('fr');
     editor._step = 'rooms'; editor._render();
     return ok;
   }));
@@ -2452,19 +2453,53 @@ try {
     }); check('Online / offline timeline: the card editor sets the ranking mode, Zigbee, ignore windows (defaults not stored)', r === true, r); }
   { const r = await p.evaluate(async () => {
       // Panels → Card order (↑ / ↓, Reset) and Look → Modes on the 3D view
-      const out = {}, co = () => [...editor.querySelectorAll('details.sh-panel')].find(x => x.textContent.includes('Card order'));
+      const out = {}, co = () => editor.querySelector('section.sh-tg[data-tab=system] details.sh-cobox');
       out.panel = !!co();
       co().querySelector('[data-co=system][data-i="1"][data-d="-1"]').click();
       out.up = JSON.stringify(editor._config.card_order) === '{"system":["devlog","alerts","zigbee","zblist","zbmap","lab","devices"]}';
       co().querySelector('[data-co-reset=system]').click(); out.reset = !editor._config.card_order;
       editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 50));
-      const s = editor.querySelector('ha-form [name=view_modes]'); s.value = 'zigbee'; s.dispatchEvent(new Event('change'));
+      for (const x of ['lights', 'climate', 'presence']) editor.querySelector(`[data-chips=view_modes] [data-v="${x}"]`).click();
       out.modes = JSON.stringify(editor._config.view_modes) === '["zigbee"]';
       return Object.values(out).every(Boolean) || JSON.stringify(out);
-    }); check('card editor: Panels → Card order moves cards and resets; Look → Modes on the 3D view', r === true, r); }
+    }); check('card editor: Tabs & panels → System → Card order moves cards and resets; Look → Modes on the 3D view', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // Tabs & panels: one group per tab in the tab bar's order, ↑ / ↓ moves a tab, panels sit under their tab with a badge
+      // of what was found; Look & access: sections that fold, a change in one keeps a change made in another, and a search
+      const out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), C = editor._config, t0 = C.tab_order, ti0 = C.title, hh0 = C.house?.wall_height;
+      editor._step = 'panels'; editor._render(); await wait(50);
+      const tabs = () => [...editor.querySelectorAll('section.sh-tg')].map(g => g.dataset.tab).join();
+      out.groups = tabs() === 'home,calendar,security,climate,energy,car,water,media,system';
+      out.under = !!editor.querySelector('section.sh-tg[data-tab=media] .sh-tgb details.sh-panel') && [...editor.querySelectorAll('section.sh-tg[data-tab=system] .sh-tgb > details.sh-panel summary b')].map(b => b.textContent).join() === 'Needs Attention,Online / offline timeline,Zigbee,Home Lab,Devices';
+      out.badges = [...editor.querySelectorAll('section.sh-tg[data-tab=security] .sh-badge')].map(b => b.textContent).join() === 'Found';
+      editor.querySelector('section.sh-tg[data-tab=calendar] [data-to][data-d="-1"]').click(); await wait(50);
+      out.moved = JSON.stringify(editor._config.tab_order) === '["calendar","home","security","climate","energy","car","water","media","system"]' && tabs().startsWith('calendar,home');
+      editor.querySelector('[data-to-reset]').click(); await wait(50); out.reset = !editor._config.tab_order;
+      const sp = editor.querySelector('.sh-search input'); sp.value = 'zigbee'; sp.dispatchEvent(new Event('input')); await wait(20);
+      out.pSearch = [...editor.querySelectorAll('section.sh-tg')].filter(g => !g.hidden).map(g => g.dataset.tab).join() === 'system';
+      sp.value = ''; sp.dispatchEvent(new Event('input'));
+      editor._step = 'look'; editor._render(); await wait(50);
+      out.secs = [...editor.querySelectorAll('details.sh-sec')].map(d => d.dataset.sec).join() === 'general,tabs,house,access,names,advanced';
+      const f = n => editor.querySelector(`details.sh-sec ha-form [name=${n}]`);
+      const ti = f('title'); ti.value = 'Section test'; ti.dispatchEvent(new Event('change'));
+      const wh = f('wall_height'); wh.value = '2'; wh.dispatchEvent(new Event('change'));
+      out.both = editor._config.title === 'Section test' && editor._config.house.wall_height === 2;
+      out.inHouse = !!f('wall_height').closest('details.sh-sec[data-sec=house]') && !!editor.querySelector('[data-seg=view_only]').closest('details.sh-sec[data-sec=access]');
+      const s = editor.querySelector('.sh-search input'); s.value = 'PIN'; s.dispatchEvent(new Event('input')); await wait(20);
+      out.search = [...editor.querySelectorAll('details.sh-sec')].filter(d => !d.hidden).map(d => d.dataset.sec).join() === 'access' && editor.querySelector('details.sh-sec[data-sec=access]').open;
+      s.value = 'zzzz'; s.dispatchEvent(new Event('input')); await wait(20);
+      out.none = ![...editor.querySelectorAll('details.sh-sec')].some(d => !d.hidden) && [...editor.querySelectorAll('.sh-hint')].some(h => !h.hidden && /No setting matches/.test(h.textContent));
+      s.value = ''; s.dispatchEvent(new Event('input')); editor._q = {};
+      if (ti0) C.title = ti0; else delete C.title; if (hh0 != null) C.house.wall_height = hh0; else delete C.house.wall_height; if (t0) C.tab_order = t0;
+      editor._emit(); editor._render();
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('editor: panels grouped by tab (move a tab, badges, search); Look in sections (changes in two keep both, search, no match)', r === true, r); }
   { const r = await p.evaluate(async () => {
       // Look → View only: who, what they can still control, the PIN (digits only) and its times; defaults not stored
-      const f = n => editor.querySelector(`ha-form [name=${n}]`), put = (n, v) => { const s = f(n); s.value = v; s.dispatchEvent(new Event('change')); }, out = {};
+      const f = n => editor.querySelector(`ha-form [name=${n}], [data-seg=${n}], [data-chips=${n}]`), put = (n, v) => { // a field, a row of buttons or of chips
+        const s = f(n); if (s.dataset.seg) return s.querySelector(`[data-v="${v}"]`).click();
+        if (s.dataset.chips) { const want = String(v).split(',').filter(Boolean); for (const x of [...s.querySelectorAll('[data-v]')].map(b => b.dataset.v)) { const b = f(n).querySelector(`[data-v="${x}"]`); if (b.classList.contains('on') !== want.includes(x)) b.click(); } return; }
+        s.value = v; s.dispatchEvent(new Event('change')); }, out = {};
       editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 50));
       out.off = !f('view_allow') && !f('view_pin');
       put('view_only', 'non_admins'); await new Promise(r => setTimeout(r, 50));
@@ -2477,7 +2512,10 @@ try {
     }); check('card editor: Look → View only (who, allowed kinds, PIN digits only, its times)', r === true, r); }
   { const r = await p.evaluate(async () => {
       // Look → Kiosk mode: on (everyone but admins), per admins / others, devices, entity; YAML with several per-person values is kept
-      const f = n => editor.querySelector(`ha-form [name=${n}]`), put = (n, v) => { const s = f(n); s.value = v; s.dispatchEvent(new Event('change')); }, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+      const f = n => editor.querySelector(`ha-form [name=${n}], [data-seg=${n}], [data-chips=${n}]`), put = (n, v) => { // a field, a row of buttons or of chips
+        const s = f(n); if (s.dataset.seg) return s.querySelector(`[data-v="${v}"]`).click();
+        if (s.dataset.chips) { const want = String(v).split(',').filter(Boolean); for (const x of [...s.querySelectorAll('[data-v]')].map(b => b.dataset.v)) { const b = f(n).querySelector(`[data-v="${x}"]`); if (b.classList.contains('on') !== want.includes(x)) b.click(); } return; }
+        s.value = v; s.dispatchEvent(new Event('change')); }, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
       editor._step = 'look'; editor._render(); await wait(50);
       out.off = !!f('kiosk') && !f('kiosk_admins');
       put('kiosk', 'on'); await wait(50); out.on = editor._config.kiosk === 'non_admins' && !!f('kiosk_admins') && !!f('kiosk_others') && !!f('kiosk_devices') && !!f('kiosk_entity');
