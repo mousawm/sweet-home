@@ -7,13 +7,19 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.79-beta.8 — 2026-12-11
+
+### Fixed
+
 - Phones and tablets: the background no longer flashes when a popup opens (the Zigbee list from the Routers ring, a room…). The page behind is now dimmed without a blur.
 
 ### Changed
 
 - The card editor popup is back to Home Assistant's usual size.
-
-### Added
 
 ## v0.6.79-beta.7 — 2026-12-11
 
