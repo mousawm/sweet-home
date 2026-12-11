@@ -1391,9 +1391,12 @@ try {
     const fake = { ...h, states: { ...h.states }, entities: { ...h.entities },
       callWS: async m => m.type === 'config_entries/get' ? [{ entry_id: m.domain + '1', state: 'loaded' }] : h.callWS(m),
       callService: async (d, sv) => { calls.push(`${d}.${sv}`); const f = svc[`${d}.${sv}`]; return f ? { response: f() } : {}; } };
-    card._arrE = null; card._wanted = null; card._mq = null; card._mmeta = null;
+    card._arrE = null; card._wanted = null; card._rWanted = null; card._mq = null; card._mmeta = null;
     card.hass = fake; card._rebuild(); await new Promise(r => setTimeout(r, 900));
     card._mcal = { at: Date.now(), items: [] };
+    // the Wanted tile counts Radarr's missing movies before the sheet was ever opened (background radarr.get_movies)
+    card._rMServer(); await new Promise(r => setTimeout(r, 200));
+    out.bgCount = (!card._wanted && /<b>3<\/b><span>Wanted ›/.test(card._rMServer())) || card._rMServer().match(/<b>[^<]*<\/b><span>Wanted/)?.[0];
     const html = card._rMServer();
     out.rows = /data-kind="queue:tv"/.test(html) && /data-kind="queue:mv"/.test(html) && /2 movies in the Radarr queue/.test(html);
     const wait = () => new Promise(r => setTimeout(r, 200));
