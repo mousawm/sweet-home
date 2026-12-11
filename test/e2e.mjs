@@ -66,20 +66,22 @@ try {
   check('a linked piece opens its room with the piece on top', await p.evaluate(() => card._sel === 'kitchen' && card.shadowRoot.querySelector('.fgrp.focus .fhd')?.textContent.includes('Fridge')));
   await p.evaluate(() => card._select('living_room'));
   { const r = await p.evaluate(() => {
-    // a room's dimmable light that is on: its % shows once, on the light's row, and the slider under it moves that number
-    const w = [...card.shadowRoot.querySelectorAll('#drawer .lwrap')].find(x => x.querySelector('[data-id="light.living_room"]'));
-    const sl = w?.querySelector('input[data-bright]'), top = w?.querySelector('.lrow b');
+    // a room's dimmable light that is on: a tile; its % shows once, on the tile, and the level bar at its foot moves that number
+    const w = [...card.shadowRoot.querySelectorAll('#drawer .ltiles .ltile')].find(x => x.querySelector('[data-id="light.living_room"]'));
+    const sl = w?.querySelector('input[data-bright]'), top = w?.querySelector('.lt b');
     const out = { slider: !!sl, noSecond: !w?.querySelector('.slrow em'), linked: !!sl && sl.dataset.lbl === top?.id, before: top?.textContent };
     if (sl) { sl.value = 37; sl.dispatchEvent(new Event('input', { bubbles: true })); }
     out.after = top?.textContent; out.count = (w?.textContent.match(/\d+%/g) || []).length;
     return (out.slider && out.noSecond && out.linked && out.before === '78%' && out.after === '37%' && out.count === 1) || JSON.stringify(out);
-  }); check('room light: the dimmer % shows once (on the row), and moves with the slider', r === true, r); }
+  }); check('room light: a tile; the dimmer % shows once (on the tile), and moves with its level bar', r === true, r); }
   await p.evaluate(() => card.shadowRoot.querySelector('#drawer [data-act=run]').click());
-  check('a room\'s other sensors (a people count) are under Sensors, scripts stay under Other', await p.evaluate(async () => {
+  check('a room\'s other sensors (a people count) are under Sensors (it folds), its scripts are quick actions at the top', await p.evaluate(async () => {
     const h = window.hassObj; h.states['sensor.living_people'] = { entity_id: 'sensor.living_people', state: '2', attributes: { friendly_name: 'People Detected' } }; h.entities['sensor.living_people'] = { entity_id: 'sensor.living_people', area_id: 'living_room' };
     card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; const c = JSON.parse(JSON.stringify(card._config)); c.house.rooms.find(r => r.area === 'living_room').entities = ['script.movie_night', 'cover.living_room_blinds', 'sensor.living_people']; card.setConfig(c); await new Promise(r => setTimeout(r, 800)); card._select('living_room'); await new Promise(r => setTimeout(r, 200));
-    const secOf = id => { let n = card.shadowRoot.querySelector(`#drawer [data-id="${id}"]`); while (n && !n.classList?.contains('dsec')) n = n.previousElementSibling || n.parentElement; return n?.textContent; };
-    return secOf('sensor.living_people') === 'Sensors' && secOf('script.movie_night') === 'Other';
+    const D = card.shadowRoot.querySelector('#drawer'), sens = D.querySelector('.dsec[data-k=s]');
+    if (sens?.getAttribute('aria-expanded') === 'false') { sens.click(); await new Promise(r => setTimeout(r, 200)); }
+    const secOf = id => { let n = card.shadowRoot.querySelector(`#drawer .dsec ~ [data-id="${id}"], #drawer .dsec ~ * [data-id="${id}"]`); while (n && !n.classList?.contains('dsec')) n = n.previousElementSibling || n.parentElement; return n?.querySelector('span')?.textContent; };
+    return secOf('sensor.living_people') === 'Sensors' && !!card.shadowRoot.querySelector('#drawer .dqa [data-act=run][data-id="script.movie_night"]') && !D.querySelector('.dsec[data-k=o]');
   }));
   check('rows get icons from their names: a fan switch, a water heater, a plug named after its device', await p.evaluate(() => {
     const h = window.hassObj, add = (id, n) => { h.states[id] = { entity_id: id, state: 'on', attributes: { friendly_name: n } }; };
@@ -88,6 +90,25 @@ try {
     return icon(card._entRow('switch.bathroom_fan')) === 'mdi:fan' && /spin/.test(card._entRow('switch.bathroom_fan')) && icon(card._entRow('switch.boiler')) === 'mdi:water-boiler' && icon(card._entRow('switch.kettle_plug')) === 'mdi:kettle';
   }));
   check('scripts run from the popup', await p.evaluate(() => (window.calls || []).some(c => c[0] === 'homeassistant' && c[2].entity_id === 'script.movie_night')));
+  { const r = await p.evaluate(async () => { // the room pop-up: a summary line, All lights off, numbers in a grid, lights and fan as tiles, sections that fold
+      const wait = ms => new Promise(r => setTimeout(r, ms)), R = card.shadowRoot, out = {};
+      card._select('bedroom'); await wait(500);
+      const D = () => R.querySelector('#drawer'), room = card._model.rooms.find(x => x.id === 'bedroom');
+      const lOn = room.lights.filter(l => card.on(l)).length;
+      out.summary = new RegExp(`${lOn} of ${room.lights.length} lights on · AC `).test(D().querySelector('.dh .dsum')?.textContent || '');
+      out.stats = D().querySelectorAll('.dstats.n3 > div').length === 3 && /AC power/.test(D().querySelector('.dstats').textContent);
+      out.tiles = D().querySelectorAll('.ltiles .ltile').length === room.lights.length + (room.fan ? 1 : 0) && !!D().querySelector(`.ltiles [data-id="${room.fan}"]`) && !D().querySelector(`.lrow[data-id="${room.fan}"]`);
+      out.count = D().querySelector('.dsec[data-k=l] em')?.textContent === String(D().querySelectorAll('.ltiles .ltile').length);
+      window.calls = []; D().querySelector('.dqa [data-act=roomlights]').click(); await wait(100);
+      out.allOff = (window.calls || []).some(c => c[0] === 'homeassistant' && c[1] === 'turn_off' && JSON.stringify(c[2].entity_id) === JSON.stringify(room.lights));
+      D().querySelector('.dsec[data-k=l]').click(); await wait(200);
+      out.folds = !D().querySelector('.ltiles') && D().querySelector('.dsec[data-k=l]').getAttribute('aria-expanded') === 'false' && JSON.parse(localStorage.getItem('sweet-home-dsec')).l === true;
+      card._select(null); await wait(200); card._select('bedroom'); await wait(400);
+      out.kept = !D().querySelector('.ltiles');
+      D().querySelector('.dsec[data-k=l]').click(); await wait(200); out.reopen = !!D().querySelector('.ltiles');
+      card._select('living_room'); await wait(300);
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('room pop-up: summary line, All lights off, numbers grid, lights and fan as tiles, sections fold (kept on this device)', r === true, r); }
   { const r = await p.evaluate(async () => { // curtains: a 3D piece that slides open with the cover; the popup sets its position and stops it
     const h = window.hassObj, id = 'cover.living_room_curtains', wait = ms => new Promise(r => setTimeout(r, ms));
     h.states[id] = { entity_id: id, state: 'open', attributes: { friendly_name: 'Living Room Curtains', current_position: 100, supported_features: 15 } }; h.entities[id] = { entity_id: id, area_id: 'living_room' };
