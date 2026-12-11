@@ -145,7 +145,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._sel) this._reselect = this._sel; // the open room stays open
     const tab = this._tab; this._keepTab = tab;
     this._three = null; this._model = null; this._built = false; this._sections = []; this._prev = new Map();
-    this._eprefsReq = false; this._histReq = false; this._hist = null; this._ehCache = {}; this._mcal = null; this._mmeta = null; this._sel = null;
+    this._eprefsReq = false; this._histReq = false; this._hist = null; this._ehCache = {}; this._mcal = null; this._mmeta = null; this._rWanted = null; this._sel = null;
     if (this._hass) this.hass = this._hass;
   }
   // which tabs have at least one card to show
@@ -164,7 +164,7 @@ export class SweetHomeCard extends HTMLElement {
     });
   }
 
-  // Names given in this card (room `names` / `light_names`, card editor → Entities) replace the entity's name everywhere
+  // Names given in this card (room `names` / `light_names`, card editor → Devices) replace the entity's name everywhere
   // on the dashboard: the card reads states through a copy of hass whose friendly_name is changed for those entities.
   // The renamed states are cached per original state object, so an entity that didn't change is still the same object.
   _withNames(h) {
@@ -320,7 +320,7 @@ export class SweetHomeCard extends HTMLElement {
   _xmasTip() {
     if (!this.isConnected || !this.hasAttribute('xmas') || !this._hass?.user?.is_admin) return;
     try { if (localStorage.getItem('sweet-home-xmas-tip') === '1') return; localStorage.setItem('sweet-home-xmas-tip', '1'); } catch (e) { return; } // storage blocked: no tip rather than one every time
-    this._toast(tr('🎄 Christmas decorations are on. To turn them off: edit this card → Look → Christmas decorations → Off.'), false, 9000);
+    this._toast(tr('🎄 Christmas decorations are on. To turn them off: edit this card → Look & access → General → Christmas decorations → Off.'), false, 9000);
   }
   _waitState(id, pred, ms) {
     return new Promise(res => { const t0 = Date.now(); const chk = () => { if (pred(this.v(id))) return res(true); if (Date.now() - t0 > ms) return res(false); setTimeout(chk, 150); }; chk(); });

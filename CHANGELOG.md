@@ -11,6 +11,98 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.79 — 2026-12-11
+
+### Fixed
+
+- Phones and tablets: popups (the Zigbee list from the Routers ring, a room, the info sheets…) open without the flash: they slide in, and the page behind them is dimmed and blurred.
+- Opening the dashboard: the Energy tab is in the tab bar from the start, instead of appearing a moment later and moving every tab along; a Start tab of Energy now opens on Energy.
+- Media Server: the Wanted tile counts Radarr's missing movies straight away, without opening the Wanted sheet first (and from every Radarr server).
+- Card editor, Look: changing two settings one after the other (such as the title, then the wall height) no longer loses the second change.
+
+### Changed
+
+- Card editor: the Panels step is now **Tabs & panels**: one group per tab in the tab bar's order, with ↑ / ↓ to move the tab, each panel under its tab with a *Found* / *Nothing found* / *Automatic* badge, and the tab's Card order inside it.
+- Card editor: the Look step is now **Look & access**: General, Header & tab bar, 3D house, Access, Names and Advanced sections that fold, each showing what it is set to. Short choices (language, appearance, Christmas, tab labels, View only, kiosk…) are segmented buttons, lists to pick several from (header chips, modes on the 3D view, what View only people can still control…) are chips, and the start view and floor are one small table by device. Home Assistant Repairs moved to Advanced.
+- Card editor, Rooms: the setup guide is one line once you have rooms (progress, the next step and its button, **Guide** for the whole list); floors, Undo / Redo and the grid share one toolbar row; rooms are cards that show their status (shape, devices, furniture, or what to check); the **Entities** mode is now **Devices**.
+- Card editor, Rooms: the selected room's settings are in one panel under the plan: name, area, floor and size on top, **Duplicate**, and **Delete room** in a ⋯ menu that asks first. The floor surface is a row of swatches, Outdoor a switch, and Stairs and the room's floor are segmented buttons.
+
+### Added
+
+- Card editor: a search box on Tabs & panels and on Look & access, to find a panel or a setting by name (it also finds settings that only show once another is on, such as the PIN).
+
+## v0.6.79-beta.10 — 2026-12-11
+
+### Fixed
+
+- Phones and tablets: the one-frame flash as a popup finishes opening is gone (the page behind no longer shows through the popup for a moment).
+
+## v0.6.79-beta.9 — 2026-12-11
+
+### Fixed
+
+- Phones and tablets: popups open without the flash (they slide in instead of fading in over the page), and the page behind them is blurred again.
+
+## v0.6.79-beta.8 — 2026-12-11
+
+### Fixed
+
+- Phones and tablets: the background no longer flashes when a popup opens (the Zigbee list from the Routers ring, a room…). The page behind is now dimmed without a blur.
+
+### Changed
+
+- The card editor popup is back to Home Assistant's usual size.
+
+## v0.6.79-beta.7 — 2026-12-11
+
+### Fixed
+
+- Popups (such as the Zigbee list opened from the Routers ring) no longer make the background flash as they open on Android: the blur behind them now stays steady.
+
+### Changed
+
+- The card editor opens in Home Assistant's large popup, using most of the screen (its shrink button still works).
+
+## v0.6.79-beta.6 — 2026-12-11
+
+### Changed
+
+- Room pop-up: back to the previous layout (light rows with full sliders, nothing folded).
+
+## v0.6.79-beta.5 — 2026-12-11
+
+### Changed
+
+- Room pop-up: a summary line under the room's name (lights on, the AC, open doors, the last motion); quick actions at the top (**All lights off** / **on**, the room's scenes and scripts); temperature, humidity and AC power as a small grid; lights and the room's fan as tiles, two per row, with a level bar to drag; sections show their count and fold, and this device remembers what you folded.
+
+## v0.6.79-beta.4 — 2026-12-11
+
+### Changed
+
+- Card editor, Rooms: the setup guide is one line once you have rooms (progress, the next step and its button, **Guide** for the whole list); floors, Undo / Redo and the grid share one toolbar row; rooms are cards that show their status (shape, devices, furniture, or what to check); the **Entities** mode is now **Devices**.
+- Card editor, Rooms: the selected room's settings are in one panel under the plan: name, area, floor and size on top, **Duplicate**, and **Delete room** in a ⋯ menu that asks first. The floor surface is a row of swatches, Outdoor a switch, and Stairs and the room's floor are segmented buttons.
+
+## v0.6.79-beta.3 — 2026-12-11
+
+### Fixed
+
+- Card editor, Look: changing two settings one after the other (such as the title, then the wall height) no longer loses the second change.
+
+### Changed
+
+- Card editor: the Panels step is now **Tabs & panels**: one group per tab in the tab bar's order, with ↑ / ↓ to move the tab, each panel under its tab with a *Found* / *Nothing found* / *Automatic* badge, and the tab's Card order inside it.
+- Card editor: the Look step is now **Look & access**: General, Header & tab bar, 3D house, Access, Names and Advanced sections that fold, each showing what it is set to. Short choices (language, appearance, Christmas, tab labels, View only, kiosk…) are segmented buttons, lists to pick several from (header chips, modes on the 3D view, what View only people can still control…) are chips, and the start view and floor are one small table by device. Home Assistant Repairs moved to Advanced.
+
+### Added
+
+- Card editor: a search box on Tabs & panels and on Look & access, to find a panel or a setting by name (it also finds settings that only show once another is on, such as the PIN).
+
+## v0.6.79-beta.2 — 2026-12-11
+
+### Fixed
+
+- Media Server: the Wanted tile counts Radarr's missing movies straight away, without opening the Wanted sheet first (and from every Radarr server).
+
 ## v0.6.79-beta.1 — 2026-12-11
 
 ### Fixed

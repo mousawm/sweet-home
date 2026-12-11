@@ -1,8 +1,8 @@
 /*
  * Sweet Home — visual card editor.
- * Steps: Rooms → Panels → Look. The Rooms step has four modes on one floor plan:
+ * Steps: Rooms → Tabs & panels → Look & access. The Rooms step has four modes on one floor plan:
  *   Shape      draw rooms (drag on the grid), move and resize their rectangles
- *   Entities   what each room shows: found from its Home Assistant area, plus anything you add
+ *   Devices    what each room shows: found from its Home Assistant area, plus anything you add
  *   Furniture  place, move, resize and turn pieces, and link them to entities
  *   Doors      animated doors, windows, open passages and lock badges
  * Undo / redo cover every change. Everything it writes is plain YAML, so anything the editor doesn't cover can still be
@@ -14,7 +14,7 @@ import { xmasMode } from './christmas.js';
 import { t, setLang, isRTL } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
-import { movePiece, buildModel, registry, roomWords, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
+import { movePiece, buildModel, registry, roomWords, roomIcon, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // a room's shape as the card sees it: its outline (from `points`, bends cut into pieces) or null, and its rectangles
 const shapeOf = r => { const poly = roomOutline(r); return { poly, rects: poly ? polyRects(poly) : arr(r.rects).map(q => q.map(Number)) }; };
@@ -40,9 +40,12 @@ function shapePoints(kind, x0, z0, w, d) {
 const roomBox = r => { const { poly, rects } = shapeOf(r), xs = [], zs = []; for (const [x, z] of poly || []) { xs.push(x); zs.push(z); } for (const q of rects) { xs.push(q[0], q[2]); zs.push(q[1], q[3]); } return xs.length ? [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] : null; };
 const WALL_TYPES = [['wall', 'Wall'], ['half', 'Half wall'], ['glass', 'Glass'], ['fence', 'Fence']];
 
-const STEPS = [['rooms', 'Rooms', 'mdi:floor-plan'], ['panels', 'Panels', 'mdi:view-dashboard-outline'], ['look', 'Look', 'mdi:palette-outline']];
-const MODES = [['shape', 'Shape', 'mdi:vector-square'], ['entities', 'Entities', 'mdi:devices'], ['furniture', 'Furniture', 'mdi:sofa-outline'], ['doors', 'Doors & windows', 'mdi:door']];
-const PANELS = [
+const STEPS = [['rooms', 'Rooms', 'mdi:floor-plan'], ['panels', 'Tabs & panels', 'mdi:view-dashboard-outline'], ['look', 'Look & access', 'mdi:palette-outline']];
+const MODES = [['shape', 'Shape', 'mdi:vector-square'], ['entities', 'Devices', 'mdi:lightbulb-group-outline'], ['furniture', 'Furniture', 'mdi:sofa-outline'], ['doors', 'Doors & windows', 'mdi:door']];
+const PANELS = [ // in the order of the tabs they are on (PANEL_TAB)
+  ['modes', 'Modes', 'One-tap buttons on the Home tab: guests, holiday, scenes, scripts'],
+  ['people', 'People', 'Who shows at the top, and each person’s phone panel (long press their picture)'],
+  ['calendar', 'Calendar & To-do', 'Calendars (bin collection, family…) and to-do lists on their own tab, with a badge in the header and tiles in At a glance'],
   ['security', 'Security', 'Alarm, locks, doors and cameras'],
   ['climate', 'Climate', 'Air conditioners, temperatures'],
   ['energy', 'Energy', 'Live power, history (from HA’s Energy settings)'],
@@ -50,20 +53,21 @@ const PANELS = [
   ['water', 'Water', 'Tank and pumps'],
   ['irrigation', 'Irrigation', 'Valves and schedule'],
   ['media', 'Media', 'TV, speakers, screen-time limits'],
-  ['music', 'Music', 'Music players on the Media tab: Music Assistant, Spotify, Sonos, speakers (found on their own)'],
-  ['tv_light', 'TV light', 'The TV backlight and its mode / effect selectors (Media tab)'],
+  ['music', 'Music', 'Music players: Music Assistant, Spotify, Sonos, speakers (found on their own)'],
+  ['tv_light', 'TV light', 'The TV backlight and its mode / effect selectors'],
   ['media_server', 'Media Server', 'Jellyfin, Plex, Sonarr, Radarr, qBittorrent'],
-  ['homelab', 'Home Lab', 'Proxmox VE node and guests'],
   ['attention', 'Needs Attention', 'Unavailable devices, low batteries, repairs, updates'],
-  ['timeline', 'Online / offline timeline', 'When devices went offline and came back (System tab)'],
-  ['zigbee', 'Zigbee', 'Zigbee2MQTT or ZHA: offline devices, weak signal, last seen (System tab)'],
-  ['modes', 'Modes', 'One-tap buttons on the Home tab: guests, holiday, scenes, scripts'],
-  ['calendar', 'Calendar & To-do', 'Calendars (bin collection, family…) and to-do lists on their own tab, with a badge in the header and tiles in At a glance'],
-  ['devices', 'Devices', 'Batteries of phones, tablets, watches and other devices (System tab)'],
-  ['people', 'People', 'Who shows at the top, and each person’s phone panel (long press their picture)'],
+  ['timeline', 'Online / offline timeline', 'When devices went offline and came back'],
+  ['zigbee', 'Zigbee', 'Zigbee2MQTT or ZHA: offline devices, weak signal, last seen'],
+  ['homelab', 'Home Lab', 'Proxmox VE node and guests'],
+  ['devices', 'Devices', 'Batteries of phones, tablets, watches and other devices'],
 ];
+// Panels step: the tab each panel's cards are on (the panels are grouped under their tab, in the tab bar's order)
+const PANEL_TAB = { modes: 'home', people: 'home', calendar: 'calendar', security: 'security', climate: 'climate', energy: 'energy', car: 'car', water: 'water', irrigation: 'water',
+  media: 'media', music: 'media', tv_light: 'media', media_server: 'media', attention: 'system', timeline: 'system', zigbee: 'system', homelab: 'system', devices: 'system' };
 // the tabs, in their usual order (Look → First tab, Panels → Tab order)
-const TAB_KEYS = [['home', 'Home'], ['calendar', 'Calendar & To-do'], ['security', 'Security'], ['climate', 'Climate'], ['energy', 'Energy'], ['car', 'Car'], ['water', 'Water & Garden'], ['media', 'Media'], ['system', 'System']];
+const TAB_KEYS = [['home', 'Home', 'mdi:home-modern'], ['calendar', 'Calendar & To-do', 'mdi:calendar-month'], ['security', 'Security', 'mdi:shield-home'], ['climate', 'Climate', 'mdi:air-conditioner'],
+  ['energy', 'Energy', 'mdi:lightning-bolt'], ['car', 'Car', 'mdi:car-electric'], ['water', 'Water & Garden', 'mdi:water'], ['media', 'Media', 'mdi:television-play'], ['system', 'System', 'mdi:server']];
 // room settings that hold entities, as the Entities mode shows them: [YAML key, title, key in the discovered set, icon]
 const ROLES = [
   ['lights', 'Lights', 'lights', 'mdi:lightbulb-group'], ['climate', 'Air conditioner / thermostat', 'climate', 'mdi:air-conditioner'],
@@ -301,16 +305,18 @@ class SweetHomeCardEditor extends HTMLElement {
       return { level: l, name: given || ha || (l === 0 ? 'Ground floor' : l < 0 ? 'Basement' : `Floor ${l}`), given: !!given };
     });
   }
-  _floorBar(slot) {
+  _floorBar(slot, nameSlot) {
     const L = this._levels(), cur = L.find(l => l.level === this._lvl);
-    const bar = document.createElement('div'); bar.className = 'sh-ed'; bar.style.gap = '8px';
-    bar.innerHTML = `<div class="sh-rooms"><span class="sh-hint" style="align-self:center">${t('Floor')}</span>${L.map(l => `<button data-lv="${l.level}" class="${l.level === this._lvl ? 'on' : ''}"><ha-icon icon="mdi:layers-outline"></ha-icon>${esc(l.given ? l.name : l.name.startsWith('Floor ') ? t('Floor {0}', l.level) : t(l.name))} <span class="sh-tag">${this._rooms.filter(r => this._lvOf(r) === l.level).length}</span></button>`).join('')}
-      <button data-addlv title="Add a floor above"><ha-icon icon="mdi:layers-plus"></ha-icon>${t('Add floor')}</button></div>
-      ${L.length > 1 ? `<div class="sh-row"><span class="sh-hint">${t('Name of this floor')}</span><input class="sh-search" style="flex:1;width:auto" data-lvname value="${esc(cur.given ? cur.name : '')}" placeholder="${esc(cur.name)}"></div>` : ''}`;
+    const nm = l => esc(l.given ? l.name : l.name.startsWith('Floor ') ? t('Floor {0}', l.level) : t(l.name));
+    const bar = document.createElement('div'); bar.className = 'sh-seg sh-lvseg'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', t('Floor'));
+    bar.innerHTML = L.map(l => `<button data-lv="${l.level}" class="${l.level === this._lvl ? 'on' : ''}" aria-pressed="${l.level === this._lvl}">${nm(l)} · ${this._rooms.filter(r => this._lvOf(r) === l.level).length}</button>`).join('')
+      + `<button data-addlv title="${t('Add a floor above')}"><ha-icon icon="mdi:plus"></ha-icon>${t('Floor')}</button>`;
+    if (L.length > 1 && nameSlot) nameSlot.innerHTML = `<div class="sh-row"><span class="sh-hint">${t('Name of this floor')}</span><input class="sh-search" style="flex:1;width:auto" data-lvname value="${esc(cur.given ? cur.name : '')}" placeholder="${esc(cur.name)}"></div>`;
+    const q = s => bar.querySelector(s) || nameSlot?.querySelector(s);
     slot.appendChild(bar);
     bar.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => this._goLevel(Number(b.dataset.lv))));
     bar.querySelector('[data-addlv]').addEventListener('click', () => { const l = Math.max(...L.map(x => x.level)) + 1; this._extraLv.push(l); this._goLevel(l); });
-    bar.querySelector('[data-lvname]')?.addEventListener('change', e => {
+    q('[data-lvname]')?.addEventListener('change', e => {
       const H = this._H, v = e.target.value.trim(), list = arr(H.levels).filter(x => Number(x.level) !== this._lvl);
       if (v) list.push({ level: this._lvl, name: v });
       if (list.length) H.levels = list.sort((a, b) => a.level - b.level); else delete H.levels;
@@ -394,6 +400,61 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-row button:disabled,.sh-btn:disabled{opacity:.4;cursor:default}
       .sh-btn ha-icon,.sh-row button ha-icon{--mdc-icon-size:18px}
       .sh-btn.del{color:var(--error-color)}.sh-btn.pri{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
+      .sh-tg{border:1px solid var(--divider-color);border-radius:14px;padding:4px 10px 10px;background:rgba(127,127,127,.04)}
+      .sh-tgh{display:flex;align-items:center;gap:10px;padding:8px 2px}.sh-tgh>ha-icon{--mdc-icon-size:20px;color:var(--primary-color);flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(127,127,127,.1)}
+      .sh-tgh>span{flex:1;min-width:0;display:flex;flex-direction:column}.sh-tgh b{font-size:15px}.sh-tgh small{font-size:12px;color:var(--secondary-text-color)}
+      .sh-tgh .sh-chip{padding:4px 10px}.sh-tgh .sh-chip[disabled]{opacity:.35;cursor:default}
+      .sh-tgb{display:flex;flex-direction:column;gap:8px}.sh-tg>.sh-cobox{margin-top:8px}.sh-tgb>.sh-hint{margin:0 2px}
+      .sh-badge{font-style:normal;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--divider-color);color:var(--secondary-text-color);white-space:nowrap;flex:none}
+      .sh-badge.ok{color:#16a34a;border-color:rgba(34,197,94,.45)}.sh-badge.no{opacity:.75}.sh-badge.off{opacity:.6}
+      .sh-panel summary>span{flex:1;min-width:0}
+      .sh-sec>summary{justify-content:flex-start}.sh-sec>summary>ha-icon{--mdc-icon-size:20px;color:var(--primary-color);flex:none}
+      .sh-secb{display:flex;flex-direction:column;gap:8px}
+      .sh-segrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-bottom:1px dashed var(--divider-color)}
+      .sh-segrow>.l{flex:1 1 120px;min-width:0;display:flex;flex-direction:column;font-size:14px}.sh-segrow>.l small{font-size:12px;color:var(--secondary-text-color)}
+      .sh-segrow>.sh-seg{margin-inline-start:auto}.sh-segrow.wide>.l{flex-basis:100%}
+      .sh-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--divider-color);border-radius:10px;overflow:hidden;max-width:100%}
+      .sh-seg button{border:0;border-inline-start:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;font-size:13px;padding:6px 11px;min-height:36px;cursor:pointer;white-space:nowrap}
+      .sh-seg button:first-child{border-inline-start:0}.sh-seg button.on{background:rgba(var(--rgb-primary-color,3,169,244),.2);color:var(--primary-color);font-weight:600}
+      .sh-chips{display:flex;flex-wrap:wrap;gap:6px}
+      .sh-rtools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.sh-btn.ic{padding:7px 9px}
+      .sh-prog{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 10px;border:1px solid var(--divider-color);border-radius:12px;background:rgba(var(--rgb-primary-color,3,169,244),.06);font-size:13px}
+      .sh-prog .bar{width:90px;height:6px;border-radius:99px;background:var(--divider-color);overflow:hidden}.sh-prog .bar i{display:block;height:100%;background:var(--primary-color);border-radius:inherit}
+      .sh-prog .nx{color:var(--secondary-text-color)}
+      .sh-rcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+      .sh-rc{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border:1px solid var(--divider-color);border-radius:12px;background:none;color:var(--primary-text-color);font:inherit;text-align:start;cursor:pointer;min-width:0}
+      .sh-rc b{display:flex;align-items:center;gap:7px;font-size:14px;max-width:100%}.sh-rc b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .sh-rc b i{width:10px;height:10px;border-radius:3px;flex:none}.sh-rc small{font-size:12px;color:var(--secondary-text-color)}.sh-rc small.warn{color:var(--warning-color,#f59e0b)}
+      .sh-rc.on{border-color:var(--primary-color);box-shadow:0 0 0 1px var(--primary-color) inset;background:rgba(var(--rgb-primary-color,3,169,244),.08)}
+      .sh-rc.add{border-style:dashed;cursor:default}.sh-rc.add>button{display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--primary-text-color);font:inherit;font-size:14px;font-weight:600;padding:0;cursor:pointer}
+      .sh-rc.add ha-icon{--mdc-icon-size:16px}.sh-rc .lnk{border:0;background:none;padding:0;font:inherit;color:var(--primary-color);cursor:pointer}
+      .sh-rc:focus-visible,.sh-rc button:focus-visible,.sh-swatches button:focus-visible,.sh-switch:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+      .sh-more{position:relative}.sh-menu{position:absolute;inset-inline-end:0;top:calc(100% + 4px);z-index:5;min-width:220px;padding:6px;border:1px solid var(--divider-color);border-radius:10px;background:var(--card-background-color,var(--primary-background-color,#fff));box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:6px}
+      .sh-menu [role=menuitem]{display:flex;align-items:center;gap:8px;border:0;background:none;font:inherit;font-size:14px;padding:8px;border-radius:8px;cursor:pointer;color:var(--primary-text-color)}.sh-menu .del{color:var(--error-color)}
+      .sh-menu [role=menuitem]:hover{background:rgba(127,127,127,.12)}
+      .sh-swatches{display:flex;flex-wrap:wrap;gap:6px;margin-inline-start:auto}
+      .sh-swatches button{width:30px;height:30px;border-radius:8px;border:2px solid transparent;box-shadow:0 0 0 1px var(--divider-color);cursor:pointer;padding:0;font:inherit;font-size:12px;font-weight:700;color:var(--secondary-text-color)}
+      .sh-swatches button.auto{background:repeating-linear-gradient(45deg,rgba(127,127,127,.18) 0 4px,transparent 4px 8px)}.sh-swatches button.on{border-color:var(--primary-color);box-shadow:0 0 0 1px var(--primary-color)}
+      .sh-switch{position:relative;width:44px;height:24px;flex:none;border-radius:99px;border:0;background:var(--divider-color);cursor:pointer;margin-inline-start:auto;padding:0}
+      .sh-switch i{position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}.sh-switch.on{background:var(--primary-color)}.sh-switch.on i{inset-inline-start:23px}
+      .sh-segrow.wide>ha-form,.sh-segrow.wide>.sh-shapes{flex-basis:100%}.sh-rpanel{margin-top:4px}.sh-rpanel .sh-tgh .sh-btn{min-height:34px}
+      @media (prefers-reduced-motion:reduce){.sh-switch i{transition:none}}
+      .sh-chips button{border:1px solid var(--divider-color);border-radius:999px;background:none;color:var(--primary-text-color);font:inherit;font-size:13px;padding:6px 12px;min-height:34px;cursor:pointer}
+      .sh-chips button.on{border-color:var(--primary-color);background:rgba(var(--rgb-primary-color,3,169,244),.14);color:var(--primary-color)}
+      .sh-seg button:focus-visible,.sh-chips button:focus-visible{outline:2px solid var(--primary-color);outline-offset:-2px}
+      .sh-sec>summary>ha-icon:first-child{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:rgba(var(--rgb-primary-color,3,169,244),.12)}
+      .sh-sec>summary>.chev{--mdc-icon-size:20px;color:var(--secondary-text-color);margin-inline-start:auto;transition:transform .2s}.sh-sec[open]>summary>.chev{transform:rotate(180deg)}
+      .sh-sec[open]>summary{padding-bottom:8px;border-bottom:1px solid var(--divider-color)}
+      .sh-secb>ha-form{display:block;padding:6px 0}
+      .sh-startm{padding:10px 0;border-bottom:1px dashed var(--divider-color);display:flex;flex-direction:column;gap:8px}
+      .sh-startm .h{display:flex;flex-direction:column;font-size:14px}.sh-startm .h small{font-size:12px;color:var(--secondary-text-color)}
+      .sh-startm .r{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sh-startm .d{flex:1 1 110px;display:flex;align-items:center;gap:6px;font-size:14px}.sh-startm .d ha-icon{--mdc-icon-size:18px;color:var(--secondary-text-color)}
+      .sh-startm select{min-height:36px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit;font-size:13px;padding:0 8px}
+      @media (prefers-reduced-motion:reduce){.sh-sec>summary>.chev{transition:none}}
+      .sh-search{display:flex;align-items:center;gap:8px;border:1px solid var(--divider-color);border-radius:12px;padding:0 10px;margin-bottom:10px}
+      .sh-search ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color)}
+      .sh-search input{flex:1;min-width:0;border:0;background:none;color:var(--primary-text-color);font:inherit;font-size:16px;padding:10px 0;outline:none}
+      .sh-search:focus-within{border-color:var(--primary-color)}
       .sh-panel,.sh-box{border:1px solid var(--divider-color);border-radius:12px;padding:10px 12px}
       .sh-panel summary,.sh-box summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;list-style:none}
       .sh-panel summary small{color:var(--secondary-text-color)}
@@ -460,24 +521,26 @@ class SweetHomeCardEditor extends HTMLElement {
     this._levelFollowsRoom = false;
     const r = rooms[this._sel];
     const here = rooms.map((x, i) => [x, i]).filter(([x]) => this._onLv(x));
+    const probs = this._problems(), free = this._freeAreas().length;
     body.innerHTML = `<div class="sh-ed">
       <div class="sh-guide-slot"></div>
+      <div class="sh-rtools"><div class="sh-floors"></div><span style="flex:1"></span>
+        <button class="sh-btn ic" data-undo title="${t('Undo')} (Ctrl+Z)" aria-label="${t('Undo')}"><ha-icon icon="mdi:undo"></ha-icon></button><button class="sh-btn ic" data-redo title="${t('Redo')} (Ctrl+Shift+Z)" aria-label="${t('Redo')}"><ha-icon icon="mdi:redo"></ha-icon></button>
+        ${rooms.length ? `<button class="sh-btn" data-grid title="${t('Snap size')}">${t('Grid')} ${this._grid} m</button>` : ''}</div>
+      <div class="sh-lvname-slot"></div>
+      <div class="sh-rcards">${here.map(([x, i]) => { const [st, warn] = this._roomStatus(x, i, probs); return `<button data-room="${i}" class="sh-rc${i === this._sel ? ' on' : ''}" aria-pressed="${i === this._sel}"><b><i style="background:${COLORS[i % COLORS.length]}"></i><span>${esc(this._roomName(x, i))}</span></b><small class="${warn ? 'warn' : ''}">${esc(st)}</small></button>`; }).join('')}
+        <div class="sh-rc add"><button data-add><ha-icon icon="mdi:plus"></ha-icon>${t('Add room')}</button><small>${free && !this._wiz ? `<button class="lnk" data-wiz>${t('Room by room')}</button>` : ''}${free ? `${free && !this._wiz ? ' · ' : ''}<button class="lnk" data-import>${rooms.length ? t('Other areas ({0})', free) : t('All my areas ({0})', free)}</button>` : `<span>${t('Draw it on the plan')}</span>`}</small></div></div>
       <div class="sh-warn-slot"></div>
-      <div class="sh-row"><button data-undo title="${t('Undo')} (Ctrl+Z)"><ha-icon icon="mdi:undo"></ha-icon>${t('Undo')}</button><button data-redo title="${t('Redo')} (Ctrl+Shift+Z)"><ha-icon icon="mdi:redo"></ha-icon>${t('Redo')}</button>
-        <span style="flex:1"></span>${rooms.length ? `<span class="sh-hint">${t('Grid')}</span><button data-grid title="Snap size">${this._grid} m</button>` : ''}</div>
-      <div class="sh-floors"></div>
-      <div class="sh-rooms">${here.map(([x, i]) => `<button data-room="${i}" class="${i === this._sel ? 'on' : ''}"><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(this._roomName(x, i))}</button>`).join('')}
-        <button data-add>${t('+ Add room')}</button>${this._freeAreas().length && !this._wiz ? `<button data-wiz>${t('+ Room by room')}</button>` : ''}${this._freeAreas().length ? `<button data-import>${rooms.length ? t('+ Add my other areas ({0})', this._freeAreas().length) : t('Add all my areas')}</button>` : ''}</div>
       ${rooms.length && !r ? `<div class="sh-hint">${t('No rooms on this floor yet: add one, or add your areas.')}</div>` : ''}
       ${r ? `<div class="sh-modes">${MODES.map(([k, n, i]) => `<button data-mode="${k}" class="${this._mode === k ? 'on' : ''}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>` : ''}
-      ${r ? `<div class="sh-hint sh-modehint"></div>` : rooms.length ? '' : '<div class="sh-hint">No rooms yet: the card builds a simple house from your Home Assistant areas on its own. Add rooms to draw your real floor plan.</div>'}
+      ${r ? `<div class="sh-hint sh-modehint"></div>` : rooms.length ? '' : `<div class="sh-hint">${t('No rooms yet: the card builds a simple house from your Home Assistant areas on its own. Add rooms to draw your real floor plan.')}</div>`}
       ${r && this._mode === 'entities' && this._lpick ? `<div class="sh-row sh-lpick"><span class="sh-hint" style="flex:1">${esc(this._lmsg || '')}</span><button data-lpdone><ha-icon icon="mdi:check"></ha-icon>${t('Done')}</button></div>` : ''}
       ${r && (this._mode !== 'entities' || this._lpick) ? '<svg class="sh-plan"></svg>' : ''}
       <div class="sh-mode"></div>
     </div>`;
     if (this._wiz) this._wizard(body.querySelector('.sh-guide-slot')); else this._guide(body.querySelector('.sh-guide-slot'));
-    if (rooms.length) this._floorBar(body.querySelector('.sh-floors'));
-    this._warnings(body.querySelector('.sh-warn-slot'));
+    if (rooms.length) this._floorBar(body.querySelector('.sh-floors'), body.querySelector('.sh-lvname-slot'));
+    this._warnings(body.querySelector('.sh-warn-slot'), probs);
     body.querySelector('[data-undo]').addEventListener('click', () => this._undo());
     body.querySelector('[data-redo]').addEventListener('click', () => this._undo(true));
     this._syncUndo();
@@ -507,6 +570,16 @@ class SweetHomeCardEditor extends HTMLElement {
     if (svg) { svg.setAttribute('tabindex', '0'); svg.setAttribute('aria-label', 'Floor plan'); this._bounds(); this._drawPlan(svg); this._planInput(svg); }
     const box = body.querySelector('.sh-mode');
     ({ shape: () => this._mShape(box, r), entities: () => this._mEntities(box, r), furniture: () => this._mFurniture(box, r), doors: () => this._mDoors(box) })[this._mode]();
+  }
+  // what a room card says under its name: its shape, devices and furniture, or what needs a look (from Things to check)
+  _roomStatus(r, i, probs) {
+    if (!hasShape(r)) return [t('No shape yet'), true];
+    const n = probs.filter(([j]) => j === i).length;
+    if (n) return [t(n > 1 ? '{0} things to check' : '{0} thing to check', n), true];
+    const R = this._reg, found = r.area ? discoverRoom(R, r.area) : {}, ids = new Set();
+    for (const [key, , fkey] of ROLES) for (const id of this._roleList(r, key, fkey, found)[0]) ids.add(id);
+    const f = arr(r.furniture).length;
+    return [[r.outdoor ? t('Outdoor') : t('Shape ✓'), ids.size ? t(ids.size > 1 ? '{0} devices' : '{0} device', ids.size) : t('No devices'), ...(f ? [t(f > 1 ? '{0} pieces' : '{0} piece', f)] : [])].join(' · '), false];
   }
   _pickRoom(i) { if (i !== this._sel) { this._sel = i; this._rsel = null; this._fsel = null; this._lpick = null; } this._render(); }
 
@@ -622,8 +695,8 @@ class SweetHomeCardEditor extends HTMLElement {
         this._freeAreas().length ? [['wizard', 'mdi:map-marker-path', 'Add my rooms one by one', true], ...(!rooms.length ? [['import', 'mdi:import', 'Add all my areas']] : [])] : []],
       ['Draw each room', 'In Shape mode, move and resize the squares into your floor plan. Draw more rectangles for L-shaped rooms.', rooms.length > 0 && rooms.every(hasShape) && this._seenShape,
         [['go-shape', 'mdi:vector-square', 'Open Shape']]],
-      ['Check each room’s devices', 'Entities mode shows what every room found in its area. Remove extras, add what is missing.', !!this._seenEnt,
-        [['go-ent', 'mdi:devices', 'Open Entities']]],
+      ['Check each room’s devices', 'Devices mode shows what every room found in its area. Remove extras, add what is missing.', !!this._seenEnt,
+        [['go-ent', 'mdi:lightbulb-group-outline', 'Open Devices']]],
       ['Add furniture', 'Suggest a set from the room names, then move pieces and link lamps, TVs or fans to their entities.', rooms.some(r => Array.isArray(r.furniture) && r.furniture.length) || !!H.auto_furniture,
         [['suggest-all', 'mdi:auto-fix', 'Suggest furniture for all rooms', true], ['go-furn', 'mdi:sofa-outline', 'Open Furniture']]],
       ['Try it', 'The preview next to this editor updates as you go: tap a room or a piece there to see its popup.', false, []],
@@ -631,23 +704,35 @@ class SweetHomeCardEditor extends HTMLElement {
     const done = steps.slice(0, 4).every(s => s[2]);
     if (this._guideOff && rooms.length) return;
     if (done && !this._guideOpen) return;
-    const det = document.createElement('details'); det.className = 'sh-box sh-guide'; det.open = !rooms.length || !this._guideClosed;
-    det.innerHTML = `<summary><b>${t('Setup guide')}</b><span class="sh-hint">${t('{0} of 4 done', steps.slice(0, 4).filter(x => x[2]).length)}</span></summary>
-      <ol>${steps.map(([title, d, ok, btns]) => `<li class="${ok ? 'done' : ''}"><ha-icon icon="${ok ? 'mdi:check-circle' : 'mdi:circle-outline'}"></ha-icon><div><b>${t(title)}</b><span class="sh-hint">${t(d)}</span>
-        ${btns.length ? `<div class="sh-row">${btns.map(([k, i, n, pri]) => `<button class="sh-btn ${pri ? 'pri' : ''}" data-g="${k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>` : ''}</div></li>`).join('')}</ol>
-      ${rooms.length ? `<div class="sh-row" style="margin-top:8px"><span style="flex:1"></span><button class="sh-btn" data-g="off">${t('Hide the guide')}</button></div>` : ''}`;
-    det.addEventListener('toggle', () => { this._guideClosed = !det.open; });
-    slot.appendChild(det);
-    det.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => {
-      const k = b.dataset.g;
+    const nDone = steps.slice(0, 4).filter(x => x[2]).length;
+    const go = k => {
       if (k === 'import') return this._importAreas();
       if (k === 'wizard') return this._wizStart();
+      if (k === 'open') { this._guideOpen = true; return this._render(); }
       if (k === 'off') { this._guideOff = true; store.set('sweet-home-guide-off', '1'); return this._render(); }
       if (k === 'suggest-all') { for (const [i, x] of rooms.entries()) if (!Array.isArray(x.furniture) && hasShape(x)) x.furniture = autoFurnitureConfig(x, this._roomName(x, i)); this._emit(); this._mode = 'furniture'; return this._render(); }
       this._mode = { 'go-shape': 'shape', 'go-ent': 'entities', 'go-furn': 'furniture' }[k];
       if (this._mode === 'entities') this._seenEnt = true;
       this._render();
-    }));
+    };
+    // with rooms drawn, the guide is one line: how far along, the next step and its button; Guide opens the whole list
+    if (rooms.length && !this._guideOpen) {
+      const next = steps.slice(0, 4).find(x => !x[2]), b = next[3].find(x => x[3]) || next[3][0];
+      const strip = document.createElement('div'); strip.className = 'sh-prog';
+      strip.innerHTML = `<b>${t('{0} of 4 done', nDone)}</b><span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${nDone}"><i style="width:${nDone * 25}%"></i></span>
+        <span class="nx">${t('Next:')} ${t(next[0])}</span><span style="flex:1"></span>${b ? `<button class="sh-btn pri" data-g="${b[0]}"><ha-icon icon="${b[1]}"></ha-icon>${t(b[2])}</button>` : ''}<button class="sh-btn" data-g="open"><ha-icon icon="mdi:format-list-checks"></ha-icon>${t('Guide')}</button>`;
+      slot.appendChild(strip);
+      strip.querySelectorAll('[data-g]').forEach(x => x.addEventListener('click', () => go(x.dataset.g)));
+      return;
+    }
+    const det = document.createElement('details'); det.className = 'sh-box sh-guide'; det.open = true;
+    det.innerHTML = `<summary><b>${t('Setup guide')}</b><span class="sh-hint">${t('{0} of 4 done', nDone)}</span></summary>
+      <ol>${steps.map(([title, d, ok, btns]) => `<li class="${ok ? 'done' : ''}"><ha-icon icon="${ok ? 'mdi:check-circle' : 'mdi:circle-outline'}"></ha-icon><div><b>${t(title)}</b><span class="sh-hint">${t(d)}</span>
+        ${btns.length ? `<div class="sh-row">${btns.map(([k, i, n, pri]) => `<button class="sh-btn ${pri ? 'pri' : ''}" data-g="${k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>` : ''}</div></li>`).join('')}</ol>
+      ${rooms.length ? `<div class="sh-row" style="margin-top:8px"><span style="flex:1"></span><button class="sh-btn" data-g="off">${t('Hide the guide')}</button></div>` : ''}`;
+    det.addEventListener('toggle', () => { if (!det.open && rooms.length) { this._guideOpen = false; this._render(); } });
+    slot.appendChild(det);
+    det.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => go(b.dataset.g)));
   }
 
   /* ---------------- warnings ---------------- */
@@ -675,8 +760,8 @@ class SweetHomeCardEditor extends HTMLElement {
     arr(H.lock_badges).forEach(b => { const l = b.lock || b.entity; if (!l) out.push([null, 'A lock badge has no lock yet.']); else if (!has(l)) out.push([null, `Lock ${l} was not found.`]); });
     return out;
   }
-  _warnings(slot) {
-    const list = this._problems(); if (!list.length) return;
+  _warnings(slot, probs) {
+    const list = probs || this._problems(); if (!list.length) return;
     const det = document.createElement('details'); det.className = 'sh-box sh-warn'; det.open = !!this._warnOpen;
     det.innerHTML = `<summary><b>${t(list.length > 1 ? '{0} things to check' : '{0} thing to check', list.length)}</b><ha-icon icon="mdi:alert-outline"></ha-icon></summary><ul>${list.map(([i, t]) => `<li data-w="${i ?? ''}">${esc(t)}</li>`).join('')}</ul>`;
     det.addEventListener('toggle', () => { this._warnOpen = det.open; });
@@ -1099,45 +1184,41 @@ class SweetHomeCardEditor extends HTMLElement {
 
   /* ---------------- Shape mode ---------------- */
   _mShape(box, r) {
-    const tools = [['rect', 'Room shape', 'mdi:vector-square'], ['draw', 'Draw walls', 'mdi:draw'], ['wall', 'Separate walls', 'mdi:wall']];
-    const tb = document.createElement('div'); tb.className = 'sh-modes'; tb.style.marginBottom = '10px';
-    tb.innerHTML = tools.map(([k, n, i]) => `<button data-stool="${k}" class="${this._stool === k ? 'on' : ''}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('');
-    tb.querySelectorAll('[data-stool]').forEach(b => b.addEventListener('click', () => { this._stool = b.dataset.stool; this._wsel = null; this._psel = null; this._rsel = null; this._draft = null; this._render(); }));
-    box.appendChild(tb);
-    if (this._stool === 'wall') return this._mWalls(box);
-    if (this._stool === 'draw') return this._mDraw(box, r);
-    const L = this._levels();
-    const stairsNow = r.stairs === true || (r.stairs && typeof r.stairs === 'object') ? 'auto' : r.stairs === false ? 'none' : ['both', 'up', 'down'].includes(r.stairs) ? r.stairs : '';
-    const data = { name: r.name || '', area: r.area || '', icon: r.icon || '', floor: r.floor || '', outdoor: !!r.outdoor, stairs: stairsNow, level: String(this._lvOf(r)) };
-    const formEl = (this._form([
-      { name: 'area', selector: { area: {} } },
-      { name: 'name', selector: { text: {} } },
-      { type: 'grid', name: '', schema: [
-        { name: 'icon', selector: { icon: {} } },
-        { name: 'floor', selector: sel([['', 'Automatic'], ['wood', 'Wood'], ['tile', 'Tiles'], ['marble', 'Marble'], ['carpet', 'Carpet'], ['stone', 'Stone'], ['grass', 'Grass'], ['asphalt', 'Parking (asphalt)']].map(([v, n]) => [v, t(n)])) },
-      ] },
-      { name: 'outdoor', selector: { boolean: {} } },
-      { name: 'stairs', selector: sel([['', 'Only if the room is named Stairs'], ['auto', 'Yes, by the floors'], ['both', 'Up and down'], ['up', 'Up'], ['down', 'Down'], ['none', 'No stairs']]) },
-      ...(L.length > 1 ? [{ name: 'level', selector: sel(L.map(l => [String(l.level), l.name])) }] : []),
-    ], data, (v, typing) => {
-      const areaChanged = (v.area || '') !== (r.area || '');
-      for (const k of ['name', 'area', 'icon', 'floor']) { if (v[k]) r[k] = v[k]; else delete r[k]; }
-      if (v.outdoor) r.outdoor = true; else delete r.outdoor;
-      if ((v.stairs ?? '') !== stairsNow) { if (!v.stairs) delete r.stairs; else r.stairs = v.stairs === 'auto' ? true : v.stairs === 'none' ? false : v.stairs; }
-      const lv = Number(v.level ?? this._lvOf(r));
-      if (lv !== this._lvOf(r)) { this._setLv(r, lv); this._lvl = lv; this._emit(); return this._render(); }
-      this._emit(typing);
-      const chip = this.querySelector(`[data-room="${this._sel}"]`); if (chip) chip.lastChild.textContent = this._roomName(r, this._sel);
-      if (areaChanged) this._render();
-      if (v.stairs !== data.stairs) { data.stairs = v.stairs; this._emit(); return this._render(); }
-    }, { floor: 'Floor covering', area: 'Home Assistant area (its devices are found on their own)', outdoor: 'Outdoor (balcony, garden: no ceiling light, glass railing)', stairs: 'Stairs going', level: 'Floor' }, true));
+    const L = this._levels(), i = this._sel, nm = this._roomName(r, i), bb = roomBox(r);
+    const lv = L.find(l => l.level === this._lvOf(r)), lvName = lv ? (lv.given ? lv.name : lv.name.startsWith('Floor ') ? t('Floor {0}', lv.level) : t(lv.name)) : '';
+    const sub = [r.area ? t('Area: {0}', this._hass.areas?.[r.area]?.name || r.area) : t('No area'), lvName, bb ? `${r2(bb[2] - bb[0])} × ${r2(bb[3] - bb[1])} m` : ''].filter(Boolean).map(esc).join(' · ');
+    const seg = (attr, cur, opts) => `<div class="sh-seg" role="radiogroup">${opts.map(([v, n]) => `<button ${attr}="${v}" role="radio" aria-checked="${cur === v}" class="${cur === v ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
+    const srow = (label, help, ctl, wide) => `<div class="sh-segrow${wide ? ' wide' : ''}"><span class="l">${t(label)}${help ? `<small>${help}</small>` : ''}</span>${ctl}</div>`;
+    // the selected room in one panel: its name and where it is, Duplicate, and Delete in the ⋯ menu (it asks first)
+    const pan = document.createElement('div'); pan.className = 'sh-tg sh-rpanel';
+    const menu = this._moreOpen === r ? `<div class="sh-menu" role="menu">${this._delAsk === r
+      ? `<div class="sh-hint">${t('Delete {0}? Undo brings it back.', esc(nm))}</div><div class="sh-row"><button class="sh-btn del" data-del><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete')}</button><button class="sh-btn" data-delno>${t('Cancel')}</button></div>`
+      : `<button role="menuitem" class="del" data-delask><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete room')}</button>`}</div>` : '';
+    pan.innerHTML = `<div class="sh-tgh"><ha-icon icon="${esc(r.icon || (r.stairs ? 'mdi:stairs' : roomIcon(nm)))}"></ha-icon><span><b class="sh-rpname">${esc(nm)}</b><small>${sub}</small></span>
+      <button class="sh-btn" data-dup><ha-icon icon="mdi:content-copy"></ha-icon>${t('Duplicate')}</button>
+      <span class="sh-more"><button class="sh-btn ic" data-more aria-haspopup="menu" aria-expanded="${!!menu}" aria-label="${t('More')}" title="${t('More')}"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button>${menu}</span></div>
+      <div class="sh-tgb"></div>`;
+    box.appendChild(pan);
+    const body = pan.querySelector('.sh-tgb'), pq = s => pan.querySelector(s);
+    pq('[data-dup]').addEventListener('click', () => this._dupRoom());
+    pq('[data-more]').addEventListener('click', () => { this._moreOpen = this._moreOpen === r ? null : r; this._delAsk = null; this._render(); });
+    pq('[data-delask]')?.addEventListener('click', () => { this._delAsk = r; this._render(); });
+    pq('[data-delno]')?.addEventListener('click', () => { this._moreOpen = null; this._delAsk = null; this._render(); });
+    pq('[data-del]')?.addEventListener('click', () => { this._moreOpen = null; this._delAsk = null; this._rooms.splice(this._sel, 1); this._sel = Math.max(0, this._sel - 1); this._rsel = null; this._emit(); this._render(); });
+    const tools = [['rect', 'Room shape'], ['draw', 'Draw walls'], ['wall', 'Separate walls']];
+    body.insertAdjacentHTML('beforeend', srow('Draw with', '', seg('data-stool', this._stool, tools)));
+    body.querySelectorAll('[data-stool]').forEach(b => b.addEventListener('click', () => { this._stool = b.dataset.stool; this._wsel = null; this._psel = null; this._rsel = null; this._draft = null; this._render(); }));
+    if (this._stool === 'wall') return this._mWalls(body);
+    if (this._stool === 'draw') return this._mDraw(body, r);
+    box = body;
     // ready-made shapes, drawn small: tap one to give the room that shape in the space it takes now
     const sh = document.createElement('div'); sh.className = 'sh-shapes';
     const prev = k => { if (k === 'rect') return 'M 0 0 L 1.4 0 L 1.4 1 L 0 1 Z'; const o = roomOutline({ points: shapePoints(k, 0, 0, 1.4, 1) }); return 'M ' + o.map(([x, z]) => `${r2(x)} ${r2(z)}`).join(' L ') + ' Z'; };
-    sh.innerHTML = `<span class="sh-hint">${t('Shape')}</span>` + SHAPES.map(([k, n]) => `<button data-shape="${k}" title="${t(n)}" aria-label="${t(n)}"><svg viewBox="-0.15 -0.15 1.7 1.6"><path d="${prev(k)}" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width=".07" stroke-linejoin="round"/></svg></button>`).join('');
-    box.appendChild(sh);
+    sh.innerHTML = SHAPES.map(([k, n]) => `<button data-shape="${k}" title="${t(n)}" aria-label="${t(n)}"><svg viewBox="-0.15 -0.15 1.7 1.6"><path d="${prev(k)}" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width=".07" stroke-linejoin="round"/></svg></button>`).join('');
+    const shr = document.createElement('div'); shr.className = 'sh-segrow wide'; shr.innerHTML = `<span class="l">${t('Shape')}<small>${t(r.points ? 'Tap a shape to start over in the same space, or Turn and Mirror this one' : 'Tap a shape to start over in the same space')}</small></span>`;
+    shr.appendChild(sh); box.appendChild(shr);
     sh.querySelectorAll('[data-shape]').forEach(b => b.addEventListener('click', () => this._applyShape(r, b.dataset.shape)));
-    const row = document.createElement('div'); row.className = 'sh-row'; row.style.marginTop = '10px';
+    const row = document.createElement('div'); row.className = 'sh-row'; row.style.marginTop = '8px';
     const q = this._rsel != null && !r.points ? r.rects?.[this._rsel] : null;
     row.innerHTML = (r.points ? `<span class="sh-hint">${t('{0} corners. Drag a corner to move it. Drag the square in the middle of an edge to bend it into a curve, tap it to add a corner.', r.points.length)}</span>
       <button data-rot><ha-icon icon="mdi:rotate-right"></ha-icon>${t('Turn')}</button><button data-rotby="-15" title="${t('Rotate 15° anticlockwise')}"><ha-icon icon="mdi:rotate-left"></ha-icon>15°</button><button data-rotby="15" title="${t('Rotate 15° clockwise')}"><ha-icon icon="mdi:rotate-right"></ha-icon>15°</button><input data-rotdeg type="number" step="1" placeholder="°" title="${t('Rotate by an angle (degrees, clockwise)')}" style="width:64px"><button data-flip><ha-icon icon="mdi:flip-horizontal"></ha-icon>${t('Mirror')}</button>
@@ -1145,9 +1226,7 @@ class SweetHomeCardEditor extends HTMLElement {
       <span style="flex:1"></span>` : `<span class="sh-hint">${t('{0} rectangle(s)', (r.rects || []).length)}${q ? ` · selected ${r2(q[2] - q[0])} × ${r2(q[3] - q[1])} m` : ''}</span>
       ${q ? `<button data-delrect class="del"><ha-icon icon="mdi:vector-square-remove"></ha-icon>${t('Delete rectangle')}</button>` : ''}
       ${(r.rects || []).length ? `<button data-outline title="${t('Free corners: slant or bend any wall')}"><ha-icon icon="mdi:vector-polygon"></ha-icon>${t('Edit corners')}</button><button data-rotby="-15" title="${t('Rotate 15° anticlockwise')}"><ha-icon icon="mdi:rotate-left"></ha-icon>15°</button><button data-rotby="15" title="${t('Rotate 15° clockwise')}"><ha-icon icon="mdi:rotate-right"></ha-icon>15°</button>` : ''}
-      <span style="flex:1"></span>`) + `
-      <button data-dup><ha-icon icon="mdi:content-copy"></ha-icon>${t('Duplicate room')}</button>
-      <button class="sh-btn del" data-del><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete room')}</button>`;
+      <span style="flex:1"></span>`);
     box.appendChild(row);
     row.querySelector('[data-delrect]')?.addEventListener('click', () => { r.rects.splice(this._rsel, 1); this._rsel = null; this._emit(); this._render(); });
     row.querySelector('[data-outline]')?.addEventListener('click', () => { if (!this._toOutline(r)) this._toast = t('These rectangles don’t touch: join them first.'); this._emit(); this._render(); });
@@ -1166,9 +1245,36 @@ class SweetHomeCardEditor extends HTMLElement {
     row.querySelectorAll('[data-rotby]').forEach(b => b.addEventListener('click', () => rotBy(Number(b.dataset.rotby))));
     row.querySelector('[data-rotdeg]')?.addEventListener('change', e => { const v = Number(e.target.value); if (v) rotBy(v); });
     if (this._toast) { const n = document.createElement('div'); n.className = 'sh-hint'; n.style.color = 'var(--warning-color, #f59e0b)'; n.textContent = this._toast; box.appendChild(n); this._toast = null; }
-    row.querySelector('[data-dup]').addEventListener('click', () => this._dupRoom());
-    row.querySelector('[data-del]').addEventListener('click', () => { this._rooms.splice(this._sel, 1); this._sel = Math.max(0, this._sel - 1); this._rsel = null; this._emit(); this._render(); });
-    formEl.style.marginTop = '12px'; box.appendChild(formEl); // the room's settings under its shape tools
+    // the room's settings: area, name and icon, floor surface, outdoor, stairs and its floor
+    const areaRow = document.createElement('div'); areaRow.className = 'sh-segrow wide';
+    areaRow.innerHTML = `<span class="l">${t('Home Assistant area')}<small>${t('Its devices are found on their own')}</small></span>`;
+    areaRow.appendChild(this._form([{ name: 'area', selector: { area: {} } }], { area: r.area || '' }, v => {
+      if ((v.area || '') === (r.area || '')) return;
+      if (v.area) r.area = v.area; else delete r.area; this._emit(); this._render();
+    }, { area: 'Area' }));
+    box.appendChild(areaRow);
+    const nameRow = document.createElement('div'); nameRow.className = 'sh-segrow wide';
+    nameRow.innerHTML = `<span class="l">${t('Name & icon')}<small>${t('Empty: the area’s name and an icon that suits it')}</small></span>`;
+    nameRow.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }], { name: r.name || '', icon: r.icon || '' }, (v, typing) => {
+      for (const k of ['name', 'icon']) { if (v[k]) r[k] = v[k]; else delete r[k]; }
+      this._emit(typing);
+      const n = this._roomName(r, this._sel);
+      const chip = this.querySelector(`[data-room="${this._sel}"] b span`); if (chip) chip.textContent = n;
+      const h = this.querySelector('.sh-rpname'); if (h) h.textContent = n;
+    }, {}, true));
+    box.appendChild(nameRow);
+    const FLOORS = [['', 'Automatic', ''], ['wood', 'Wood', '#8a5a34'], ['tile', 'Tiles', '#cbd5e1'], ['marble', 'Marble', '#e7e5e4'], ['carpet', 'Carpet', '#6b7280'], ['stone', 'Stone', '#a8a29e'], ['grass', 'Grass', '#3f7d3a'], ['asphalt', 'Parking (asphalt)', '#3f444c']];
+    const fl = FLOORS.find(f => f[0] === (r.floor || '')) || FLOORS[0];
+    const stairsNow = r.stairs === true || (r.stairs && typeof r.stairs === 'object') ? 'auto' : r.stairs === false ? 'none' : ['both', 'up', 'down'].includes(r.stairs) ? r.stairs : '';
+    box.insertAdjacentHTML('beforeend',
+      srow('Floor surface', esc(t(fl[1])), `<div class="sh-swatches" role="radiogroup" aria-label="${t('Floor surface')}">${FLOORS.map(([v, n, c]) => `<button data-surf="${v}" role="radio" aria-checked="${fl[0] === v}" class="${fl[0] === v ? 'on' : ''}${v ? '' : ' auto'}" title="${t(n)}" aria-label="${t(n)}"${c ? ` style="background:${c}"` : ''}>${v ? '' : 'A'}</button>`).join('')}</div>`)
+      + srow('Outdoor', t('Balcony, garden: no ceiling light, glass railing'), `<button class="sh-switch${r.outdoor ? ' on' : ''}" data-outdoor role="switch" aria-checked="${!!r.outdoor}" aria-label="${t('Outdoor')}"><i></i></button>`)
+      + srow('Stairs', t('Auto: only a room named Stairs. Yes: up or down, by the floors.'), seg('data-stairs', stairsNow, [['', 'Auto'], ['auto', 'Yes'], ['up', 'Up'], ['down', 'Down'], ['both', 'Both'], ['none', 'None']]))
+      + (L.length > 1 ? srow('Floor', '', seg('data-level', String(this._lvOf(r)), L.map(l => [String(l.level), l.given ? l.name : l.name.startsWith('Floor ') ? t('Floor {0}', l.level) : l.name]))) : ''));
+    box.querySelectorAll('[data-surf]').forEach(b => b.addEventListener('click', () => { if (b.dataset.surf) r.floor = b.dataset.surf; else delete r.floor; this._emit(); this._render(); }));
+    box.querySelector('[data-outdoor]').addEventListener('click', () => { if (r.outdoor) delete r.outdoor; else r.outdoor = true; this._emit(); this._render(); });
+    box.querySelectorAll('[data-stairs]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.stairs; if (v === stairsNow) return; if (!v) delete r.stairs; else r.stairs = v === 'auto' ? true : v === 'none' ? false : v; this._emit(); this._render(); }));
+    box.querySelectorAll('[data-level]').forEach(b => b.addEventListener('click', () => { const l = Number(b.dataset.level); if (l === this._lvOf(r)) return; this._setLv(r, l); this._lvl = l; this._emit(); this._render(); }));
   }
   // a room gets a ready-made shape, in the box it takes now (the box is kept while you try shapes on the same room)
   _applyShape(r, kind) {
@@ -2019,9 +2125,12 @@ class SweetHomeCardEditor extends HTMLElement {
   /* ================================================================ */
   _rPanels(body) {
     const P = this._config.panels = this._config.panels || {};
-    body.innerHTML = `<div class="sh-ed"><div class="sh-hint">Panels show up when Home Assistant has something for them (found by integration and device class). Switch off what you don't want, or pick the entities yourself.</div><div class="sh-pl sh-ed"></div></div>`;
+    body.innerHTML = `<div class="sh-ed"><div class="sh-hint">${t('Each tab with the panels on it, in the order of the tab bar. A panel shows when Home Assistant has something for it (found by integration and device class). Switch off what you don’t want, or pick the entities yourself.')}</div><div class="sh-pl sh-ed"></div></div>`;
     const list = body.querySelector('.sh-pl');
-    if (!this.solo) { this._tabOrder(list); this._cardOrder(list); this._repairsPanel(list); }
+    // the tabs in the tab bar's order (↑ / ↓ moves a tab: tab_order), each with its panels and its cards' order (card_order)
+    const groups = this.solo ? {} : this._tabGroups(list);
+    const put = (k, det) => (groups[PANEL_TAB[k]] || list).appendChild(det);
+    const found = this._panelFound();
     const set = (k, v) => { if (v === undefined || (typeof v === 'object' && !Object.keys(v).length)) delete P[k]; else P[k] = v; if (!Object.keys(P).length) delete this._config.panels; this._emit(); };
     const schemas = {
       security: [{ name: 'alarm', selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'locks', selector: { entity: { domain: 'lock', multiple: true } } }, { name: 'entrances', selector: { entity: { domain: ['cover', 'switch', 'button', 'input_button', 'input_boolean', 'script'], multiple: true } } }, { name: 'doors', selector: { entity: { domain: 'binary_sensor', device_class: ['door', 'garage_door'], multiple: true } } }, { name: 'doors_view', selector: { select: { mode: 'dropdown', options: [['both', 'Timeline, Show details opens more'], ['timeline', 'Timeline only (last 24 h)'], ['list', 'List only (last opened)']].map(([value, label]) => ({ value, label: t(label) })) } } }, { name: 'doors_timeline', selector: { select: { mode: 'dropdown', options: [['fill', 'Fill each row'], ['aligned', 'Aligned, with hour labels']].map(([value, label]) => ({ value, label: t(label) })) } } },
@@ -2114,7 +2223,9 @@ class SweetHomeCardEditor extends HTMLElement {
       const opened = (this._panOpen ||= new Set()); det.open = opened.has(k); // stays open when a change redraws the editor
       det.addEventListener('toggle', () => { if (det.open) opened.add(k); else opened.delete(k); });
       const on = P[k] !== false;
-      det.innerHTML = `<summary><span><b>${t(n)}</b><br><small>${d}</small></span></summary>`;
+      // what was found for it: Found / Nothing found / Automatic (nothing to find: it watches the whole house), or Off
+      const f = found[k], badge = !on ? ['off', 'Off'] : f === 'auto' ? ['auto', 'Automatic'] : f ? ['ok', 'Found'] : ['no', 'Nothing found'];
+      det.innerHTML = `<summary><span><b>${t(n)}</b><br><small>${t(d)}</small></span><em class="sh-badge ${badge[0]}">${t(badge[1])}</em></summary>`;
       const sw = document.createElement('ha-switch'); sw.checked = on;
       sw.addEventListener('click', e => e.stopPropagation());
       sw.addEventListener('change', () => { set(k, sw.checked ? undefined : false); this._render(); });
@@ -2132,7 +2243,7 @@ class SweetHomeCardEditor extends HTMLElement {
         if (k === 'devices') data.entities = arr(cur.entities).map(d => (typeof d === 'string' ? d : d?.battery)).filter(Boolean);
         if (k === 'calendar') { delete data.show; Object.assign(data, { mode: ['calendar', 'todo'].includes(cur.mode) ? cur.mode : 'both', entities: arr(cur.entities).map(entityId).filter(Boolean), todo: arr(cur.todo).map(entityId).filter(Boolean), view: ['week', 'day'].includes(cur.view) ? cur.view : 'month', badge: ['tomorrow', 'today', 'off'].includes(cur.badge) ? cur.badge : 'both', days: cur.days ?? 7, home: cur.home !== false }); } // shown with their defaults
         this._integrations(det, k, cur, set);
-        if (k === 'people') { this._mPeople(det); list.appendChild(det); continue; }
+        if (k === 'people') { this._mPeople(det); put(k, det); continue; }
         // Energy: Month / Year from Home Assistant's Energy data (on by default) hide the Month / Year sensor fields
         const enStats = k === 'energy' && cur.energy_dashboard_totals !== false;
         if (k === 'energy') { data.energy_dashboard_totals = enStats; }
@@ -2150,7 +2261,7 @@ class SweetHomeCardEditor extends HTMLElement {
             const sugg = Object.keys(this._hass.states).filter(x => x.startsWith('input_boolean.')).slice(0, 6);
             if (sugg.length) { const b = document.createElement('div'); b.className = 'sh-hint'; b.innerHTML = `${t('Suggested')}: ${sugg.map(x => `<button class="sh-chip" data-msg="${esc(x)}">${esc(this._reg.name(x))}</button>`).join(' ')}`; b.querySelectorAll('[data-msg]').forEach(c => c.addEventListener('click', () => { this._config.modes = [...arr(this._config.modes), c.dataset.msg]; this._emit(); this._render(); })); det.appendChild(b); }
           }
-          list.appendChild(det); continue;
+          put(k, det); continue;
         }
         if (k === 'media_server') { // the TV that Jellyfin plays on: found by name (its entity id changes with each app session)
           const tv = typeof cur.jellyfin_tv === 'object' && cur.jellyfin_tv ? cur.jellyfin_tv : {};
@@ -2198,7 +2309,7 @@ class SweetHomeCardEditor extends HTMLElement {
             const ms = { ...cur }; if (Object.keys(o).length) ms.jellyfin_tv = o; else delete ms.jellyfin_tv;
             set(k, Object.keys(ms).length ? ms : undefined);
           }, { tv_player: 'Jellyfin app on the TV (optional: only needed when several TVs run Jellyfin)', tv_name: 'Name of the TV (shown as “play on …”)', app_player: 'TV to open Jellyfin on (optional: found by itself from the TVs that list Jellyfin as a source)', quick_connect: 'The TV signs in to Jellyfin with Quick Connect (ask me to sign in before playing)' }));
-          list.appendChild(det); continue;
+          put(k, det); continue;
         }
         if (k === 'irrigation' && (cur.zones || cur.valves)) { data.zones = arr(cur.zones ?? cur.valves).map(entityId).filter(Boolean); delete data.valves; }
         if (k === 'car' && cur.color) data.color = hex2rgb(cur.color);
@@ -2369,8 +2480,18 @@ class SweetHomeCardEditor extends HTMLElement {
         if (k === 'devices') this._deviceOptions(det, P);
         if (k === 'calendar' && !arr(cur.entities).length && !arr(cur.todo).length) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Pick one or more calendars or to-do lists: the tab shows once you do.')}</div>`);
       } else if (on) det.insertAdjacentHTML('beforeend', '<div class="sh-hint">Found automatically from the integrations.</div>');
-      list.appendChild(det);
+      put(k, det);
     }
+    // the search: the panels whose name or description match (a tab's name matches all its panels); tabs left empty hide
+    this._searchBox(body, 'Find a panel: Zigbee, cameras, music…', q => {
+      for (const g of list.querySelectorAll('section.sh-tg')) {
+        const tabHit = !q || g.querySelector('.sh-tgh').textContent.toLowerCase().includes(q); let any = false;
+        for (const d of g.querySelectorAll(':scope > .sh-tgb > details.sh-panel, :scope > details.sh-cobox')) {
+          const m = tabHit || d.querySelector('summary').textContent.toLowerCase().includes(q); d.hidden = !m; any ||= m;
+        }
+        g.hidden = !tabHit && !any;
+      }
+    });
   }
 
   // Panels → Home Assistant Repairs (always on, nothing to set): what the card reports to Settings → Repairs right now through
@@ -2389,52 +2510,75 @@ class SweetHomeCardEditor extends HTMLElement {
         : `${t('Issues are raised through Spook while a dashboard with this card is open (by an admin). They clear by themselves once the entity is back, and when Home Assistant restarts.')}<br><b>${broken.length ? t('Reported now in Settings → Repairs ({0}):', broken.length) : t('Nothing to report right now: every entity this card uses is working.')}</b>${now}`}</div>`;
     list.appendChild(det);
   }
-  // Panels → Tab order: the tabs with ↑ / ↓ (config `tab_order`: tab keys; the usual order is not stored, and Reset goes
-  // back to it). Every tab is listed, also one that shows only once its panel has something.
-  _tabOrder(list) {
-    const C = this._config, det = document.createElement('details'); det.className = 'sh-panel';
-    det.open = !!this._toOpen; det.addEventListener('toggle', () => { this._toOpen = det.open; });
-    const keys = TAB_KEYS.map(x => x[0]), name = Object.fromEntries(TAB_KEYS);
-    const cur = () => { const o = arr(C.tab_order).filter(x => keys.includes(x)); return [...o, ...keys.filter(x => !o.includes(x))]; };
-    const L0 = cur(), custom = Array.isArray(C.tab_order);
-    det.innerHTML = `<summary><span><b>${t('Tab order')}</b><br><small>${t('The order of the tabs in the tab bar')}</small></span></summary>`
-      + (custom ? `<div class="sh-co-tab"><b></b><button class="sh-chip" data-to-reset="1">${t('Reset')}</button></div>` : '')
-      + L0.map((k, i) => `<div class="sh-co"><span>${esc(t(name[k]))}</span><button class="sh-chip" data-to="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${t('Move up')}">↑</button><button class="sh-chip" data-to="${i}" data-d="1" ${i < L0.length - 1 ? '' : 'disabled'} aria-label="${t('Move down')}">↓</button></div>`).join('');
-    const save = L => { if (!L || L.join() === keys.join()) delete C.tab_order; else C.tab_order = L; this._emit(); this._render(); };
-    det.querySelectorAll('[data-to]').forEach(b => b.addEventListener('click', e => {
-      e.preventDefault(); const i = Number(b.dataset.to), j = i + Number(b.dataset.d), L = cur();
-      if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; save(L);
-    }));
-    det.querySelector('[data-to-reset]')?.addEventListener('click', e => { e.preventDefault(); save(null); });
-    list.appendChild(det);
-  }
-  // Panels → Card order: the cards of each tab with ↑ / ↓ (config `card_order`: { tab: [card ids] }; the usual order is
-  // not stored, and Reset goes back to it)
-  _cardOrder(list) {
-    const C = this._config, det = document.createElement('details'); det.className = 'sh-panel';
-    det.open = !!this._coOpen; det.addEventListener('toggle', () => { this._coOpen = det.open; });
-    const TAB = { home: 'Home', calendar: 'Calendar & To-do', security: 'Security', energy: 'Energy', water: 'Water & Garden', media: 'Media', system: 'System' };
-    const NAME = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', energy: 'Energy', car: 'Charging', vehicle: 'Car', cartrip: 'Since last charge', music: 'Music', ehist: 'Energy history', water: 'Water',
+  // Panels: one group per tab, in the tab bar's order. Its header moves the tab (↑ / ↓: config `tab_order`, the usual order is
+  // not stored, Reset goes back to it); under it the tab's panels (put there by _rPanels) and, for a tab with several cards,
+  // their order (config `card_order`: { tab: [card ids] }). Returns { tab: the box its panels go in }.
+  _tabGroups(list) {
+    const C = this._config, keys = TAB_KEYS.map(x => x[0]);
+    const curTabs = () => { const o = arr(C.tab_order).filter(x => keys.includes(x)); return [...o, ...keys.filter(x => !o.includes(x))]; };
+    const NAME = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', climate: 'Climate', energy: 'Energy', car: 'Charging', vehicle: 'Car', cartrip: 'Since last charge', music: 'Music', ehist: 'Energy history', water: 'Water',
       irrigation: 'Irrigation', media: 'Media', mserver: 'Media Server', tvlight: 'TV light', alerts: 'Needs Attention', devlog: 'Online / offline timeline', zigbee: 'Zigbee', zblist: 'Zigbee Devices', zbmap: 'Zigbee Network', lab: 'Home Lab', devices: 'Devices' };
-    const cur = tab => { const ids = CARD_ORDER[tab], o = arr(C.card_order?.[tab]).filter(x => ids.includes(x)); return [...o, ...ids.filter(x => !o.includes(x))]; };
-    det.innerHTML = `<summary><span><b>${t('Card order')}</b><br><small>${t('The order of the cards on each tab')}</small></span></summary>`
-      + Object.keys(CARD_ORDER).map(tab => {
-        const L = cur(tab), custom = Array.isArray(C.card_order?.[tab]);
-        return `<div class="sh-co-tab"><b>${esc(t(TAB[tab]))}</b>${custom ? `<button class="sh-chip" data-co-reset="${tab}">${t('Reset')}</button>` : ''}</div>`
-          + L.map((id, i) => `<div class="sh-co"><span>${esc(t(NAME[id]))}</span><button class="sh-chip" data-co="${tab}" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${t('Move up')}">↑</button><button class="sh-chip" data-co="${tab}" data-i="${i}" data-d="1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="${t('Move down')}">↓</button></div>`).join('');
-      }).join('');
-    const save = (tab, L) => {
+    const curCards = tab => { const ids = CARD_ORDER[tab], o = arr(C.card_order?.[tab]).filter(x => ids.includes(x)); return [...o, ...ids.filter(x => !o.includes(x))]; };
+    const saveTabs = L => { if (!L || L.join() === keys.join()) delete C.tab_order; else C.tab_order = L; this._emit(); this._render(); };
+    const saveCards = (tab, L) => {
       const o = { ...(C.card_order || {}) };
       if (!L || L.join() === CARD_ORDER[tab].join()) delete o[tab]; else o[tab] = L;
       if (Object.keys(o).length) C.card_order = o; else delete C.card_order;
       this._emit(); this._render();
     };
-    det.querySelectorAll('[data-co]').forEach(b => b.addEventListener('click', e => {
-      e.preventDefault(); const tab = b.dataset.co, i = Number(b.dataset.i), j = i + Number(b.dataset.d), L = cur(tab);
-      if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; save(tab, L);
-    }));
-    det.querySelectorAll('[data-co-reset]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); save(b.dataset.coReset, null); }));
-    list.appendChild(det);
+    const L0 = curTabs(), out = {};
+    if (Array.isArray(C.tab_order)) {
+      const r = document.createElement('div'); r.className = 'sh-co-tab';
+      r.innerHTML = `<small>${t('Tabs in your own order')}</small><button class="sh-chip" data-to-reset="1">${t('Reset')}</button>`;
+      r.querySelector('button').addEventListener('click', e => { e.preventDefault(); saveTabs(null); });
+      list.appendChild(r);
+    }
+    const coOpen = (this._coOpen instanceof Set ? this._coOpen : (this._coOpen = new Set()));
+    L0.forEach((tab, i) => {
+      const [, name, icon] = TAB_KEYS.find(x => x[0] === tab), cards = CARD_ORDER[tab] || [];
+      const g = document.createElement('section'); g.className = 'sh-tg'; g.dataset.tab = tab;
+      g.innerHTML = `<div class="sh-tgh"><ha-icon icon="${icon}"></ha-icon><span><b>${esc(t(name))}</b><small>${esc((cards.length ? cards : tab === 'climate' ? ['climate'] : []).map(c => t(NAME[c] || c)).join(' · '))}</small></span>`
+        + `<button class="sh-chip" data-to="${i}" data-d="-1" ${i ? '' : 'disabled'} title="${t('Move up')}" aria-label="${t('Move up')}">↑</button>`
+        + `<button class="sh-chip" data-to="${i}" data-d="1" ${i < L0.length - 1 ? '' : 'disabled'} title="${t('Move down')}" aria-label="${t('Move down')}">↓</button></div><div class="sh-tgb"></div>`;
+      g.querySelectorAll('[data-to]').forEach(b => b.addEventListener('click', e => {
+        e.preventDefault(); const a = Number(b.dataset.to), j = a + Number(b.dataset.d), L = curTabs();
+        if (j < 0 || j >= L.length) return; [L[a], L[j]] = [L[j], L[a]]; saveTabs(L);
+      }));
+      out[tab] = g.querySelector('.sh-tgb');
+      if (tab === 'home') out[tab].insertAdjacentHTML('beforeend', `<div class="sh-hint">${t('Always shown: the 3D house and At a glance.')}</div>`);
+      if (cards.length > 1) { // the order of this tab's cards, under its panels
+        const L = curCards(tab), custom = Array.isArray(C.card_order?.[tab]);
+        const det = document.createElement('details'); det.className = 'sh-panel sh-cobox'; det.dataset.coTab = tab; det.open = coOpen.has(tab);
+        det.addEventListener('toggle', () => { if (det.open) coOpen.add(tab); else coOpen.delete(tab); });
+        det.innerHTML = `<summary><span><b>${t('Card order')}</b><br><small>${esc(L.map(c => t(NAME[c])).join(' → '))}</small></span>${custom ? `<button class="sh-chip" data-co-reset="${tab}">${t('Reset')}</button>` : ''}</summary>`
+          + L.map((id, j) => `<div class="sh-co"><span>${esc(t(NAME[id]))}</span><button class="sh-chip" data-co="${tab}" data-i="${j}" data-d="-1" ${j ? '' : 'disabled'} aria-label="${t('Move up')}">↑</button><button class="sh-chip" data-co="${tab}" data-i="${j}" data-d="1" ${j < L.length - 1 ? '' : 'disabled'} aria-label="${t('Move down')}">↓</button></div>`).join('');
+        det.querySelectorAll('[data-co]').forEach(b => b.addEventListener('click', e => {
+          e.preventDefault(); const a = Number(b.dataset.i), j = a + Number(b.dataset.d), M = curCards(tab);
+          if (j < 0 || j >= M.length) return; [M[a], M[j]] = [M[j], M[a]]; saveCards(tab, M);
+        }));
+        det.querySelector('[data-co-reset]')?.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); saveCards(tab, null); });
+        g.appendChild(det);
+      }
+      list.appendChild(g);
+    });
+    return out;
+  }
+  // Panels: whether Home Assistant has something for each panel, from the model the card builds (true / false), or
+  // 'auto' for the panels that watch the whole house (Needs Attention, Online / offline) or read HA's Energy settings
+  _panelFound() {
+    let E = {}; try { E = buildModel(this._config, this._hass).E || {}; } catch (e) { /* not ready */ }
+    const ents = this._hass?.entities || {}, states = this._hass?.states || {}, plat = p => Object.keys(ents).some(id => ents[id].platform === p && states[id]);
+    const n = x => (Array.isArray(x) ? x.length : 0) > 0;
+    return {
+      modes: n(E.modes), people: n(E.persons), calendar: n(E.calendar?.cals) || n(E.calendar?.lists),
+      security: !!E.alarm || n(E.locks) || n(E.doors) || n(E.cameras) || n(E.entrances) || !!E.gate?.relay,
+      climate: n(E.acs), energy: E.energy?.grid || E.energy?.solar ? true : 'auto', car: !!(E.car?.device || E.car?.battery),
+      water: !!E.water?.tank || n(E.water?.pumps), irrigation: n(E.irrigation?.valves),
+      media: !!E.media?.tv || n(E.media?.echoes), music: n(E.music?.players), tv_light: !!E.tvLight?.light,
+      media_server: ['jellyfin', 'jellyha', 'plex', 'sonarr', 'radarr', 'qbittorrent'].some(plat),
+      attention: 'auto', timeline: 'auto', homelab: !!E.lab?.node, devices: n(E.devices),
+      zigbee: plat('zha') || Object.keys(states).some(id => /zigbee2mqtt_bridge/.test(id)),
+    };
   }
 
   /* ================================================================ */
@@ -2456,51 +2600,50 @@ class SweetHomeCardEditor extends HTMLElement {
     for (const d of ['phone', 'tablet', 'pc']) { data['view_' + d] = C.default_view?.[d] || 'auto'; data['floor_' + d] = C.default_floor?.[d] != null ? String(C.default_floor[d]) : 'auto'; }
     // the floors to choose from: the ones the house has (Home Assistant floors, or the rooms' own levels)
     let floors = []; try { floors = buildModel(this._config, this._hass).levels || []; } catch (e) { /* not ready */ }
-    const VIEW = { select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Automatic' }, { value: 'top', label: 'Floor plan (from above)' }, { value: '3d', label: '3D view' }] } };
-    const FLOOR = { select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Automatic (ground floor)' }, ...floors.map(l => ({ value: String(l.level), label: l.name.startsWith('Floor ') ? t('Floor {0}', l.level) : l.name }))] } };
     body.innerHTML = '';
-    body.appendChild(this._form([
+    const all = [
       { name: 'title', selector: { text: {} } },
       { name: 'weather', selector: { entity: { domain: 'weather' } } },
       // the card's language ('': Home Assistant's). French and Arabic are translated (Arabic laid out right to left); others fall back to English
-      { name: 'language', selector: sel([['', 'Home Assistant’s language'], ['en', 'English'], ['fr', 'Français (French)'], ['ar', 'العربية (Arabic)']]) },
+      { name: 'language', seg: [['', 'Same as Home Assistant'], ['en', 'English'], ['fr', 'Français'], ['ar', 'العربية']] },
       // Christmas decorations on the cards and the house (christmas.js): in the season only (the default), always, or off
-      { name: 'christmas', selector: sel([['season', 'Only in the Christmas season (1 December to 6 January)'], ['on', 'Always on'], ['off', 'Off: no decorations']]) },
+      { name: 'christmas', seg: [['season', 'In season'], ['on', 'Always'], ['off', 'Off']], help: 'In season: 1 December to 6 January. Lights on the cards and the house, a tree, snow.' },
       // Sweet Home 3D: the height of its 3D view (in a sections view, the size picked there wins); the full card: its first tab
       ...(this.solo ? [{ name: 'height', selector: { number: { min: 0, max: 1200, step: 10, unit_of_measurement: 'px', mode: 'box' } } },
         { name: 'room', selector: { select: { mode: 'dropdown', options: [{ value: '', label: t('Whole house') }, ...this._rooms.map((r, i) => ({ value: String(r.area || r.name || ''), label: this._roomName(r, i) })).filter(o => o.value)] } } }]
-        : [{ name: 'appearance', selector: { select: { mode: 'dropdown', options: [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Follow Home Assistant (light or dark theme)']].map(([value, label]) => ({ value, label: t(label) })) } } }, { name: 'start_tab', selector: { select: { mode: 'dropdown', options: TAB_KEYS.map(([value, label]) => ({ value, label: t(label) })) } } },
+        : [{ name: 'appearance', seg: [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Follow Home Assistant']] }, { name: 'start_tab', selector: { select: { mode: 'dropdown', options: TAB_KEYS.map(([value, label]) => ({ value, label: t(label) })) } } },
         // the tab bar: labels beside the icons, or icons only on phones / everywhere, or small labels under them on phones
-        { name: 'tab_labels', selector: { select: { mode: 'dropdown', options: [['auto', 'Icons and labels; icons only on phones'], ['always', 'Icons and labels everywhere'], ['icons', 'Icons only'], ['stacked', 'Icons and labels; on phones, small labels under the icons']].map(([value, label]) => ({ value, label: t(label) })) } } },
-        { name: 'tab_badge', selector: { select: { mode: 'dropdown', options: [['top', 'Top corner of the icon'], ['bottom', 'Bottom corner of the icon']].map(([value, label]) => ({ value, label: t(label) })) } } }]),
-      { name: 'type', selector: { select: { mode: 'list', options: [{ value: 'floorplan', label: 'Drawn floor plan (rooms)' }, { value: 'gltf', label: '3D file (.glb) from /config/www' }] } } },
+        { name: 'tab_labels', seg: [['auto', 'Auto'], ['always', 'Always'], ['icons', 'Icons only'], ['stacked', 'Under the icons']], help: 'Auto: icons and labels, icons only on phones. Under the icons: small labels under the icons on phones.' },
+        { name: 'tab_badge', seg: [['top', 'Top corner'], ['bottom', 'Bottom corner']] }]),
+      { name: 'type', seg: [['floorplan', 'Drawn floor plan'], ['gltf', '3D file (.glb)']], help: 'A 3D file goes in /config/www.' },
       ...(data.type === 'gltf' ? [{ name: 'url', selector: { text: {} } }] : [{ name: 'wall_height', selector: { number: { min: 0.4, max: 3, step: 0.05, unit_of_measurement: 'm', mode: 'slider' } } }, { name: 'auto_furniture', selector: { boolean: {} } }]),
       // the 3D view's mode buttons; it opens on the first one of them
-      { name: 'view_modes', selector: { select: { multiple: true, mode: 'list', options: [['lights', 'Lights'], ['climate', 'Climate'], ['presence', 'Presence'], ['zigbee', 'Zigbee']].map(([value, label]) => ({ value, label })) } } },
-      ...(this.solo ? [] : [{ name: 'header_chips', selector: { select: { multiple: true, mode: 'list', options: [['weather', 'Weather'], ['alarm', 'Alarm (while armed)'], ['doors', 'Doors'], ['locks', 'Unlocked locks'], ['lights', 'Lights on'], ['temperature', 'Inside temperature'], ['power', 'Power now'], ['people', 'People']].map(([value, label]) => ({ value, label })) } } }]),
+      { name: 'view_modes', help: 'It opens on the first one; with only one, there are no buttons.', chips: [['lights', 'Lights'], ['climate', 'Climate'], ['presence', 'Presence'], ['zigbee', 'Zigbee']] },
+      ...(this.solo ? [] : [{ name: 'header_chips', help: 'Alarm, doors and locks also hide with Security, temperature with Climate, power with Energy.', chips: [['weather', 'Weather'], ['alarm', 'Alarm (while armed)'], ['doors', 'Doors'], ['locks', 'Unlocked locks'], ['lights', 'Lights on'], ['temperature', 'Inside temperature'], ['power', 'Power now'], ['people', 'People']] }]),
       // phones: what keeps the label of a room with no temperature on the 3D view
-      { name: 'phone_badges', selector: { select: { multiple: true, mode: 'list', options: [['lights', 'Lights on'], ['motion', 'Motion'], ['climate', 'AC on'], ['doors', 'Door open'], ['unlocked', 'Lock unlocked'], ['charging', 'Phone charging'], ['plugs', 'Plug in use'], ['locked', 'All locks locked'], ['always', 'Always (every room)']].map(([value, label]) => ({ value, label })) } } },
+      { name: 'phone_badges', help: 'A room with a temperature, or the one selected, always shows its label.', chips: [['lights', 'Lights on'], ['motion', 'Motion'], ['climate', 'AC on'], ['doors', 'Door open'], ['unlocked', 'Lock unlocked'], ['charging', 'Phone charging'], ['plugs', 'Plug in use'], ['locked', 'All locks locked'], ['always', 'Always (every room)']] },
       { name: 'hide_hint', selector: { boolean: {} } },
       // View only: who can look but not control, what they may still control, and the PIN that unlocks the rest
-      { name: 'view_only', selector: sel([['', 'Off: everyone can control'], ['non_admins', 'Everyone who is not an admin'], ['users', 'Only the people picked below']]) },
+      { name: 'view_only', seg: [['', 'Off'], ['non_admins', 'Everyone but admins'], ['users', 'Picked people']], help: 'Off: everyone can control.' },
       ...(voMode === 'users' ? [{ name: 'view_users', selector: { select: { multiple: true, mode: 'list', options: [...(this._users || []), ...arr(C.view_only).filter(x => !(this._users || []).some(u => u.value === x)).map(x => ({ value: x, label: x }))] } } }] : []),
-      ...(voMode ? [{ name: 'view_allow', selector: { select: { multiple: true, mode: 'list', options: [['lights', 'Lights'], ['switches', 'Switches and helpers'], ['climate', 'Climate (AC, fans)'], ['media', 'Media (TV, speakers)'], ['covers', 'Blinds, covers and valves'], ['locks', 'Locks'], ['alarm', 'Alarm'], ['scenes', 'Scenes and scripts'], ['buttons', 'Buttons'], ['other', 'Everything else (selectors, vacuums…)'], ['system', 'System (restart, updates, reboots, Zigbee scan)']].map(([value, label]) => ({ value, label })) } } },
+      ...(voMode ? [{ name: 'view_allow', chips: [['lights', 'Lights'], ['switches', 'Switches and helpers'], ['climate', 'Climate (AC, fans)'], ['media', 'Media (TV, speakers)'], ['covers', 'Blinds, covers and valves'], ['locks', 'Locks'], ['alarm', 'Alarm'], ['scenes', 'Scenes and scripts'], ['buttons', 'Buttons'], ['other', 'Everything else (selectors, vacuums…)'], ['system', 'System (restart, updates, reboots, Zigbee scan)']] },
         { name: 'view_pin', selector: { text: { type: 'password' } } }, { name: 'view_pin_seconds', selector: { number: { min: 5, max: 600, step: 5, unit_of_measurement: 's', mode: 'box' } } },
         { name: 'view_pin_close_seconds', selector: { number: { min: 5, max: 600, step: 5, unit_of_measurement: 's', mode: 'box' } } }] : []),
       // Kiosk mode: Home Assistant's top bar and sidebar hidden, for admins, for everyone else, for named people
-      { name: 'kiosk', selector: sel([['', 'Off: Home Assistant’s bars as usual'], ['on', 'On']]) },
+      { name: 'kiosk', seg: [['', 'Off'], ['on', 'On']], help: 'Hides Home Assistant’s top bar and sidebar, for a wall tablet.' },
       ...(kOn ? [{ name: 'kiosk_admins', selector: KIOSK_SEL }, { name: 'kiosk_others', selector: KIOSK_SEL },
         ...(kMixed ? [] : [{ name: 'kiosk_people', selector: { select: { multiple: true, mode: 'list', options: [...(this._users || []), ...Object.keys(K.users).filter(x => !(this._users || []).some(u => u.value === x)).map(x => ({ value: x, label: x }))] } } },
           ...(Object.keys(K.users).length ? [{ name: 'kiosk_people_hide', selector: KIOSK_SEL }] : [])]),
-        { name: 'kiosk_devices', selector: { select: { multiple: true, mode: 'list', options: [['phone', 'Phones'], ['tablet', 'Tablets'], ['pc', 'Computers']].map(([value, label]) => ({ value, label })) } } },
+        { name: 'kiosk_devices', chips: [['phone', 'Phones'], ['tablet', 'Tablets'], ['pc', 'Computers']] },
         { name: 'kiosk_entity', selector: { entity: { domain: ['input_boolean', 'switch', 'binary_sensor', 'schedule'] } } },
         // the entity as a tile in the Modes card, for admins (only one the card can switch)
         ...(KIOSK_TOGGLE.includes(K.entity.split('.')[0]) ? [{ name: 'kiosk_tile', selector: { boolean: {} } }] : [])] : []),
       ...(this.solo ? [] : [{ name: 'room_backdrop', selector: { boolean: {} } }]),
       { name: 'smart_icons', selector: { boolean: {} } },
-      { type: 'grid', name: '', schema: ['phone', 'tablet', 'pc'].map(d => ({ name: 'view_' + d, selector: VIEW })) },
-      ...(floors.length > 1 ? [{ type: 'grid', name: '', schema: ['phone', 'tablet', 'pc'].map(d => ({ name: 'floor_' + d, selector: FLOOR })) }] : []),
-    ], data, (v, typing) => {
+      { name: 'start_on', matrix: true }, // where the 3D view starts on phones, tablets and computers: a small table (_startMatrix)
+    ];
+    const apply = (v, typing) => {
+      if (C.house !== H) C.house = H; // an empty house is dropped after each change (below): put it back so this one lands in the config
       for (const k of ['title', 'weather']) { if (v[k]) C[k] = v[k]; else delete C[k]; }
       { const m = xmasMode(v.christmas); if (m === 'on') C.christmas = true; else if (m) delete C.christmas; else C.christmas = false; } // Christmas decorations
       const langWas = C.language || ''; if (v.language) C.language = v.language; else delete C.language;
@@ -2555,8 +2698,10 @@ class SweetHomeCardEditor extends HTMLElement {
       if (!Object.keys(H).length) delete C.house;
       this._emit(typing);
       if (was !== H.type) this._render();
-    }, { appearance: 'Appearance', language: 'Language', christmas: 'Christmas decorations (lights on the cards and the house, a tree, snow)', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', header_chips: 'Header chips (also hidden with their panel: alarm, doors and locks with Security, temperature with Climate, power with Energy)', view_modes: 'Modes on the 3D view (it opens on the first one; with one, no buttons)', phone_badges: 'Phones: show the label of a room with no temperature while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_pin: 'PIN to unlock everything else (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode (hide Home Assistant’s top bar and sidebar)', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', kiosk_tile: 'Show this switch in the Modes card (admins only): one tap turns kiosk mode off', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' }, true));
-    { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('One phone or tablet can have its own start view or floor: on that device, long press a floor button (or the floor plan / 3D button) in the 3D view. Long press it again to follow these settings.'); body.appendChild(h); }
+    };
+    const labels = { type: 'The 3D house comes from', appearance: 'Appearance', language: 'Language', christmas: 'Christmas decorations', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', header_chips: 'Header chips', view_modes: 'Modes on the 3D view', phone_badges: 'Phones: room labels show while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_pin: 'PIN to unlock everything else (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', kiosk_tile: 'Show this switch in the Modes card (admins only): one tap turns kiosk mode off', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' };
+    const parts = this._lookSections(body, all, data, apply, labels, { voMode, kOn, floors });
+    { const h = document.createElement('div'); h.className = 'sh-hint'; parts.house.appendChild(h); h.textContent = t('One phone or tablet can have its own start view or floor: on that device, long press a floor button (or the floor plan / 3D button) in the 3D view. Long press it again to follow these settings.'); }
     if (kOn) { // kiosk mode, in one panel: a warning when admins lose the bars too, the ways back, then who decides
       const env = kioskPageEnv(), box = document.createElement('div'); box.className = 'sh-knote';
       const ent = KC.entity && (this._hass?.states?.[KC.entity]?.attributes?.friendly_name || KC.entity);
@@ -2579,7 +2724,7 @@ class SweetHomeCardEditor extends HTMLElement {
         : env.plugin ? t('Installed, but this dashboard’s raw configuration has no kiosk_mode block, so these settings apply. Add one there to let the plugin decide instead.')
         : t('Not needed: the card hides Home Assistant’s bars itself. If you install it and add a kiosk_mode block to this dashboard, that block decides instead.')));
       if (kMixed) add('sh-hint', esc(t('Some people have their own settings in the YAML: they are kept as written there.')));
-      body.appendChild(box);
+      parts.access.appendChild(box);
       // no entity yet: one tap creates an on / off helper (switched on, so nothing changes) and picks it
       if (!KC.entity && this._hass?.user?.is_admin && this._hass.callWS) {
         const row = document.createElement('div'); row.className = 'sh-row'; row.style.marginTop = '6px';
@@ -2600,23 +2745,129 @@ class SweetHomeCardEditor extends HTMLElement {
             n.style.color = 'var(--error-color, #ef4444)'; n.textContent = t('The helper could not be created: {0}', e?.message || e);
           }
         });
-        body.appendChild(row);
+        parts.access.appendChild(row);
         const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('Creates an on / off helper, switched on, and puts it in the Modes card for admins: kiosk mode then works only while it is on.');
-        body.appendChild(h);
+        parts.access.appendChild(h);
       }
     }
-    if (C.view_only != null) { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('View only locks the controls of this card only: those people can still control their devices from the Home Assistant app or another dashboard. The PIN is kept in the dashboard’s settings, which any signed-in user can read, so use it to keep little hands off, not as a password.'); body.appendChild(h); }
-    this._mNames(body);
+    if (C.view_only != null) { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('View only locks the controls of this card only: those people can still control their devices from the Home Assistant app or another dashboard. The PIN is kept in the dashboard’s settings, which any signed-in user can read, so use it to keep little hands off, not as a password.'); parts.access.appendChild(h); }
+    this._mNames(parts.names);
+    if (!this.solo) this._repairsPanel(parts.advanced);
   }
+  // Look: the settings in sections that fold, each with a line of what it is set to (open ones stay open across redraws).
+  // Every section's form shares one `data` and one handler (`apply`): a change in one form is copied into `data` for its
+  // own fields only, then the whole of `data` is applied, as one form did before. Returns each section's box, for what
+  // the step adds under the fields (kiosk notes, names, repairs).
+  _lookSections(body, all, data, apply, labels, { voMode, kOn, floors = [] }) {
+    const C = this._config, open = (this._lookOpen ||= new Set(['general']));
+    const sec = name => ({ title: 'general', weather: 'general', language: 'general', christmas: 'general', appearance: 'general', height: 'general', room: 'general',
+      start_tab: 'tabs', tab_labels: 'tabs', tab_badge: 'tabs', header_chips: 'tabs', hide_hint: 'advanced', smart_icons: 'advanced' })[name]
+      || (/^(view_only|view_users|view_allow|view_pin|kiosk)/.test(name) ? 'access' : 'house');
+    const own = x => (x.type === 'grid' ? x.schema.map(y => y.name) : [x.name]);
+    const LANG = { '': 'Home Assistant’s language', en: 'English', fr: 'Français', ar: 'العربية' }, LOOK = { dark: 'Dark', light: 'Light', auto: 'Follows Home Assistant' };
+    let renamed = Object.keys(C.names || {}).length; for (const r of this._rooms) renamed += Object.keys({ ...(r.light_names || {}), ...(r.names || {}) }).length;
+    const tabName = (TAB_KEYS.find(x => x[0] === data.start_tab) || TAB_KEYS[0])[1];
+    const SECS = [
+      ['general', 'General', 'mdi:card-text-outline', [data.title || t('My Home'), t(LANG[data.language] || data.language), ...(this.solo ? [] : [t(LOOK[data.appearance] || 'Dark')])]],
+      ['tabs', 'Header & tab bar', 'mdi:tab', [t('Opens on {0}', t(tabName)), t('{0} header chips', arr(data.header_chips).length)]],
+      ['house', '3D house', 'mdi:cube-outline', [data.type === 'gltf' ? t('3D file') : t('Walls {0} m', data.wall_height ?? 1.35), t('{0} view modes', arr(data.view_modes).length)]],
+      ['access', 'Access', 'mdi:account-lock-outline', [t('View only: {0}', t(voMode ? 'On' : 'Off')), t('Kiosk mode: {0}', t(kOn ? 'On' : 'Off'))]],
+      ['names', 'Names on this dashboard', 'mdi:rename-outline', [renamed ? t('{0} renamed', renamed) : t('No names yet.')]],
+      ['advanced', 'Advanced', 'mdi:tune-variant', [this.solo ? t('Icons and tips') : t('Icons, tips and Home Assistant Repairs')]],
+    ];
+    const parts = {}, words = {};
+    for (const [key, title, icon, sum] of SECS) {
+      const schema = all.filter(x => sec(own(x)[0]) === key);
+      const det = document.createElement('details'); det.className = 'sh-panel sh-sec'; det.dataset.sec = key; det.open = open.has(key);
+      det.addEventListener('toggle', () => { if (this._lookQ) return; if (det.open) open.add(key); else open.delete(key); });
+      det.innerHTML = `<summary><ha-icon icon="${icon}"></ha-icon><span><b>${esc(t(title))}</b><br><small>${esc(sum.join(' · '))}</small></span><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></summary><div class="sh-secb"></div>`;
+      const box = det.querySelector('.sh-secb'); parts[key] = box;
+      words[key] = [t(title), ...sum, ...schema.flatMap(own).map(n => t(labels[n] || n.replace(/_/g, ' '))), ...schema.flatMap(x => (x.seg || x.chips || []).map(o => t(o[1])))].join(' ').toLowerCase();
+      // in order: each run of fields is one Home Assistant form, each choice with a few short options a row of buttons
+      for (let i = 0; i < schema.length;) {
+        const mine = x => x.seg || x.chips || x.matrix;
+        if (mine(schema[i])) {
+          const f = schema[i++], set = (k, v) => { data[k] = v; apply(data, false); this._render(); };
+          box.appendChild(f.matrix ? this._startMatrix(data, floors, set) : f.chips ? this._chipRow(f, data, labels, v => set(f.name, v)) : this._segRow(f, data, labels, v => set(f.name, v)));
+          continue;
+        }
+        const run = []; while (i < schema.length && !mine(schema[i])) run.push(schema[i++]);
+        const names = run.flatMap(own);
+        box.appendChild(this._form(run, data, (v, typing) => { for (const n of names) data[n] = v[n]; apply(data, typing); }, labels, true));
+      }
+      if (this.solo && key === 'tabs') continue; // Sweet Home 3D has no tabs
+      body.appendChild(det);
+    }
+    // words for settings that only show once another is on (the PIN with View only, the kiosk options with Kiosk mode…)
+    const MORE = { general: ['Title', 'Weather', 'Language', 'Appearance', 'Dark', 'Light', 'Christmas decorations'], tabs: ['Start tab', 'Tab bar labels', 'Tab counters', 'Header chips'],
+      house: ['Wall height', 'Furniture', 'Start view', 'Start floor', 'Phones', 'Tablets', 'Computers', '3D file'], access: ['View only', 'PIN', 'Kiosk mode', 'Admins', 'People who only view', 'They can still control'],
+      names: ['Rename'], advanced: ['Automatic icons', 'Hide the “tap a room” tip', ...(this.solo ? [] : ['Home Assistant Repairs', 'Spook'])] };
+    for (const k in MORE) words[k] += ' ' + MORE[k].flatMap(w => [w, t(w)]).join(' ').toLowerCase();
+    const none = document.createElement('div'); none.className = 'sh-hint'; none.hidden = true; none.textContent = t('No setting matches. Try another word.'); body.appendChild(none);
+    // the search: shows the sections whose title, summary or settings match, opened
+    this._searchBox(body, 'Find a setting: kiosk, PIN, wall height…', q => {
+      this._lookQ = q;
+      let any = false;
+      body.querySelectorAll('details.sh-sec').forEach(d => { const m = !q || words[d.dataset.sec].includes(q); d.hidden = !m; d.open = q ? m : open.has(d.dataset.sec); any ||= m; });
+      none.hidden = any;
+    });
+    return parts;
+  }
+  // a choice with a few short options as segmented buttons (Look): its label (and a line of help), then one button per
+  // option, the picked one lit. `pick(value)` gets the option picked.
+  _segRow(f, data, labels, pick) {
+    const row = document.createElement('div'); row.className = 'sh-segrow'; row.dataset.seg = f.name;
+    const cur = String(data[f.name] ?? f.seg[0][0]), label = t(labels[f.name] || f.name.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()));
+    row.innerHTML = `<span class="l">${esc(label)}${f.help ? `<small>${esc(t(f.help))}</small>` : ''}</span><div class="sh-seg" role="radiogroup" aria-label="${esc(label)}">`
+      + f.seg.map(([v, l]) => `<button type="button" role="radio" data-v="${esc(v)}" aria-checked="${v === cur}" class="${v === cur ? 'on' : ''}">${esc(t(l))}</button>`).join('') + '</div>';
+    row.querySelectorAll('button').forEach(b => b.addEventListener('click', e => { e.preventDefault(); if (b.dataset.v !== cur) pick(b.dataset.v); }));
+    return row;
+  }
+  // a choice of several (Look): toggle chips, the ones picked lit. `pick(list)` gets the values picked, in the options' order.
+  _chipRow(f, data, labels, pick) {
+    const row = document.createElement('div'); row.className = 'sh-segrow wide'; row.dataset.chips = f.name;
+    const cur = arr(data[f.name]).map(String), label = t(labels[f.name] || f.name.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()));
+    row.innerHTML = `<span class="l">${esc(label)}${f.help ? `<small>${esc(t(f.help))}</small>` : ''}</span><div class="sh-chips" role="group" aria-label="${esc(label)}">`
+      + f.chips.map(([v, l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${cur.includes(v)}" class="${cur.includes(v) ? 'on' : ''}">${esc(t(l))}</button>`).join('') + '</div>';
+    row.querySelectorAll('button').forEach(b => b.addEventListener('click', e => {
+      e.preventDefault(); const v = b.dataset.v, next = cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v];
+      pick(f.chips.map(o => o[0]).filter(x => next.includes(x)));
+    }));
+    return row;
+  }
+  // Look → 3D house: where the 3D view starts, one row per kind of device: the view (buttons) and, with several floors,
+  // the floor (a list). `set(key, value)` gets view_<device> / floor_<device>.
+  _startMatrix(data, floors, set) {
+    const box = document.createElement('div'); box.className = 'sh-startm';
+    const DEV = [['phone', 'Phones', 'mdi:cellphone'], ['tablet', 'Tablets', 'mdi:tablet'], ['pc', 'Computers', 'mdi:monitor']], V = [['auto', 'Automatic'], ['top', 'Floor plan'], ['3d', '3D']];
+    const many = floors.length > 1, fl = [['auto', t('Ground floor')], ...floors.map(l => [String(l.level), l.name.startsWith('Floor ') ? t('Floor {0}', l.level) : l.name])];
+    box.innerHTML = `<div class="h">${esc(t('Start on'))}<small>${esc(t(many ? 'The view and the floor the 3D view opens on, on each kind of device' : 'The view the 3D view opens on, on each kind of device'))}</small></div>`
+      + DEV.map(([d, n, ic]) => `<div class="r"><span class="d"><ha-icon icon="${ic}"></ha-icon>${esc(t(n))}</span>`
+        + `<div class="sh-seg" role="radiogroup" data-seg="view_${d}" aria-label="${esc(t('Start view on ' + { phone: 'phones', tablet: 'tablets', pc: 'computers' }[d]))}">`
+        + V.map(([v, l]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${data['view_' + d] === v}" class="${data['view_' + d] === v ? 'on' : ''}">${esc(t(l))}</button>`).join('') + '</div>'
+        + (many ? `<select data-floor="${d}" aria-label="${esc(t('Start floor'))}">${fl.map(([v, l]) => `<option value="${esc(v)}" ${String(data['floor_' + d]) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : '') + '</div>').join('');
+    box.querySelectorAll('[data-seg] button').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const k = b.parentNode.dataset.seg; if (data[k] !== b.dataset.v) set(k, b.dataset.v); }));
+    box.querySelectorAll('select[data-floor]').forEach(s => s.addEventListener('change', () => set('floor_' + s.dataset.floor, s.value)));
+    return box;
+  }
+  // a search box at the top of a step: `run(q)` gets the lower-case text typed ('' when cleared); it is kept across redraws
+  _searchBox(body, place, run) {
+    const key = this._step, box = document.createElement('div'); box.className = 'sh-search';
+    box.innerHTML = `<ha-icon icon="mdi:magnify"></ha-icon><input type="search" placeholder="${esc(t(place))}" aria-label="${esc(t(place))}">`;
+    const inp = box.querySelector('input'); inp.value = (this._q ||= {})[key] || '';
+    inp.addEventListener('input', () => { this._q[key] = inp.value; run(inp.value.trim().toLowerCase()); });
+    body.prepend(box);
+    const q = inp.value.trim().toLowerCase(); if (q) run(q); else run('');
+  }
+
   // Names on this dashboard: every entity renamed here, in a room or on a panel. Home Assistant keeps its own names.
   _mNames(body) {
     const C = this._config, list = [];
     for (const [i, r] of this._rooms.entries()) for (const k of ['light_names', 'names']) for (const [id, v] of Object.entries(r[k] || {})) list.push([id, v, this._roomName(r, i)]);
     for (const [id, v] of Object.entries(C.names || {})) list.push([id, v, '']);
     if (this._newName && !list.some(x => x[0] === this._newName)) list.push([this._newName, '', '']);
-    const box = document.createElement('div'); box.className = 'sh-ed'; box.style.marginTop = '18px';
-    box.innerHTML = `<div style="font-weight:600;font-size:15px;margin-bottom:4px">${t('Names on this dashboard')}</div>
-      <div class="sh-hint">${t('Renamed in a room popup, on a panel (pencil while editing) or here. They replace the entity name everywhere on this dashboard; Home Assistant keeps its own names. Clear a name to go back to the default.')}</div>
+    const box = document.createElement('div'); box.className = 'sh-ed';
+    box.innerHTML = `<div class="sh-hint">${t('Renamed in a room popup, on a panel (pencil while editing) or here. They replace the entity name everywhere on this dashboard; Home Assistant keeps its own names. Clear a name to go back to the default.')}</div>
       ${list.map(([id, v, room]) => `<div class="sh-ent"><span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}${room ? ' · ' + esc(room) : ''}</small></span><input data-nm="${esc(id)}" value="${esc(v)}" placeholder="${esc(this._reg.name(id))}" style="flex:1;min-width:140px;padding:6px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit"><button data-nmdel="${esc(id)}" class="del" title="${t('Default name')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`).join('') || `<div class="sh-hint">${t('No names yet.')}</div>`}`;
     body.appendChild(box);
     const add = this._form([{ name: 'entity', selector: { entity: {} } }], {}, v => { if (v.entity) { this._newName = v.entity; this._render(); } }, { entity: 'Rename another entity' });
