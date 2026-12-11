@@ -11,6 +11,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.79-beta.9 — 2026-12-11
+
+### Fixed
+
+- Phones and tablets: popups open without the flash (they slide in instead of fading in over the page), and the page behind them is blurred again.
+
 ## v0.6.79-beta.8 — 2026-12-11
 
 ### Fixed
