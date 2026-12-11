@@ -7,6 +7,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.79-beta.3 — 2026-12-11
+
+### Fixed
+
 - Card editor, Look: changing two settings one after the other (such as the title, then the wall height) no longer loses the second change.
 
 ### Changed
