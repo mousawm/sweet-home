@@ -325,7 +325,7 @@ export class HomePanels {
       ${sec('Devices', 'v', devs)}
       ${sec('Sensors', 's', [...motion, ...extra, ...sensors])}
       ${sec('Other', 'o', other)}
-      ${empty && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('No devices mapped to this room yet. Link it to an area, or add entities in the card editor (Rooms → Entities).')}</div>` : ''}`;
+      ${empty && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('No devices mapped to this room yet. Link it to an area, or add entities in the card editor (Rooms → Devices).')}</div>` : ''}`;
   }
 
   // the name a row shows while reordering (the room's own name for it first)
