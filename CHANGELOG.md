@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Popups (such as the Zigbee list opened from the Routers ring) no longer make the background flash as they open on Android: the blur behind them now stays steady.
+
 ### Changed
 
 ### Added
