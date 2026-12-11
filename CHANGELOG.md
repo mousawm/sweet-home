@@ -11,6 +11,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.79-beta.4 — 2026-12-11
+
+### Changed
+
+- Card editor, Rooms: the setup guide is one line once you have rooms (progress, the next step and its button, **Guide** for the whole list); floors, Undo / Redo and the grid share one toolbar row; rooms are cards that show their status (shape, devices, furniture, or what to check); the **Entities** mode is now **Devices**.
+- Card editor, Rooms: the selected room's settings are in one panel under the plan: name, area, floor and size on top, **Duplicate**, and **Delete room** in a ⋯ menu that asks first. The floor surface is a row of swatches, Outdoor a switch, and Stairs and the room's floor are segmented buttons.
+
 ## v0.6.79-beta.3 — 2026-12-11
 
 ### Fixed

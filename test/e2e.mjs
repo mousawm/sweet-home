@@ -1080,9 +1080,52 @@ try {
   check('the hidden device is gone from the list', await p.waitForFunction(() => { if (card._tab !== 'system') card._setTab('system'); const el = card.shadowRoot.querySelector('#alerts'); return card._tab === 'system' && el?._html !== undefined && card._model.E.alerts.batteryExcludeDevices.includes('ds1') && !el.querySelector('[data-id="sensor.door_sensor_battery"]'); }, null, { timeout: 10000, polling: 300 }).then(() => true, () => false));
   await p.evaluate(() => card._setTab('home'));
   await p.evaluate(() => editor._goLevel(1));
-  check('first floor shows its own rooms', await p.evaluate(() => [...editor.querySelectorAll('[data-room]')].map(b => b.textContent.trim()).join() === 'Office,Landing'));
+  check('first floor shows its own rooms', await p.evaluate(() => [...editor.querySelectorAll('[data-room] b')].map(b => b.textContent.trim()).join() === 'Office,Landing'));
   await p.waitForTimeout(1500);
   check('the card follows the editor', await p.evaluate(() => card._model.doors.length === 8));
+  { // the Rooms step: progress strip, room cards with a status line, one toolbar row, the room panel (surface, outdoor, stairs, floor, ⋯ → Delete asks first)
+    const keep = await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'shape'; editor._stool = 'rect'; editor._render(); return JSON.stringify(editor._config.house.rooms); });
+    check('Rooms step: the setup guide is one line with the next step, and Guide opens the list', await p.evaluate(() => {
+      const strip = editor.querySelector('.sh-prog'), ok = !!strip && /of 4 done/.test(strip.textContent) && !editor.querySelector('.sh-guide');
+      strip?.querySelector('[data-g=open]').click(); const open = !!editor.querySelector('details.sh-guide[open]') && !editor.querySelector('.sh-prog');
+      editor._guideOpen = false; editor._render(); return ok && open;
+    }));
+    check('…floors, undo / redo and grid share one toolbar row', await p.evaluate(() => { const t = editor.querySelector('.sh-rtools'); return !!t && !!t.querySelector('.sh-lvseg [data-lv="0"].on') && !!t.querySelector('[data-addlv]') && !!t.querySelector('[data-undo]') && !!t.querySelector('[data-grid]'); }));
+    check('…room cards show a status line (shape, devices, furniture), an Add room card, and Devices mode', await p.evaluate(() => {
+      const c = editor.querySelector('.sh-rc[data-room="0"]'); return !!c && c.classList.contains('on') && /Shape ✓ · \d+ devices?/.test(c.querySelector('small').textContent) && !!editor.querySelector('.sh-rc.add [data-add]')
+        && editor.querySelector('[data-mode=entities]').textContent.trim() === 'Devices';
+    }));
+    check('…a room without a shape says so on its card, in amber', await p.evaluate(() => { const r = editor._config.house.rooms[0], k = r.rects, kp = r.points; delete r.rects; delete r.points; editor._render(); const s = editor.querySelector('.sh-rc[data-room="0"] small'); const ok = s.classList.contains('warn') && s.textContent === 'No shape yet'; if (k) r.rects = k; if (kp) r.points = kp; editor._render(); return ok; }));
+    const room0 = () => p.evaluate(() => editor._config.house.rooms[0]);
+    check('…the room panel: name, area and size in its header', await p.evaluate(() => { const h = editor.querySelector('.sh-rpanel .sh-tgh'); return !!h && h.querySelector('b').textContent === editor._roomName(editor._config.house.rooms[0], 0) && /Area: .* · .* · [\d.]+ × [\d.]+ m/.test(h.querySelector('small').textContent); }));
+    await p.evaluate(() => editor.querySelector('[data-surf=marble]').click());
+    check('…a floor surface swatch sets floor', (await room0()).floor === 'marble' && await p.evaluate(() => editor.querySelector('[data-surf=marble]').getAttribute('aria-checked') === 'true'));
+    await p.evaluate(() => editor.querySelector('[data-surf=""]').click());
+    check('…Automatic takes it away again', (await room0()).floor === undefined);
+    await p.evaluate(() => editor.querySelector('[data-outdoor]').click());
+    check('…the Outdoor switch', (await room0()).outdoor === true && await p.evaluate(() => editor.querySelector('[data-outdoor]').getAttribute('aria-checked') === 'true'));
+    await p.evaluate(() => editor.querySelector('[data-outdoor]').click());
+    check('…and off', (await room0()).outdoor === undefined);
+    await p.evaluate(() => editor.querySelector('[data-stairs=up]').click());
+    const up = (await room0()).stairs;
+    await p.evaluate(() => editor.querySelector('[data-stairs=auto]').click());
+    const yes = (await room0()).stairs;
+    await p.evaluate(() => editor.querySelector('[data-stairs=none]').click());
+    const no = (await room0()).stairs;
+    await p.evaluate(() => editor.querySelector('[data-stairs=""]').click());
+    check('…Stairs as a segmented choice: Up, Yes (by the floors), None, Auto', up === 'up' && yes === true && no === false && (await room0()).stairs === undefined);
+    await p.evaluate(() => editor.querySelector('[data-level="1"]').click());
+    check('…Floor moves the room to another floor (and the editor follows it)', await p.evaluate(() => editor._config.house.rooms[0].level === 1 && editor._lvl === 1));
+    await p.evaluate(k => { editor._config.house.rooms = JSON.parse(k); editor._goLevel(0); editor._sel = 0; editor._emit(); editor._render(); }, keep);
+    const n = await p.evaluate(() => editor._config.house.rooms.length);
+    await p.evaluate(() => editor.querySelector('[data-more]').click());
+    check('…Delete sits in the ⋯ menu', await p.evaluate(() => !!editor.querySelector('.sh-menu [data-delask]') && !editor.querySelector('[data-del]')));
+    await p.evaluate(() => editor.querySelector('[data-delask]').click());
+    check('…and asks first (Cancel keeps the room)', await p.evaluate(() => !!editor.querySelector('.sh-menu [data-del]')) && await p.evaluate(() => { editor.querySelector('[data-delno]').click(); return !editor.querySelector('.sh-menu'); }) && (await p.evaluate(() => editor._config.house.rooms.length)) === n);
+    await p.evaluate(() => { editor.querySelector('[data-more]').click(); editor.querySelector('[data-delask]').click(); editor.querySelector('[data-del]').click(); });
+    check('…Delete removes it', (await p.evaluate(() => editor._config.house.rooms.length)) === n - 1);
+    await p.evaluate(k => { editor._config.house.rooms = JSON.parse(k); editor._goLevel(0); editor._sel = 0; editor._emit(); editor._render(); }, keep);
+  }
   await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'entities'; editor._render(); });
   { // two spot lights in one room: each picks its place, a place the other has is greyed out, the other moves on its own
     const keep = await p.evaluate(() => { const r = editor._config.house.rooms[0], k = JSON.stringify(r); r.lights = ['light.living_room', 'light.kitchen', 'light.office']; r.light_fx = { 'light.living_room': 'spots', 'light.kitchen': 'spots' }; editor._render(); return k; });

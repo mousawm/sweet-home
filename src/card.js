@@ -164,7 +164,7 @@ export class SweetHomeCard extends HTMLElement {
     });
   }
 
-  // Names given in this card (room `names` / `light_names`, card editor → Entities) replace the entity's name everywhere
+  // Names given in this card (room `names` / `light_names`, card editor → Devices) replace the entity's name everywhere
   // on the dashboard: the card reads states through a copy of hass whose friendly_name is changed for those entities.
   // The renamed states are cached per original state object, so an entity that didn't change is still the same object.
   _withNames(h) {

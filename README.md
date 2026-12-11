@@ -140,15 +140,24 @@ The dashboard is generated for you until you take control of it:
 2. Choose **Take control**. The dashboard becomes a normal one with a single Sweet Home card.
 3. Click **Edit** at the left end of the bar under the card. The ⋮ at its right end only has move, copy and delete.
 4. The Sweet Home editor opens with three steps:
-   1. **Rooms**: a floor plan with four modes. A setup guide walks you through them the first time.
-      **Room by room** (in the setup guide, or **+ Room by room** above the plan) goes through your Home Assistant
+   1. **Rooms**: a floor plan with four modes. A setup guide walks you through them the first time; once you have
+      rooms it shrinks to one line (how many of its 4 steps are done, the next one and its button, and **Guide** to open
+      the whole list). One toolbar row holds the floors (with how many rooms each has, and **+ Floor**), Undo, Redo and
+      the grid size. Each room is a card that shows its status under its name (shape, devices, furniture, or what needs
+      a look in amber, such as *No shape yet* or *1 thing to check*); tap one to select it.
+      **Room by room** (in the setup guide, or on the **Add room** card) goes through your Home Assistant
       areas one at a time. For each, pick a shape (rectangle, L, T, U, cut corner, bay, curved, round), a size (a
       starting size comes from the room's name) and where it goes (right of / below / left of / above a room already
       on the map; a dashed preview shows the spot). **Add to the map** or **Skip**; **Add a room that isn't an area**
       for anything else; **Finish** whenever you like.
       - **Shape**: add rooms (or all your areas at once), link them to areas, and draw them by dragging on a grid. Drag
         a rectangle to move it and its corner dots to resize it. Draw more than one rectangle for an L-shaped room.
-        Duplicate or delete rooms.
+        Under the plan, the selected room's panel shows its name, area, floor and size, with **Duplicate** and a **⋯**
+        menu for **Delete room** (it asks first; Undo brings it back). It holds every setting of the room: **Draw with**
+        (room shape, draw walls, separate walls), the ready-made shapes, the Home Assistant area, name and icon, the
+        **Floor surface** as swatches (automatic, wood, tiles, marble, carpet, stone, grass, asphalt), **Outdoor** (a
+        switch), **Stairs** (Auto: only a room named Stairs; Yes: up or down by the floors; Up; Down; Both; None) and,
+        with more than one floor, which **Floor** it is on.
         - **Ready-made shapes**: rectangle, L, T, U, cut corner, bay window, curved wall and round. Tap one to give the
           room that shape in the space it takes now. **Turn** and **Mirror** change which way it faces.
         - **Edit corners** gives a room free corners. Drag a corner to move it, which slants the walls next to it. Drag
@@ -162,7 +171,7 @@ The dashboard is generated for you until you take control of it:
           partition, a kitchen half wall, a glass screen, a garden fence or a curved garden wall. Tap one to set its kind
           (wall, half wall, glass or fence), height and bend, or drag it to move it. Doors, gates and openings cut
           separate walls too.
-      - **Entities**: what each room shows in its popup. Devices in the room's area are found on their own. Remove
+      - **Devices**: what each room shows in its popup. Devices in the room's area are found on their own. Remove
         what you don't want, add other devices from the area, or add any entity. Edit a name to rename the entity on this
         dashboard (Home Assistant is not changed). Set how each light is drawn (ceiling
         light, spots, LED strip, TV backlight), with or without colours. For an LED strip, pick the walls it runs along and
