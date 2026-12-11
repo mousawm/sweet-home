@@ -7,11 +7,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
-- Opening the dashboard: the Energy tab is in the tab bar from the start, instead of appearing a moment later and moving every tab along; a Start tab of Energy now opens on Energy.
-
 ### Changed
 
 ### Added
+
+## v0.6.79-beta.1 — 2026-12-11
+
+### Fixed
+
+- Opening the dashboard: the Energy tab is in the tab bar from the start, instead of appearing a moment later and moving every tab along; a Start tab of Energy now opens on Energy.
 
 ## v0.6.78 — 2026-12-10
 
