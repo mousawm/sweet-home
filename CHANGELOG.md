@@ -7,11 +7,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
-- Media Server: the Wanted tile counts Radarr's missing movies straight away, without opening the Wanted sheet first (and from every Radarr server).
-
 ### Changed
 
 ### Added
+
+## v0.6.79-beta.2 — 2026-12-11
+
+### Fixed
+
+- Media Server: the Wanted tile counts Radarr's missing movies straight away, without opening the Wanted sheet first (and from every Radarr server).
 
 ## v0.6.79-beta.1 — 2026-12-11
 
