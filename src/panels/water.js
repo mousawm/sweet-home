@@ -72,7 +72,7 @@ export class WaterPanels {
     const ok = id => { if (!this.ok(id)) return '—'; const v = this.v(id), w = tr(v); return w !== v ? esc(w) : (x => x ? esc(x) : bidi(esc(v)))(whenText(v)); }; // a weekday such as "Friday" is translated; a date in the card's language
     // v1.21.8: the header pill is the Water Tomorrow switch (the separate row is gone); long press = more-info
     return `<div class="ch">${ic('mdi:sprinkler')}<h3>${tr("Irrigation")}</h3>${!I.tomorrow ? '' : `<button class="pill pillsw ${this.on(I.tomorrow) ? 'on' : ''}" style="--c:${this.on(I.tomorrow) ? '#34d399' : '#94a3b8'}" data-act="toggle" data-id="${I.tomorrow}" aria-pressed="${this.on(I.tomorrow)}">${this.on(I.tomorrow) ? tr("Watering tomorrow") : tr("Scheduled")}</button>`}</div>
-      ${v ? `<div class="valves">${v}</div>` : `<div class="empty">${ic('mdi:information-outline')} ${tr('No valves yet: add them in the card editor (Panels → Irrigation).')}</div>`}
+      ${v ? `<div class="valves">${v}</div>` : `<div class="empty">${ic('mdi:information-outline')} ${tr('No valves yet: add them in the card editor (Tabs & panels → Water & Garden → Irrigation).')}</div>`}
       ${!(I.next || I.notify) ? '' : `<div class="nextirr">
         ${I.next ? `<div class="ni" data-act="more" data-id="${I.next}"${I.time ? ` data-id2="${I.time}"` : ''}>${ic('mdi:calendar-clock')}<div><span>${tr('Next watering')}</span><b>${ok(I.next)}</b></div></div>` : ''}
         ${I.notify ? `<div class="ni" data-act="more" data-id="${I.notify}">${ic('mdi:bell-ring-outline')}<div><span>${tr('Reminder notification')}</span><b>${ok(I.notify)}</b></div></div>` : ''}

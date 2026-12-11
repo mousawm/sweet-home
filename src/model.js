@@ -25,7 +25,7 @@ export const tabLabels = v => (TAB_LABELS.includes(v) ? v : 'auto');
 // where a tab's counter sits on its icon (`tab_badge`): the top corner (default) or the bottom corner
 export const tabBadge = v => (v === 'bottom' ? 'bottom' : 'top');
 // the cards that can be put in another order on each tab, in their usual order (config `card_order`; card editor:
-// Panels → Card order)
+// Tabs & panels → each tab's Card order)
 export const CARD_ORDER = { home: ['glance', 'agenda', 'modes'], calendar: ['calendar', 'todo'], security: ['security', 'cams'], energy: ['energy', 'ehist'], car: ['vehicle', 'car', 'cartrip'], water: ['water', 'irrigation'], media: ['media', 'music', 'mserver', 'tvlight'], system: ['alerts', 'devlog', 'zigbee', 'zblist', 'zbmap', 'lab', 'devices'] };
 export const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'room';
 export const arr = v => (v == null ? [] : Array.isArray(v) ? v : [v]);

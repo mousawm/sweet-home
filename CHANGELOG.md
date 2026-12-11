@@ -7,9 +7,16 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Card editor, Look: changing two settings one after the other (such as the title, then the wall height) no longer loses the second change.
+
 ### Changed
 
+- Card editor: the Panels step is now **Tabs & panels**: one group per tab in the tab bar's order, with ↑ / ↓ to move the tab, each panel under its tab with a *Found* / *Nothing found* / *Automatic* badge, and the tab's Card order inside it.
+- Card editor: the Look step is now **Look & access**: General, Header & tab bar, 3D house, Access, Names and Advanced sections that fold, each showing what it is set to. Home Assistant Repairs moved to Advanced.
+
 ### Added
+
+- Card editor: a search box on Tabs & panels and on Look & access, to find a panel or a setting by name (it also finds settings that only show once another is on, such as the PIN).
 
 ## v0.6.79-beta.2 — 2026-12-11
 

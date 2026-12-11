@@ -40,9 +40,12 @@ function shapePoints(kind, x0, z0, w, d) {
 const roomBox = r => { const { poly, rects } = shapeOf(r), xs = [], zs = []; for (const [x, z] of poly || []) { xs.push(x); zs.push(z); } for (const q of rects) { xs.push(q[0], q[2]); zs.push(q[1], q[3]); } return xs.length ? [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] : null; };
 const WALL_TYPES = [['wall', 'Wall'], ['half', 'Half wall'], ['glass', 'Glass'], ['fence', 'Fence']];
 
-const STEPS = [['rooms', 'Rooms', 'mdi:floor-plan'], ['panels', 'Panels', 'mdi:view-dashboard-outline'], ['look', 'Look', 'mdi:palette-outline']];
+const STEPS = [['rooms', 'Rooms', 'mdi:floor-plan'], ['panels', 'Tabs & panels', 'mdi:view-dashboard-outline'], ['look', 'Look & access', 'mdi:palette-outline']];
 const MODES = [['shape', 'Shape', 'mdi:vector-square'], ['entities', 'Entities', 'mdi:devices'], ['furniture', 'Furniture', 'mdi:sofa-outline'], ['doors', 'Doors & windows', 'mdi:door']];
-const PANELS = [
+const PANELS = [ // in the order of the tabs they are on (PANEL_TAB)
+  ['modes', 'Modes', 'One-tap buttons on the Home tab: guests, holiday, scenes, scripts'],
+  ['people', 'People', 'Who shows at the top, and each person’s phone panel (long press their picture)'],
+  ['calendar', 'Calendar & To-do', 'Calendars (bin collection, family…) and to-do lists on their own tab, with a badge in the header and tiles in At a glance'],
   ['security', 'Security', 'Alarm, locks, doors and cameras'],
   ['climate', 'Climate', 'Air conditioners, temperatures'],
   ['energy', 'Energy', 'Live power, history (from HA’s Energy settings)'],
@@ -50,20 +53,21 @@ const PANELS = [
   ['water', 'Water', 'Tank and pumps'],
   ['irrigation', 'Irrigation', 'Valves and schedule'],
   ['media', 'Media', 'TV, speakers, screen-time limits'],
-  ['music', 'Music', 'Music players on the Media tab: Music Assistant, Spotify, Sonos, speakers (found on their own)'],
-  ['tv_light', 'TV light', 'The TV backlight and its mode / effect selectors (Media tab)'],
+  ['music', 'Music', 'Music players: Music Assistant, Spotify, Sonos, speakers (found on their own)'],
+  ['tv_light', 'TV light', 'The TV backlight and its mode / effect selectors'],
   ['media_server', 'Media Server', 'Jellyfin, Plex, Sonarr, Radarr, qBittorrent'],
-  ['homelab', 'Home Lab', 'Proxmox VE node and guests'],
   ['attention', 'Needs Attention', 'Unavailable devices, low batteries, repairs, updates'],
-  ['timeline', 'Online / offline timeline', 'When devices went offline and came back (System tab)'],
-  ['zigbee', 'Zigbee', 'Zigbee2MQTT or ZHA: offline devices, weak signal, last seen (System tab)'],
-  ['modes', 'Modes', 'One-tap buttons on the Home tab: guests, holiday, scenes, scripts'],
-  ['calendar', 'Calendar & To-do', 'Calendars (bin collection, family…) and to-do lists on their own tab, with a badge in the header and tiles in At a glance'],
-  ['devices', 'Devices', 'Batteries of phones, tablets, watches and other devices (System tab)'],
-  ['people', 'People', 'Who shows at the top, and each person’s phone panel (long press their picture)'],
+  ['timeline', 'Online / offline timeline', 'When devices went offline and came back'],
+  ['zigbee', 'Zigbee', 'Zigbee2MQTT or ZHA: offline devices, weak signal, last seen'],
+  ['homelab', 'Home Lab', 'Proxmox VE node and guests'],
+  ['devices', 'Devices', 'Batteries of phones, tablets, watches and other devices'],
 ];
+// Panels step: the tab each panel's cards are on (the panels are grouped under their tab, in the tab bar's order)
+const PANEL_TAB = { modes: 'home', people: 'home', calendar: 'calendar', security: 'security', climate: 'climate', energy: 'energy', car: 'car', water: 'water', irrigation: 'water',
+  media: 'media', music: 'media', tv_light: 'media', media_server: 'media', attention: 'system', timeline: 'system', zigbee: 'system', homelab: 'system', devices: 'system' };
 // the tabs, in their usual order (Look → First tab, Panels → Tab order)
-const TAB_KEYS = [['home', 'Home'], ['calendar', 'Calendar & To-do'], ['security', 'Security'], ['climate', 'Climate'], ['energy', 'Energy'], ['car', 'Car'], ['water', 'Water & Garden'], ['media', 'Media'], ['system', 'System']];
+const TAB_KEYS = [['home', 'Home', 'mdi:home-modern'], ['calendar', 'Calendar & To-do', 'mdi:calendar-month'], ['security', 'Security', 'mdi:shield-home'], ['climate', 'Climate', 'mdi:air-conditioner'],
+  ['energy', 'Energy', 'mdi:lightning-bolt'], ['car', 'Car', 'mdi:car-electric'], ['water', 'Water & Garden', 'mdi:water'], ['media', 'Media', 'mdi:television-play'], ['system', 'System', 'mdi:server']];
 // room settings that hold entities, as the Entities mode shows them: [YAML key, title, key in the discovered set, icon]
 const ROLES = [
   ['lights', 'Lights', 'lights', 'mdi:lightbulb-group'], ['climate', 'Air conditioner / thermostat', 'climate', 'mdi:air-conditioner'],
@@ -394,6 +398,20 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-row button:disabled,.sh-btn:disabled{opacity:.4;cursor:default}
       .sh-btn ha-icon,.sh-row button ha-icon{--mdc-icon-size:18px}
       .sh-btn.del{color:var(--error-color)}.sh-btn.pri{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
+      .sh-tg{border:1px solid var(--divider-color);border-radius:14px;padding:4px 10px 10px;background:rgba(127,127,127,.04)}
+      .sh-tgh{display:flex;align-items:center;gap:10px;padding:8px 2px}.sh-tgh>ha-icon{--mdc-icon-size:20px;color:var(--primary-color);flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:rgba(127,127,127,.1)}
+      .sh-tgh>span{flex:1;min-width:0;display:flex;flex-direction:column}.sh-tgh b{font-size:15px}.sh-tgh small{font-size:12px;color:var(--secondary-text-color)}
+      .sh-tgh .sh-chip{padding:4px 10px}.sh-tgh .sh-chip[disabled]{opacity:.35;cursor:default}
+      .sh-tgb{display:flex;flex-direction:column;gap:8px}.sh-tg>.sh-cobox{margin-top:8px}.sh-tgb>.sh-hint{margin:0 2px}
+      .sh-badge{font-style:normal;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--divider-color);color:var(--secondary-text-color);white-space:nowrap;flex:none}
+      .sh-badge.ok{color:#16a34a;border-color:rgba(34,197,94,.45)}.sh-badge.no{opacity:.75}.sh-badge.off{opacity:.6}
+      .sh-panel summary>span{flex:1;min-width:0}
+      .sh-sec>summary{justify-content:flex-start}.sh-sec>summary>ha-icon{--mdc-icon-size:20px;color:var(--primary-color);flex:none}
+      .sh-secb{display:flex;flex-direction:column;gap:8px}
+      .sh-search{display:flex;align-items:center;gap:8px;border:1px solid var(--divider-color);border-radius:12px;padding:0 10px;margin-bottom:10px}
+      .sh-search ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color)}
+      .sh-search input{flex:1;min-width:0;border:0;background:none;color:var(--primary-text-color);font:inherit;font-size:16px;padding:10px 0;outline:none}
+      .sh-search:focus-within{border-color:var(--primary-color)}
       .sh-panel,.sh-box{border:1px solid var(--divider-color);border-radius:12px;padding:10px 12px}
       .sh-panel summary,.sh-box summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;list-style:none}
       .sh-panel summary small{color:var(--secondary-text-color)}
@@ -2019,9 +2037,12 @@ class SweetHomeCardEditor extends HTMLElement {
   /* ================================================================ */
   _rPanels(body) {
     const P = this._config.panels = this._config.panels || {};
-    body.innerHTML = `<div class="sh-ed"><div class="sh-hint">Panels show up when Home Assistant has something for them (found by integration and device class). Switch off what you don't want, or pick the entities yourself.</div><div class="sh-pl sh-ed"></div></div>`;
+    body.innerHTML = `<div class="sh-ed"><div class="sh-hint">${t('Each tab with the panels on it, in the order of the tab bar. A panel shows when Home Assistant has something for it (found by integration and device class). Switch off what you don’t want, or pick the entities yourself.')}</div><div class="sh-pl sh-ed"></div></div>`;
     const list = body.querySelector('.sh-pl');
-    if (!this.solo) { this._tabOrder(list); this._cardOrder(list); this._repairsPanel(list); }
+    // the tabs in the tab bar's order (↑ / ↓ moves a tab: tab_order), each with its panels and its cards' order (card_order)
+    const groups = this.solo ? {} : this._tabGroups(list);
+    const put = (k, det) => (groups[PANEL_TAB[k]] || list).appendChild(det);
+    const found = this._panelFound();
     const set = (k, v) => { if (v === undefined || (typeof v === 'object' && !Object.keys(v).length)) delete P[k]; else P[k] = v; if (!Object.keys(P).length) delete this._config.panels; this._emit(); };
     const schemas = {
       security: [{ name: 'alarm', selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'locks', selector: { entity: { domain: 'lock', multiple: true } } }, { name: 'entrances', selector: { entity: { domain: ['cover', 'switch', 'button', 'input_button', 'input_boolean', 'script'], multiple: true } } }, { name: 'doors', selector: { entity: { domain: 'binary_sensor', device_class: ['door', 'garage_door'], multiple: true } } }, { name: 'doors_view', selector: { select: { mode: 'dropdown', options: [['both', 'Timeline, Show details opens more'], ['timeline', 'Timeline only (last 24 h)'], ['list', 'List only (last opened)']].map(([value, label]) => ({ value, label: t(label) })) } } }, { name: 'doors_timeline', selector: { select: { mode: 'dropdown', options: [['fill', 'Fill each row'], ['aligned', 'Aligned, with hour labels']].map(([value, label]) => ({ value, label: t(label) })) } } },
@@ -2114,7 +2135,9 @@ class SweetHomeCardEditor extends HTMLElement {
       const opened = (this._panOpen ||= new Set()); det.open = opened.has(k); // stays open when a change redraws the editor
       det.addEventListener('toggle', () => { if (det.open) opened.add(k); else opened.delete(k); });
       const on = P[k] !== false;
-      det.innerHTML = `<summary><span><b>${t(n)}</b><br><small>${d}</small></span></summary>`;
+      // what was found for it: Found / Nothing found / Automatic (nothing to find: it watches the whole house), or Off
+      const f = found[k], badge = !on ? ['off', 'Off'] : f === 'auto' ? ['auto', 'Automatic'] : f ? ['ok', 'Found'] : ['no', 'Nothing found'];
+      det.innerHTML = `<summary><span><b>${t(n)}</b><br><small>${t(d)}</small></span><em class="sh-badge ${badge[0]}">${t(badge[1])}</em></summary>`;
       const sw = document.createElement('ha-switch'); sw.checked = on;
       sw.addEventListener('click', e => e.stopPropagation());
       sw.addEventListener('change', () => { set(k, sw.checked ? undefined : false); this._render(); });
@@ -2132,7 +2155,7 @@ class SweetHomeCardEditor extends HTMLElement {
         if (k === 'devices') data.entities = arr(cur.entities).map(d => (typeof d === 'string' ? d : d?.battery)).filter(Boolean);
         if (k === 'calendar') { delete data.show; Object.assign(data, { mode: ['calendar', 'todo'].includes(cur.mode) ? cur.mode : 'both', entities: arr(cur.entities).map(entityId).filter(Boolean), todo: arr(cur.todo).map(entityId).filter(Boolean), view: ['week', 'day'].includes(cur.view) ? cur.view : 'month', badge: ['tomorrow', 'today', 'off'].includes(cur.badge) ? cur.badge : 'both', days: cur.days ?? 7, home: cur.home !== false }); } // shown with their defaults
         this._integrations(det, k, cur, set);
-        if (k === 'people') { this._mPeople(det); list.appendChild(det); continue; }
+        if (k === 'people') { this._mPeople(det); put(k, det); continue; }
         // Energy: Month / Year from Home Assistant's Energy data (on by default) hide the Month / Year sensor fields
         const enStats = k === 'energy' && cur.energy_dashboard_totals !== false;
         if (k === 'energy') { data.energy_dashboard_totals = enStats; }
@@ -2150,7 +2173,7 @@ class SweetHomeCardEditor extends HTMLElement {
             const sugg = Object.keys(this._hass.states).filter(x => x.startsWith('input_boolean.')).slice(0, 6);
             if (sugg.length) { const b = document.createElement('div'); b.className = 'sh-hint'; b.innerHTML = `${t('Suggested')}: ${sugg.map(x => `<button class="sh-chip" data-msg="${esc(x)}">${esc(this._reg.name(x))}</button>`).join(' ')}`; b.querySelectorAll('[data-msg]').forEach(c => c.addEventListener('click', () => { this._config.modes = [...arr(this._config.modes), c.dataset.msg]; this._emit(); this._render(); })); det.appendChild(b); }
           }
-          list.appendChild(det); continue;
+          put(k, det); continue;
         }
         if (k === 'media_server') { // the TV that Jellyfin plays on: found by name (its entity id changes with each app session)
           const tv = typeof cur.jellyfin_tv === 'object' && cur.jellyfin_tv ? cur.jellyfin_tv : {};
@@ -2198,7 +2221,7 @@ class SweetHomeCardEditor extends HTMLElement {
             const ms = { ...cur }; if (Object.keys(o).length) ms.jellyfin_tv = o; else delete ms.jellyfin_tv;
             set(k, Object.keys(ms).length ? ms : undefined);
           }, { tv_player: 'Jellyfin app on the TV (optional: only needed when several TVs run Jellyfin)', tv_name: 'Name of the TV (shown as “play on …”)', app_player: 'TV to open Jellyfin on (optional: found by itself from the TVs that list Jellyfin as a source)', quick_connect: 'The TV signs in to Jellyfin with Quick Connect (ask me to sign in before playing)' }));
-          list.appendChild(det); continue;
+          put(k, det); continue;
         }
         if (k === 'irrigation' && (cur.zones || cur.valves)) { data.zones = arr(cur.zones ?? cur.valves).map(entityId).filter(Boolean); delete data.valves; }
         if (k === 'car' && cur.color) data.color = hex2rgb(cur.color);
@@ -2369,8 +2392,18 @@ class SweetHomeCardEditor extends HTMLElement {
         if (k === 'devices') this._deviceOptions(det, P);
         if (k === 'calendar' && !arr(cur.entities).length && !arr(cur.todo).length) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Pick one or more calendars or to-do lists: the tab shows once you do.')}</div>`);
       } else if (on) det.insertAdjacentHTML('beforeend', '<div class="sh-hint">Found automatically from the integrations.</div>');
-      list.appendChild(det);
+      put(k, det);
     }
+    // the search: the panels whose name or description match (a tab's name matches all its panels); tabs left empty hide
+    this._searchBox(body, 'Find a panel: Zigbee, cameras, music…', q => {
+      for (const g of list.querySelectorAll('section.sh-tg')) {
+        const tabHit = !q || g.querySelector('.sh-tgh').textContent.toLowerCase().includes(q); let any = false;
+        for (const d of g.querySelectorAll(':scope > .sh-tgb > details.sh-panel, :scope > details.sh-cobox')) {
+          const m = tabHit || d.querySelector('summary').textContent.toLowerCase().includes(q); d.hidden = !m; any ||= m;
+        }
+        g.hidden = !tabHit && !any;
+      }
+    });
   }
 
   // Panels → Home Assistant Repairs (always on, nothing to set): what the card reports to Settings → Repairs right now through
@@ -2389,52 +2422,75 @@ class SweetHomeCardEditor extends HTMLElement {
         : `${t('Issues are raised through Spook while a dashboard with this card is open (by an admin). They clear by themselves once the entity is back, and when Home Assistant restarts.')}<br><b>${broken.length ? t('Reported now in Settings → Repairs ({0}):', broken.length) : t('Nothing to report right now: every entity this card uses is working.')}</b>${now}`}</div>`;
     list.appendChild(det);
   }
-  // Panels → Tab order: the tabs with ↑ / ↓ (config `tab_order`: tab keys; the usual order is not stored, and Reset goes
-  // back to it). Every tab is listed, also one that shows only once its panel has something.
-  _tabOrder(list) {
-    const C = this._config, det = document.createElement('details'); det.className = 'sh-panel';
-    det.open = !!this._toOpen; det.addEventListener('toggle', () => { this._toOpen = det.open; });
-    const keys = TAB_KEYS.map(x => x[0]), name = Object.fromEntries(TAB_KEYS);
-    const cur = () => { const o = arr(C.tab_order).filter(x => keys.includes(x)); return [...o, ...keys.filter(x => !o.includes(x))]; };
-    const L0 = cur(), custom = Array.isArray(C.tab_order);
-    det.innerHTML = `<summary><span><b>${t('Tab order')}</b><br><small>${t('The order of the tabs in the tab bar')}</small></span></summary>`
-      + (custom ? `<div class="sh-co-tab"><b></b><button class="sh-chip" data-to-reset="1">${t('Reset')}</button></div>` : '')
-      + L0.map((k, i) => `<div class="sh-co"><span>${esc(t(name[k]))}</span><button class="sh-chip" data-to="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${t('Move up')}">↑</button><button class="sh-chip" data-to="${i}" data-d="1" ${i < L0.length - 1 ? '' : 'disabled'} aria-label="${t('Move down')}">↓</button></div>`).join('');
-    const save = L => { if (!L || L.join() === keys.join()) delete C.tab_order; else C.tab_order = L; this._emit(); this._render(); };
-    det.querySelectorAll('[data-to]').forEach(b => b.addEventListener('click', e => {
-      e.preventDefault(); const i = Number(b.dataset.to), j = i + Number(b.dataset.d), L = cur();
-      if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; save(L);
-    }));
-    det.querySelector('[data-to-reset]')?.addEventListener('click', e => { e.preventDefault(); save(null); });
-    list.appendChild(det);
-  }
-  // Panels → Card order: the cards of each tab with ↑ / ↓ (config `card_order`: { tab: [card ids] }; the usual order is
-  // not stored, and Reset goes back to it)
-  _cardOrder(list) {
-    const C = this._config, det = document.createElement('details'); det.className = 'sh-panel';
-    det.open = !!this._coOpen; det.addEventListener('toggle', () => { this._coOpen = det.open; });
-    const TAB = { home: 'Home', calendar: 'Calendar & To-do', security: 'Security', energy: 'Energy', water: 'Water & Garden', media: 'Media', system: 'System' };
-    const NAME = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', energy: 'Energy', car: 'Charging', vehicle: 'Car', cartrip: 'Since last charge', music: 'Music', ehist: 'Energy history', water: 'Water',
+  // Panels: one group per tab, in the tab bar's order. Its header moves the tab (↑ / ↓: config `tab_order`, the usual order is
+  // not stored, Reset goes back to it); under it the tab's panels (put there by _rPanels) and, for a tab with several cards,
+  // their order (config `card_order`: { tab: [card ids] }). Returns { tab: the box its panels go in }.
+  _tabGroups(list) {
+    const C = this._config, keys = TAB_KEYS.map(x => x[0]);
+    const curTabs = () => { const o = arr(C.tab_order).filter(x => keys.includes(x)); return [...o, ...keys.filter(x => !o.includes(x))]; };
+    const NAME = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', climate: 'Climate', energy: 'Energy', car: 'Charging', vehicle: 'Car', cartrip: 'Since last charge', music: 'Music', ehist: 'Energy history', water: 'Water',
       irrigation: 'Irrigation', media: 'Media', mserver: 'Media Server', tvlight: 'TV light', alerts: 'Needs Attention', devlog: 'Online / offline timeline', zigbee: 'Zigbee', zblist: 'Zigbee Devices', zbmap: 'Zigbee Network', lab: 'Home Lab', devices: 'Devices' };
-    const cur = tab => { const ids = CARD_ORDER[tab], o = arr(C.card_order?.[tab]).filter(x => ids.includes(x)); return [...o, ...ids.filter(x => !o.includes(x))]; };
-    det.innerHTML = `<summary><span><b>${t('Card order')}</b><br><small>${t('The order of the cards on each tab')}</small></span></summary>`
-      + Object.keys(CARD_ORDER).map(tab => {
-        const L = cur(tab), custom = Array.isArray(C.card_order?.[tab]);
-        return `<div class="sh-co-tab"><b>${esc(t(TAB[tab]))}</b>${custom ? `<button class="sh-chip" data-co-reset="${tab}">${t('Reset')}</button>` : ''}</div>`
-          + L.map((id, i) => `<div class="sh-co"><span>${esc(t(NAME[id]))}</span><button class="sh-chip" data-co="${tab}" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${t('Move up')}">↑</button><button class="sh-chip" data-co="${tab}" data-i="${i}" data-d="1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="${t('Move down')}">↓</button></div>`).join('');
-      }).join('');
-    const save = (tab, L) => {
+    const curCards = tab => { const ids = CARD_ORDER[tab], o = arr(C.card_order?.[tab]).filter(x => ids.includes(x)); return [...o, ...ids.filter(x => !o.includes(x))]; };
+    const saveTabs = L => { if (!L || L.join() === keys.join()) delete C.tab_order; else C.tab_order = L; this._emit(); this._render(); };
+    const saveCards = (tab, L) => {
       const o = { ...(C.card_order || {}) };
       if (!L || L.join() === CARD_ORDER[tab].join()) delete o[tab]; else o[tab] = L;
       if (Object.keys(o).length) C.card_order = o; else delete C.card_order;
       this._emit(); this._render();
     };
-    det.querySelectorAll('[data-co]').forEach(b => b.addEventListener('click', e => {
-      e.preventDefault(); const tab = b.dataset.co, i = Number(b.dataset.i), j = i + Number(b.dataset.d), L = cur(tab);
-      if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; save(tab, L);
-    }));
-    det.querySelectorAll('[data-co-reset]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); save(b.dataset.coReset, null); }));
-    list.appendChild(det);
+    const L0 = curTabs(), out = {};
+    if (Array.isArray(C.tab_order)) {
+      const r = document.createElement('div'); r.className = 'sh-co-tab';
+      r.innerHTML = `<small>${t('Tabs in your own order')}</small><button class="sh-chip" data-to-reset="1">${t('Reset')}</button>`;
+      r.querySelector('button').addEventListener('click', e => { e.preventDefault(); saveTabs(null); });
+      list.appendChild(r);
+    }
+    const coOpen = (this._coOpen instanceof Set ? this._coOpen : (this._coOpen = new Set()));
+    L0.forEach((tab, i) => {
+      const [, name, icon] = TAB_KEYS.find(x => x[0] === tab), cards = CARD_ORDER[tab] || [];
+      const g = document.createElement('section'); g.className = 'sh-tg'; g.dataset.tab = tab;
+      g.innerHTML = `<div class="sh-tgh"><ha-icon icon="${icon}"></ha-icon><span><b>${esc(t(name))}</b><small>${esc((cards.length ? cards : tab === 'climate' ? ['climate'] : []).map(c => t(NAME[c] || c)).join(' · '))}</small></span>`
+        + `<button class="sh-chip" data-to="${i}" data-d="-1" ${i ? '' : 'disabled'} title="${t('Move up')}" aria-label="${t('Move up')}">↑</button>`
+        + `<button class="sh-chip" data-to="${i}" data-d="1" ${i < L0.length - 1 ? '' : 'disabled'} title="${t('Move down')}" aria-label="${t('Move down')}">↓</button></div><div class="sh-tgb"></div>`;
+      g.querySelectorAll('[data-to]').forEach(b => b.addEventListener('click', e => {
+        e.preventDefault(); const a = Number(b.dataset.to), j = a + Number(b.dataset.d), L = curTabs();
+        if (j < 0 || j >= L.length) return; [L[a], L[j]] = [L[j], L[a]]; saveTabs(L);
+      }));
+      out[tab] = g.querySelector('.sh-tgb');
+      if (tab === 'home') out[tab].insertAdjacentHTML('beforeend', `<div class="sh-hint">${t('Always shown: the 3D house and At a glance.')}</div>`);
+      if (cards.length > 1) { // the order of this tab's cards, under its panels
+        const L = curCards(tab), custom = Array.isArray(C.card_order?.[tab]);
+        const det = document.createElement('details'); det.className = 'sh-panel sh-cobox'; det.dataset.coTab = tab; det.open = coOpen.has(tab);
+        det.addEventListener('toggle', () => { if (det.open) coOpen.add(tab); else coOpen.delete(tab); });
+        det.innerHTML = `<summary><span><b>${t('Card order')}</b><br><small>${esc(L.map(c => t(NAME[c])).join(' → '))}</small></span>${custom ? `<button class="sh-chip" data-co-reset="${tab}">${t('Reset')}</button>` : ''}</summary>`
+          + L.map((id, j) => `<div class="sh-co"><span>${esc(t(NAME[id]))}</span><button class="sh-chip" data-co="${tab}" data-i="${j}" data-d="-1" ${j ? '' : 'disabled'} aria-label="${t('Move up')}">↑</button><button class="sh-chip" data-co="${tab}" data-i="${j}" data-d="1" ${j < L.length - 1 ? '' : 'disabled'} aria-label="${t('Move down')}">↓</button></div>`).join('');
+        det.querySelectorAll('[data-co]').forEach(b => b.addEventListener('click', e => {
+          e.preventDefault(); const a = Number(b.dataset.i), j = a + Number(b.dataset.d), M = curCards(tab);
+          if (j < 0 || j >= M.length) return; [M[a], M[j]] = [M[j], M[a]]; saveCards(tab, M);
+        }));
+        det.querySelector('[data-co-reset]')?.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); saveCards(tab, null); });
+        g.appendChild(det);
+      }
+      list.appendChild(g);
+    });
+    return out;
+  }
+  // Panels: whether Home Assistant has something for each panel, from the model the card builds (true / false), or
+  // 'auto' for the panels that watch the whole house (Needs Attention, Online / offline) or read HA's Energy settings
+  _panelFound() {
+    let E = {}; try { E = buildModel(this._config, this._hass).E || {}; } catch (e) { /* not ready */ }
+    const ents = this._hass?.entities || {}, states = this._hass?.states || {}, plat = p => Object.keys(ents).some(id => ents[id].platform === p && states[id]);
+    const n = x => (Array.isArray(x) ? x.length : 0) > 0;
+    return {
+      modes: n(E.modes), people: n(E.persons), calendar: n(E.calendar?.cals) || n(E.calendar?.lists),
+      security: !!E.alarm || n(E.locks) || n(E.doors) || n(E.cameras) || n(E.entrances) || !!E.gate?.relay,
+      climate: n(E.acs), energy: E.energy?.grid || E.energy?.solar ? true : 'auto', car: !!(E.car?.device || E.car?.battery),
+      water: !!E.water?.tank || n(E.water?.pumps), irrigation: n(E.irrigation?.valves),
+      media: !!E.media?.tv || n(E.media?.echoes), music: n(E.music?.players), tv_light: !!E.tvLight?.light,
+      media_server: ['jellyfin', 'jellyha', 'plex', 'sonarr', 'radarr', 'qbittorrent'].some(plat),
+      attention: 'auto', timeline: 'auto', homelab: !!E.lab?.node, devices: n(E.devices),
+      zigbee: plat('zha') || Object.keys(states).some(id => /zigbee2mqtt_bridge/.test(id)),
+    };
   }
 
   /* ================================================================ */
@@ -2459,7 +2515,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const VIEW = { select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Automatic' }, { value: 'top', label: 'Floor plan (from above)' }, { value: '3d', label: '3D view' }] } };
     const FLOOR = { select: { mode: 'dropdown', options: [{ value: 'auto', label: 'Automatic (ground floor)' }, ...floors.map(l => ({ value: String(l.level), label: l.name.startsWith('Floor ') ? t('Floor {0}', l.level) : l.name }))] } };
     body.innerHTML = '';
-    body.appendChild(this._form([
+    const all = [
       { name: 'title', selector: { text: {} } },
       { name: 'weather', selector: { entity: { domain: 'weather' } } },
       // the card's language ('': Home Assistant's). French and Arabic are translated (Arabic laid out right to left); others fall back to English
@@ -2500,7 +2556,9 @@ class SweetHomeCardEditor extends HTMLElement {
       { name: 'smart_icons', selector: { boolean: {} } },
       { type: 'grid', name: '', schema: ['phone', 'tablet', 'pc'].map(d => ({ name: 'view_' + d, selector: VIEW })) },
       ...(floors.length > 1 ? [{ type: 'grid', name: '', schema: ['phone', 'tablet', 'pc'].map(d => ({ name: 'floor_' + d, selector: FLOOR })) }] : []),
-    ], data, (v, typing) => {
+    ];
+    const apply = (v, typing) => {
+      if (C.house !== H) C.house = H; // an empty house is dropped after each change (below): put it back so this one lands in the config
       for (const k of ['title', 'weather']) { if (v[k]) C[k] = v[k]; else delete C[k]; }
       { const m = xmasMode(v.christmas); if (m === 'on') C.christmas = true; else if (m) delete C.christmas; else C.christmas = false; } // Christmas decorations
       const langWas = C.language || ''; if (v.language) C.language = v.language; else delete C.language;
@@ -2555,8 +2613,10 @@ class SweetHomeCardEditor extends HTMLElement {
       if (!Object.keys(H).length) delete C.house;
       this._emit(typing);
       if (was !== H.type) this._render();
-    }, { appearance: 'Appearance', language: 'Language', christmas: 'Christmas decorations (lights on the cards and the house, a tree, snow)', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', header_chips: 'Header chips (also hidden with their panel: alarm, doors and locks with Security, temperature with Climate, power with Energy)', view_modes: 'Modes on the 3D view (it opens on the first one; with one, no buttons)', phone_badges: 'Phones: show the label of a room with no temperature while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_pin: 'PIN to unlock everything else (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode (hide Home Assistant’s top bar and sidebar)', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', kiosk_tile: 'Show this switch in the Modes card (admins only): one tap turns kiosk mode off', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' }, true));
-    { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('One phone or tablet can have its own start view or floor: on that device, long press a floor button (or the floor plan / 3D button) in the 3D view. Long press it again to follow these settings.'); body.appendChild(h); }
+    };
+    const labels = { appearance: 'Appearance', language: 'Language', christmas: 'Christmas decorations (lights on the cards and the house, a tree, snow)', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', header_chips: 'Header chips (also hidden with their panel: alarm, doors and locks with Security, temperature with Climate, power with Energy)', view_modes: 'Modes on the 3D view (it opens on the first one; with one, no buttons)', phone_badges: 'Phones: show the label of a room with no temperature while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_pin: 'PIN to unlock everything else (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode (hide Home Assistant’s top bar and sidebar)', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', kiosk_tile: 'Show this switch in the Modes card (admins only): one tap turns kiosk mode off', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' };
+    const parts = this._lookSections(body, all, data, apply, labels, { voMode, kOn, floors });
+    { const h = document.createElement('div'); h.className = 'sh-hint'; parts.house.appendChild(h); h.textContent = t('One phone or tablet can have its own start view or floor: on that device, long press a floor button (or the floor plan / 3D button) in the 3D view. Long press it again to follow these settings.'); }
     if (kOn) { // kiosk mode, in one panel: a warning when admins lose the bars too, the ways back, then who decides
       const env = kioskPageEnv(), box = document.createElement('div'); box.className = 'sh-knote';
       const ent = KC.entity && (this._hass?.states?.[KC.entity]?.attributes?.friendly_name || KC.entity);
@@ -2579,7 +2639,7 @@ class SweetHomeCardEditor extends HTMLElement {
         : env.plugin ? t('Installed, but this dashboard’s raw configuration has no kiosk_mode block, so these settings apply. Add one there to let the plugin decide instead.')
         : t('Not needed: the card hides Home Assistant’s bars itself. If you install it and add a kiosk_mode block to this dashboard, that block decides instead.')));
       if (kMixed) add('sh-hint', esc(t('Some people have their own settings in the YAML: they are kept as written there.')));
-      body.appendChild(box);
+      parts.access.appendChild(box);
       // no entity yet: one tap creates an on / off helper (switched on, so nothing changes) and picks it
       if (!KC.entity && this._hass?.user?.is_admin && this._hass.callWS) {
         const row = document.createElement('div'); row.className = 'sh-row'; row.style.marginTop = '6px';
@@ -2600,23 +2660,84 @@ class SweetHomeCardEditor extends HTMLElement {
             n.style.color = 'var(--error-color, #ef4444)'; n.textContent = t('The helper could not be created: {0}', e?.message || e);
           }
         });
-        body.appendChild(row);
+        parts.access.appendChild(row);
         const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('Creates an on / off helper, switched on, and puts it in the Modes card for admins: kiosk mode then works only while it is on.');
-        body.appendChild(h);
+        parts.access.appendChild(h);
       }
     }
-    if (C.view_only != null) { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('View only locks the controls of this card only: those people can still control their devices from the Home Assistant app or another dashboard. The PIN is kept in the dashboard’s settings, which any signed-in user can read, so use it to keep little hands off, not as a password.'); body.appendChild(h); }
-    this._mNames(body);
+    if (C.view_only != null) { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('View only locks the controls of this card only: those people can still control their devices from the Home Assistant app or another dashboard. The PIN is kept in the dashboard’s settings, which any signed-in user can read, so use it to keep little hands off, not as a password.'); parts.access.appendChild(h); }
+    this._mNames(parts.names);
+    if (!this.solo) this._repairsPanel(parts.advanced);
   }
+  // Look: the settings in sections that fold, each with a line of what it is set to (open ones stay open across redraws).
+  // Every section's form shares one `data` and one handler (`apply`): a change in one form is copied into `data` for its
+  // own fields only, then the whole of `data` is applied, as one form did before. Returns each section's box, for what
+  // the step adds under the fields (kiosk notes, names, repairs).
+  _lookSections(body, all, data, apply, labels, { voMode, kOn }) {
+    const C = this._config, open = (this._lookOpen ||= new Set(['general']));
+    const sec = name => ({ title: 'general', weather: 'general', language: 'general', christmas: 'general', appearance: 'general', height: 'general', room: 'general',
+      start_tab: 'tabs', tab_labels: 'tabs', tab_badge: 'tabs', header_chips: 'tabs', hide_hint: 'advanced', smart_icons: 'advanced' })[name]
+      || (/^(view_only|view_users|view_allow|view_pin|kiosk)/.test(name) ? 'access' : 'house');
+    const own = x => (x.type === 'grid' ? x.schema.map(y => y.name) : [x.name]);
+    const LANG = { '': 'Home Assistant’s language', en: 'English', fr: 'Français', ar: 'العربية' }, LOOK = { dark: 'Dark', light: 'Light', auto: 'Follows Home Assistant' };
+    let renamed = Object.keys(C.names || {}).length; for (const r of this._rooms) renamed += Object.keys({ ...(r.light_names || {}), ...(r.names || {}) }).length;
+    const tabName = (TAB_KEYS.find(x => x[0] === data.start_tab) || TAB_KEYS[0])[1];
+    const SECS = [
+      ['general', 'General', 'mdi:card-text-outline', [data.title || t('My Home'), t(LANG[data.language] || data.language), ...(this.solo ? [] : [t(LOOK[data.appearance] || 'Dark')])]],
+      ['tabs', 'Header & tab bar', 'mdi:tab', [t('Opens on {0}', t(tabName)), t('{0} header chips', arr(data.header_chips).length)]],
+      ['house', '3D house', 'mdi:cube-outline', [data.type === 'gltf' ? t('3D file') : t('Walls {0} m', data.wall_height ?? 1.35), t('{0} view modes', arr(data.view_modes).length)]],
+      ['access', 'Access', 'mdi:account-lock-outline', [t('View only: {0}', t(voMode ? 'On' : 'Off')), t('Kiosk mode: {0}', t(kOn ? 'On' : 'Off'))]],
+      ['names', 'Names on this dashboard', 'mdi:rename-outline', [renamed ? t('{0} renamed', renamed) : t('No names yet.')]],
+      ['advanced', 'Advanced', 'mdi:tune-variant', [this.solo ? t('Icons and tips') : t('Icons, tips and Home Assistant Repairs')]],
+    ];
+    const parts = {}, words = {};
+    for (const [key, title, icon, sum] of SECS) {
+      const schema = all.filter(x => sec(own(x)[0]) === key);
+      const det = document.createElement('details'); det.className = 'sh-panel sh-sec'; det.dataset.sec = key; det.open = open.has(key);
+      det.addEventListener('toggle', () => { if (this._lookQ) return; if (det.open) open.add(key); else open.delete(key); });
+      det.innerHTML = `<summary><ha-icon icon="${icon}"></ha-icon><span><b>${esc(t(title))}</b><br><small>${esc(sum.join(' · '))}</small></span></summary><div class="sh-secb"></div>`;
+      const box = det.querySelector('.sh-secb'); parts[key] = box;
+      words[key] = [t(title), ...sum, ...schema.flatMap(own).map(n => t(labels[n] || n.replace(/_/g, ' ')))].join(' ').toLowerCase();
+      if (schema.length) {
+        const names = schema.flatMap(own);
+        box.appendChild(this._form(schema, data, (v, typing) => { for (const n of names) data[n] = v[n]; apply(data, typing); }, labels, true));
+      }
+      if (this.solo && key === 'tabs') continue; // Sweet Home 3D has no tabs
+      body.appendChild(det);
+    }
+    // words for settings that only show once another is on (the PIN with View only, the kiosk options with Kiosk mode…)
+    const MORE = { general: ['Title', 'Weather', 'Language', 'Appearance', 'Dark', 'Light', 'Christmas decorations'], tabs: ['Start tab', 'Tab bar labels', 'Tab counters', 'Header chips'],
+      house: ['Wall height', 'Furniture', 'Start view', 'Start floor', 'Phones', 'Tablets', 'Computers', '3D file'], access: ['View only', 'PIN', 'Kiosk mode', 'Admins', 'People who only view', 'They can still control'],
+      names: ['Rename'], advanced: ['Automatic icons', 'Hide the “tap a room” tip', ...(this.solo ? [] : ['Home Assistant Repairs', 'Spook'])] };
+    for (const k in MORE) words[k] += ' ' + MORE[k].flatMap(w => [w, t(w)]).join(' ').toLowerCase();
+    const none = document.createElement('div'); none.className = 'sh-hint'; none.hidden = true; none.textContent = t('No setting matches. Try another word.'); body.appendChild(none);
+    // the search: shows the sections whose title, summary or settings match, opened
+    this._searchBox(body, 'Find a setting: kiosk, PIN, wall height…', q => {
+      this._lookQ = q;
+      let any = false;
+      body.querySelectorAll('details.sh-sec').forEach(d => { const m = !q || words[d.dataset.sec].includes(q); d.hidden = !m; d.open = q ? m : open.has(d.dataset.sec); any ||= m; });
+      none.hidden = any;
+    });
+    return parts;
+  }
+  // a search box at the top of a step: `run(q)` gets the lower-case text typed ('' when cleared); it is kept across redraws
+  _searchBox(body, place, run) {
+    const key = this._step, box = document.createElement('div'); box.className = 'sh-search';
+    box.innerHTML = `<ha-icon icon="mdi:magnify"></ha-icon><input type="search" placeholder="${esc(t(place))}" aria-label="${esc(t(place))}">`;
+    const inp = box.querySelector('input'); inp.value = (this._q ||= {})[key] || '';
+    inp.addEventListener('input', () => { this._q[key] = inp.value; run(inp.value.trim().toLowerCase()); });
+    body.prepend(box);
+    const q = inp.value.trim().toLowerCase(); if (q) run(q); else run('');
+  }
+
   // Names on this dashboard: every entity renamed here, in a room or on a panel. Home Assistant keeps its own names.
   _mNames(body) {
     const C = this._config, list = [];
     for (const [i, r] of this._rooms.entries()) for (const k of ['light_names', 'names']) for (const [id, v] of Object.entries(r[k] || {})) list.push([id, v, this._roomName(r, i)]);
     for (const [id, v] of Object.entries(C.names || {})) list.push([id, v, '']);
     if (this._newName && !list.some(x => x[0] === this._newName)) list.push([this._newName, '', '']);
-    const box = document.createElement('div'); box.className = 'sh-ed'; box.style.marginTop = '18px';
-    box.innerHTML = `<div style="font-weight:600;font-size:15px;margin-bottom:4px">${t('Names on this dashboard')}</div>
-      <div class="sh-hint">${t('Renamed in a room popup, on a panel (pencil while editing) or here. They replace the entity name everywhere on this dashboard; Home Assistant keeps its own names. Clear a name to go back to the default.')}</div>
+    const box = document.createElement('div'); box.className = 'sh-ed';
+    box.innerHTML = `<div class="sh-hint">${t('Renamed in a room popup, on a panel (pencil while editing) or here. They replace the entity name everywhere on this dashboard; Home Assistant keeps its own names. Clear a name to go back to the default.')}</div>
       ${list.map(([id, v, room]) => `<div class="sh-ent"><span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}${room ? ' · ' + esc(room) : ''}</small></span><input data-nm="${esc(id)}" value="${esc(v)}" placeholder="${esc(this._reg.name(id))}" style="flex:1;min-width:140px;padding:6px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit"><button data-nmdel="${esc(id)}" class="del" title="${t('Default name')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`).join('') || `<div class="sh-hint">${t('No names yet.')}</div>`}`;
     body.appendChild(box);
     const add = this._form([{ name: 'entity', selector: { entity: {} } }], {}, v => { if (v.entity) { this._newName = v.entity; this._render(); } }, { entity: 'Rename another entity' });
