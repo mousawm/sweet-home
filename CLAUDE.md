@@ -16,9 +16,6 @@
 5. A **beta** ("beta release"): version `<next>-beta.N` (e.g. `0.6.63-beta.1`). Any version with a `-` is published as a
    GitHub pre-release, which HACS shows only with "Show beta versions" on. When the full version is released later, its
    CHANGELOG section lists everything since the last full release (the beta sections' notes included).
-   **Never go past `beta.9`.** GitHub sorts a version's betas as text, so `beta.10` lands below `beta.2`, and HACS offers
-   the first beta GitHub lists as the newest (v0.6.79-beta.10 was never offered). After `beta.9`, the next beta is the
-   next patch's `beta.1` (`0.6.79-beta.9` → `0.6.80-beta.1`).
 
 ## Pull requests and merging
 
