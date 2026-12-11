@@ -1213,4 +1213,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* the pictures of the decorations (garland, holly, snow, bows…) are put in by the card from christmas.js (xmasCss) */
 @media (pointer:coarse){:host([xmas]) .card::after{animation-timing-function:steps(4)}}
 @media (prefers-reduced-motion:reduce){.xsnow::before,.xsnow::after,:host([xmas]) .card::after{animation:none}}
+/* phones and tablets: the popups' backdrop is a plain, darker tint, shown at once. A full-screen blur (over cards that
+   blur what is behind them too) made Android's WebView flash the page behind as a popup opened */
+@media (pointer:coarse){.sheet-bg,.rpop{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(2,6,23,.75)}.sheet-bg.open,.rpop.open{animation:none}}
 `;

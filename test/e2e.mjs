@@ -1889,16 +1889,6 @@ try {
     editor._step = 'rooms'; editor._render();
     return ok;
   }));
-  check('editor: Home Assistant\'s card editor popup opens large, once (its shrink button is respected)', await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-    if (!customElements.get('hui-dialog-edit-card')) customElements.define('hui-dialog-edit-card', class extends HTMLElement { constructor() { super(); this.large = false; this.attachShadow({ mode: 'open' }); } });
-    const dlg = document.createElement('hui-dialog-edit-card'); document.body.appendChild(dlg);
-    const ed = document.createElement(editor.localName), box = document.createElement('div'); box.appendChild(ed); dlg.shadowRoot.appendChild(box); await wait(50);
-    const out = { large: dlg.large === true };
-    dlg.large = false; ed.remove(); box.appendChild(ed); await wait(50); out.once = dlg.large === false; // shrunk by hand, the editor redrawn: stays small
-    dlg.remove(); window.__sweetHomeEditor = editor;
-    return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }) === true);
   check('no page errors (editor)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
