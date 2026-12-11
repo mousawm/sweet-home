@@ -11,6 +11,26 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.79 — 2026-12-11
+
+### Fixed
+
+- Phones and tablets: popups (the Zigbee list from the Routers ring, a room, the info sheets…) open without the flash: they slide in, and the page behind them is dimmed and blurred.
+- Opening the dashboard: the Energy tab is in the tab bar from the start, instead of appearing a moment later and moving every tab along; a Start tab of Energy now opens on Energy.
+- Media Server: the Wanted tile counts Radarr's missing movies straight away, without opening the Wanted sheet first (and from every Radarr server).
+- Card editor, Look: changing two settings one after the other (such as the title, then the wall height) no longer loses the second change.
+
+### Changed
+
+- Card editor: the Panels step is now **Tabs & panels**: one group per tab in the tab bar's order, with ↑ / ↓ to move the tab, each panel under its tab with a *Found* / *Nothing found* / *Automatic* badge, and the tab's Card order inside it.
+- Card editor: the Look step is now **Look & access**: General, Header & tab bar, 3D house, Access, Names and Advanced sections that fold, each showing what it is set to. Short choices (language, appearance, Christmas, tab labels, View only, kiosk…) are segmented buttons, lists to pick several from (header chips, modes on the 3D view, what View only people can still control…) are chips, and the start view and floor are one small table by device. Home Assistant Repairs moved to Advanced.
+- Card editor, Rooms: the setup guide is one line once you have rooms (progress, the next step and its button, **Guide** for the whole list); floors, Undo / Redo and the grid share one toolbar row; rooms are cards that show their status (shape, devices, furniture, or what to check); the **Entities** mode is now **Devices**.
+- Card editor, Rooms: the selected room's settings are in one panel under the plan: name, area, floor and size on top, **Duplicate**, and **Delete room** in a ⋯ menu that asks first. The floor surface is a row of swatches, Outdoor a switch, and Stairs and the room's floor are segmented buttons.
+
+### Added
+
+- Card editor: a search box on Tabs & panels and on Look & access, to find a panel or a setting by name (it also finds settings that only show once another is on, such as the PIN).
+
 ## v0.6.79-beta.10 — 2026-12-11
 
 ### Fixed
