@@ -11,6 +11,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.80-beta.1 — 2026-12-11
+
+### Fixed
+
+- Phones and tablets: the one-frame flash as a popup finishes opening is gone (the page behind no longer shows through the popup for a moment). The same as v0.6.79-beta.10, which HACS did not offer as the newest beta.
+
 ## v0.6.79-beta.10 — 2026-12-11
 
 ### Fixed
