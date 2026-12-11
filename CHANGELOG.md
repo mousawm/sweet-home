@@ -7,7 +7,11 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Home Lab: the temperature box now says "temperature" under its value, like the other boxes.
+
 ### Changed
+
+- Card editor: Delete is now a visible button next to Duplicate on the selected room (it still asks first), instead of being hidden in the ⋯ menu.
 
 ### Added
 

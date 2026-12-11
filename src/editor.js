@@ -1189,22 +1189,19 @@ class SweetHomeCardEditor extends HTMLElement {
     const sub = [r.area ? t('Area: {0}', this._hass.areas?.[r.area]?.name || r.area) : t('No area'), lvName, bb ? `${r2(bb[2] - bb[0])} × ${r2(bb[3] - bb[1])} m` : ''].filter(Boolean).map(esc).join(' · ');
     const seg = (attr, cur, opts) => `<div class="sh-seg" role="radiogroup">${opts.map(([v, n]) => `<button ${attr}="${v}" role="radio" aria-checked="${cur === v}" class="${cur === v ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
     const srow = (label, help, ctl, wide) => `<div class="sh-segrow${wide ? ' wide' : ''}"><span class="l">${t(label)}${help ? `<small>${help}</small>` : ''}</span>${ctl}</div>`;
-    // the selected room in one panel: its name and where it is, Duplicate, and Delete in the ⋯ menu (it asks first)
+    // the selected room in one panel: its name and where it is, Duplicate and Delete (Delete asks first, in a small popup)
     const pan = document.createElement('div'); pan.className = 'sh-tg sh-rpanel';
-    const menu = this._moreOpen === r ? `<div class="sh-menu" role="menu">${this._delAsk === r
-      ? `<div class="sh-hint">${t('Delete {0}? Undo brings it back.', esc(nm))}</div><div class="sh-row"><button class="sh-btn del" data-del><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete')}</button><button class="sh-btn" data-delno>${t('Cancel')}</button></div>`
-      : `<button role="menuitem" class="del" data-delask><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete room')}</button>`}</div>` : '';
+    const menu = this._delAsk === r ? `<div class="sh-menu" role="dialog"><div class="sh-hint">${t('Delete {0}? Undo brings it back.', esc(nm))}</div><div class="sh-row"><button class="sh-btn del" data-del><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete')}</button><button class="sh-btn" data-delno>${t('Cancel')}</button></div></div>` : '';
     pan.innerHTML = `<div class="sh-tgh"><ha-icon icon="${esc(r.icon || (r.stairs ? 'mdi:stairs' : roomIcon(nm)))}"></ha-icon><span><b class="sh-rpname">${esc(nm)}</b><small>${sub}</small></span>
       <button class="sh-btn" data-dup><ha-icon icon="mdi:content-copy"></ha-icon>${t('Duplicate')}</button>
-      <span class="sh-more"><button class="sh-btn ic" data-more aria-haspopup="menu" aria-expanded="${!!menu}" aria-label="${t('More')}" title="${t('More')}"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button>${menu}</span></div>
+      <span class="sh-more"><button class="sh-btn del" data-delask aria-haspopup="dialog" aria-expanded="${!!menu}" title="${t('Delete room')}"><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete')}</button>${menu}</span></div>
       <div class="sh-tgb"></div>`;
     box.appendChild(pan);
     const body = pan.querySelector('.sh-tgb'), pq = s => pan.querySelector(s);
     pq('[data-dup]').addEventListener('click', () => this._dupRoom());
-    pq('[data-more]').addEventListener('click', () => { this._moreOpen = this._moreOpen === r ? null : r; this._delAsk = null; this._render(); });
-    pq('[data-delask]')?.addEventListener('click', () => { this._delAsk = r; this._render(); });
-    pq('[data-delno]')?.addEventListener('click', () => { this._moreOpen = null; this._delAsk = null; this._render(); });
-    pq('[data-del]')?.addEventListener('click', () => { this._moreOpen = null; this._delAsk = null; this._rooms.splice(this._sel, 1); this._sel = Math.max(0, this._sel - 1); this._rsel = null; this._emit(); this._render(); });
+    pq('[data-delask]').addEventListener('click', () => { this._delAsk = this._delAsk === r ? null : r; this._render(); });
+    pq('[data-delno]')?.addEventListener('click', () => { this._delAsk = null; this._render(); });
+    pq('[data-del]')?.addEventListener('click', () => { this._delAsk = null; this._rooms.splice(this._sel, 1); this._sel = Math.max(0, this._sel - 1); this._rsel = null; this._emit(); this._render(); });
     const tools = [['rect', 'Room shape'], ['draw', 'Draw walls'], ['wall', 'Separate walls']];
     body.insertAdjacentHTML('beforeend', srow('Draw with', '', seg('data-stool', this._stool, tools)));
     body.querySelectorAll('[data-stool]').forEach(b => b.addEventListener('click', () => { this._stool = b.dataset.stool; this._wsel = null; this._psel = null; this._rsel = null; this._draft = null; this._render(); }));

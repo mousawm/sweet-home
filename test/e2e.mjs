@@ -1118,11 +1118,10 @@ try {
     check('…Floor moves the room to another floor (and the editor follows it)', await p.evaluate(() => editor._config.house.rooms[0].level === 1 && editor._lvl === 1));
     await p.evaluate(k => { editor._config.house.rooms = JSON.parse(k); editor._goLevel(0); editor._sel = 0; editor._emit(); editor._render(); }, keep);
     const n = await p.evaluate(() => editor._config.house.rooms.length);
-    await p.evaluate(() => editor.querySelector('[data-more]').click());
-    check('…Delete sits in the ⋯ menu', await p.evaluate(() => !!editor.querySelector('.sh-menu [data-delask]') && !editor.querySelector('[data-del]')));
+    check('…Delete is shown next to Duplicate', await p.evaluate(() => !!editor.querySelector('.sh-rpanel .sh-tgh [data-delask]') && !editor.querySelector('[data-del]')));
     await p.evaluate(() => editor.querySelector('[data-delask]').click());
     check('…and asks first (Cancel keeps the room)', await p.evaluate(() => !!editor.querySelector('.sh-menu [data-del]')) && await p.evaluate(() => { editor.querySelector('[data-delno]').click(); return !editor.querySelector('.sh-menu'); }) && (await p.evaluate(() => editor._config.house.rooms.length)) === n);
-    await p.evaluate(() => { editor.querySelector('[data-more]').click(); editor.querySelector('[data-delask]').click(); editor.querySelector('[data-del]').click(); });
+    await p.evaluate(() => { editor.querySelector('[data-delask]').click(); editor.querySelector('[data-del]').click(); });
     check('…Delete removes it', (await p.evaluate(() => editor._config.house.rooms.length)) === n - 1);
     await p.evaluate(k => { editor._config.house.rooms = JSON.parse(k); editor._goLevel(0); editor._sel = 0; editor._emit(); editor._render(); }, keep);
   }
