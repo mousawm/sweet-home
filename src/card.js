@@ -145,7 +145,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._sel) this._reselect = this._sel; // the open room stays open
     const tab = this._tab; this._keepTab = tab;
     this._three = null; this._model = null; this._built = false; this._sections = []; this._prev = new Map();
-    this._eprefsReq = false; this._histReq = false; this._hist = null; this._ehCache = {}; this._mcal = null; this._mmeta = null; this._sel = null;
+    this._eprefsReq = false; this._histReq = false; this._hist = null; this._ehCache = {}; this._mcal = null; this._mmeta = null; this._rWanted = null; this._sel = null;
     if (this._hass) this.hass = this._hass;
   }
   // which tabs have at least one card to show

@@ -258,9 +258,22 @@ export class MediaPanels {
   _wantedCount() {
     const S = E.mserver, so = [S.sonarr.wanted, ...(S.sonarr.more || []).map(m => m.wanted)].filter(Boolean).map(id => this.n(id)).filter(x => x != null);
     const tv = so.length ? so.reduce((a, b) => a + b, 0) : null;
-    const mvList = this._wanted?.mv || (this._mmeta && S.radarr.movies ? this._radarrWanted(this._mmeta.movies) : null);
-    const mv = mvList ? mvList.length : null;
+    // Radarr's part: the newest good answer, from the background load (_loadRadarrWanted) or the Wanted sheet's own load
+    const got = [this._rWanted, this._wanted].filter(x => x?.mv && !x.err?.mv).sort((a, b) => b.at - a.at)[0];
+    const mv = S.radarr.movies && got ? got.mv.length : null;
     return { tv, mv, all: tv == null && mv == null ? null : (tv || 0) + (mv || 0) };
+  }
+  // the Wanted tile's Radarr count, loaded in the background (no need to open the sheet): radarr.get_movies of every
+  // Radarr server, again every 15 minutes or when a Radarr movies sensor changes; a failed load counts as unknown
+  _radarrKey() { const R = E.mserver.radarr; return [R.movies, ...(R.more || []).map(m => m.movies)].filter(Boolean).map(id => this.s(id)?.state).join(); }
+  _radarrWantedDue() {
+    const R = this._rWanted; return !!E.mserver.radarr.movies && !this._rWantedBusy && !!this._hass && (!R || Date.now() - R.at > 15 * 60e3 || R.key !== this._radarrKey());
+  }
+  async _loadRadarrWanted() {
+    if (!this._radarrWantedDue()) return; this._rWantedBusy = true;
+    const key = this._radarrKey(), mv = await this._arrAll('radarr', 'get_movies');
+    this._rWanted = { at: Date.now(), key, mv: mv ? this._radarrWanted(Object.assign({}, ...mv.map(r => r.movies || {}))) : null, err: { mv: !mv } };
+    this._rWantedBusy = false; this._rerender('mserver');
   }
   // Wanted sheet: the Library "Wanted ›" tile → Shows (Sonarr's missing episodes, from sonarr.get_wanted, by show) and
   // Movies (Radarr's missing movies, from radarr.get_movies); a tab only shows when it has something
@@ -667,6 +680,7 @@ export class MediaPanels {
   _rMServer() {
     const S = E.mserver, J = S.jellyfin, PX = S.plex, Q = S.qbt, SO = S.sonarr, RA = S.radarr, lang = this._hass?.locale?.language || 'en';
     if (!this._mcal || Date.now() - this._mcal.at > 30 * 60e3) setTimeout(() => this._loadMCal(), 0);
+    if (this._radarrWantedDue()) setTimeout(() => this._loadRadarrWanted(), 0);
     // --- now watching: jellyfin players that are playing / paused
     const haJ = J.view === 'jellyha', seen = new Set();
     // JellyHA has a player per user and per device for the same session: one row per session (the device's), no library browser
