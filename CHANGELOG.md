@@ -7,11 +7,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
-- Phones and tablets: the one-frame flash as a popup finishes opening is gone (the page behind no longer shows through the popup for a moment).
-
 ### Changed
 
 ### Added
+
+## v0.6.79-beta.10 — 2026-12-11
+
+### Fixed
+
+- Phones and tablets: the one-frame flash as a popup finishes opening is gone (the page behind no longer shows through the popup for a moment).
 
 ## v0.6.79-beta.9 — 2026-12-11
 
