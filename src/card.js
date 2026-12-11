@@ -505,7 +505,7 @@ export class SweetHomeCard extends HTMLElement {
       cartrip: !MODEL.has.car || carOff('trip_card') || !E.car.battery || !(E.car.charging || E.car.odometer), music: !E.music.players.length,
       water: offP('water') || !(E.water.tank || E.water.pumps.length || E.water.entities.length), irrigation: offP('irrigation') || !(E.irrigation.valves.length || E.irrigation.every || E.irrigation.day || E.irrigation.tomorrow || E.irrigation.next), media: !E.media.tv || MODEL.E && this._config?.panels?.media === false,
       mserver: !MODEL.hasMS || this._config?.panels?.media_server === false, lab: !E.lab.cpu || this._config?.panels?.homelab === false, devices: offP('devices') || !E.devices.length,
-      energy: true, ehist: true, alerts: this._config?.panels?.attention === false, devlog: offP('timeline'),
+      energy: !this._eOnSoon(), ehist: !this._eOnSoon(), alerts: this._config?.panels?.attention === false, devlog: offP('timeline'),
       // Zigbee: switched off, no Zigbee2MQTT / ZHA devices, or the view not picked (panels.zigbee.views)
       zigbee: !E.zigbee.on || !this._zb()?.source || !E.zigbee.views.includes('summary'), zblist: !E.zigbee.on || !this._zb()?.source || !E.zigbee.views.includes('list'),
       zbmap: !E.zigbee.on || !this._zb()?.source || !E.zigbee.views.includes('map'),

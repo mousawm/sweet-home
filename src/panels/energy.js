@@ -110,8 +110,17 @@ export class EnergyPanels {
     return { s, e, period, n, label, sub, idx, xl, bl };
   }
   // ---------- HA Energy settings: devices, meters and totals come from energy/get_prefs ----------
+  // Whether the Energy tab will show, known before Home Assistant's Energy settings arrive: power sensors named in the card,
+  // or it showed last time on this device. So the tab bar starts with Energy in it, instead of Energy appearing a moment
+  // later and moving every tab along (and a Start tab of Energy opening on Home).
+  _eOnSoon() {
+    if (this._config?.panels?.energy === false) return false;
+    if (E.energy.grid || E.energy.solar || E.ehist.gridIn) return true;
+    try { return localStorage.getItem('sweet-home-energy-tab') === '1'; } catch (e) { return false; }
+  }
   async _loadEPrefs() {
-    try { this._eprefs = await this._hass.callWS({ type: 'energy/get_prefs' }); } catch (e) { this._eprefs = null; }
+    let ok = true;
+    try { this._eprefs = await this._hass.callWS({ type: 'energy/get_prefs' }); } catch (e) { this._eprefs = null; ok = false; }
     // live power = the power sensors (stat_rate) of HA's Energy settings, unless the card config names others
     const P = this._eprefs?.energy_sources || [], g = P.find(x => x.type === 'grid'), so = P.find(x => x.type === 'solar');
     // live power: picked in the card (grid and / or solar) — then only those — else Home Assistant's Energy settings
@@ -119,11 +128,13 @@ export class EnergyPanels {
     if (!E.energy.grid && !own) E.energy.grid = g?.stat_rate || g?.power?.[0]?.stat_rate || null;
     if (!E.energy.solar && !own) E.energy.solar = so?.stat_rate || null;
     const on = this._config?.panels?.energy !== false && !!(E.energy.grid || E.energy.solar || this._eSrc().gridIn);
+    if (ok) try { if (on) localStorage.setItem('sweet-home-energy-tab', '1'); else localStorage.removeItem('sweet-home-energy-tab'); } catch (e) { /* storage blocked */ }
     for (const sec of this._sections || []) {
       if (['energy', 'ehist'].includes(sec.el.id)) { sec.off = !on; sec.el.style.display = on ? '' : 'none'; }
       if (['energy', 'hdr', 'glance', 'tabs'].includes(sec.el.id)) sec.deps.push(...[E.energy.grid, E.energy.solar].filter(Boolean));
     }
-    this._ehCache = {}; this._loadETotals(); this._rerender('energy', 'ehist');
+    this._ehCache = {}; this._loadETotals(); this._rerender('energy', 'ehist', 'tabs'); // the tab bar: Energy in or out
+    if (!on && this._tab === 'energy') this._setTab('home'); // shown early (last time it had cards), but none now
   }
   // grid in / out and solar energy meters (HA energy sources, else E.ehist)
   _eSrc() {
