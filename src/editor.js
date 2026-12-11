@@ -220,7 +220,6 @@ const segDist = ([px, pz], [x1, z1, x2, z2]) => {
   return Math.hypot(px - (x1 + t * dx), pz - (z1 + t * dz));
 };
 
-const ENLARGED = new WeakSet(); // the editor popups already made large
 class SweetHomeCardEditor extends HTMLElement {
   constructor() {
     super();
@@ -232,16 +231,7 @@ class SweetHomeCardEditor extends HTMLElement {
     this.addEventListener('keydown', e => this._keys(e));
   }
   // the cards on the dashboard behind the editor popup stop drawing their 3D view while it is open (see the card's _syncHold)
-  connectedCallback() { window.__sweetHomeEditor = this; setTimeout(() => window.dispatchEvent(new Event('sweet-home-editor'))); this._enlarge(); }
-  // Home Assistant's card editor popup opens wide (its own "large" size, most of the screen), so the rooms, the 3D
-  // preview and the editor fit side by side. Once per popup: shrinking it with its button is respected.
-  _enlarge(tries = 0) {
-    let dlg = null;
-    for (let n = this, i = 0; n && i < 80; i++, n = n.host || n.parentNode) if ((n.localName || '') === 'hui-dialog-edit-card') { dlg = n; break; }
-    if (!dlg) { if (tries < 5 && this.isConnected) setTimeout(() => this._enlarge(tries + 1), 150); return; } // the popup's parts can arrive just after
-    if (ENLARGED.has(dlg) || !('large' in dlg)) return;
-    ENLARGED.add(dlg); dlg.large = true;
-  }
+  connectedCallback() { window.__sweetHomeEditor = this; setTimeout(() => window.dispatchEvent(new Event('sweet-home-editor'))); }
   disconnectedCallback() { if (window.__sweetHomeEditor === this) delete window.__sweetHomeEditor; window.dispatchEvent(new Event('sweet-home-editor')); }
   // a change made in the card's 3D view (furniture dragged in arrange mode): taken like an edit here, with undo
   applyExternal(config) { this._config = cleanConfig(clone(config)); this._emit(); this._render(); }
