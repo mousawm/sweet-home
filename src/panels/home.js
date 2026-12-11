@@ -222,7 +222,6 @@ export class HomePanels {
     const r = ROOM[this._sel]; if (!r) return '';
     if (this._naming === r.id && this._editing) return this._rRename(r);
     const t = r.temp ? this.n(r.temp) : null, h = r.hum ? this.n(r.hum) : null;
-    const lcols = [];
     const lights = (r.lights || []).filter(l => this.s(l)).map(l => {
       const st = this.s(l); const on = st.state === 'on';
       const simple = r.simpleLights?.includes(l);
@@ -232,22 +231,11 @@ export class HomePanels {
       const fx = r.lightFx?.[l];
       const icon = fx === 'strip' ? 'mdi:led-strip-variant' : fx === 'tv' ? 'mdi:television-ambient-light' : fx === 'spots' ? 'mdi:light-recessed' : fx === 'pendant' ? (on ? 'mdi:ceiling-light-multiple' : 'mdi:ceiling-light-multiple-outline') : on ? 'mdi:ceiling-light' : 'mdi:ceiling-light-outline';
       const lname = r.lightNames?.[l] || tc((st.attributes.friendly_name || l).replace(/^Shelly\s*/i, ''));
-      // a tile: tap toggles, long press opens its details; a dimmable light that is on has a level bar at its foot (drag it):
-      // its % shows once, on the tile, and the bar moves that number. Colours (strips, colour lights) and effects go under the tiles.
-      const slid = !simple && dim && on, lid = this.sliderLabel(l, 'bright');
-      if (on && !simple) {
-        const cr = (fx === 'strip' || r.colorLights?.includes(l) ? this.colorRow(l) : '') + this.pickChip(l, 'effect', 'Effect', 'mdi:auto-fix');
-        if (cr) lcols.push(`<div class="lcol"><small>${esc(lname)}</small>${cr}</div>`);
-      }
-      return [l, `<div class="ltile ${on ? 'on' : ''}"><button class="lt" data-act="toggle" data-id="${l}">${ic(icon)}<span>${esc(lname)}</span><b${slid ? ` id="${lid}"` : ''}>${esc(br)}</b></button>
-        ${slid ? `<input type="range" class="sl lbar" min="1" max="100" value="${pct}" style="--p:${Math.round((pct - 1) / 99 * 100)}%;--c:#fbbf24" data-bright="${l}" data-lbl="${lid}" aria-label="${esc(tr('Brightness'))} · ${esc(lname)}">`
-          : `<i class="lbar0" style="--p:${on ? 100 : 0}%"></i>`}</div>`];
+      // a dimmable light that is on: its % shows once, on the row (the slider under it moves that number)
+      const slid = !simple && dim && on;
+      return [l, `<div class="lwrap ${on ? 'on' : ''}"><button class="lrow ${on ? 'on' : ''}" data-act="toggle" data-id="${l}">${ic(icon)}<span>${esc(lname)}</span><b${slid ? ` id="${this.sliderLabel(l, 'bright')}"` : ''}>${esc(br)}</b></button>
+        ${simple ? '' : `${slid ? this.slider(l, 'bright', pct, '#fbbf24', false) : ''}${on && (fx === 'strip' || r.colorLights?.includes(l)) ? this.colorRow(l) : ''}${on ? this.pickChip(l, 'effect', 'Effect', 'mdi:auto-fix') : ''}`}</div>`];
     });
-    // the room's fan sits with its lights, as a tile (its speed as the bar)
-    if (r.fan && this.s(r.fan) && lights.length) {
-      const st = this.s(r.fan), on = this.on(r.fan), pc = st.attributes.percentage;
-      lights.push([r.fan, `<div class="ltile ${on ? 'on cool' : ''}"><button class="lt" data-act="toggle" data-id="${r.fan}">${ic('mdi:fan', on ? 'spin' : '')}<span>${esc(r.names?.[r.fan] || tc(st.attributes.friendly_name || 'Fan'))}</span><b>${on && pc ? Math.round(pc) + '%' : on ? tr('On') : tr('Off')}</b></button><i class="lbar0" style="--p:${on ? (pc ?? 100) : 0}%"></i></div>`]);
-    }
     const motion = (r.motion || []).filter(m => this.s(m)).map(m => {
       const on = this.v(m) === 'on';
       return [m, `<div class="mrow ${on ? 'on' : ''}" data-act="more" data-id="${m}">${ic(on ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off')}<span>${esc(r.motionNames?.[m] || tc((this.s(m).attributes.friendly_name || m).replace(/\s*occupancy\s*$/i, '')))}</span><b data-ago="${this.s(m).last_changed}" data-pre="${on ? tr('Detected') : tr('Clear')}" data-short="1" title="${esc(ago(this.s(m).last_changed, this._hass?.locale?.language))}">${on ? tr('Detected') : tr('Clear')} · ${agoShort(this.s(m).last_changed, this._hass?.locale?.language)}</b></div>`];
@@ -285,7 +273,7 @@ export class HomePanels {
     });
     if (r.count && this.ok(r.count)) extra.push([r.count, `<div class="mrow"><ha-icon icon="mdi:account-multiple"></ha-icon><span>${tr('People Detected')}</span><b>${esc(this.v(r.count))}</b></div>`]);
     const devs = [];
-    if (r.fan && this.s(r.fan) && !lights.some(p => p[0] === r.fan)) devs.push([r.fan, `<button class="lrow ${this.on(r.fan) ? 'on cool' : ''}" data-act="toggle" data-id="${r.fan}">${ic('mdi:fan', this.on(r.fan) ? 'spin' : '')}<span>${esc(r.names?.[r.fan] || tc(this.s(r.fan).attributes.friendly_name || 'Fan'))}</span><b>${this.on(r.fan) ? tr('On') : tr('Off')}</b></button>`]);
+    if (r.fan && this.s(r.fan)) devs.push([r.fan, `<button class="lrow ${this.on(r.fan) ? 'on cool' : ''}" data-act="toggle" data-id="${r.fan}">${ic('mdi:fan', this.on(r.fan) ? 'spin' : '')}<span>${esc(r.names?.[r.fan] || tc(this.s(r.fan).attributes.friendly_name || 'Fan'))}</span><b>${this.on(r.fan) ? tr('On') : tr('Off')}</b></button>`]);
     if (r.media && this.s(r.media)) devs.push([r.media, `<div class="mrow ${this.v(r.media) === 'playing' ? 'on' : ''}" data-act="more" data-id="${r.media}">${ic('mdi:television-play')}<span>${esc(tc(this.s(r.media).attributes.app_name || this.s(r.media).attributes.friendly_name || 'TV'))}</span><b>${esc(tr(pretty(this.v(r.media))))}</b></div>`]);
     // furniture with entities: the piece tapped in 3D comes first, highlighted
     // (an entity that already has its own row above — a light, a door, the TV… — is not repeated under Furniture / Other)
@@ -314,73 +302,30 @@ export class HomePanels {
     const ordRow = (id, i, n, key) => `<div class="mrow ordrow" data-ordk="${key}" data-ordid="${esc(id)}">${n < 2 ? '' : `<b class="ordg" data-act="ordgrip" title="${tr('Drag to reorder')}" aria-label="${tr('Drag to reorder')}">${ic('mdi:drag')}</b>`}${ic(ordIcon(id))}<span>${esc(this._ordName(r, id))}</span>${n < 2 ? '' : `<span class="ordb">`
       + `<button class="ibtn" data-act="ordmv" data-k="${key}" data-id="${id}" data-d="-1" ${i ? '' : 'disabled'} title="${tr('Move up')}" aria-label="${tr('Move up')}">${ic('mdi:chevron-up')}</button>`
       + `<button class="ibtn" data-act="ordmv" data-k="${key}" data-id="${id}" data-d="1" ${i < n - 1 ? '' : 'disabled'} title="${tr('Move down')}" aria-label="${tr('Move down')}">${ic('mdi:chevron-down')}</button></span>`}</div>`;
-    // the room's scenes and scripts become quick actions at the top (they stay under Other while reordering)
-    const quick = ordering ? [] : other.filter(([id]) => /^(scene|script)\./.test(id) && this.s(id));
-    const others = ordering ? other : other.filter(p => !quick.includes(p));
-    // sections show how many rows they have and fold; a fold is remembered on this device (Sensors and Other start folded
-    // when the room has other things to show)
-    const main = lights.length || entry.length || plugs.length || devs.length || furn.length || ac;
-    const sec = (title, key, pairs, o = {}) => {
+    const sec = (title, key, pairs) => {
       if (!pairs.length) return '';
       const list = sorted(pairs);
-      if (!ordering) {
-        const dflt = !!main && (key === 's' || key === 'o'), shut = this._dsecShut(key, dflt);
-        return `<button class="dsec dfs" data-act="dsec" data-k="${key}" data-d="${dflt ? 1 : 0}" aria-expanded="${!shut}"><span>${tr(title)}</span><em>${list.length}</em>${o.hint && !shut ? `<small>${o.hint}</small>` : ''}${ic(shut ? 'mdi:chevron-down' : 'mdi:chevron-up')}</button>`
-          + (shut ? '' : o.grid ? `<div class="ltiles">${list.map(p => p[1]).join('')}</div>${o.after || ''}` : fold(key, list.map(p => p[1])));
-      }
+      if (!ordering) return `<div class="dsec">${tr(title)}</div>${fold(key, list.map(p => p[1]))}`;
       const ids = list.map(p => p[0]).filter(Boolean); if (!ids.length) return ''; this._ordSecs[key] = ids;
       return `<div class="dsec">${tr(title)}</div>${ids.map((id, i) => ordRow(id, i, ids.length, key)).join('')}`;
     };
     const empty = !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !pieces.length && !other.length && !sensors.length;
-    // one line under the name: lights on, the AC, open doors / unlocked locks, the last motion
-    const lOn = (r.lights || []).filter(l => this.s(l) && this.on(l)).length, lAll = (r.lights || []).filter(l => this.s(l)).length;
-    const sum = [];
-    if (lAll) sum.push(lAll === 1 ? tr(lOn ? 'Light on' : 'Light off') : tr('{0} of {1} lights on', lOn, lAll));
-    if (r.climate && this.s(r.climate)) sum.push(this.climOn(r.climate) ? tr('AC {0}', esc(tr(pretty(this.v(r.climate))))) : tr('AC off'));
-    const dOpen = (r.doors || []).filter(d => this.v(d) === 'on').length; if (dOpen) sum.push(tr(dOpen > 1 ? '{0} doors open' : 'Door open', dOpen));
-    if ((r.locks || []).some(l => this.s(l) && this.v(l) !== 'locked')) sum.push(tr('Unlocked'));
-    const mo = (r.motion || []).map(m => this.s(m)).filter(Boolean);
-    if (mo.length) {
-      const lang = this._hass?.locale?.language;
-      if (mo.some(m => m.state === 'on')) sum.push(tr('Motion now'));
-      else { const last = mo.map(m => m.last_changed).sort().pop(); sum.push(`<span data-ago="${last}" data-pre="${esc(tr('Motion'))}" data-short="1">${esc(tr('Motion'))} · ${agoShort(last, lang)}</span>`); }
-    }
-    // quick actions: all the room's lights off (or on), then its scenes and scripts
-    const qa = ordering ? '' : [
-      lAll ? `<button class="qa ${lOn ? 'pri' : ''}" data-act="roomlights" data-on="${lOn ? 0 : 1}">${ic(lOn ? 'mdi:lightbulb-off-outline' : 'mdi:lightbulb-on-outline')}<span>${tr(lOn ? 'All lights off' : 'All lights on')}</span></button>` : '',
-      ...quick.map(([id]) => { const st = this.s(id), d = id.split('.')[0]; return `<button class="qa ${d === 'script' && st.state === 'on' ? 'on' : ''}" data-act="run" data-id="${id}">${ic(st.attributes.icon || (d === 'scene' ? 'mdi:palette-outline' : 'mdi:script-text-outline'))}<span>${esc(r.names?.[id] || (r.entities || []).find(e => e.id === id)?.name || tc(st.attributes.friendly_name || id))}</span></button>`; }),
-    ].join('');
-    // the room's numbers in a small grid: temperature, humidity, the AC's power
-    const acp = r.climate ? E.acs.find(x => x.id === r.climate)?.power : null, w = acp ? this.n(acp) : null;
-    const stats = [
-      t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</b><span>${tr('Temperature')}</span></div>` : '',
-      h != null ? `<div data-act="more" data-id="${r.hum}"><b class="blue">${Math.round(h)}%</b><span>${tr('Humidity')}</span></div>` : '',
-      w != null ? `<div data-act="more" data-id="${acp}"><b>${fmtW(w)}</b><span>${tr('AC power')}</span></div>` : '',
-    ].filter(Boolean);
-    return `<div class="dh">${ic(r.icon)}<div class="dht"><h3>${esc(r.name)}</h3>${sum.length && !ordering ? `<span class="dsum">${sum.join(' · ')}</span>` : ''}</div>${this._hass?.user?.is_admin && this._editing ? `<button class="ibtn edit-only ${ordering ? 'on' : ''}" data-act="reorder" title="${tr(ordering ? 'Save the order' : 'Reorder')}" aria-label="${tr(ordering ? 'Save the order' : 'Reorder')}">${ic(ordering ? 'mdi:check' : 'mdi:swap-vertical')}</button>` : ''}${this._hass?.user?.is_admin && this._editing && !ordering && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close" aria-label="${tr('Close')}">${ic('mdi:close')}</button></div>
+    return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}</h3>${this._hass?.user?.is_admin && this._editing ? `<button class="ibtn edit-only ${ordering ? 'on' : ''}" data-act="reorder" title="${tr(ordering ? 'Save the order' : 'Reorder')}" aria-label="${tr(ordering ? 'Save the order' : 'Reorder')}">${ic(ordering ? 'mdi:check' : 'mdi:swap-vertical')}</button>` : ''}${this._hass?.user?.is_admin && this._editing && !ordering && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
       ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Drag rows by their grip or use the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
-      ${qa ? `<div class="dqa">${qa}</div>` : ''}
       ${focus && !ordering ? piece(focus, focus.entities, 'focus') : ''}
-      ${!ordering && stats.length ? `<div class="dstats n${stats.length}">${stats.join('')}</div>` : ''}
+      ${!ordering && (t != null || h != null) ? `<div class="dstats">
+        ${t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</b><span>${tr('Temperature')}</span></div>` : ''}
+        ${h != null ? `<div data-act="more" data-id="${r.hum}"><b class="blue">${Math.round(h)}%</b><span>${tr('Humidity')}</span></div>` : ''}
+      </div>` : ''}
       ${ordering ? '' : ac}
-      ${sec('Lights', 'l', lights, { grid: true, hint: tr('Hold for details'), after: lcols.join('') })}
+      ${sec('Lights', 'l', lights)}
       ${sec(r.locks?.length ? tr("Entrance") : tr("Doors"), 'd', entry)}
       ${sec('Plugs', 'p', plugs)}
       ${sec('Furniture', 'f', furn)}
       ${sec('Devices', 'v', devs)}
       ${sec('Sensors', 's', [...motion, ...extra, ...sensors])}
-      ${sec('Other', 'o', others)}
+      ${sec('Other', 'o', other)}
       ${empty && !ordering ? `<div class="empty">${ic('mdi:information-outline')} ${tr('No devices mapped to this room yet. Link it to an area, or add entities in the card editor (Rooms → Devices).')}</div>` : ''}`;
-  }
-  // is a section of the room pop-up folded? (what you folded or opened last is kept on this device)
-  _dsecShut(key, dflt) {
-    if (!this._dsecF) { try { this._dsecF = JSON.parse(localStorage.getItem('sweet-home-dsec') || '{}') || {}; } catch (e) { this._dsecF = {}; } }
-    return key in this._dsecF ? !!this._dsecF[key] : dflt;
-  }
-  _dsecFlip(key, dflt) {
-    this._dsecF[key] = !this._dsecShut(key, dflt);
-    try { localStorage.setItem('sweet-home-dsec', JSON.stringify(this._dsecF)); } catch (e) { /* private mode */ }
-    this._rerender('drawer');
   }
 
   // the name a row shows while reordering (the room's own name for it first)
