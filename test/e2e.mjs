@@ -917,7 +917,9 @@ try {
       out.hide = !/Yellow bin/.test(C().querySelector('.cwmonth').textContent) && JSON.parse(localStorage.getItem('sweet-home-cal-hidden')).includes('calendar.bins');
       await click(C().querySelector('.cwcal[data-id="calendar.bins"]'));
       out.show = /Yellow bin/.test(C().querySelector('.cwmonth').textContent) && JSON.parse(localStorage.getItem('sweet-home-cal-hidden')).length === 0;
-      // week and day: an hour grid; ‹ › move, Today comes back
+      // week and day: an hour grid; ‹ › move, Today comes back (today picked again first: on the last day of a week,
+      // tomorrow, picked above, is in the next week)
+      await click(cell(new Date()));
       await click(C().querySelector('[data-do=view][data-v=week]'), 500);
       const t0 = C().querySelector('.cwtitle').textContent;
       out.week = C().querySelectorAll('.cwtg .cwcol').length === 7 && !C().querySelector('.cwmonth') && C().querySelectorAll('.cwcol.today .cwnow').length === 1;
@@ -1859,6 +1861,22 @@ try {
     card.hass = h; editor._step = 'rooms'; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('editor, Look: Appearance dark (default, not saved) / light / auto (follows the Home Assistant theme)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
+    const row = () => editor.querySelector('[data-seg=theme]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();
+    const bg = () => getComputedStyle(card.shadowRoot.querySelector('.card')).backgroundColor;
+    out.options = !!row() && [...row().querySelectorAll('[data-v]')].map(b => b.dataset.v).join() === 'classic,terracotta' && row().querySelector('.on').dataset.v === 'classic';
+    out.classic = !card.hasAttribute('theme'); const was = bg();
+    pick('terracotta'); await new Promise(r => setTimeout(r, 700));
+    out.terra = editor._config.theme === 'terracotta' && card.getAttribute('theme') === 'terracotta' && bg() !== was;
+    const dark = bg(); card.setConfig({ ...card._config, appearance: 'light' }); await new Promise(r => setTimeout(r, 300));
+    out.light = card.getAttribute('look') === 'light' && card.getAttribute('theme') === 'terracotta' && bg() !== dark;
+    card.setConfig({ ...card._config, appearance: undefined }); await new Promise(r => setTimeout(r, 300));
+    pick('classic'); await new Promise(r => setTimeout(r, 700));
+    out.back = editor._config.theme === undefined && !card.hasAttribute('theme') && bg() === was;
+    editor._step = 'rooms'; editor._render();
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('editor, Look: Theme classic (default, not saved) / terracotta, in its dark and light versions', r === true, r); }
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const row = () => editor.querySelector('[data-seg=christmas]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();

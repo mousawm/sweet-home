@@ -11,6 +11,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.81-beta.1 — 2026-12-11
+
+### Added
+
+- New Terracotta theme (`theme: terracotta`, or Look & access → Theme): warm earth colours on textured cards, in a dark and a light version.
+
 ## v0.6.80 — 2026-12-11
 
 ### Fixed

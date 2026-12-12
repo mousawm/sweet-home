@@ -1226,4 +1226,77 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 }
 @media (pointer:coarse) and (max-width:860px){.sheet,.rpop .drawer,.rpop .drawer.open,[dir=rtl].rpop .drawer{animation:shup .28s cubic-bezier(.2,.8,.2,1)}@keyframes shup{from{transform:translateY(100%)}}}
 @media (pointer:coarse) and (prefers-reduced-motion:reduce){.sheet,.rpop .drawer,.rpop .drawer.open,[dir=rtl].rpop .drawer{animation:none}}
+/* Terracotta theme (`theme: terracotta`), in a dark and a light version (`appearance` picks which, as for the classic
+   look): warm earth colours (terracotta, mustard, sage, dusty blue) on textured, paper-like cards instead of glass.
+   The Needs Attention card is filled terracotta, Devices rust; each tab has its own colour. Only the full card has it. */
+:host([theme=terracotta]){--bg:#19212d;--card:#222c3a;--panel:#222c3a;--panel2:rgba(255,240,222,.045);--line:rgba(255,236,214,.1);--tx:#f1e7d8;--mu:#a69e92;--ink:255,242,226;--s1:28,36,49;--s2:31,40,54;--s3:36,46,61;--hi:#fbf3e7;--sheet:#212b39;
+  --teal:#93c19d;--green:#93c19d;--amber:#e6a94d;--rose:#e97a5c;--violet:#c99bb9;--blue:#92b2cf;
+  --t-clay:#c9573e;--t-rust:#7d3a2c;--t-sage:#5f8a69;--t-mustard:#b77c2c;--t-slate:#4a6684;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .88 0 0 0 .075 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --weave:repeating-linear-gradient(90deg,rgba(255,240,220,.018) 0 1px,transparent 1px 4px),repeating-linear-gradient(0deg,rgba(0,0,0,.05) 0 1px,transparent 1px 5px)}
+:host([theme=terracotta][look=light]){--bg:#efe4d3;--card:#f8f0e4;--panel:#f8f0e4;--panel2:rgba(92,62,40,.05);--line:rgba(92,62,40,.13);--tx:#3a2d25;--mu:#85766a;--ink:70,48,32;--s1:248,240,228;--s2:248,240,228;--s3:246,237,224;--hi:#2e231c;--sheet:#faf3e8;
+  --teal:#4e8a5c;--green:#4e8a5c;--amber:#a8691a;--rose:#c4513a;--violet:#8d5a7d;--blue:#45729a;
+  --t-clay:#f0c4ae;--t-rust:#f2d3c2;--t-sage:#d5e5d2;--t-mustard:#f3dcae;--t-slate:#d6e0ea;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .24 0 0 0 0 .15 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --weave:repeating-linear-gradient(90deg,rgba(92,62,40,.022) 0 1px,transparent 1px 4px),repeating-linear-gradient(0deg,rgba(255,255,255,.18) 0 1px,transparent 1px 5px)}
+:host([theme=terracotta]) .app:not(.solo){background:var(--grain),var(--weave),radial-gradient(900px 600px at 0% -10%,rgba(201,87,62,.14),transparent 60%),radial-gradient(800px 600px at 100% 100%,rgba(95,138,105,.12),transparent 60%),var(--bg)}
+:host([theme=terracotta]) .aurora{display:none}
+/* the cards: paper, not glass */
+:host([theme=terracotta]) .card{background:var(--grain),var(--weave),var(--card);border:1px solid var(--line);border-radius:22px;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 1px 0 rgba(255,240,220,.06) inset,0 14px 30px -18px rgba(0,0,0,.75),0 0 0 4px rgba(0,0,0,.08)}
+:host([theme=terracotta][look=light]) .card{box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 12px 26px -18px rgba(92,62,40,.45),0 0 0 4px rgba(92,62,40,.04)}
+:host([theme=terracotta]) .ch>ha-icon{color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,transparent);border:1px solid color-mix(in srgb,var(--teal) 35%,transparent)}
+:host([theme=terracotta]) .ch h3{font-size:16px;font-weight:600}
+:host([theme=terracotta]) .clock #time,:host([theme=terracotta][look=light]) .clock #time{background:none;color:var(--hi);-webkit-text-fill-color:currentColor}
+:host([theme=terracotta]) :is(.person,.person i){border-color:var(--bg)}
+:host([theme=terracotta]) .person{background:linear-gradient(135deg,#c9573e,#e6a94d)}
+:host([theme=terracotta]) .foot{color:var(--mu);opacity:.75}
+/* header chips: each tinted with its own colour */
+:host([theme=terracotta]) .chip{background:var(--grain),color-mix(in srgb,var(--c,#7f8ea3) 18%,var(--card));border-color:color-mix(in srgb,var(--c,#7f8ea3) 40%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none}
+:host([theme=terracotta]) .chip.warn{background:color-mix(in srgb,var(--rose) 26%,var(--card));border-color:color-mix(in srgb,var(--rose) 60%,transparent)}
+/* the tab bar: one colour per tab, the open one filled */
+:host([theme=terracotta]) .tabs{background:var(--grain),color-mix(in srgb,var(--card) 92%,transparent);border-color:var(--line);box-shadow:0 12px 26px -16px rgba(0,0,0,.6)}
+:host([theme=terracotta][look=light]) .tabs{box-shadow:0 10px 22px -16px rgba(92,62,40,.45)}
+:host([theme=terracotta]) .tb{--tc:var(--teal)}
+:host([theme=terracotta]) .tb:is([data-tab=security],[data-tab=car]){--tc:var(--rose)}
+:host([theme=terracotta]) .tb:is([data-tab=energy],[data-tab=system]){--tc:var(--amber)}
+:host([theme=terracotta]) .tb:is([data-tab=calendar],[data-tab=water],[data-tab=media]){--tc:var(--blue)}
+:host([theme=terracotta]) .tb.glow:not(.on){background:color-mix(in srgb,var(--tc) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 30%,transparent)}
+:host([theme=terracotta]) .tb.glow .ti ha-icon{color:var(--tc)}:host([theme=terracotta]) .tb.glow:not(.on) .tl{color:color-mix(in srgb,var(--tc) 70%,var(--tx))}
+:host([theme=terracotta]) .tb.on{color:var(--hi);background:color-mix(in srgb,var(--tc) 30%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 60%,transparent),0 3px 10px -5px color-mix(in srgb,var(--tc) 70%,transparent)}
+:host([theme=terracotta]) .tb.on ha-icon{color:var(--tc)}
+:host([theme=terracotta]) .seg{background:rgba(var(--ink),.06)}
+:host([theme=terracotta]) .seg button.on,:host([theme=terracotta][look=light]) .seg button.on{background:var(--card);color:var(--tx);box-shadow:inset 0 0 0 1px var(--line),0 2px 6px rgba(0,0,0,.18)}
+/* rows: tinted with the theme's colours */
+:host([theme=terracotta]) .mrow.on{border-color:color-mix(in srgb,var(--teal) 50%,transparent);background:color-mix(in srgb,var(--teal) 13%,transparent)}
+:host([theme=terracotta]) .mrow.open{border-color:color-mix(in srgb,var(--rose) 50%,transparent);background:color-mix(in srgb,var(--rose) 13%,transparent)}
+:host([theme=terracotta]) .mrow.zbw{border-color:color-mix(in srgb,var(--amber) 50%,transparent);background:color-mix(in srgb,var(--amber) 13%,transparent)}
+:host([theme=terracotta]) .ibtn.on{background:color-mix(in srgb,var(--teal) 20%,transparent);border-color:color-mix(in srgb,var(--teal) 50%,transparent)}
+/* Needs Attention: a terracotta card; Devices: rust */
+:host([theme=terracotta]) .acard,:host([theme=terracotta]) #devices{--panel2:rgba(0,0,0,.14);--line:rgba(255,236,214,.2);--mu:rgba(255,238,220,.75);--tx:#fff4e8;--hi:#fff;--rose:#ffd7c8;color:var(--tx);background:var(--grain),var(--weave),linear-gradient(160deg,color-mix(in srgb,var(--t-clay) 92%,#fff) ,var(--t-clay));border-color:color-mix(in srgb,var(--t-clay) 70%,#fff)}
+:host([theme=terracotta]) #devices{background:var(--grain),var(--weave),linear-gradient(160deg,color-mix(in srgb,var(--t-rust) 88%,#e97a5c),var(--t-rust));border-color:color-mix(in srgb,var(--t-rust) 60%,#e97a5c)}
+:host([theme=terracotta]) :is(.acard,#devices) .ch>ha-icon{color:var(--tx);background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28)}
+:host([theme=terracotta]) .acard .mrow,:host([theme=terracotta]) #devices .dev{background:rgba(0,0,0,.14);border-color:rgba(255,236,214,.22)}
+:host([theme=terracotta]) .acard :is(.mrow.open,.mrow) :is(ha-icon,b){color:var(--tx)}
+:host([theme=terracotta]) .acard .pill,:host([theme=terracotta]) .alsec i{color:var(--tx);background:rgba(0,0,0,.2);border-color:rgba(255,255,255,.25)}
+:host([theme=terracotta]) .acard .alsec{color:var(--tx)}
+:host([theme=terracotta][look=light]) .acard,:host([theme=terracotta][look=light]) #devices{--panel2:rgba(255,255,255,.45);--line:rgba(140,60,35,.2);--mu:#8a5a48;--tx:#4a241a;--hi:#3a1a12;--rose:#b3432c;border-color:rgba(176,80,52,.3)}
+:host([theme=terracotta][look=light]) .acard{background:var(--grain),var(--weave),linear-gradient(160deg,#f6d6c6,var(--t-clay))}
+:host([theme=terracotta][look=light]) #devices{background:var(--grain),var(--weave),linear-gradient(160deg,#f8e2d6,var(--t-rust))}
+:host([theme=terracotta][look=light]) .acard .mrow,:host([theme=terracotta][look=light]) #devices .dev{background:rgba(255,255,255,.45);border-color:rgba(176,80,52,.22)}
+:host([theme=terracotta][look=light]) :is(.acard,#devices) .ch>ha-icon{color:#b3432c;background:rgba(255,255,255,.55);border-color:rgba(176,80,52,.3)}
+:host([theme=terracotta][look=light]) .acard .pill,:host([theme=terracotta][look=light]) .alsec i{background:rgba(255,255,255,.55);border-color:rgba(176,80,52,.3)}
+:host([theme=terracotta]) #devices .batt{border-color:rgba(var(--ink),.45)}
+/* Home Lab: earth-coloured gauges */
+:host([theme=terracotta]) #lab .r4 .ring:nth-child(1) .rf{stroke:var(--teal)!important}
+:host([theme=terracotta]) #lab .r4 .ring:nth-child(2) .rf{stroke:#7fb5a8!important}
+:host([theme=terracotta]) #lab .r4 .ring:nth-child(3) .rf{stroke:var(--amber)!important}
+:host([theme=terracotta]) #lab .r4 .ring:nth-child(4) .rf{stroke:var(--rose)!important}
+/* Zigbee: the facts in mustard, the button to open it in sage */
+:host([theme=terracotta]) .zbfact{background:var(--grain),color-mix(in srgb,var(--t-mustard) 55%,var(--card));border-color:color-mix(in srgb,var(--amber) 55%,transparent)}
+:host([theme=terracotta]) .zbfact small{color:color-mix(in srgb,var(--amber) 65%,var(--tx))}
+:host([theme=terracotta]) .zbgo,:host([theme=terracotta][look=light]) .zbgo{color:var(--tx);background:var(--grain),color-mix(in srgb,var(--t-sage) 70%,var(--card));border-color:color-mix(in srgb,var(--teal) 60%,transparent)}
+:host([theme=terracotta]) .zbgo span{color:color-mix(in srgb,var(--tx) 75%,transparent)}
+/* the 3D view keeps a dark picture: in the light version it takes the dark version's warm colours */
+:host([theme=terracotta][look=light]) :is(.viewport,.cam){--ink:255,242,226;--s1:28,36,49;--s2:31,40,54;--s3:36,46,61;--hi:#fbf3e7;--tx:#f1e7d8;--mu:#a69e92;--line:rgba(255,236,214,.1);--panel2:rgba(255,240,222,.045);--teal:#93c19d;--green:#93c19d;--amber:#e6a94d;--rose:#e97a5c;--violet:#c99bb9;--blue:#92b2cf}
+:host([theme=terracotta][look=light]) .viewport .drawer{--ink:70,48,32;--s1:248,240,228;--s2:248,240,228;--s3:248,240,228;--hi:#2e231c;--tx:#3a2d25;--mu:#85766a;--line:rgba(92,62,40,.13);--panel2:rgba(92,62,40,.05);--teal:#4e8a5c;--green:#4e8a5c;--amber:#a8691a;--rose:#c4513a;--violet:#8d5a7d;--blue:#45729a}
 `;
