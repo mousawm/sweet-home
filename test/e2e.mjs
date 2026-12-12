@@ -917,7 +917,9 @@ try {
       out.hide = !/Yellow bin/.test(C().querySelector('.cwmonth').textContent) && JSON.parse(localStorage.getItem('sweet-home-cal-hidden')).includes('calendar.bins');
       await click(C().querySelector('.cwcal[data-id="calendar.bins"]'));
       out.show = /Yellow bin/.test(C().querySelector('.cwmonth').textContent) && JSON.parse(localStorage.getItem('sweet-home-cal-hidden')).length === 0;
-      // week and day: an hour grid; ‹ › move, Today comes back
+      // week and day: an hour grid; ‹ › move, Today comes back (today picked again first: on the last day of a week,
+      // tomorrow, picked above, is in the next week)
+      await click(cell(new Date()));
       await click(C().querySelector('[data-do=view][data-v=week]'), 500);
       const t0 = C().querySelector('.cwtitle').textContent;
       out.week = C().querySelectorAll('.cwtg .cwcol').length === 7 && !C().querySelector('.cwmonth') && C().querySelectorAll('.cwcol.today .cwnow').length === 1;
