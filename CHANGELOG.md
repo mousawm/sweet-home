@@ -11,6 +11,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.81-beta.2 — 2026-12-12
+
+### Changed
+
+- Terracotta theme: Needs Attention and Devices use the same card colour as the other cards.
+- Terracotta theme: a tab with something running (an AC on…) only glows, instead of looking selected.
+- Terracotta theme: the pop-ups (details, pickers, the room panel, messages) have the same textured background as the cards.
+
 ## v0.6.81-beta.1 — 2026-12-11
 
 ### Added
