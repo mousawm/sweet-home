@@ -1403,13 +1403,12 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) .chip{background:var(--card);border-color:transparent;box-shadow:var(--c-card-sh);backdrop-filter:none;-webkit-backdrop-filter:none;font-weight:600}
 :host([theme=carbon][look=light]) .chip{border-color:var(--line)}
 :host([theme=carbon]) .chip.warn{background:color-mix(in srgb,var(--rose) 14%,var(--card));border-color:color-mix(in srgb,var(--rose) 45%,transparent)}
-/* the tab bar: the open tab (and one with something running) is a raised panel */
+/* the tab bar: the open tab is a raised panel; one with something running only glows, as in the other themes */
 :host([theme=carbon]) .tabs{background:color-mix(in srgb,var(--card) 94%,transparent);border-color:transparent;box-shadow:var(--c-card-sh);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 :host([theme=carbon][look=light]) .tabs{border-color:var(--line)}
 :host([theme=carbon]) .tb{border-radius:11px}
 :host([theme=carbon]) .tb.on{color:var(--hi);background:var(--c-raise);box-shadow:var(--c-raise-sh)}
 :host([theme=carbon]) .tb.on ha-icon{color:var(--tx)}
-:host([theme=carbon]) .tb.glow:not(.on){background:color-mix(in srgb,var(--c-raise) 70%,transparent);box-shadow:var(--c-raise-sh)}
 :host([theme=carbon]) .tb .bd{background:#e8573f;color:#fff;box-shadow:0 0 0 2px var(--card)}
 :host([theme=carbon]) .seg{background:rgba(0,0,0,.22);border-color:var(--line);box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
 :host([theme=carbon][look=light]) .seg{background:rgba(20,22,28,.05);box-shadow:inset 0 1px 3px rgba(20,22,28,.12)}
@@ -1422,6 +1421,10 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) :is(.gl,.lock,.abtn,.alarm,.dsum>*,.ac,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.cbtn,.valve,.ni,.mpl>*,.mnp,.ubtn,.dstats>div){box-shadow:var(--c-raise-sh)}
 :host([theme=carbon]) :is(.gl,.lock,.abtn,.dsum button,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.valve,.mpl>*,.dstats>div):not(.on,.bad,.warn,.open,.low,.playing){background:var(--c-raise);border-color:transparent}
 :host([theme=carbon][look=light]) :is(.gl,.lock,.abtn,.dsum button,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.valve,.mpl>*,.dstats>div):not(.on,.bad,.warn,.open,.low,.playing){border-color:var(--line)}
+/* the rest of the card's boxes (Media's library, coming up and downloads, Calendar, Energy history, Zigbee, weather…): raised too */
+:host([theme=carbon]) :is(.almore,.dac,.door,.ehlg .lg,.ehpre button,.fbtn,.jfback,.jfep,.jfseas button,.key,.labnodes button,.mdl>*,.mempty,.mlback,.mlib>div,.mlt,.mqi,.mqr,.msv,.mup,.mupchips span,.opt,.rchip,.rnrow,.swr,.tdclear,.tdrow,.tlrk,.vct,.vsg,.vtgt,.wte,.wxd,.wxs,.yrow,.ysum,.zbchip,.zbdet,.zbroute,.ehbal,.upv,.ehnav,.cwtoday,.cwdesc){box-shadow:var(--c-raise-sh);border-style:solid}
+:host([theme=carbon]) :is(.almore,.dac,.door,.ehlg .lg,.ehpre button,.fbtn,.jfback,.jfep,.jfseas button,.key,.labnodes button,.mdl>*,.mempty,.mlback,.mlib>div,.mlt,.mqi,.mqr,.msv,.mup,.mupchips span,.opt,.rchip,.rnrow,.swr,.tdclear,.tdrow,.tlrk,.vct,.vsg,.vtgt,.wte,.wxd,.wxs,.yrow,.ysum,.zbchip,.zbdet,.zbroute,.ehbal,.upv,.ehnav,.cwtoday,.cwdesc):not(.on,.bad,.warn,.open,.low,.playing,.sel,.active,.today){background:var(--c-raise);border-color:transparent}
+:host([theme=carbon][look=light]) :is(.almore,.dac,.door,.ehlg .lg,.ehpre button,.fbtn,.jfback,.jfep,.jfseas button,.key,.labnodes button,.mdl>*,.mempty,.mlback,.mlib>div,.mlt,.mqi,.mqr,.msv,.mup,.mupchips span,.opt,.rchip,.rnrow,.swr,.tdclear,.tdrow,.tlrk,.vct,.vsg,.vtgt,.wte,.wxd,.wxs,.yrow,.ysum,.zbchip,.zbdet,.zbroute,.ehbal,.upv,.ehnav,.cwtoday,.cwdesc):not(.on,.bad,.warn,.open,.low,.playing,.sel,.active,.today){border-color:var(--line)}
 /* status pills (Online, Playing…): their tint, raised like the panels */
 :host([theme=carbon]) .pill:not(.cnt){box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 10px -5px rgba(0,0,0,.7),0 1px 2px rgba(0,0,0,.35)}
 :host([theme=carbon][look=light]) .pill:not(.cnt){box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 3px 8px -5px rgba(20,22,28,.35)}
@@ -1438,6 +1441,9 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) .acard .alsec i{min-width:18px;height:18px;font-size:10px;padding:0 4px;line-height:1}
 :host([theme=carbon][look=light]) :is(.ch .pill.cnt,.alsec i){color:#b42318;background:color-mix(in srgb,var(--rose) 16%,var(--card))}
 /* ring gauges: thick, on a matte track, with a glow in the ring's own colour */
+:host([theme=carbon]) .ring::before{content:'';position:absolute;top:13px;left:50%;width:58px;height:58px;margin-left:-29px;border-radius:50%;background:var(--c-raise);box-shadow:var(--c-raise-sh);pointer-events:none} /* a raised disc inside the ring (84 px rings) */
+:host([theme=carbon]) .r4 .ring::before{top:10.5px;width:47px;height:47px;margin-left:-23.5px} /* Home Lab's 68 px rings */
+:host([theme=carbon]) .ring svg{position:relative}
 :host([theme=carbon]) .rb{stroke:var(--c-track);stroke-width:8;filter:drop-shadow(.8px 0 0 rgba(255,255,255,.13)) drop-shadow(-2.5px 0 3px rgba(0,0,0,.75))} /* the track: a raised band, lit from above (the ring's SVG is turned a quarter, so x here is up / down on screen) */
 :host([theme=carbon][look=light]) .rb{filter:drop-shadow(.6px 0 0 rgba(255,255,255,.95)) drop-shadow(-1.5px 0 2px rgba(20,22,28,.25))}
 :host([theme=carbon]) .rf{stroke-width:8;filter:drop-shadow(0 0 3px currentColor) drop-shadow(0 0 7px color-mix(in srgb,currentColor 45%,transparent))}
