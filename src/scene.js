@@ -1714,9 +1714,13 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // the option changed: the view goes back to its home, framed the new way
   refit() { this.defTheta = undefined; this.baseT = null; if (!this.sel) this.goal.target.set(0, 0, 0); this._resize(); }
   // A 3D angle saved with My view (panels/startview.js; the card's _startAngle): { theta, phi, zoom, x, z },
-  // zoom against the fitted framing at that angle, so it suits any window size and each floor
+  // zoom against the fitted framing at that angle, so it suits any window size and each floor; with no x / z (saved while the
+  // view was framed, or written without them) it looks at the shown floor's framed centre, so every floor sits in the middle
   _startA() { return this.card?._startAngle?.() || null; }
-  _homeA(A) { const f = this._fit(A.theta, A.phi); return { radius: clamp((f ? f.radius : 27) * A.zoom, 3, SPAN * 4), target: new this.T.Vector3(A.x, 0, A.z) }; }
+  _homeA(A) {
+    const f = this._fit(A.theta, A.phi), T = this.T, own = Number.isFinite(A.x) && Number.isFinite(A.z);
+    return { radius: clamp((f ? f.radius : 27) * A.zoom, 3, SPAN * 4), target: own ? new T.Vector3(A.x, 0, A.z) : f ? f.target.clone() : new T.Vector3(0, 0, 0) };
+  }
   // the floor plan, seen from above: the plan mode, unless the camera was tilted from it (a drag turns the plan into an angled
   // view while the mode stays 'top')
   planNow() { return this.vmode === 'top' && (this.goal?.phi ?? 0.08) < 0.2; }
@@ -1724,7 +1728,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   angleNow() {
     if (this.planNow()) return null;
     const g = this.goal, th = Math.atan2(Math.sin(g.theta), Math.cos(g.theta)), f = this._fit(th, g.phi), r3 = x => Math.round(x * 1000) / 1000;
-    return { theta: r3(th), phi: r3(g.phi), zoom: r3(g.radius / (f ? f.radius : 27)), x: r3(g.target.x), z: r3(g.target.z) };
+    const framed = f && Math.hypot(g.target.x - f.target.x, g.target.z - f.target.z) < 0.3; // not moved: no x / z, each floor framed
+    return { theta: r3(th), phi: r3(g.phi), zoom: r3(g.radius / (f ? f.radius : 27)), ...(framed ? {} : { x: r3(g.target.x), z: r3(g.target.z) }) };
   }
   _home() { // the angled view's framing for the shown floor
     const A = this._startA(); if (A) { const h = this._homeA(A); this.baseR = h.radius; this.baseT = h.target; return h; }

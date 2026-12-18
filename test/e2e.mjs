@@ -382,6 +382,24 @@ try {
     });
     check('My view: 📷 only in edit mode; Save what I see (this device first) keeps view, floor and angle and the card opens like that; Back to automatic; the config\'s my_view per kind of device', Object.values(r).every(Boolean), JSON.stringify(r));
   }
+  { // My view: an angle with no centre (no x / z, as written by hand or saved while the view was framed) frames the shown floor,
+    // each floor in the middle (it looked at 0, 0 on every floor); Save what I see leaves the centre out unless the view was moved
+    const r = await p.evaluate(async () => {
+      const wait = ms => new Promise(res => setTimeout(res, ms)), t = () => card._three, out = {};
+      const mid = () => { const g = t().goal, f = t()._fit(g.theta, g.phi); return !!f && Math.hypot(g.target.x - f.target.x, g.target.z - f.target.z) < 0.05 && Math.abs(g.theta + 1.15) < 0.02; };
+      card.setConfig({ ...card._config, fit_view: true, my_view: { pc: { view: '3d', angle: { theta: -1.15, phi: 0.92 } } } }); await wait(1500);
+      t().view('reset'); await wait(100);
+      const levels = [...new Set(Object.values(t().rooms).map(R => R.r.level ?? 0))], first = t().level;
+      out.floors = levels.length;
+      for (const l of levels) { t().setLevel(l); await wait(100); out['floor' + l] = mid() || JSON.stringify({ x: t().goal.target.x, z: t().goal.target.z }); }
+      t().setLevel(first); await wait(100);
+      const a = t().angleNow(); out.savedFramed = !!a && !('x' in a) && !('z' in a);
+      t().goal.target.x += 1; const b = t().angleNow(); out.savedMoved = Number.isFinite(b?.x) && Number.isFinite(b?.z);
+      const c = { ...card._config }; delete c.my_view; delete c.fit_view; card.setConfig(c); await wait(1500); t().view('reset');
+      return out;
+    });
+    check('My view: an angle with no centre frames each floor in the middle; Save what I see keeps no centre unless the view was moved', r.floors > 1 && Object.values(r).every(v => v === true || typeof v === 'number'), JSON.stringify(r));
+  }
   { // My view for this device also goes to Home Assistant (the person's user data): with the browser's cache cleared it comes
     // back, and the 3D view (not moved by hand) turns to it; Back to automatic forgets that copy too
     const r = await p.evaluate(async () => {
