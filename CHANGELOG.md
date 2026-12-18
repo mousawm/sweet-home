@@ -11,6 +11,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+- New Carbon theme (`theme: carbon`): matte graphite cards with raised panels and glowing ring gauges, in a dark and a light version (Card editor: Look & access → Theme).
+
 ## v0.6.84 — 2026-12-17
 
 ### Fixed

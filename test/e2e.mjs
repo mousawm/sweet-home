@@ -2463,7 +2463,7 @@ try {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const row = () => editor.querySelector('[data-seg=theme]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();
     const bg = () => getComputedStyle(card.shadowRoot.querySelector('.card')).backgroundColor;
-    out.options = !!row() && [...row().querySelectorAll('[data-v]')].map(b => b.dataset.v).join() === 'classic,terracotta,winter,frieren' && row().querySelector('.on').dataset.v === 'classic';
+    out.options = !!row() && [...row().querySelectorAll('[data-v]')].map(b => b.dataset.v).join() === 'classic,terracotta,winter,frieren,carbon' && row().querySelector('.on').dataset.v === 'classic';
     out.classic = !card.hasAttribute('theme'); const was = bg();
     pick('terracotta'); await new Promise(r => setTimeout(r, 700));
     out.terra = editor._config.theme === 'terracotta' && card.getAttribute('theme') === 'terracotta' && bg() !== was;
@@ -2483,11 +2483,17 @@ try {
     const fdark = bg(); card.setConfig({ ...card._config, appearance: 'light' }); await new Promise(r => setTimeout(r, 300));
     out.frierenLight = card.getAttribute('look') === 'light' && card.getAttribute('theme') === 'frieren' && bg() !== fdark; // parchment cards
     card.setConfig({ ...card._config, appearance: undefined }); await new Promise(r => setTimeout(r, 300));
+    pick('carbon'); await new Promise(r => setTimeout(r, 700));
+    out.carbon = editor._config.theme === 'carbon' && card.getAttribute('theme') === 'carbon' && card.getAttribute('look') === 'dark'
+      && bg() === 'rgb(28, 29, 34)' && fz().backdropFilter === 'none'; // matte graphite cards, not glass
+    card.setConfig({ ...card._config, appearance: 'light' }); await new Promise(r => setTimeout(r, 300));
+    out.carbonLight = card.getAttribute('look') === 'light' && card.getAttribute('theme') === 'carbon' && bg() === 'rgb(246, 247, 249)';
+    card.setConfig({ ...card._config, appearance: undefined }); await new Promise(r => setTimeout(r, 300));
     pick('classic'); await new Promise(r => setTimeout(r, 700));
     out.back = editor._config.theme === undefined && !card.hasAttribute('theme') && bg() === was;
     editor._step = 'rooms'; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }); check('editor, Look: Theme classic (default, not saved) / terracotta / winter / frieren, in their dark and light versions', r === true, r); }
+  }); check('editor, Look: Theme classic (default, not saved) / terracotta / winter / frieren / carbon, in their dark and light versions', r === true, r); }
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const row = () => editor.querySelector('[data-seg=christmas]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();
