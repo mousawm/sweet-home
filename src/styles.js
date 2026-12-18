@@ -1415,8 +1415,11 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon][look=light]) .seg{background:rgba(20,22,28,.05);box-shadow:inset 0 1px 3px rgba(20,22,28,.12)}
 :host([theme=carbon]) .seg button.on,:host([theme=carbon][look=light]) .seg button.on{background:var(--c-raise);color:var(--tx);box-shadow:var(--c-raise-sh)}
 /* rows, tiles and facts: raised panels */
-:host([theme=carbon]) :is(.lrow,.mrow,.tile,.vm,.vmmore,.dev,.zbfact,.ibtn){background:var(--c-raise);border-color:transparent;box-shadow:var(--c-raise-sh)}
-:host([theme=carbon][look=light]) :is(.lrow,.mrow,.tile,.vm,.vmmore,.dev,.zbfact,.ibtn){border-color:var(--line)}
+:host([theme=carbon]) :is(.lrow,.mrow,.tile,.vm,.vmmore,.dev,.zbfact,.ibtn,.stats3>div,.kpis>div){background:var(--c-raise);border-color:transparent;box-shadow:var(--c-raise-sh)}
+:host([theme=carbon][look=light]) :is(.lrow,.mrow,.tile,.vm,.vmmore,.dev,.zbfact,.ibtn,.stats3>div,.kpis>div){border-color:var(--line)}
+/* status pills (Online, Playing…): their tint, raised like the panels */
+:host([theme=carbon]) .pill:not(.cnt){box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 10px -5px rgba(0,0,0,.7),0 1px 2px rgba(0,0,0,.35)}
+:host([theme=carbon][look=light]) .pill:not(.cnt){box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 3px 8px -5px rgba(20,22,28,.35)}
 :host([theme=carbon]) .vmmore{border-style:solid}
 :host([theme=carbon]) .zbfact small{letter-spacing:.05em}
 :host([theme=carbon]) .mrow.on{background:color-mix(in srgb,var(--teal) 12%,var(--c-raise));border-color:color-mix(in srgb,var(--teal) 42%,transparent)}
@@ -1430,7 +1433,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) .acard .alsec i{min-width:18px;height:18px;font-size:10px;padding:0 4px;line-height:1}
 :host([theme=carbon][look=light]) :is(.ch .pill.cnt,.alsec i){color:#b42318;background:color-mix(in srgb,var(--rose) 16%,var(--card))}
 /* ring gauges: thick, on a matte track, with a glow in the ring's own colour */
-:host([theme=carbon]) .rb{stroke:var(--c-track);stroke-width:8}
+:host([theme=carbon]) .rb{stroke:var(--c-track);stroke-width:8;filter:drop-shadow(.8px 0 0 rgba(255,255,255,.13)) drop-shadow(-2.5px 0 3px rgba(0,0,0,.75))} /* the track: a raised band, lit from above (the ring's SVG is turned a quarter, so x here is up / down on screen) */
+:host([theme=carbon][look=light]) .rb{filter:drop-shadow(.6px 0 0 rgba(255,255,255,.95)) drop-shadow(-1.5px 0 2px rgba(20,22,28,.25))}
 :host([theme=carbon]) .rf{stroke-width:8;filter:drop-shadow(0 0 3px currentColor) drop-shadow(0 0 7px color-mix(in srgb,currentColor 45%,transparent))}
 :host([theme=carbon][look=light]) .rf{filter:drop-shadow(0 0 3px color-mix(in srgb,currentColor 45%,transparent))}
 :host([theme=carbon]) #lab .r4 .ring:nth-child(1) .rf{stroke:var(--green)!important;color:var(--green)}
