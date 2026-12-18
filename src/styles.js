@@ -1417,6 +1417,11 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* rows, tiles and facts: raised panels */
 :host([theme=carbon]) :is(.lrow,.mrow,.tile,.vm,.vmmore,.dev,.zbfact,.ibtn,.stats3>div,.kpis>div){background:var(--c-raise);border-color:transparent;box-shadow:var(--c-raise-sh)}
 :host([theme=carbon][look=light]) :is(.lrow,.mrow,.tile,.vm,.vmmore,.dev,.zbfact,.ibtn,.stats3>div,.kpis>div){border-color:var(--line)}
+/* the other tabs' tiles, buttons and panels (At a glance, locks, alarm, AC, car, valves, players…): raised too; one showing a
+   state (on, open, an alert) keeps its tint and its coloured edge */
+:host([theme=carbon]) :is(.gl,.lock,.abtn,.alarm,.dsum>*,.ac,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.cbtn,.valve,.ni,.mpl>*,.mnp,.ubtn,.dstats>div){box-shadow:var(--c-raise-sh)}
+:host([theme=carbon]) :is(.gl,.lock,.abtn,.dsum button,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.valve,.mpl>*,.dstats>div):not(.on,.bad,.warn,.open,.low,.playing){background:var(--c-raise);border-color:transparent}
+:host([theme=carbon][look=light]) :is(.gl,.lock,.abtn,.dsum button,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.valve,.mpl>*,.dstats>div):not(.on,.bad,.warn,.open,.low,.playing){border-color:var(--line)}
 /* status pills (Online, Playing…): their tint, raised like the panels */
 :host([theme=carbon]) .pill:not(.cnt){box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 10px -5px rgba(0,0,0,.7),0 1px 2px rgba(0,0,0,.35)}
 :host([theme=carbon][look=light]) .pill:not(.cnt){box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 3px 8px -5px rgba(20,22,28,.35)}
