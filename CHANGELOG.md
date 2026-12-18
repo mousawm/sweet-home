@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- The 3D view's start angle (My view, `my_view`) frames each floor in the middle again. An angle saved or written without a centre (`x` / `z`) looked at one corner of the house on every floor, so smaller floors sat off to one side with mostly ground showing. Such an angle now frames the shown floor (as Fill the window does), and 📷 → Save what I see leaves the centre out unless the view was moved off its framing; a view moved on purpose keeps its own centre, as before.
 
 ### Changed
 
