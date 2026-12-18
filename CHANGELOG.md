@@ -11,6 +11,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.85-beta.2 — 2026-12-18
+
+### Changed
+
+- Carbon theme: every box on every tab is raised (Media's library, coming up and downloads, Calendar, Energy history, Zigbee…), the ring gauges have a raised centre, and a tab with something running only glows, as in the other themes.
+
 ## v0.6.85-beta.1 — 2026-12-18
 
 ### Added
