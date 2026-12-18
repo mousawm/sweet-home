@@ -276,6 +276,7 @@ main{scroll-margin-top:84px}
   --sh-heading-icon-color:var(--teal);--sh-heading-icon-background:rgba(45,212,191,.12);--sh-heading-icon-border:0;--sh-heading-icon-padding:7px;--sh-heading-icon-radius:12px;--sh-heading-icon-size:20px;
   --ha-font-family-body:inherit;--paper-font-body1_-_font-family:inherit;--paper-font-common-base_-_font-family:inherit;--mdc-typography-font-family:inherit}
 :host([theme=terracotta]) .card.own{--ha-card-header-font-size:16px;--sh-heading-icon-background:color-mix(in srgb,var(--teal) 16%,transparent);--sh-heading-icon-border:1px solid color-mix(in srgb,var(--teal) 35%,transparent)}
+:host([theme=carbon]) .card.own{--ha-card-header-font-size:16px;--sh-heading-icon-padding:8px;--sh-heading-icon-radius:10px;--sh-heading-icon-size:18px;--sh-heading-icon-color:color-mix(in srgb,var(--tx) 70%,var(--mu));--sh-heading-icon-background:var(--c-raise)}
 :host([theme=winter]) .card.own{--ha-card-header-font-size:16px;--sh-heading-icon-padding:8px;--sh-heading-icon-background:color-mix(in srgb,var(--teal) 9%,rgba(var(--ink),.04));--sh-heading-icon-border:1px solid color-mix(in srgb,var(--teal) 26%,transparent)}
 :host([theme=winter][wtone]) .card.own{--sh-heading-icon-background:rgba(255,255,255,.1);--sh-heading-icon-border:1px solid rgba(255,255,255,.3)}
 :host([theme=frieren]) .card.own{--ha-card-header-font-family:var(--fz-serif);--ha-card-header-font-size:19px;--ha-card-header-font-weight:400;--ha-card-header-color:var(--fz-title);
@@ -1369,6 +1370,97 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* the 3D view keeps a dark picture: in the light version it takes the dark version's warm colours */
 :host([theme=terracotta][look=light]) :is(.viewport,.cam){--ink:255,242,226;--s1:28,36,49;--s2:31,40,54;--s3:36,46,61;--hi:#fbf3e7;--tx:#f1e7d8;--mu:#a69e92;--line:rgba(255,236,214,.1);--panel2:rgba(255,240,222,.045);--teal:#93c19d;--green:#93c19d;--amber:#e6a94d;--rose:#e97a5c;--violet:#c99bb9;--blue:#92b2cf}
 :host([theme=terracotta][look=light]) .viewport .drawer{--ink:70,48,32;--s1:248,240,228;--s2:248,240,228;--s3:248,240,228;--hi:#2e231c;--tx:#3a2d25;--mu:#85766a;--line:rgba(92,62,40,.13);--panel2:rgba(92,62,40,.05);--teal:#4e8a5c;--green:#4e8a5c;--amber:#a8691a;--rose:#c4513a;--violet:#8d5a7d;--blue:#45729a}
+/* Carbon theme (`theme: carbon`), in a dark and a light version (`appearance` picks which, as for the classic look):
+   matte graphite instead of glass. Opaque cards, and inside them raised panels (rows, tiles, the open tab, the heading
+   icons) with a thin light top edge and a soft shadow below; thick ring gauges with a glow in their own colour. */
+:host([theme=carbon]){--bg:#131418;--card:#1c1d22;--panel:#1c1d22;--panel2:rgba(255,255,255,.035);--line:rgba(255,255,255,.065);--tx:#f4f5f7;--mu:#8e929b;--ink:255,255,255;--s1:28,29,34;--s2:31,32,38;--s3:35,36,41;--hi:#fff;--sheet:#1c1d22;
+  --teal:#45bf6c;--green:#45bf6c;--amber:#f7a43b;--rose:#e8594a;--violet:#6973ec;--blue:#4fa3d9;
+  --zb-ok:#45bf6c;--zb-ok2:#6973ec;--zb-warn:#f7a43b;--zb-bad:#e8594a;--bt-ok:#45bf6c;--bt-mid:#f7a43b;--bt-low:#e8594a;
+  --c-raise:#232429;--c-edge:rgba(255,255,255,.075);--c-track:#26282d;
+  --c-card-sh:inset 0 1px 0 rgba(255,255,255,.07),0 12px 24px -12px rgba(0,0,0,.85),0 2px 4px rgba(0,0,0,.35);
+  --c-raise-sh:inset 0 1px 0 rgba(255,255,255,.075),0 6px 12px -6px rgba(0,0,0,.75),0 1px 2px rgba(0,0,0,.4)}
+:host([theme=carbon][look=light]){--bg:#e9eaed;--card:#f6f7f9;--panel:#f6f7f9;--panel2:rgba(20,22,28,.035);--line:rgba(20,22,28,.085);--tx:#1b1d22;--mu:#6a6e78;--ink:20,22,28;--s1:246,247,249;--s2:246,247,249;--s3:240,241,244;--hi:#0e0f12;--sheet:#f6f7f9;
+  --teal:#1f9a4a;--green:#1f9a4a;--amber:#c47a12;--rose:#d0402f;--violet:#4f55db;--blue:#2675b0;
+  --zb-ok:#22a24c;--zb-ok2:#5558e6;--zb-warn:#d98a14;--zb-bad:#d2433b;--bt-ok:#22a24c;--bt-mid:#d98a14;--bt-low:#d2433b;
+  --c-raise:#eeeff2;--c-edge:rgba(255,255,255,.95);--c-track:#e1e3e7;
+  --c-card-sh:inset 0 1px 0 rgba(255,255,255,.9),0 10px 22px -14px rgba(20,22,28,.4),0 1px 3px rgba(20,22,28,.08);
+  --c-raise-sh:inset 0 1px 0 rgba(255,255,255,.95),0 4px 10px -6px rgba(20,22,28,.35),0 1px 2px rgba(20,22,28,.08)}
+:host([theme=carbon]) .app:not(.solo){background:repeating-linear-gradient(90deg,rgba(var(--ink),.008) 0 1px,transparent 1px 3px),var(--bg)} /* a faint brushed grain */
+:host([theme=carbon]) .aurora{display:none}
+/* the cards: matte, not glass */
+:host([theme=carbon]) .card{background:var(--card);border:1px solid transparent;border-radius:20px;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:var(--c-card-sh)}
+:host([theme=carbon][look=light]) .card{border-color:var(--line)}
+:host([theme=carbon]) .ch>ha-icon{--mdc-icon-size:18px;padding:8px;border-radius:10px;color:color-mix(in srgb,var(--tx) 70%,var(--mu));background:var(--c-raise);box-shadow:var(--c-raise-sh)}
+:host([theme=carbon]) .acard .ch>ha-icon{color:var(--rose)}
+:host([theme=carbon]) .title>ha-icon{color:var(--tx);background:var(--c-raise);box-shadow:var(--c-raise-sh)} /* the header's home icon */
+:host([theme=carbon]) .ch h3{font-size:16px;font-weight:600}
+:host([theme=carbon]) .clock #time,:host([theme=carbon][look=light]) .clock #time{background:none;color:var(--hi);-webkit-text-fill-color:currentColor}
+:host([theme=carbon]) .person{background:linear-gradient(135deg,#3a3c44,#24262b);border-color:var(--c-raise)}
+:host([theme=carbon]) .person i{border-color:var(--bg)}
+:host([theme=carbon][look=light]) .person{background:linear-gradient(135deg,#d6d8de,#b9bcc4)}
+:host([theme=carbon]) .foot{color:var(--mu);opacity:.8}
+/* header chips: matte pills, the icon in a tinted circle */
+:host([theme=carbon]) .chip{background:var(--card);border-color:transparent;box-shadow:var(--c-card-sh);backdrop-filter:none;-webkit-backdrop-filter:none;font-weight:600}
+:host([theme=carbon][look=light]) .chip{border-color:var(--line)}
+:host([theme=carbon]) .chip.warn{background:color-mix(in srgb,var(--rose) 14%,var(--card));border-color:color-mix(in srgb,var(--rose) 45%,transparent)}
+/* the tab bar: the open tab (and one with something running) is a raised panel */
+:host([theme=carbon]) .tabs{background:color-mix(in srgb,var(--card) 94%,transparent);border-color:transparent;box-shadow:var(--c-card-sh);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+:host([theme=carbon][look=light]) .tabs{border-color:var(--line)}
+:host([theme=carbon]) .tb{border-radius:11px}
+:host([theme=carbon]) .tb.on{color:var(--hi);background:var(--c-raise);box-shadow:var(--c-raise-sh)}
+:host([theme=carbon]) .tb.on ha-icon{color:var(--tx)}
+:host([theme=carbon]) .tb.glow:not(.on){background:color-mix(in srgb,var(--c-raise) 70%,transparent);box-shadow:var(--c-raise-sh)}
+:host([theme=carbon]) .tb .bd{background:#e8573f;color:#fff;box-shadow:0 0 0 2px var(--card)}
+:host([theme=carbon]) .seg{background:rgba(0,0,0,.22);border-color:var(--line);box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
+:host([theme=carbon][look=light]) .seg{background:rgba(20,22,28,.05);box-shadow:inset 0 1px 3px rgba(20,22,28,.12)}
+:host([theme=carbon]) .seg button.on,:host([theme=carbon][look=light]) .seg button.on{background:var(--c-raise);color:var(--tx);box-shadow:var(--c-raise-sh)}
+/* rows, tiles and facts: raised panels */
+:host([theme=carbon]) :is(.lrow,.mrow,.tile,.vm,.vmmore,.dev,.zbfact,.ibtn,.stats3>div,.kpis>div){background:var(--c-raise);border-color:transparent;box-shadow:var(--c-raise-sh)}
+:host([theme=carbon][look=light]) :is(.lrow,.mrow,.tile,.vm,.vmmore,.dev,.zbfact,.ibtn,.stats3>div,.kpis>div){border-color:var(--line)}
+/* the other tabs' tiles, buttons and panels (At a glance, locks, alarm, AC, car, valves, players…): raised too; one showing a
+   state (on, open, an alert) keeps its tint and its coloured edge */
+:host([theme=carbon]) :is(.gl,.lock,.abtn,.alarm,.dsum>*,.ac,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.cbtn,.valve,.ni,.mpl>*,.mnp,.ubtn,.dstats>div){box-shadow:var(--c-raise-sh)}
+:host([theme=carbon]) :is(.gl,.lock,.abtn,.dsum button,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.valve,.mpl>*,.dstats>div):not(.on,.bad,.warn,.open,.low,.playing){background:var(--c-raise);border-color:transparent}
+:host([theme=carbon][look=light]) :is(.gl,.lock,.abtn,.dsum button,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.valve,.mpl>*,.dstats>div):not(.on,.bad,.warn,.open,.low,.playing){border-color:var(--line)}
+/* status pills (Online, Playing…): their tint, raised like the panels */
+:host([theme=carbon]) .pill:not(.cnt){box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 10px -5px rgba(0,0,0,.7),0 1px 2px rgba(0,0,0,.35)}
+:host([theme=carbon][look=light]) .pill:not(.cnt){box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 3px 8px -5px rgba(20,22,28,.35)}
+:host([theme=carbon]) .vmmore{border-style:solid}
+:host([theme=carbon]) .zbfact small{letter-spacing:.05em}
+:host([theme=carbon]) .mrow.on{background:color-mix(in srgb,var(--teal) 12%,var(--c-raise));border-color:color-mix(in srgb,var(--teal) 42%,transparent)}
+:host([theme=carbon]) .mrow.open{background:color-mix(in srgb,var(--rose) 13%,var(--c-raise));border-color:color-mix(in srgb,var(--rose) 45%,transparent)}
+:host([theme=carbon]) .mrow.zbw{background:color-mix(in srgb,var(--amber) 12%,var(--c-raise));border-color:color-mix(in srgb,var(--amber) 42%,transparent)}
+:host([theme=carbon]) .ibtn.on{background:color-mix(in srgb,var(--teal) 16%,var(--c-raise));border-color:color-mix(in srgb,var(--teal) 45%,transparent)}
+:host([theme=carbon]) .zbgo,:host([theme=carbon][look=light]) .zbgo{color:var(--blue);background:var(--c-raise);border-color:transparent;box-shadow:var(--c-raise-sh)}
+:host([theme=carbon]) .zbgo span{color:var(--mu);font-weight:500}
+/* counters: a dark red circle */
+:host([theme=carbon]) .ch .pill.cnt,:host([theme=carbon]) .alsec i{display:grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:999px;color:#f08b82;background:color-mix(in srgb,var(--rose) 28%,var(--card));border:0;font-size:12px}
+:host([theme=carbon]) .acard .alsec i{min-width:18px;height:18px;font-size:10px;padding:0 4px;line-height:1}
+:host([theme=carbon][look=light]) :is(.ch .pill.cnt,.alsec i){color:#b42318;background:color-mix(in srgb,var(--rose) 16%,var(--card))}
+/* ring gauges: thick, on a matte track, with a glow in the ring's own colour */
+:host([theme=carbon]) .rb{stroke:var(--c-track);stroke-width:8;filter:drop-shadow(.8px 0 0 rgba(255,255,255,.13)) drop-shadow(-2.5px 0 3px rgba(0,0,0,.75))} /* the track: a raised band, lit from above (the ring's SVG is turned a quarter, so x here is up / down on screen) */
+:host([theme=carbon][look=light]) .rb{filter:drop-shadow(.6px 0 0 rgba(255,255,255,.95)) drop-shadow(-1.5px 0 2px rgba(20,22,28,.25))}
+:host([theme=carbon]) .rf{stroke-width:8;filter:drop-shadow(0 0 3px currentColor) drop-shadow(0 0 7px color-mix(in srgb,currentColor 45%,transparent))}
+:host([theme=carbon][look=light]) .rf{filter:drop-shadow(0 0 3px color-mix(in srgb,currentColor 45%,transparent))}
+:host([theme=carbon]) #lab .r4 .ring:nth-child(1) .rf{stroke:var(--green)!important;color:var(--green)}
+:host([theme=carbon]) #lab .r4 .ring:nth-child(2) .rf{stroke:var(--violet)!important;color:var(--violet)}
+:host([theme=carbon]) #lab .r4 .ring:nth-child(3) .rf{stroke:#45b3bd!important;color:#45b3bd}
+:host([theme=carbon]) #lab .r4 .ring:nth-child(4) .rf{stroke:#ff7a3d!important;color:#ff7a3d}
+:host([theme=carbon][look=light]) #lab .r4 .ring:nth-child(3) .rf{stroke:#1f8f99!important;color:#1f8f99}
+:host([theme=carbon][look=light]) #lab .r4 .ring:nth-child(4) .rf{stroke:#e5622c!important;color:#e5622c}
+:host([theme=carbon]) .rf[style*="--zb-ok,"]{color:var(--zb-ok)}:host([theme=carbon]) .rf[style*="--zb-ok2"]{color:var(--zb-ok2)}
+:host([theme=carbon]) .rf[style*="--zb-warn"]{color:var(--zb-warn)}:host([theme=carbon]) .rf[style*="--zb-bad"]{color:var(--zb-bad)}
+:host([theme=carbon]) #zigbee .rings .ring:nth-child(3) .rf[style*="--zb-ok,"]{stroke:var(--amber)!important;color:var(--amber)} /* Healthy: amber, as in the style's design */
+/* the 3D view: a graphite backdrop (lighter by day, as in the classic look) instead of the blue sky */
+:host([theme=carbon]) .viewport{background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,#30333b calc(var(--day)*100%),#17181c) 0%,#0e0f12 70%);border-color:rgba(255,255,255,.06)}
+/* the pop-ups (sheets, the room panel, its pinned header, the toast): the same matte surface */
+:host([theme=carbon]) .sheet{background:var(--sheet);border-color:var(--line);box-shadow:var(--c-card-sh),0 30px 80px -20px rgba(0,0,0,.8)}
+:host([theme=carbon]) .drawer,:host([theme=carbon][look=light]) .viewport .drawer{background:rgb(var(--s2));border-color:var(--line);backdrop-filter:none;-webkit-backdrop-filter:none}
+:host([theme=carbon]) .drawer .dh,:host([theme=carbon][look=light]) .viewport .drawer .dh{background:rgb(var(--s2));backdrop-filter:none;-webkit-backdrop-filter:none}
+:host([theme=carbon]) .toast{background:var(--sheet);color:var(--tx);border-color:var(--line)}
+/* the 3D view keeps a dark picture: in the light version it takes the dark version's colours */
+:host([theme=carbon][look=light]) :is(.viewport,.cam){--ink:255,255,255;--s1:28,29,34;--s2:31,32,38;--s3:35,36,41;--hi:#fff;--tx:#f4f5f7;--mu:#8e929b;--line:rgba(255,255,255,.065);--panel2:rgba(255,255,255,.035);--teal:#45bf6c;--green:#45bf6c;--amber:#f7a43b;--rose:#e8594a;--violet:#6973ec;--blue:#4fa3d9;--c-raise:#232429;--c-raise-sh:inset 0 1px 0 rgba(255,255,255,.075),0 6px 12px -6px rgba(0,0,0,.75)}
+:host([theme=carbon][look=light]) .viewport .drawer{--ink:20,22,28;--s1:246,247,249;--s2:246,247,249;--s3:246,247,249;--hi:#0e0f12;--tx:#1b1d22;--mu:#6a6e78;--line:rgba(20,22,28,.085);--panel2:rgba(20,22,28,.035);--teal:#1f9a4a;--green:#1f9a4a;--amber:#c47a12;--rose:#d0402f;--violet:#4f55db;--blue:#2675b0;--c-raise:#eeeff2;--c-raise-sh:inset 0 1px 0 rgba(255,255,255,.95),0 4px 10px -6px rgba(20,22,28,.35)}
 /* Winter theme (`theme: winter`), in a dark and a light version (`appearance` picks which, as for the classic look;
    the light one, `wtone`, is a frosted steel-blue sky with white text, so it builds on the dark look's styles):
    icy frosted glass, cyan accents, frost in the cards' four corners (the owner's artwork, as WebP pictures) (painted as extra background layers, so the

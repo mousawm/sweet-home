@@ -603,11 +603,11 @@ export class SweetHomeCard extends HTMLElement {
 
   get _solo() { return this.constructor.SOLO === true; }
   // light or dark look: `appearance` dark (default) / light / auto (Home Assistant's light or dark theme), in the `theme`
-  // picked (classic, terracotta, winter or frieren). Sweet Home 3D always follows the Home Assistant theme, like the cards around it.
+  // picked (classic, terracotta, winter, frieren or carbon). Sweet Home 3D always follows the Home Assistant theme, like the cards around it.
   _applyLook() {
     const a = this._solo ? 'auto' : this._config?.appearance || 'dark';
     const light = a === 'light' || (a === 'auto' && this._hass?.themes?.darkMode === false);
-    const th = !this._solo && ['terracotta', 'winter', 'frieren'].includes(this._config?.theme) ? this._config.theme : null; // `theme`: terracotta, winter or frieren (each in its dark or light version, as above) or the classic look
+    const th = !this._solo && ['terracotta', 'winter', 'frieren', 'carbon'].includes(this._config?.theme) ? this._config.theme : null; // `theme`: terracotta, winter, frieren or carbon (each in its dark or light version, as above) or the classic look
     if (this.getAttribute('theme') !== th) { if (th) this.setAttribute('theme', th); else this.removeAttribute('theme'); }
     // Winter's light version is a frosted blue-grey sky with white text: it keeps the dark look's styles under it, `wtone` paints it
     const wl = th === 'winter' && light, look = light && !wl ? 'light' : 'dark';
