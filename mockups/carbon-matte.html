@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sweet Home: Carbon Matte theme mockup</title>
+<style>
+/* ---------- Carbon Matte tokens (dark, from the shared style) ---------- */
+.cm{--bg:#131418;--card:#1c1d22;--tile:#212328;--tile2:#26282e;--line:rgba(255,255,255,.065);--line2:rgba(255,255,255,.1);
+  --tx:#f4f5f7;--mu:#8b8f98;--mu2:#5d616a;--hi:#ffffff;
+  --green:#3ac562;--indigo:#6b6ef5;--teal:#50a7ae;--orange:#f87541;--red:#e5534b;--amber:#f2a93b;--link:#4fa3d9;
+  --shadow:0 1px 0 rgba(255,255,255,.035) inset,0 10px 24px -14px rgba(0,0,0,.8);
+  --tshadow:0 1px 0 rgba(255,255,255,.03) inset;
+  --stage:#17181c}
+/* light version: the same matte build on pale graphite */
+.cm.light{--bg:#e9eaed;--card:#f6f7f9;--tile:#eeeff2;--tile2:#e6e8ec;--line:rgba(20,22,28,.08);--line2:rgba(20,22,28,.13);
+  --tx:#1b1d22;--mu:#6c707a;--mu2:#9a9ea7;--hi:#0e0f12;
+  --green:#22a24c;--indigo:#5558e6;--teal:#2f8f97;--orange:#e5622c;--red:#d2433b;--amber:#d38b17;--link:#2a7fb8;
+  --shadow:0 1px 0 rgba(255,255,255,.9) inset,0 8px 20px -14px rgba(20,22,28,.35);
+  --tshadow:0 1px 0 rgba(255,255,255,.7) inset;--stage:#dfe1e5}
+
+*{box-sizing:border-box}
+body{margin:0;background:#0b0c0e;color:#ddd;font:14px/1.35 Inter,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.top{max-width:1240px;margin:0 auto;padding:28px 20px 6px;color:#c9ccd2}
+.top h1{margin:0 0 4px;font-size:22px;font-weight:600;color:#fff}
+.top p{margin:0;color:#8b8f98;max-width:760px}
+.wrap{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;padding:22px 16px 40px}
+.col{display:flex;flex-direction:column;align-items:center;gap:10px}
+.col>.lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8b8f98}
+
+/* ---------- the phone ---------- */
+.phone{width:390px;border-radius:34px;padding:10px;background:#000;box-shadow:0 30px 60px -30px rgba(0,0,0,.9),0 0 0 1px #2a2b30}
+.app{background:var(--bg);color:var(--tx);border-radius:26px;padding:16px 14px 18px;display:flex;flex-direction:column;gap:14px;position:relative;overflow:hidden}
+.hdr{display:flex;justify-content:space-between;align-items:flex-start}
+.hello{font-size:13px;color:var(--mu)}
+.clock{display:flex;align-items:baseline;gap:8px}
+.clock b{font-size:34px;font-weight:700;letter-spacing:-.02em;color:var(--hi)}
+.clock span{font-size:13px;color:var(--mu)}
+.ppl{display:flex}
+.ppl i{width:34px;height:34px;border-radius:50%;border:2px solid var(--bg);margin-left:-8px;position:relative;background:linear-gradient(135deg,#5b5f6b,#2c2e35)}
+.ppl i:nth-child(2){background:linear-gradient(135deg,#d9c3a5,#8b7355)}
+.ppl i::after{content:"";position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:var(--green);border:2px solid var(--bg)}
+.chips{display:flex;gap:8px}
+.chip{flex:1;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:var(--tshadow);font-size:12.5px;font-weight:600;white-space:nowrap}
+.chip small{display:block;font-weight:400;color:var(--mu);font-size:10.5px}
+.ico{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;flex:none}
+.ico svg{width:15px;height:15px}
+.tabs{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:6px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.tb{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0 6px;border-radius:12px;color:var(--mu);font-size:10px}
+.tb svg{width:18px;height:18px}
+.tb.on{background:var(--tile2);color:var(--hi);box-shadow:inset 0 0 0 1px var(--line2)}
+.tb .bd{position:absolute;top:2px;right:5px;min-width:16px;height:16px;border-radius:8px;background:var(--red);color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:var(--shadow)}
+.ch{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ch .hi{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--tile);border:1px solid var(--line2);color:var(--tx)}
+.ch .hi svg{width:17px;height:17px}
+.ch h3{margin:0;font-size:15.5px;font-weight:650;flex:1}
+.pill{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 38%,transparent)}
+.cnt{min-width:22px;height:22px;border-radius:11px;display:grid;place-items:center;font-size:11.5px;font-weight:700;color:#ffb3ad;background:color-mix(in srgb,var(--red) 30%,transparent)}
+.light .cnt{color:#b3261e}
+
+/* 3D stage */
+.stage{position:relative;height:232px;border-radius:16px;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--tile2) 80%,transparent),var(--stage));border:1px solid var(--line);overflow:hidden}
+.stage svg.house{position:absolute;inset:0;width:100%;height:100%}
+.floors{position:absolute;left:10px;top:10px;display:flex;gap:4px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--card) 85%,transparent);border:1px solid var(--line)}
+.floors span{font-size:11px;padding:4px 9px;border-radius:7px;color:var(--mu)}
+.floors span.on{background:var(--tile2);color:var(--hi);box-shadow:inset 0 0 0 1px var(--line2)}
+.modes{position:absolute;right:10px;top:10px;display:flex;gap:4px}
+.modes i{width:28px;height:28px;border-radius:9px;background:color-mix(in srgb,var(--card) 85%,transparent);border:1px solid var(--line);display:grid;place-items:center;color:var(--mu)}
+.modes i svg{width:14px;height:14px}
+.rl{position:absolute;font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:8px;background:rgba(19,20,24,.82);color:#f4f5f7;border:1px solid rgba(255,255,255,.08);transform:translate(-50%,-50%);white-space:nowrap}
+.rl.lit{box-shadow:0 0 0 1px color-mix(in srgb,var(--amber) 55%,transparent);}
+.rl.lit::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--amber);margin-right:5px;vertical-align:1px}
+.rl.sel{background:#f4f5f7;color:#131418}
+
+/* rooms grid */
+.rooms{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.room{padding:10px;border-radius:14px;background:var(--tile);border:1px solid var(--line);box-shadow:var(--tshadow)}
+.room b{display:block;font-size:13px;font-weight:600}
+.room small{color:var(--mu);font-size:11px}
+.room .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.room.on{background:color-mix(in srgb,var(--amber) 9%,var(--tile));border-color:color-mix(in srgb,var(--amber) 32%,transparent)}
+.tgl{width:30px;height:18px;border-radius:9px;background:var(--tile2);border:1px solid var(--line2);position:relative}
+.tgl::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--mu)}
+.tgl.on{background:color-mix(in srgb,var(--amber) 70%,#000);border-color:transparent}
+.tgl.on::after{left:14px;background:#fff}
+
+/* attention row */
+.sub{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);margin:0 2px 8px}
+.sub .cnt{margin-left:auto;min-width:18px;height:18px;font-size:10px}
+.arow{position:relative;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;background:var(--tile);border:1px solid var(--line);overflow:hidden}
+.arow b{font-size:13px;font-weight:600;display:block}
+.arow small{color:var(--mu);font-size:11px}
+.arow .r{margin-left:auto;font-size:12px;color:var(--tx)}
+.arow::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:62%;background:var(--orange);border-radius:0 3px 3px 0}
+
+/* gauges + tiles (System) */
+.gauges{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin-bottom:10px}
+.g svg{width:64px;height:64px}
+.g small{display:block;color:var(--mu);font-size:11px;margin-top:2px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.tile{padding:9px 4px;border-radius:12px;background:var(--tile);border:1px solid var(--line);text-align:center;box-shadow:var(--tshadow)}
+.tile b{display:block;font-size:13px}
+.tile small{color:var(--mu);font-size:10.5px}
+.tile svg{width:15px;height:15px;color:var(--mu)}
+.lrow{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:var(--tile);border:1px solid var(--line);margin-bottom:5px;font-size:12.5px}
+.lrow .dot{width:8px;height:8px;border-radius:50%;background:var(--green);margin-left:auto;box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 18%,transparent)}
+.lrow em{font-style:normal;color:var(--mu);font-size:11px;width:56px;text-align:right}
+.more{text-align:center;padding:9px;border-radius:12px;background:var(--tile);border:1px solid var(--line);color:var(--mu);font-size:12px;margin-top:8px}
+
+/* segmented */
+.seg{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:12px;background:var(--tile);border:1px solid var(--line);margin-bottom:10px}
+.seg span{text-align:center;padding:7px;border-radius:9px;font-size:12px;color:var(--mu)}
+.seg span.on{background:var(--card);color:var(--hi);box-shadow:inset 0 0 0 1px var(--line2),0 2px 6px rgba(0,0,0,.25)}
+
+/* device battery rows */
+.drow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--tile);border:1px solid var(--line);margin-bottom:6px}
+.drow b{font-size:13px;font-weight:600;display:block}
+.drow small{color:var(--mu);font-size:11px}
+.bat{margin-left:auto;width:40px;height:16px;border-radius:4px;border:1.5px solid var(--line2);padding:2px;position:relative}
+.bat::after{content:"";position:absolute;right:-4px;top:4px;width:2px;height:6px;border-radius:1px;background:var(--line2)}
+.bat i{display:block;height:100%;border-radius:2px;background:var(--c)}
+.pct{width:38px;text-align:right;font-size:12.5px;font-weight:700;color:var(--c)}
+
+.foot{text-align:center;font-size:11px;color:var(--mu2)}
+
+/* room pop-up (sheet) */
+.dim{position:absolute;inset:0;background:rgba(5,6,8,.55)}
+.light .dim{background:rgba(30,32,38,.28)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line2);border-radius:22px 22px 0 0;padding:10px 14px 16px;box-shadow:0 -20px 40px -20px rgba(0,0,0,.7)}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line2);margin:0 auto 12px}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sh h3{margin:0;font-size:17px;flex:1}
+.sh .x{width:28px;height:28px;border-radius:9px;background:var(--tile);border:1px solid var(--line);display:grid;place-items:center;color:var(--mu)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.ctl{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--tile);border:1px solid var(--line);margin-bottom:6px;font-size:13px}
+.ctl.on{background:color-mix(in srgb,var(--amber) 10%,var(--tile));border-color:color-mix(in srgb,var(--amber) 35%,transparent)}
+.ctl .tgl{margin-left:auto}
+.slider{height:6px;border-radius:3px;background:var(--tile2);margin:2px 0 0;position:relative;flex:1}
+.slider i{position:absolute;inset:0 30% 0 0;border-radius:3px;background:var(--amber)}
+.mini{transform-origin:top center}
+.note{max-width:1240px;margin:0 auto;padding:0 20px 40px;color:#8b8f98;font-size:13px}
+.note b{color:#c9ccd2}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Carbon Matte: theme mockup</h1>
+  <p>Built from the “Carbon Matte UI” shared style: charcoal surfaces with no glass blur, hairline borders, darker inset tiles, ring gauges and outlined status pills. On the left the dark version, on the right the light one (the card's <b>Appearance</b> setting picks which). The bottom row shows the System tab, which matches the style's preview, and an open room pop-up.</p>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1 3 5v6c0 5.6 3.8 10.7 9 12 5.2-1.3 9-6.4 9-12V5z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M11 21h-1l1-7H7.5c-.6 0-.6-.3-.4-.7L13 3h1l-1 7h3.5c.5 0 .6.3.4.7z"/></symbol>
+  <symbol id="i-snow" viewBox="0 0 24 24"><path fill="currentColor" d="M20 11h-3.2l2.6-2.6-1.4-1.4L14 11h-1V10l4-4-1.4-1.4L13 7.2V4h-2v3.2L8.4 4.6 7 6l4 4v1h-1L6 7 4.6 8.4 7.2 11H4v2h3.2l-2.6 2.6L6 17l4-4h1v1l-4 4 1.4 1.4 2.6-2.6V20h2v-3.2l2.6 2.6L17 18l-4-4v-1h1l4 4 1.4-1.4-2.6-2.6H20z"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2s-7 7.6-7 12.5A7 7 0 0 0 19 14.5C19 9.6 12 2 12 2z"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><path fill="currentColor" d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18z"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path fill="currentColor" d="M18.9 6c-.2-.6-.8-1-1.4-1h-11c-.7 0-1.2.4-1.4 1L3 12v8c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-1h12v1c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-8zM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM5 11l1.5-4.5h11L19 11z"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><path fill="currentColor" d="M4 3h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm0 7h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zm0 7h16a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1zM6 5v2h2V5zm0 7v2h2v-2z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 7v6m0 3v.5M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path fill="currentColor" d="M6.5 20a4.5 4.5 0 0 1-.9-8.9A6 6 0 0 1 17.4 9 5.5 5.5 0 0 1 18 20z"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path fill="currentColor" d="M9 21h6v-1H9zm3-19a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2z"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 3h18v18H3zM3 12h8V3M11 21v-5h10"/></symbol>
+  <symbol id="i-sofa" viewBox="0 0 24 24"><path fill="currentColor" d="M21 9V7a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v2a2 2 0 0 0-2 2v5a3 3 0 0 0 3 3v2h2v-2h12v2h2v-2a3 3 0 0 0 3-3v-5a2 2 0 0 0-2-2zM5 7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v2.8a3 3 0 0 0-2 2.2H7a3 3 0 0 0-2-2.2z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2"/></symbol>
+  <symbol id="i-therm" viewBox="0 0 24 24"><path fill="currentColor" d="M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0zm-3-9a1 1 0 0 1 1 1v3h-2V5a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path fill="currentColor" d="M21 16.5V7.5L12 2.5 3 7.5v9l9 5zM12 4.8 18.5 8.4 12 12 5.5 8.4z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-motion" viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9.8 8.9 7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3A7.3 7.3 0 0 0 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6a2 2 0 0 0-2.5-.8L6 8.3V13h2V9.6z"/></symbol>
+</svg>
+
+<template id="phoneHome">
+  <div class="app">
+    <div class="hdr">
+      <div><div class="hello">Good evening, Mousa</div><div class="clock"><b>10:33 PM</b><span>Friday, Dec 18</span></div></div>
+      <div class="ppl"><i></i><i></i></div>
+    </div>
+    <div class="chips">
+      <div class="chip"><span class="ico" style="color:var(--link);background:color-mix(in srgb,var(--link) 16%,transparent)"><svg><use href="#i-cloud"/></svg></span><div>7°<small>Partly cloudy</small></div></div>
+      <div class="chip"><span class="ico" style="color:var(--green);background:color-mix(in srgb,var(--green) 16%,transparent)"><svg><use href="#i-home"/></svg></span><div>20.0°<small>inside</small></div></div>
+      <div class="chip"><span class="ico" style="color:var(--amber);background:color-mix(in srgb,var(--amber) 16%,transparent)"><svg><use href="#i-bulb"/></svg></span><div>1.78 kW<small>now</small></div></div>
+    </div>
+    <div class="tabs">
+      <div class="tb on"><svg><use href="#i-home"/></svg>Home</div>
+      <div class="tb"><svg><use href="#i-shield"/></svg>Security</div>
+      <div class="tb"><svg><use href="#i-bolt"/></svg>Energy</div>
+      <div class="tb"><svg><use href="#i-snow"/></svg>Climate</div>
+      <div class="tb"><svg><use href="#i-drop"/></svg>Water</div>
+      <div class="tb"><svg><use href="#i-tv"/></svg>Media</div>
+      <div class="tb"><svg><use href="#i-car"/></svg>Car</div>
+      <div class="tb"><span class="bd">1</span><svg><use href="#i-server"/></svg>System</div>
+    </div>
+    <div class="card">
+      <div class="stage">
+        <svg viewBox="0 0 360 232" class="house">
+          <!-- isometric floor -->
+          <polygon points="180,50 330,128 180,206 30,128" style="fill:var(--tile2);stroke:var(--line2)"/>
+          <!-- rooms -->
+          <polygon points="180,50 255,89 180,128 105,89" fill="color-mix(in srgb,var(--amber) 14%,transparent)" stroke="var(--line2)"/>
+          <polygon points="255,89 330,128 255,167 180,128" fill="none" stroke="var(--line2)"/>
+          <polygon points="105,89 180,128 105,167 30,128" fill="color-mix(in srgb,var(--teal) 10%,transparent)" stroke="var(--line2)"/>
+          <!-- walls -->
+          <g fill="color-mix(in srgb,var(--tx) 10%,var(--card))" stroke="var(--line2)">
+            <polygon points="30,128 180,50 180,36 30,114"/>
+            <polygon points="180,50 330,128 330,114 180,36"/>
+            <polygon points="180,128 255,89 255,75 180,114" opacity=".8"/>
+            <polygon points="105,89 180,128 180,114 105,75" opacity=".8"/>
+          </g>
+          <circle cx="180" cy="96" r="38" fill="var(--amber)" opacity=".08"/>
+        </svg>
+        <div class="floors"><span class="on">Ground</span><span>First</span><span>Garden</span></div>
+        <div class="modes"><i><svg><use href="#i-cube"/></svg></i><i><svg><use href="#i-plan"/></svg></i></div>
+        <span class="rl lit" style="left:50%;top:40%">Living room</span>
+        <span class="rl" style="left:71%;top:56%">Kitchen</span>
+        <span class="rl" style="left:29%;top:56%">Office</span>
+        <span class="rl" style="left:50%;top:76%">Hall</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="hi"><svg><use href="#i-home"/></svg></span><h3>Rooms</h3><span class="pill" style="--c:var(--amber)">3 lights on</span></div>
+      <div class="rooms">
+        <div class="room on"><div class="row"><b>Living room</b><span class="tgl on"></span></div><small>22.1° · 2 lights · TV on</small></div>
+        <div class="room"><div class="row"><b>Kitchen</b><span class="tgl"></span></div><small>21.4° · motion 2 min ago</small></div>
+        <div class="room"><div class="row"><b>Office</b><span class="tgl"></span></div><small>20.6° · 48% humidity</small></div>
+        <div class="room on"><div class="row"><b>Bedroom</b><span class="tgl on"></span></div><small>19.8° · 1 light</small></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="hi" style="color:var(--red)"><svg><use href="#i-alert"/></svg></span><h3>Needs attention</h3><span class="cnt">1</span></div>
+      <div class="sub">Unavailable (1)<span class="cnt">1</span></div>
+      <div class="arow"><div><b>Mousa Door</b><small>Offline · Living room</small></div><span class="r">59 min</span></div>
+    </div>
+  </div>
+</template>
+
+<template id="phoneSys">
+  <div class="app">
+    <div class="tabs">
+      <div class="tb"><svg><use href="#i-home"/></svg>Home</div>
+      <div class="tb"><svg><use href="#i-shield"/></svg>Security</div>
+      <div class="tb"><svg><use href="#i-bolt"/></svg>Energy</div>
+      <div class="tb"><svg><use href="#i-snow"/></svg>Climate</div>
+      <div class="tb"><svg><use href="#i-drop"/></svg>Water</div>
+      <div class="tb"><svg><use href="#i-tv"/></svg>Media</div>
+      <div class="tb"><svg><use href="#i-car"/></svg>Car</div>
+      <div class="tb on"><span class="bd">1</span><svg><use href="#i-server"/></svg>System</div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="hi"><svg><use href="#i-server"/></svg></span><h3>Home Lab</h3><span class="pill" style="--c:var(--green)">Online</span></div>
+      <div class="gauges">
+        <div class="g" data-p="10" data-c="var(--green)"></div>
+        <div class="g" data-p="69" data-c="var(--indigo)"></div>
+        <div class="g" data-p="54" data-c="var(--teal)"></div>
+        <div class="g" data-p="37" data-c="var(--orange)"></div>
+      </div>
+      <div class="tiles">
+        <div class="tile"><svg><use href="#i-therm"/></svg><b>31°C</b><small>temperature</small></div>
+        <div class="tile"><svg><use href="#i-box"/></svg><b>35</b><small>containers</small></div>
+        <div class="tile"><svg><use href="#i-tv"/></svg><b>6</b><small>VMs</small></div>
+        <div class="tile"><svg style="color:var(--amber)"><use href="#i-box"/></svg><b style="color:var(--amber)">17</b><small>updates</small></div>
+      </div>
+      <div class="lrow">Nextcloud VM<span class="dot"></span><em>CPU 5.7%</em><em>RAM 54%</em></div>
+      <div class="lrow">Home Assistant<span class="dot"></span><em>CPU 15.1%</em><em>RAM 77%</em></div>
+      <div class="lrow">Jellyfin<span class="dot"></span><em>CPU 0.1%</em><em>RAM 7%</em></div>
+      <div class="more">Show more · 42 servers ⌄</div>
+    </div>
+    <div class="card">
+      <div class="ch"><span class="hi"><svg><use href="#i-phone"/></svg></span><h3>Devices</h3></div>
+      <div class="seg"><span class="on">Battery</span><span>Signal</span></div>
+      <div class="drow" style="--c:var(--green)"><div><b>Mousa phone</b><small>At home · on battery</small></div><span class="bat"><i style="width:81%"></i></span><span class="pct">81%</span></div>
+      <div class="drow" style="--c:var(--amber)"><div><b>Areen phone</b><small>At home · on battery</small></div><span class="bat"><i style="width:55%"></i></span><span class="pct">55%</span></div>
+      <div class="drow" style="--c:var(--red)"><div><b>Galaxy Watch</b><small>Unknown · on battery</small></div><span class="bat"><i style="width:19%"></i></span><span class="pct">19%</span></div>
+    </div>
+    <div class="foot">Sweet Home · v0.6.80</div>
+    <div class="dim"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="sh"><span class="ico" style="width:32px;height:32px;border-radius:10px;color:var(--amber);background:color-mix(in srgb,var(--amber) 16%,transparent)"><svg><use href="#i-sofa"/></svg></span><h3>Living room</h3><span class="x"><svg width="14" height="14"><use href="#i-x"/></svg></span></div>
+      <div class="stats">
+        <div class="tile"><b>22.1°</b><small>temperature</small></div>
+        <div class="tile"><b>46%</b><small>humidity</small></div>
+        <div class="tile"><b style="color:var(--green)">2 min</b><small>last motion</small></div>
+      </div>
+      <div class="ctl on"><span class="ico" style="color:var(--amber);background:color-mix(in srgb,var(--amber) 18%,transparent)"><svg><use href="#i-bulb"/></svg></span>Ceiling light<span class="slider"><i></i></span><span class="tgl on"></span></div>
+      <div class="ctl"><span class="ico" style="color:var(--mu);background:var(--tile2)"><svg><use href="#i-bulb"/></svg></span>Floor lamp<span class="tgl"></span></div>
+      <div class="ctl"><span class="ico" style="color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,transparent)"><svg><use href="#i-motion"/></svg></span>Motion sensor<span class="pill" style="--c:var(--green);margin-left:auto">Clear</span></div>
+    </div>
+  </div>
+</template>
+
+<div class="wrap" id="row1"></div>
+<div class="wrap" id="row2"></div>
+
+<div class="note"><b>Mockup only.</b> Nothing in the card has changed yet. Once you approve it, it becomes <code>theme: carbon</code>, a fifth option next to Classic, Terracotta, Winter and Frieren in the card editor, with dark and light versions and Arabic and French labels.</div>
+
+<script>
+function ring(p, c){
+  const r=26, C=2*Math.PI*r, d=C*p/100;
+  return `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--tile2)" stroke-width="6"/>
+  <circle cx="32" cy="32" r="${r}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${d} ${C}" transform="rotate(-90 32 32)" style="filter:drop-shadow(0 0 4px color-mix(in srgb,${c} 45%,transparent))"/>
+  <text x="32" y="37" text-anchor="middle" font-size="14" font-weight="700" fill="var(--tx)">${p}%</text></svg>`;
+}
+const names={10:'CPU',69:'Memory',54:'Disk',37:'Swap'};
+function add(row, tpl, light, label){
+  const col=document.createElement('div'); col.className='col';
+  col.innerHTML=`<div class="lbl">${label}</div><div class="phone cm${light?' light':''}"></div>`;
+  col.querySelector('.phone').append(document.getElementById(tpl).content.cloneNode(true));
+  col.querySelectorAll('.g').forEach(g=>{g.innerHTML=ring(+g.dataset.p,g.dataset.c)+`<small>${names[g.dataset.p]}</small>`});
+  document.getElementById(row).append(col);
+}
+add('row1','phoneHome',false,'Dark · Home tab');
+add('row1','phoneHome',true,'Light · Home tab');
+add('row2','phoneSys',false,'Dark · System tab + room pop-up');
+add('row2','phoneSys',true,'Light · System tab + room pop-up');
+</script>
+</body>
+</html>
