@@ -35,7 +35,9 @@ const SIGNALS = {
 // the theme's card shape, page and font, taken as they are (not colours): card corners, shadow, border, blur, background,
 // font, and a card-mod theme's ha-card rules (the first variable set wins)
 export const HA_RAW = {
-  radius: ['--ha-card-border-radius'], shadow: ['--ha-card-box-shadow'], bw: ['--ha-card-border-width'], bc: ['--ha-card-border-color'],
+  // in a panel view Home Assistant takes the frame off the card filling the page (border 0, square corners, no shadow) and keeps the
+  // theme's values as --restore-card-*: the card's own cards use those, so they keep the theme's lines
+  radius: ['--restore-card-border-radius', '--ha-card-border-radius'], shadow: ['--restore-card-box-shadow', '--ha-card-box-shadow'], bw: ['--restore-card-border-width', '--ha-card-border-width'], bc: ['--ha-card-border-color'],
   blur: ['--ha-card-backdrop-filter'], page: ['--lovelace-background'],
   font: ['--ha-font-family-body', '--paper-font-body1_-_font-family', '--primary-font-family'], cardmod: ['--card-mod-card', '--card-mod-card-yaml'],
 };

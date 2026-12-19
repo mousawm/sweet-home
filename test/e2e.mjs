@@ -2580,6 +2580,12 @@ try {
     card.hass = { ...h, selectedTheme: { theme: 'Cyber' }, themes: { darkMode: true, theme: 'default', themes: { Cyber: { modes: { dark: { 'card-mod-card-yaml': '.: |\n  ha-card { outline: 2px dashed rgb(1, 2, 3) }' } } } } } };
     await new Promise(r => setTimeout(r, 600));
     out.profileCardMod = cs('.card').outlineStyle === 'dashed' && cs('.card').outlineColor === 'rgb(1, 2, 3)';
+    // in a panel view: Home Assistant zeroes the frame on the card filling the page and keeps the theme's as --restore-card-*
+    root.setProperty('--ha-card-border-width', '0'); root.setProperty('--ha-card-box-shadow', 'none'); root.setProperty('--ha-card-border-radius', '0');
+    root.setProperty('--restore-card-border-width', '2px'); root.setProperty('--restore-card-box-shadow', '6px 6px 0 rgb(200, 0, 200)'); root.setProperty('--restore-card-border-radius', '3px');
+    card._haKey = null; card._applyLook(); await new Promise(r => setTimeout(r, 600));
+    out.panel = cs('.card').borderTopWidth === '2px' && cs('.card').borderTopLeftRadius === '3px' && /rgb\(200, 0, 200\) 6px 6px 0px/.test(cs('.card').boxShadow);
+    for (const k of ['--ha-card-border-width', '--ha-card-box-shadow', '--ha-card-border-radius', '--restore-card-border-width', '--restore-card-box-shadow', '--restore-card-border-radius']) root.removeProperty(k);
     // a page variable card-mod's rules can't be read from (here: only a template), and the theme card-mod names: that theme's rules
     root.setProperty('--card-mod-card', '{{ states("x") }}'); root.setProperty('--card-mod-theme', 'Neon');
     card.hass = { ...h, themes: { darkMode: true, theme: 'default', themes: { Neon: { 'card-mod-card': 'ha-card { outline: 3px solid rgb(4, 5, 6) }' } } } };
