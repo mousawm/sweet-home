@@ -8,6 +8,7 @@ import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLev
 import { carSide } from '../src/carart.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
+import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts, FURN_TYPES } from '../src/model.js';
@@ -1374,6 +1375,34 @@ test('Home Assistant theme: a card-mod theme’s ha-card rules on the card’s o
   // card-mod-card-yaml: the "." key's styles (the card itself); "$" (inside Home Assistant's card) left out
   assert.equal(cardModCss('.: |\n  ha-card {\n    border: 1px solid #5ef6ff;\n    box-shadow: 6px 6px 0 #c13bc9;\n  }\n"$": |\n  .card-content { color: red }'),
     ':host([theme=home-assistant]) .card:not(.own){border:1px solid #5ef6ff;box-shadow:6px 6px 0 #c13bc9}');
+});
+
+test('Date range picker: months and years to jump to', () => {
+  const cur = { s: '2025-11-20', e: '2026-01-05' }, M = pickMonths(2026, cur, '2026-12-19', '2026-01-01');
+  assert.equal(M.length, 12); assert.equal(M[0].d, '2026-01-01'); assert.ok(M[0].cur && M[0].sel); assert.ok(!M[1].sel);
+  assert.ok(!M[11].future); assert.ok(pickMonths(2027, cur, '2026-12-19')[0].future);
+  assert.ok(pickMonths(2025, cur, '2026-12-19')[10].sel && !pickMonths(2025, cur, '2026-12-19')[9].sel);
+  const Y = pickYears(2026, cur, 2026);
+  assert.deepEqual([Y[0].y, Y[11].y], [2015, 2026]); assert.ok(Y[11].cur && Y[11].sel && Y[10].sel && !Y[9].sel);
+  assert.deepEqual([pickYears(2014, cur, 2026)[0].y, pickYears(2003, cur, 2026)[11].y], [2003, 2014]);
+});
+test('Date range picker: taps, the month drawn with the range', () => {
+  // taps: start, end; a tap before the start starts again there; one after a full range starts a new one; not after today
+  let c = pickDay(null, '2026-12-05', '2026-12-19'); assert.deepEqual(c, { s: '2026-12-05', e: null });
+  c = pickDay(c, '2026-12-01', '2026-12-19'); assert.deepEqual(c, { s: '2026-12-01', e: null });
+  c = pickDay(c, '2026-12-09', '2026-12-19'); assert.deepEqual(c, { s: '2026-12-01', e: '2026-12-09' });
+  assert.deepEqual(pickDay(c, '2026-12-20', '2026-12-19'), c, 'after today: nothing');
+  assert.deepEqual(pickDay(c, '2026-12-12', '2026-12-19'), { s: '2026-12-12', e: null });
+  assert.deepEqual(pickedRange({ s: '2026-12-12', e: null }), { s: '2026-12-12', e: '2026-12-12' }, 'a start alone: that day');
+  assert.equal(pickedRange({}), null);
+  assert.equal(pickMonth({ s: '2026-11-03', e: '2026-12-09' }), '2026-12-01'); assert.equal(stepMonth('2026-12-01', 1), '2027-01-01'); assert.equal(stepMonth('2026-01-01', -1), '2025-12-01');
+  // December 2026 from Saturday, the 1st – 9th picked (as in Home Assistant's picker)
+  const W = pickGrid('2026-12-01', { s: '2026-12-01', e: '2026-12-09' }, '2026-12-19', 6);
+  assert.deepEqual(W[0].map(x => x.n), [28, 29, 30, 1, 2, 3, 4]); assert.ok(W[0][0].out && !W[0][3].out);
+  assert.deepEqual(W[0].map(x => x.cls), ['', '', '', 'start', 'in', 'in', 'in']);
+  assert.deepEqual(W[1].map(x => x.cls), ['in', 'in', 'in', 'in', 'end', '', '']);
+  assert.ok(W[3][0].today && W[3][1].future && !W[3][0].future);
+  assert.equal(pickGrid('2026-12-01', { s: '2026-12-05', e: null }, '2026-12-19', 6)[1][0].cls, 'start end', 'one day: round');
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

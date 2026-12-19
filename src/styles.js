@@ -821,13 +821,36 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .ehnav .ibtn{width:36px;height:36px}.ehnav .ibtn[disabled]{opacity:.3;pointer-events:none}
 .ehlbl{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;text-align:center}.ehlbl b{font-size:14.5px}.ehlbl small{font-size:11px;color:var(--mu)}
 /* custom period: From → To, quick picks */
-.ehcust{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px}
-.ehcust label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:11px;color:var(--mu)}
-.ehcust input{width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--hi);font:inherit;font-size:13px;color-scheme:dark}
-.ehcust>ha-icon{--mdc-icon-size:16px;color:var(--mu);margin-bottom:10px}[dir=rtl] .ehcust>ha-icon{transform:scaleX(-1)}
-.ehpre{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.ehpre button{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font:inherit;font-size:11.5px;cursor:pointer}
-.ehpre button.on{border-color:rgba(45,212,191,.55);color:var(--teal);background:rgba(45,212,191,.1)}
+/* Energy History → Custom: ‹ the range › (a tap opens the picker), and the picker sheet, laid out like Home Assistant's
+   Energy one: the month with the range drawn across it, Cancel / Select */
+.ehrange{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;padding:4px 10px;border-radius:10px;background:none;border:0;color:var(--tx);font:inherit;cursor:pointer}
+.ehrange>ha-icon{--mdc-icon-size:20px;color:var(--teal);flex:none}
+.ehrange span{display:flex;flex-direction:column;align-items:center;min-width:0}.ehrange b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.ehrange small{font-size:11px;color:var(--mu)}
+@media (hover:hover){.ehrange:hover{background:rgba(var(--ink),.05)}}
+.drpm{display:grid;grid-template-columns:36px 1fr 36px 36px;align-items:center;gap:4px;margin:6px 0 4px}.drpm b{text-align:center;font-size:15px}
+.drpm .ibtn{width:36px;height:36px}.drpm .ibtn[disabled]{opacity:.3;pointer-events:none}[dir=rtl] .drpm .ibtn:is(:first-child,:last-child) ha-icon{transform:scaleX(-1)}
+.drpt{display:inline-flex;align-items:center;justify-content:center;gap:2px;justify-self:center;padding:6px 6px 6px 12px;border:0;border-radius:999px;background:none;color:var(--tx);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.drpt ha-icon{--mdc-icon-size:20px;color:var(--mu)}@media (hover:hover){.drpt:hover{background:rgba(var(--ink),.07)}}
+.drpgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 0 4px}
+.drpc{height:52px;border:0;border-radius:999px;background:none;color:var(--tx);font:inherit;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer}
+.drpc.rg{background:rgba(45,212,191,.22)}.drpc.pk{background:var(--teal);color:#04121a;font-weight:700}.drpc[disabled]{opacity:.25;cursor:default}
+@media (hover:hover){.drpc:not([disabled],.pk,.rg):hover{background:rgba(var(--ink),.07)}}
+:host([look=light]) .drpc.pk{color:#fff}
+.drpwd,.drpwk{display:grid;grid-template-columns:repeat(7,1fr)}
+.drpwd span{padding:8px 0;text-align:center;font-size:12px;font-weight:600;color:var(--mu)}
+.drpwk{margin-bottom:4px}
+.drpd{height:40px;padding:0;border:0;background:none;color:var(--tx);font:inherit;font-size:14px;font-variant-numeric:tabular-nums;cursor:pointer}
+.drpd span{display:grid;place-items:center;height:100%}
+.drpd.out{color:var(--mu);opacity:.6}.drpd.today:not(.start,.end){color:var(--teal);font-weight:700}.drpd[disabled]{opacity:.25;cursor:default}
+@media (hover:hover){.drpd:not([disabled],.start,.end,.in):hover span{background:rgba(var(--ink),.07);border-radius:999px}}
+.drpd.in{background:rgba(45,212,191,.22)}
+.drpd:is(.start,.end){background:var(--teal);color:#04121a;font-weight:700}
+.drpd.start{border-start-start-radius:999px;border-end-start-radius:999px}.drpd.end{border-start-end-radius:999px;border-end-end-radius:999px}
+:host([look=light]) .drpd:is(.start,.end){color:#fff}
+.drpfoot{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.drpfoot button{padding:9px 18px;border-radius:999px;border:0;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.drpcancel{background:none;color:var(--teal)}.drpok{background:var(--teal);color:#04121a}.drpok[disabled]{opacity:.4;cursor:default}
+:host([look=light]) .drpok{color:#fff}
 /* the device list's header: the whole period, or the bar picked (its use, and the way back) */
 .ehdh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px;min-height:28px}.ehdh .dsec{margin:0}
 .ehdh:not(.on){flex-direction:column;align-items:flex-start;gap:2px}.ehdh>.mu{font-size:11px;color:var(--mu)}
@@ -1083,7 +1106,6 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([look=light]) .clock #time{background:linear-gradient(120deg,#0f172a 30%,#4f46e5 70%,#0d9488);-webkit-background-clip:text;background-clip:text}
 :host([look=light]) :is(.jfi em,.mlib div.go span,.jfshowh em){color:#6d28d9}:host([look=light]) .n-dev ha-icon{color:#7c3aed}
 :host([look=light]) :is(.mqr b,.wxhc em,.wxd em,.ehbal.imp .ehbal-t b,.ehdh i.blue){color:#1d4ed8}
-:host([look=light]) .ehcust input{color-scheme:light}
 :host([look=light]) :is(.mupt span,.ehspin,.mupov,.wte p,.mupchips span){color:var(--mu)}
 :host([look=light]) :is(.wxhc ha-icon,.wxd>ha-icon,.wxnow.cloud .wxbig,.wxnow.snow .wxbig){color:#64748b}
 :host([look=light]) :is(.mlib .warn b,.wtei b){color:#b45309}
@@ -1426,9 +1448,9 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) :is(.gl,.lock,.abtn,.dsum button,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.valve,.mpl>*,.dstats>div):not(.on,.bad,.warn,.open,.low,.playing){background:var(--c-raise);border-color:transparent}
 :host([theme=carbon][look=light]) :is(.gl,.lock,.abtn,.dsum button,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.valve,.mpl>*,.dstats>div):not(.on,.bad,.warn,.open,.low,.playing){border-color:var(--line)}
 /* the rest of the card's boxes (Media's library, coming up and downloads, Calendar, Energy history, Zigbee, weather…): raised too */
-:host([theme=carbon]) :is(.almore,.dac,.door,.ehlg .lg,.ehpre button,.fbtn,.jfback,.jfep,.jfseas button,.key,.labnodes button,.mdl>*,.mempty,.mlback,.mlib>div,.mlt,.mqi,.mqr,.msv,.mup,.mupchips span,.opt,.rchip,.rnrow,.swr,.tdclear,.tdrow,.tlrk,.vct,.vsg,.vtgt,.wte,.wxd,.wxs,.yrow,.ysum,.zbchip,.zbdet,.zbroute,.ehbal,.upv,.ehnav,.cwtoday,.cwdesc){box-shadow:var(--c-raise-sh);border-style:solid}
-:host([theme=carbon]) :is(.almore,.dac,.door,.ehlg .lg,.ehpre button,.fbtn,.jfback,.jfep,.jfseas button,.key,.labnodes button,.mdl>*,.mempty,.mlback,.mlib>div,.mlt,.mqi,.mqr,.msv,.mup,.mupchips span,.opt,.rchip,.rnrow,.swr,.tdclear,.tdrow,.tlrk,.vct,.vsg,.vtgt,.wte,.wxd,.wxs,.yrow,.ysum,.zbchip,.zbdet,.zbroute,.ehbal,.upv,.ehnav,.cwtoday,.cwdesc):not(.on,.bad,.warn,.open,.low,.playing,.sel,.active,.today){background:var(--c-raise);border-color:transparent}
-:host([theme=carbon][look=light]) :is(.almore,.dac,.door,.ehlg .lg,.ehpre button,.fbtn,.jfback,.jfep,.jfseas button,.key,.labnodes button,.mdl>*,.mempty,.mlback,.mlib>div,.mlt,.mqi,.mqr,.msv,.mup,.mupchips span,.opt,.rchip,.rnrow,.swr,.tdclear,.tdrow,.tlrk,.vct,.vsg,.vtgt,.wte,.wxd,.wxs,.yrow,.ysum,.zbchip,.zbdet,.zbroute,.ehbal,.upv,.ehnav,.cwtoday,.cwdesc):not(.on,.bad,.warn,.open,.low,.playing,.sel,.active,.today){border-color:var(--line)}
+:host([theme=carbon]) :is(.almore,.dac,.door,.ehlg .lg,.fbtn,.jfback,.jfep,.jfseas button,.key,.labnodes button,.mdl>*,.mempty,.mlback,.mlib>div,.mlt,.mqi,.mqr,.msv,.mup,.mupchips span,.opt,.rchip,.rnrow,.swr,.tdclear,.tdrow,.tlrk,.vct,.vsg,.vtgt,.wte,.wxd,.wxs,.yrow,.ysum,.zbchip,.zbdet,.zbroute,.ehbal,.upv,.ehnav,.cwtoday,.cwdesc){box-shadow:var(--c-raise-sh);border-style:solid}
+:host([theme=carbon]) :is(.almore,.dac,.door,.ehlg .lg,.fbtn,.jfback,.jfep,.jfseas button,.key,.labnodes button,.mdl>*,.mempty,.mlback,.mlib>div,.mlt,.mqi,.mqr,.msv,.mup,.mupchips span,.opt,.rchip,.rnrow,.swr,.tdclear,.tdrow,.tlrk,.vct,.vsg,.vtgt,.wte,.wxd,.wxs,.yrow,.ysum,.zbchip,.zbdet,.zbroute,.ehbal,.upv,.ehnav,.cwtoday,.cwdesc):not(.on,.bad,.warn,.open,.low,.playing,.sel,.active,.today){background:var(--c-raise);border-color:transparent}
+:host([theme=carbon][look=light]) :is(.almore,.dac,.door,.ehlg .lg,.fbtn,.jfback,.jfep,.jfseas button,.key,.labnodes button,.mdl>*,.mempty,.mlback,.mlib>div,.mlt,.mqi,.mqr,.msv,.mup,.mupchips span,.opt,.rchip,.rnrow,.swr,.tdclear,.tdrow,.tlrk,.vct,.vsg,.vtgt,.wte,.wxd,.wxs,.yrow,.ysum,.zbchip,.zbdet,.zbroute,.ehbal,.upv,.ehnav,.cwtoday,.cwdesc):not(.on,.bad,.warn,.open,.low,.playing,.sel,.active,.today){border-color:var(--line)}
 /* status pills (Online, Playing…): their tint, raised like the panels */
 :host([theme=carbon]) .pill:not(.cnt){box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 10px -5px rgba(0,0,0,.7),0 1px 2px rgba(0,0,0,.35)}
 :host([theme=carbon][look=light]) .pill:not(.cnt){box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 3px 8px -5px rgba(20,22,28,.35)}

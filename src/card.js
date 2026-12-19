@@ -28,6 +28,7 @@ import { StartViewPanels } from './panels/startview.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
 import { xmasOn, xmasCss } from './christmas.js';
+import { pickDay, pickedRange, pickMonth, stepMonth, parseYmd } from './daterange.js';
 import { HA_THEME, HA_COLORS, HA_RAW, HA_OUT, haTheme, haThemeCss, cardModCss, haInline } from './hatheme.js';
 import './strategy.js';
 
@@ -485,14 +486,6 @@ export class SweetHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener('input', e => { if (e.target.matches?.('input[type=range],input[type=color]')) this._dragging = e.target; this._onSlide(e, false); });
     this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-rename]')) { this._rename(e.target.dataset.rename, e.target.value); return; } });
     // the Zigbee sheet's area and sort pickers
-    // Energy History → Custom: the From / To dates (swapped when From is after To; never after today)
-    this.shadowRoot.addEventListener('change', e => {
-      const k = e.target.dataset?.ehd; if (!k || !this._eh || !/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) return;
-      const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const v = { cs: this._eh.cs, ce: this._eh.ce, [k]: e.target.value < today ? e.target.value : today };
-      if (v.cs > v.ce) [v.cs, v.ce] = [v.ce, v.cs];
-      this._eh = { ...this._eh, ...v, bar: null }; this._rerender('ehist');
-    });
     this.shadowRoot.addEventListener('change', e => { const k = e.target.dataset?.zbsel; if (k && this._zbF) { this._zbF[k] = e.target.value; this._zbF.open = null; this._renderInfo(); } });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-rename]')) e.target.blur(); });
     // Calendar & To-do: the New event form and the Add a task field keep what is typed (Enter adds it)
@@ -668,6 +661,9 @@ export class SweetHomeCard extends HTMLElement {
     const cm = this.shadowRoot?.getElementById('hacm'); if (cm) cm.textContent = ''; // a card-mod theme's card rules
     this._three?.setAccent?.(null);
   }
+  _ymdToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  // Energy History → Custom: show the range from s to e (YYYY-MM-DD, both included)
+  _ehSet(s, e) { if (!s || !e) return; if (s > e) [s, e] = [e, s]; this._eh = { ...this._eh, p: 'custom', cs: s, ce: e, bar: null }; this._rerender('ehist'); }
   // Sweet Home 3D `room`: the room it is zoomed on (its id, Home Assistant area or name)
   _focusId() {
     const v = this._solo ? String(this._config?.room ?? '').trim().toLowerCase() : ''; if (!v) return null;
@@ -776,6 +772,7 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._info === 'startview') html = this._svSheet(head);
     else if (this._info === 'calev') html = this._calEvSheet(head);
     else if (this._info === 'caladd') html = this._calAddSheet(head);
+    else if (this._info === 'ehrange') html = this._ehPickSheet(head); // Energy History's date range picker (panels/energy.js)
     else if (this._info === 'lights') {
       const rooms = ROOMS.filter(r => (r.lights || []).some(l => this.s(l)));
       const all = rooms.flatMap(r => r.lights.filter(l => this.s(l))), on = all.filter(l => this.v(l) === 'on').length;
@@ -1217,7 +1214,29 @@ export class SweetHomeCard extends HTMLElement {
       case 'mtab': this._mTab = { ...(this._mTab || {}), [t.dataset.s]: t.dataset.k }; this._renderInfo(); { const sh = this.$('sheet')?.querySelector('.sheet'); if (sh) sh.scrollTop = 0; } break;
       case 'jfseason': this._jfSeason = { ...(this._jfSeason || {}), [t.dataset.show]: Number(t.dataset.i) }; this._renderInfo(); break;
       case 'ehp': this._eh = { ...this._eh, p: t.dataset.p, off: 0, bar: null }; if (t.dataset.p === 'custom' && !this._eh.cs) this._ehDays(7); this._rerender('ehist'); break;
-      case 'ehpre': this._ehDays(Number(t.dataset.d)); this._eh = { ...this._eh, bar: null }; this._rerender('ehist'); break;
+      // Energy History → Custom: the range picker (daterange.js): open it on the range shown, a day tapped, a month, Select;
+      // and ‹ › beside the range: the same length before / after it
+      case 'ehrange': { const P = { s: this._eh?.cs || null, e: this._eh?.ce || null }; this._ehPick = { ...P, m: pickMonth(P) }; this._openInfo('ehrange'); break; }
+      case 'ehday': { const T = this._ymdToday(); this._ehPick = { ...pickDay(this._ehPick, t.dataset.d, T), m: this._ehPick.m }; this._renderInfo(); break; }
+      case 'ehmon': { // ‹ › by a month, a year or 12 years (what the picker shows); the calendar icon: this month's days
+        const d = Number(t.dataset.d), P = this._ehPick, v = P.v || 'days';
+        if (!d) { P.m = pickMonth({ s: this._ymdToday() }); P.v = 'days'; }
+        else if (v === 'months') P.y += d;
+        else if (v === 'years') P.y = Math.min(P.y + 12 * d, new Date().getFullYear());
+        else P.m = stepMonth(P.m, d);
+        this._renderInfo(); break;
+      }
+      // the title: days → the year's months → a page of years → back to days
+      case 'ehview': { const P = this._ehPick, v = P.v || 'days'; if (v === 'days') P.y = Number(P.m.slice(0, 4)); P.v = v === 'days' ? 'months' : v === 'months' ? 'years' : 'days'; this._renderInfo(); break; }
+      case 'ehpickm': { this._ehPick.m = t.dataset.d; this._ehPick.v = 'days'; this._renderInfo(); break; }
+      case 'ehpicky': { this._ehPick.y = Number(t.dataset.d); this._ehPick.v = 'months'; this._renderInfo(); break; }
+      case 'ehok': { const r = pickedRange(this._ehPick); if (r) this._ehSet(r.s, r.e); this._closeSheet(); break; }
+      case 'ehshift': {
+        const s0 = parseYmd(this._eh?.cs), e0 = parseYmd(this._eh?.ce); if (!s0 || !e0) break;
+        const n = Math.round((e0 - s0) / 864e5) + 1, k = n * Number(t.dataset.d), y = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+        let e = new Date(e0.getFullYear(), e0.getMonth(), e0.getDate() + k); const T = parseYmd(this._ymdToday()); if (e > T) e = T; // never past today
+        this._ehSet(y(new Date(e.getFullYear(), e.getMonth(), e.getDate() - n + 1)), y(e)); break;
+      }
       case 'ehnav': this._eh = { ...this._eh, off: Math.min(0, this._eh.off + Number(t.dataset.d)), bar: null }; this._rerender('ehist'); break;
       case 'ehnow': this._eh = { ...this._eh, off: 0, bar: null }; this._rerender('ehist'); break;
       case 'ehbar': { const i = Number(t.dataset.i); this._eh = { ...this._eh, bar: this._eh.bar === i ? null : i }; this._rerender('ehist'); break; }

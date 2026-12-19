@@ -808,17 +808,41 @@ try {
     E().querySelector('.ehx0').click(); await new Promise(r => setTimeout(r, 50)); out.back = rows() === 'Heater=4.60,Server=3.20' && !E().querySelector('.ehdh.on');
     E().querySelector('[data-act=ehnav][data-d="-1"]').click(); await new Promise(r => setTimeout(r, 50)); out.now = !!E().querySelector('.ehlbl .ehnow');
     E().querySelector('[data-p=custom]').click(); await new Promise(r => setTimeout(r, 50));
-    out.custom = card._eh.p === 'custom' && !!E().querySelector('[data-ehd=cs]') && keys.at(-1)[0].startsWith('custom|') && keys.at(-1)[1] === 7 && keys.at(-1)[2] === 'day' && E().querySelector('.ehpre .on')?.dataset.d === '7';
-    const set = (k, v) => { const i = E().querySelector(`[data-ehd=${k}]`); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); };
-    set('cs', '2025-03-10'); set('ce', '2025-03-01'); await new Promise(r => setTimeout(r, 50));
-    out.swap = card._eh.cs === '2025-03-01' && card._eh.ce === '2025-03-10' && keys.at(-1)[1] === 10;
-    set('ce', '2025-03-01'); await new Promise(r => setTimeout(r, 50)); out.oneDay = keys.at(-1)[1] === 24 && keys.at(-1)[2] === 'hour';
-    E().querySelector('[data-act=ehpre][data-d="365"]').click(); await new Promise(r => setTimeout(r, 50)); // 365 days ending today: months from the first day to today (13 on most days, 12 when today ends a month)
-    { const t = new Date(), a = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 364), m = (t.getFullYear() - a.getFullYear()) * 12 + t.getMonth() - a.getMonth() + 1;
-      out.year = keys.at(-1)[2] === 'month' && keys.at(-1)[1] === m; }
+    out.custom = card._eh.p === 'custom' && !!E().querySelector('.ehrange') && keys.at(-1)[0].startsWith('custom|') && keys.at(-1)[1] === 7 && keys.at(-1)[2] === 'day'
+      && E().querySelector('[data-act=ehshift][data-d="1"]').disabled; // the last 7 days: nothing after them yet
+    // the range picker: a tap on the range opens it on the range shown; quick ranges in a row; a day after today can't be picked
+    const S = () => R.querySelector('#sheet .sheet'), tap = sel => { S().querySelector(sel).click(); return new Promise(r => setTimeout(r, 30)); };
+    E().querySelector('.ehrange').click(); await new Promise(r => setTimeout(r, 50));
+    const days = () => [...S().querySelectorAll('.drpd.start,.drpd.in,.drpd.end')].map(b => b.dataset.d);
+    out.open = card._info === 'ehrange' && days().length >= 1 && days().at(-1) === card._eh.ce && !S().querySelector('[data-act=ehpreset]') // no quick ranges: Day / Week / Month / Year are
+      && [...S().querySelectorAll('.drpd[disabled]')].every(b => b.dataset.d > card._eh.ce);
+    // March 2025: from the 10th back to the 1st (a tap before the start begins the range there), then the 10th: Select
+    card._ehPick.m = '2025-03-01'; card._renderInfo();
+    await tap('[data-d="2025-03-10"]'); await tap('[data-d="2025-03-01"]'); out.restart = card._ehPick.s === '2025-03-01' && !card._ehPick.e;
+    await tap('[data-d="2025-03-10"]'); out.drawn = days().join() === Array.from({ length: 10 }, (_, i) => `2025-03-${String(i + 1).padStart(2, '0')}`).join()
+      && S().querySelector('[data-d="2025-03-01"]').classList.contains('start') && S().querySelector('[data-d="2025-03-10"]').classList.contains('end');
+    out.notYet = card._eh.cs !== '2025-03-01'; // nothing changes before Select
+    await tap('[data-act=ehok]'); await new Promise(r => setTimeout(r, 30));
+    out.select = card._eh.cs === '2025-03-01' && card._eh.ce === '2025-03-10' && keys.at(-1)[1] === 10 && !card._info;
+    // ‹ › move it by its length; one day: hours
+    E().querySelector('[data-act=ehshift][data-d="-1"]').click(); await new Promise(r => setTimeout(r, 30));
+    out.shift = card._eh.cs === '2025-02-19' && card._eh.ce === '2025-02-28';
+    E().querySelector('.ehrange').click(); await new Promise(r => setTimeout(r, 50));
+    card._ehPick.m = '2025-03-01'; card._renderInfo(); await tap('[data-d="2025-03-05"]'); await tap('[data-act=ehok]');
+    out.oneDay = card._eh.cs === '2025-03-05' && card._eh.ce === '2025-03-05' && keys.at(-1)[1] === 24 && keys.at(-1)[2] === 'hour';
+    // a long range (all of 2025, picked across months): in months
+    E().querySelector('.ehrange').click(); await new Promise(r => setTimeout(r, 50));
+    // the title: months of the year, then a page of years; tap a year, a month → its days
+    await tap('[data-act=ehview]'); out.months = S().querySelectorAll('[data-act=ehpickm]').length === 12;
+    await tap('[data-act=ehview]'); out.years = S().querySelectorAll('[data-act=ehpicky]').length === 12 && !!S().querySelector('[data-act=ehpicky][data-d="2025"]');
+    await tap('[data-act=ehpicky][data-d="2025"]'); await tap('[data-act=ehpickm][data-d="2025-01-01"]'); await tap('[data-d="2025-01-01"]');
+    await tap('[data-act=ehview]'); await tap('[data-act=ehpickm][data-d="2025-12-01"]'); await tap('[data-d="2025-12-31"]');
+    await tap('[data-act=ehview]'); await tap('[data-act=ehview]'); await tap('[data-act=ehview]'); out.toDays = !!S().querySelector(".drpcal");
+    await tap('[data-act=ehok]');
+    out.year = !card._info && card._eh.cs === '2025-01-01' && card._eh.ce === '2025-12-31' && keys.at(-1)[2] === 'month' && keys.at(-1)[1] === 12;
     card._eh = eh0; card._ehCache = c0; card._eDevs = d0; card._ehLoad = l0; sec.off = off0; sec.el.style.display = disp0; card._ehBody = null; card._rerender('ehist');
     return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }); check('Energy History: periods with Custom (From / To, quick picks), the bar picked fills the device list', r === true, r); }
+  }); check('Energy History: periods with Custom (the range picker: a month to tap, Select; ‹ › by its length), the bar picked fills the device list', r === true, r); }
   { const r = await p.evaluate(async () => {
     // swiping between tabs also works on the footer and the empty space under a short tab's cards, not on the header
     const R = card.shadowRoot, out = {}, tab0 = card._tab;
@@ -2480,11 +2504,15 @@ try {
   }); check('editor, Look: Appearance dark (default, not saved) / light / auto (follows the Home Assistant theme)', r === true, r); }
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
-    const row = () => editor.querySelector('[data-seg=theme]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();
+    const row = () => editor.querySelector('ha-form select[name=theme]'), out = {}, pick = v => { const s = row(); s.value = v; s.dispatchEvent(new Event('change')); };
     const bg = () => getComputedStyle(card.shadowRoot.querySelector('.card')).backgroundColor;
-    out.options = !!row() && [...row().querySelectorAll('[data-v]')].map(b => b.dataset.v).join() === 'classic,terracotta,winter,frieren,carbon,home-assistant' && row().querySelector('.on').dataset.v === 'classic';
+    out.options = !!row() && [...row().options].map(o => o.value).join() === 'classic,terracotta,winter,frieren,carbon,home-assistant' && row().value === 'classic'
+      && !editor.querySelector('[data-seg=theme]'); // a dropdown, not a row of buttons
+    const help = () => row().closest('label').querySelector('.hlp')?.textContent || '';
+    out.help = help().startsWith('Classic:');
     out.classic = !card.hasAttribute('theme'); const was = bg();
     pick('terracotta'); await new Promise(r => setTimeout(r, 700));
+    out.helpFollows = help().startsWith('Terracotta:') && !help().includes('Winter');
     out.terra = editor._config.theme === 'terracotta' && card.getAttribute('theme') === 'terracotta' && bg() !== was;
     const dark = bg(); card.setConfig({ ...card._config, appearance: 'light' }); await new Promise(r => setTimeout(r, 300));
     out.light = card.getAttribute('look') === 'light' && card.getAttribute('theme') === 'terracotta' && bg() !== dark;
@@ -2515,7 +2543,7 @@ try {
   }); check('editor, Look: Theme classic (default, not saved) / terracotta / winter / frieren / carbon, in their dark and light versions', r === true, r); }
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
-    const row = () => editor.querySelector('[data-seg=theme]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();
+    const row = () => editor.querySelector('ha-form select[name=theme]'), out = {}, pick = v => { const s = row(); s.value = v; s.dispatchEvent(new Event('change')); };
     const cs = sel => getComputedStyle(card.shadowRoot.querySelector(sel)), was = cs('.card').backgroundColor, h = card._hass._raw || card._hass;
     // a spooky Home Assistant theme: its variables around the card, as Home Assistant puts them (on the card's parent here:
     // the test page has its own theme on the page)

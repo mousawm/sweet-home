@@ -12,6 +12,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- Card editor: Theme is a dropdown (six themes no longer wrap onto a second row on phones), and its help describes only the theme picked.
+- Energy History, Custom: the dates are picked in a range picker like Home Assistant's Energy one (a month to tap the first and last day on, the range drawn across it, Cancel / Select; tap the month's name to pick a month or a year quickly); ‹ › move the range by its own length.
+
 ### Added
 
 ## v0.6.85-beta.6 — 2026-12-19

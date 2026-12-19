@@ -2,6 +2,8 @@
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
 import { E, tc, esc, ic, clamp, skl, skPill, pretty, fmtW, bidi } from '../core.js';
+import { pickGrid, stepMonth, pickMonths, pickYears } from '../daterange.js';
+import { firstWeekday } from '../calendar.js';
 
 export class EnergyPanels {
   // Power sheet: from the header "… now" chip, instead of HA's more-info of the grid sensor
@@ -69,6 +71,43 @@ export class EnergyPanels {
   _afterEnergy() {}
 
   /* ---------- System-tab "Needs Attention" card ---------- */
+  // Energy History → Custom: the range picker sheet (daterange.js), like Home Assistant's Energy one: the month with the
+  // range drawn across it (Day / Week / Month / Year above the chart are the quick ranges) (‹ › months, the calendar button: this month), Cancel / Select.
+  // `_ehPick`: { s, e } being picked and the month shown (m); nothing changes until Select.
+  _ehPickSheet(head) {
+    const P = this._ehPick, loc = this._hass?.locale, lang = loc?.language || 'en', first = firstWeekday(loc);
+    const d0 = new Date(), today = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
+    const pd = v => { const [a, b, c] = v.split('-').map(Number); return new Date(a, b - 1, c); };
+    const fd = v => pd(v).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric' });
+    const sub = P.s ? (P.e && P.e !== P.s ? `${fd(P.s)} – ${fd(P.e)}` : fd(P.s)) : tr('Tap the first day, then the last');
+    const mon = pd(P.m), v = P.v || 'days', Y = d0.getFullYear();
+    let title, body, nextOff, prevOff = false;
+    if (v === 'months') {
+      // the year's months (tap one: its days)
+      title = String(P.y); nextOff = P.y >= Y;
+      body = `<div class="drpgrid">${pickMonths(P.y, P, today, P.m).map(x => `<button class="drpc${x.cur ? ' pk' : ''}${x.sel ? ' rg' : ''}" data-act="ehpickm" data-d="${x.d}"${x.future ? ' disabled' : ''}${x.cur ? ' aria-pressed="true"' : ''}>${esc(pd(x.d).toLocaleDateString(lang, { month: 'short' }))}</button>`).join('')}</div>`;
+    } else if (v === 'years') {
+      // a page of 12 years (tap one: its months)
+      const L = pickYears(P.y, P, Y);
+      title = `${L[0].y} – ${L[11].y}`; nextOff = L[11].y >= Y; prevOff = L[0].y <= 1970;
+      body = `<div class="drpgrid">${L.map(x => `<button class="drpc${x.cur ? ' pk' : ''}${x.sel ? ' rg' : ''}" data-act="ehpicky" data-d="${x.y}"${x.future ? ' disabled' : ''}${x.cur ? ' aria-pressed="true"' : ''}>${x.y}</button>`).join('')}</div>`;
+    } else {
+      const W = pickGrid(P.m, P, today, first);
+      const wd = W[0].map(x => `<span>${esc(pd(x.d).toLocaleDateString(lang, { weekday: 'narrow' }))}</span>`).join('');
+      const label = x => pd(x.d).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      const cells = W.map(w => `<div class="drpwk">${w.map(x => `<button class="drpd ${x.cls}${x.out ? ' out' : ''}${x.today ? ' today' : ''}" data-act="ehday" data-d="${x.d}" aria-label="${esc(label(x))}"${x.cls ? ' aria-pressed="true"' : ''}${x.future ? ' disabled' : ''}><span>${x.n}</span></button>`).join('')}</div>`).join('');
+      title = mon.toLocaleDateString(lang, { month: 'long', year: 'numeric' }); nextOff = stepMonth(P.m, 1) > today;
+      body = `<div class="drpcal"><div class="drpwd">${wd}</div>${cells}</div>`;
+    }
+    const tip = v === 'days' ? tr('Choose month and year') : v === 'months' ? tr('Choose year') : tr('Back to days');
+    return head('mdi:calendar-range', tr('Date range'), sub)
+      + `<div class="drpm"><button class="ibtn" data-act="ehmon" data-d="-1" aria-label="${tr("Previous")}"${prevOff ? ' disabled' : ''}>${ic('mdi:chevron-left')}</button>
+        <button class="drpt" data-act="ehview" aria-label="${esc(title)}: ${esc(tip)}" title="${esc(tip)}">${esc(title)}${ic(v === 'years' ? 'mdi:menu-up' : 'mdi:menu-down')}</button>
+        <button class="ibtn" data-act="ehmon" data-d="0" aria-label="${tr("Today")}" title="${tr("Today")}">${ic('mdi:calendar-today')}</button>
+        <button class="ibtn" data-act="ehmon" data-d="1" aria-label="${tr("Next")}"${nextOff ? ' disabled' : ''}>${ic('mdi:chevron-right')}</button></div>
+      ${body}
+      <div class="drpfoot"><button class="drpcancel" data-act="sheetclose">${tr('Cancel')}</button><button class="drpok" data-act="ehok"${P.s ? '' : ' disabled'}>${tr('Select')}</button></div>`;
+  }
   // Energy History → Custom: the last `k` days, today included
   _ehDays(k) {
     const d = new Date(), f = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
@@ -235,9 +274,12 @@ export class EnergyPanels {
     // the period: ‹ label › with the dates (or a way back to the current one) under it; custom: two dates and quick picks
     const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
     const today = ymd(new Date()), back = { day: 'Today', week: 'This Week', month: 'This Month', year: 'This Year' }[p];
+    // custom: ‹ the range › (‹ › move it by its own length, as Home Assistant's Energy does); a tap on it opens the picker
+    const days = Math.round((R.e - R.s) / 864e5);
     const nav = p === 'custom'
-      ? `<div class="ehcust"><label><span>${tr("From")}</span><input type="date" data-ehd="cs" value="${ymd(R.s)}" max="${today}"></label>${ic('mdi:arrow-right')}<label><span>${tr("To")}</span><input type="date" data-ehd="ce" value="${ymd(new Date(R.e - 864e5))}" max="${today}"></label></div>
-        <div class="ehpre">${[7, 30, 90, 365].map(k => `<button data-act="ehpre" data-d="${k}"${R.e > new Date() && Math.round((R.e - R.s) / 864e5) === k ? ' class="on"' : ''}>${tr('{0} days', k)}</button>`).join('')}</div>`
+      ? `<div class="ehnav"><button class="ibtn" data-act="ehshift" data-d="-1" aria-label="${tr("Previous")}">${ic('mdi:chevron-left')}</button>
+        <button class="ehrange" data-act="ehrange" aria-haspopup="dialog">${ic('mdi:calendar-range')}<span><b>${esc(R.label)}</b><small>${days === 1 ? tr('1 day') : tr('{0} days', days)}</small></span></button>
+        <button class="ibtn" data-act="ehshift" data-d="1" aria-label="${tr("Next")}" ${ymd(new Date(R.e - 864e5)) >= today ? 'disabled' : ''}>${ic('mdi:chevron-right')}</button></div>`
       : `<div class="ehnav"><button class="ibtn" data-act="ehnav" data-d="-1" aria-label="${tr("Previous")}">${ic('mdi:chevron-left')}</button>
         <div class="ehlbl"><b>${esc(R.label)}</b>${off < 0 ? `<button class="ehnow" data-act="ehnow">${ic('mdi:calendar-today')}${tr(back)}</button>` : R.sub ? `<small>${esc(R.sub)}</small>` : ''}</div>
         <button class="ibtn" data-act="ehnav" data-d="1" aria-label="${tr("Next")}" ${off >= 0 ? 'disabled' : ''}>${ic('mdi:chevron-right')}</button></div>`;

@@ -210,7 +210,9 @@ if (new URLSearchParams(location.search).get('editor')) {
           this._d = { ...this._d, [f.name]: val };
           this.dispatchEvent(new CustomEvent('value-changed', { detail: { value: this._d } }));
         });
-        lab.appendChild(inp); this.appendChild(lab);
+        lab.appendChild(inp);
+        const hl = this.computeHelper?.(f); if (hl) { const sm = document.createElement('small'); sm.className = 'hlp'; sm.textContent = hl; lab.appendChild(sm); }
+        this.appendChild(lab);
       }
     }
   });
