@@ -11,6 +11,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.85-beta.9 — 2026-12-19
+
+### Fixed
+
+- Home Assistant theme: in a panel view (the full-page view the Sweet Home dashboard makes) the cards keep the theme's borders, corners and shadow; Home Assistant takes them off the card filling the page, and the card now reads the theme's own values that Home Assistant keeps for this.
+
 ## v0.6.85-beta.8 — 2026-12-19
 
 ### Fixed
