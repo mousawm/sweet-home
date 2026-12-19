@@ -230,6 +230,7 @@ export class EnergyPanels {
     if (!d && this._hass) this._ehLoad(key, R);
     this._ehCur = d;
     const kwh = v => v == null ? '—' : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+    const kU = v => v == null ? '—' : bidi(`${kwh(v)}<small>kWh</small>`); // a number with its small grey unit
     const seg = ['day', 'week', 'month', 'year', 'custom'].map(k => `<button class="${p === k ? 'on' : ''}" data-act="ehp" data-p="${k}">${k === 'custom' ? ic('mdi:calendar-range') : ''}<span>${tr(tc(k))}</span></button>`).join('');
     // the period: ‹ label › with the dates (or a way back to the current one) under it; custom: two dates and quick picks
     const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
@@ -269,7 +270,7 @@ export class EnergyPanels {
       }).join('');
       return `<g class="${b === i ? 'sel' : b != null ? 'dim' : ''}">${parts}<rect class="hit" x="${i * bw}" y="0" width="${bw}" height="100" data-act="ehbar" data-i="${i}"/></g>`;
     }).join('');
-    const yl = [ymax, ymax / 2, 0].map(v => `<i style="top:${y(v)}%">${kwh(v)}</i>`).join('');
+    const yl = [ymax, ymax / 2, 0].map(v => `<i style="top:${y(v)}%">${v ? kwh(v) : 0}</i>`).join('');
     const xl = Array.from({ length: R.n }, (_, i) => `<i>${esc(R.xl(i))}</i>`).join('');
     // "Show all" (only while some devices are picked) comes first: always on the top row, never wrapped onto a line of its own
     const legend = (this._eh.sel ? `<button class="lg rst" data-act="ehreset">${ic('mdi:restore')}${tr("Show all")}</button>` : '')
@@ -278,26 +279,26 @@ export class EnergyPanels {
     const at = x => b == null ? x.t : x.a[b], usedB = b == null ? used : d.home[b];
     const list = b == null ? devs : [...devs].sort((u, v) => at(v) - at(u));
     const mx = Math.max(0.01, ...list.map(at)), tracked = sum(list.map(at)), den = Math.max(usedB, tracked, 0.01), un = usedB - tracked;
-    const rows = list.map(x => { const on = sel.includes(x.id), v = at(x); return `<div class="crow ehrow ${on ? 'on' : ''}${v < 0.005 ? ' zero' : ''}" data-act="ehdev" data-id="${x.id}" style="--c:${x.c}">${ic(x.i)}<span>${esc(x.n)}</span><div class="bar"><i style="width:${(v / mx * 100).toFixed(1)}%;background:${x.c}"></i></div><b>${kwh(v)}</b><em>${Math.round(v / den * 100)}%</em></div>`; }).join('')
-      + (un > (b == null ? 0.05 : 0.005) ? `<div class="crow ehrow untr">${ic('mdi:home-outline')}<span>${tr("Untracked")}</span><div class="bar"><i style="width:${(un / Math.max(mx, un) * 100).toFixed(1)}%;background:#475569"></i></div><b>${kwh(un)}</b><em>${Math.round(un / den * 100)}%</em></div>` : '');
+    const rows = list.map(x => { const on = sel.includes(x.id), v = at(x); return `<div class="crow ehrow ${on ? 'on' : ''}${v < 0.005 ? ' zero' : ''}" data-act="ehdev" data-id="${x.id}" style="--c:${x.c}">${ic(x.i)}<span>${esc(x.n)}</span><div class="bar"><i style="width:${(v / mx * 100).toFixed(1)}%;background:${x.c}"></i></div><b>${kU(v)}</b><em>${Math.round(v / den * 100)}%</em></div>`; }).join('')
+      + (un > (b == null ? 0.05 : 0.005) ? `<div class="crow ehrow untr">${ic('mdi:home-outline')}<span>${tr("Untracked")}</span><div class="bar"><i style="width:${(un / Math.max(mx, un) * 100).toFixed(1)}%;background:#475569"></i></div><b>${kU(un)}</b><em>${Math.round(un / den * 100)}%</em></div>` : '');
     const net = b == null ? 0 : d.gi[b] - d.go[b];
     const dhead = b == null
       ? `<div class="ehdh"><div class="dsec">${tr("Devices · tap to show in chart")}</div><span class="mu">${tr("Tap a bar to see its use")}</span></div>`
-      : `<div class="ehdh on"><div><b>${esc(R.bl(b))}</b><span>${tr('{0} kWh used', kwh(d.home[b]))} · ${net < 0 ? `<i class="green">${tr('net exported {0}', kwh(-net))}</i>` : `<i class="blue">${tr('net imported {0}', kwh(net))}</i>`}</span></div>
+      : `<div class="ehdh on"><div><b>${esc(R.bl(b))}</b><span>${tr('{0} kWh used', kwh(d.home[b]))} · ${net < 0 ? `<i class="green">${tr('net exported {0}', kU(-net))}</i>` : `<i class="blue">${tr('net imported {0}', kU(net))}</i>`}</span></div>
         <button class="ehx0" data-act="ehbar" data-i="${b}" aria-label="${tr("Show the whole period")}">${ic('mdi:close')}${tr("Whole period")}</button></div>`;
     this._ehBody = `
-      <div class="kpis four">
-        <div data-act="more" data-id="${E.energy.current}"><span>${tr("Used")}</span><b>${kwh(used)}</b></div>
-        <div data-act="more" data-id="${H.gridIn}"><span>${tr("From Grid")}</span><b>${kwh(sum(d.gi))}</b></div>
-        <div data-act="more" data-id="${H.solar}"><span>${tr("Solar")}</span><b class="amber">${kwh(sum(d.so))}</b></div>
-        <div data-act="more" data-id="${H.gridOut}"><span>${tr("Exported")}</span><b class="green">${kwh(sum(d.go))}</b></div>
+      <div class="kpis four eh4">
+        <div data-act="more" data-id="${E.energy.current}"><span>${tr("Used")}</span><b>${kU(used)}</b></div>
+        <div data-act="more" data-id="${H.gridIn}"><span>${tr("From Grid")}</span><b>${kU(sum(d.gi))}</b></div>
+        <div data-act="more" data-id="${H.solar}"><span>${tr("Solar")}</span><b class="amber">${kU(sum(d.so))}</b></div>
+        <div data-act="more" data-id="${H.gridOut}"><span>${tr("Exported")}</span><b class="green">${kU(sum(d.go))}</b></div>
       </div>
       ${(() => { // grid balance, as HA's "Grid energy balance": imported − exported
         const gi = sum(d.gi), go = sum(d.go), net = gi - go, exp = net < 0, tot = Math.max(0.01, gi + go);
         return `<div class="ehbal ${exp ? 'exp' : 'imp'}" data-act="more" data-id="${exp ? H.gridOut : H.gridIn}">
           <div class="ehbal-t">${ic(exp ? 'mdi:transmission-tower-export' : 'mdi:transmission-tower-import')}<span>${exp ? tr("Net Exported") : tr("Net Imported")}</span><b>${kwh(Math.abs(net))}<small>kWh</small></b></div>
           <div class="ehbal-bar"><i class="in" style="width:${(gi / tot * 100).toFixed(1)}%"></i><i class="out" style="width:${(go / tot * 100).toFixed(1)}%"></i></div>
-          <div class="ehbal-l"><span>${ic('mdi:arrow-down')}${tr("Imported")} ${kwh(gi)}</span><span>${tr("Exported")} ${kwh(go)}${ic('mdi:arrow-up')}</span></div></div>`;
+          <div class="ehbal-l"><span>${ic('mdi:arrow-down')}${tr("Imported")} ${kU(gi)}</span><span>${tr("Exported")} ${kU(go)}${ic('mdi:arrow-up')}</span></div></div>`;
       })()}
       <div class="ehchart"><div class="ehy">${yl}</div><svg viewBox="0 0 ${R.n * bw} 100" preserveAspectRatio="none">
         ${[0, 50, 100].map(v => `<line x1="0" x2="${R.n * bw}" y1="${v}" y2="${v}" class="gl"/>`).join('')}${bars}</svg>

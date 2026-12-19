@@ -11,6 +11,16 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.85-beta.4 — 2026-12-19
+
+### Fixed
+
+- Carbon theme: the Media card's play / pause button is coloured again (it was a white icon on a light button).
+
+### Changed
+
+- Energy History: every number now shows its unit (kWh) in small grey text: the totals, imported / exported, the device list and a picked bar's details.
+
 ## v0.6.85-beta.3 — 2026-12-18
 
 ### Fixed
