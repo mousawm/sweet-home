@@ -798,7 +798,8 @@ try {
     const keys = [];
     card._ehLoad = function (key, Rg) { keys.push([key, Rg.n, Rg.period]); const f = v => new Array(Rg.n).fill(v), a = f(0.1), b = f(0.2); a[3] = 0.9; b[3] = 0; this._ehCache[key] = { gi: f(0.4), go: f(0.1), so: f(0), home: f(0.35).map((v, i) => i === 3 ? 1 : v), dev: { 'sensor.a': a, 'sensor.b': b } }; this._rerender('ehist'); };
     card._ehCache = {}; card._eh = { p: 'day', off: 0, sel: null, bar: null }; card._setTab('energy'); card._rerender('ehist'); await new Promise(r => setTimeout(r, 50));
-    const E = () => R.getElementById('ehist'), rows = () => [...E().querySelectorAll('.cons .ehrow:not(.untr)')].map(x => x.querySelector('span').textContent + '=' + x.querySelector('b').textContent).join();
+    const E = () => R.getElementById('ehist'), rows = () => [...E().querySelectorAll('.cons .ehrow:not(.untr)')].map(x => x.querySelector('span').textContent + '=' + x.querySelector('b bdi').firstChild.textContent).join();
+    out.unit = [...E().querySelectorAll('.cons .ehrow b, .kpis.eh4 b')].every(b => b.querySelector('small')?.textContent === 'kWh');
     out.seg = [...E().querySelectorAll('.ehseg button')].map(b => b.dataset.p).join() === 'day,week,month,year,custom';
     out.sub = !!E().querySelector('.ehlbl small') && !E().querySelector('.ehnow');
     out.whole = rows() === 'Heater=4.60,Server=3.20' && !E().querySelector('.ehread');

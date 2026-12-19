@@ -844,7 +844,7 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .ehx{display:grid;margin-top:4px}.ehx i{font-style:normal;font-size:9.5px;color:var(--mu);text-align:center;white-space:nowrap;overflow:visible}
 .ehlg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}.ehlg .lg{display:flex;align-items:center;gap:5px;font-size:11px;padding:4px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
 .ehlg .lg i{width:9px;height:9px;border-radius:3px}.ehlg .rst{color:var(--teal)}.ehlg .rst ha-icon{--mdc-icon-size:13px}
-.crow.ehrow{grid-template-columns:20px minmax(70px,110px) 1fr 52px 34px;padding:5px 6px;border-radius:10px;border:1px solid transparent}
+.crow.ehrow{grid-template-columns:20px minmax(70px,110px) 1fr 74px 34px;padding:5px 6px;border-radius:10px;border:1px solid transparent}
 .crow.ehrow em{font-style:normal;font-size:10.5px;color:var(--mu);text-align:right}
 .crow.ehrow.on{background:color-mix(in srgb,var(--c) 12%,transparent);border-color:color-mix(in srgb,var(--c) 45%,transparent)}.crow.ehrow.on ha-icon{color:var(--c)}
 .crow.untr{cursor:default}.eh-msg{padding:40px 0;text-align:center}
@@ -854,8 +854,12 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .kpis div{padding:9px 10px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);display:flex;flex-direction:column;cursor:pointer;min-width:0}
 .kpis span{font-size:10.5px;color:var(--mu)}.kpis b{font-size:15px;font-weight:700;white-space:nowrap}.kpis em{font-style:normal;font-size:11px;color:var(--green)}
 .kpis.small b{font-size:12.5px}
+/* units beside numbers (kWh, W, %): small and grey, whatever the number's colour */
+.kpis b small,.crow b small,.ehbal-l small,.ehdh small{color:var(--mu);opacity:1;font-weight:600;white-space:nowrap}
 .pill.pillsw{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font:inherit;font-size:11px;font-weight:600}.pill.pillsw ha-icon{--mdc-icon-size:16px}
 .pill.tankpill{display:inline-flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap}.pill.tankpill ha-icon{--mdc-icon-size:13px}
+/* Energy History tiles: number + unit stay on one line; on narrow phones the text shrinks with the row's width */
+.kpis.eh4{container-type:inline-size}.kpis.eh4 b{font-size:min(15px,3.9cqw)}.kpis.eh4 b small{font-size:max(.62em,8px);margin-left:1px}
 .kpis.e4 div{padding:8px 8px}.kpis.e4 b{white-space:normal;line-height:1.15}.kpis.e4 b small{white-space:nowrap}
 .cons{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .crow{display:grid;grid-template-columns:20px 84px 1fr 62px;align-items:center;gap:8px;font-size:12px;cursor:pointer}
@@ -1433,6 +1437,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) .mrow.on{background:color-mix(in srgb,var(--teal) 12%,var(--c-raise));border-color:color-mix(in srgb,var(--teal) 42%,transparent)}
 :host([theme=carbon]) .mrow.open{background:color-mix(in srgb,var(--rose) 13%,var(--c-raise));border-color:color-mix(in srgb,var(--rose) 45%,transparent)}
 :host([theme=carbon]) .mrow.zbw{background:color-mix(in srgb,var(--amber) 12%,var(--c-raise));border-color:color-mix(in srgb,var(--amber) 42%,transparent)}
+:host([theme=carbon]) .ibtn.big{background:linear-gradient(135deg,#ec4899,#8b5cf6);border-color:transparent} /* the main play button keeps its colour (its icon is white) */
 :host([theme=carbon]) .ibtn.on{background:color-mix(in srgb,var(--teal) 16%,var(--c-raise));border-color:color-mix(in srgb,var(--teal) 45%,transparent)}
 :host([theme=carbon]) .zbgo,:host([theme=carbon][look=light]) .zbgo{color:var(--blue);background:var(--c-raise);border-color:transparent;box-shadow:var(--c-raise-sh)}
 :host([theme=carbon]) .zbgo span{color:var(--mu);font-weight:500}
