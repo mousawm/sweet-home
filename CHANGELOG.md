@@ -11,6 +11,10 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.85-beta.5 — 2026-12-19
+
+### Added
+
 - New theme “Home Assistant”: the card takes the colours of the Home Assistant theme in use (the default one, or any theme from HACS, a spooky one included), light or dark as that theme is, with its card corners, shadows and dashboard background; the 3D view’s selected room and motion rings take the theme’s accent colour.
 
 ## v0.6.85-beta.4 — 2026-12-19
