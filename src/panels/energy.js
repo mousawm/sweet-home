@@ -278,7 +278,7 @@ export class EnergyPanels {
     const days = Math.round((R.e - R.s) / 864e5);
     const nav = p === 'custom'
       ? `<div class="ehnav"><button class="ibtn" data-act="ehshift" data-d="-1" aria-label="${tr("Previous")}">${ic('mdi:chevron-left')}</button>
-        <button class="ehrange" data-act="ehrange" aria-haspopup="dialog">${ic('mdi:calendar-range')}<span><b>${esc(R.label)}</b><small>${days === 1 ? tr('1 day') : tr('{0} days', days)}</small></span></button>
+        <button class="ehrange" data-act="ehrange" aria-haspopup="dialog"><span><b>${esc(R.label)}</b><small>${days === 1 ? tr('1 day') : tr('{0} days', days)}</small></span></button>
         <button class="ibtn" data-act="ehshift" data-d="1" aria-label="${tr("Next")}" ${ymd(new Date(R.e - 864e5)) >= today ? 'disabled' : ''}>${ic('mdi:chevron-right')}</button></div>`
       : `<div class="ehnav"><button class="ibtn" data-act="ehnav" data-d="-1" aria-label="${tr("Previous")}">${ic('mdi:chevron-left')}</button>
         <div class="ehlbl"><b>${esc(R.label)}</b>${off < 0 ? `<button class="ehnow" data-act="ehnow">${ic('mdi:calendar-today')}${tr(back)}</button>` : R.sub ? `<small>${esc(R.sub)}</small>` : ''}</div>

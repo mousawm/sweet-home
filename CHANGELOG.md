@@ -7,7 +7,11 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Home Assistant theme: a card-mod theme's card lines and borders show on the dashboard too, not only in the card's configuration preview (the card now also reads them from the theme card-mod names, or the theme itself, when the page's copy can't be used).
+
 ### Changed
+
+- Energy History, Custom: the range's dates show without a calendar icon beside them (tap them to open the picker).
 
 ### Added
 
