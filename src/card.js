@@ -640,18 +640,20 @@ export class SweetHomeCard extends HTMLElement {
       col[k] = getComputedStyle(p).color;
     }
     for (const [k, vs] of Object.entries(HA_RAW)) raw[k] = vs.map(v => st.getPropertyValue(v).trim()).find(Boolean) || '';
-    if (!raw.cardmod) { // card-mod's rules straight from the theme (in its light / dark mode), as card-mod reads them
-      const T = this._hass?.themes || {}, th = T.themes?.[this._hass?.selectedTheme?.theme || T.theme] || {}, md = th.modes?.[T.darkMode ? 'dark' : 'light'] || {};
-      raw.cardmod = md['card-mod-card'] || th['card-mod-card'] || md['card-mod-card-yaml'] || th['card-mod-card-yaml'] || '';
-      if (typeof raw.cardmod !== 'string') raw.cardmod = '';
-    }
+    // card-mod's card rules: the first that gives any (the page's variable can be missing or unreadable where the
+    // dashboard or its view paints the card, e.g. a YAML block): the variables on the card, then the theme card-mod itself
+    // names (--card-mod-theme), the view's or profile's theme, Home Assistant's default one (each in its light / dark mode)
+    const T = this._hass?.themes || {}, fromTheme = n => { const th = n && T.themes?.[n]; if (!th) return []; const md = th.modes?.[T.darkMode ? 'dark' : 'light'] || {}; return [md['card-mod-card'], th['card-mod-card'], md['card-mod-card-yaml'], th['card-mod-card-yaml']]; };
+    const cmName = st.getPropertyValue('--card-mod-theme').trim().replace(/^(['"])(.*)\1$/, '$2');
+    const cmList = [...HA_RAW.cardmod.map(v => st.getPropertyValue(v).trim()), ...fromTheme(cmName), ...fromTheme(this._hass?.selectedTheme?.theme), ...fromTheme(T.theme)];
+    let cmCss = ''; for (const c of cmList) { if (typeof c === 'string' && c.trim() && (cmCss = cardModCss(c))) break; }
     const ha = haTheme(col, raw, this._hass?.themes?.darkMode);
     const prev = this._haSet || {};
     for (const v of HA_OUT) { if (v in ha.vars) { if (prev[v] !== ha.vars[v]) this.style.setProperty(v, ha.vars[v]); } else if (v in prev) this.style.removeProperty(v); }
     this._haSet = ha.vars; this._ha = ha;
     // the stylesheet's fixed colours and drop shadows in the theme's (once per page), then a card-mod theme's ha-card rules
     const css = this.shadowRoot.getElementById('hacss'); if (css && !css.textContent) css.textContent = this._haCss ||= haThemeCss(CSS);
-    const cm = this.shadowRoot.getElementById('hacm'), cmCss = cardModCss(raw.cardmod); if (cm && cm.textContent !== cmCss) cm.textContent = cmCss;
+    const cm = this.shadowRoot.getElementById('hacm'); if (cm && cm.textContent !== cmCss) cm.textContent = cmCss;
     this._three?.setAccent?.(ha.accent);
   }
   _haOff() {

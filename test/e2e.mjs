@@ -2580,6 +2580,12 @@ try {
     card.hass = { ...h, selectedTheme: { theme: 'Cyber' }, themes: { darkMode: true, theme: 'default', themes: { Cyber: { modes: { dark: { 'card-mod-card-yaml': '.: |\n  ha-card { outline: 2px dashed rgb(1, 2, 3) }' } } } } } };
     await new Promise(r => setTimeout(r, 600));
     out.profileCardMod = cs('.card').outlineStyle === 'dashed' && cs('.card').outlineColor === 'rgb(1, 2, 3)';
+    // a page variable card-mod's rules can't be read from (here: only a template), and the theme card-mod names: that theme's rules
+    root.setProperty('--card-mod-card', '{{ states("x") }}'); root.setProperty('--card-mod-theme', 'Neon');
+    card.hass = { ...h, themes: { darkMode: true, theme: 'default', themes: { Neon: { 'card-mod-card': 'ha-card { outline: 3px solid rgb(4, 5, 6) }' } } } };
+    await new Promise(r => setTimeout(r, 600));
+    out.namedCardMod = cs('.card').outlineStyle === 'solid' && cs('.card').outlineColor === 'rgb(4, 5, 6)';
+    root.removeProperty('--card-mod-card'); root.removeProperty('--card-mod-theme');
     pick('classic'); await new Promise(r => setTimeout(r, 700));
     out.back = !card.hasAttribute('theme') && !card.style.getPropertyValue('--teal') && cs('.card').backgroundColor === was && (!card._three || card._three._accent === null);
     out.backCm = cs('.card').outlineStyle === 'none' && !getComputedStyle(card).fontFamily.startsWith('Georgia');

@@ -824,7 +824,6 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 /* Energy History → Custom: ‹ the range › (a tap opens the picker), and the picker sheet, laid out like Home Assistant's
    Energy one: the month with the range drawn across it, Cancel / Select */
 .ehrange{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;padding:4px 10px;border-radius:10px;background:none;border:0;color:var(--tx);font:inherit;cursor:pointer}
-.ehrange>ha-icon{--mdc-icon-size:20px;color:var(--teal);flex:none}
 .ehrange span{display:flex;flex-direction:column;align-items:center;min-width:0}.ehrange b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.ehrange small{font-size:11px;color:var(--mu)}
 @media (hover:hover){.ehrange:hover{background:rgba(var(--ink),.05)}}
 .drpm{display:grid;grid-template-columns:36px 1fr 36px 36px;align-items:center;gap:4px;margin:6px 0 4px}.drpm b{text-align:center;font-size:15px}
