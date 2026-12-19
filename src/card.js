@@ -28,6 +28,7 @@ import { StartViewPanels } from './panels/startview.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
 import { xmasOn, xmasCss } from './christmas.js';
+import { HA_THEME, HA_COLORS, HA_RAW, HA_OUT, haTheme, haAccentCss } from './hatheme.js';
 import './strategy.js';
 
 // The card editor is its own file (sweet-home-editor.js, next to this one): only someone editing the card downloads it.
@@ -231,6 +232,7 @@ export class SweetHomeCard extends HTMLElement {
   connectedCallback() {
     this._syncEditing(); setTimeout(() => this._syncEditing(), 300); // the edit-mode wrappers can arrive just after
     this._kioskTries = 0; this._kiosk(); setTimeout(() => this._kiosk(), 300); // kiosk mode: Home Assistant's bars
+    if (this._config?.theme === HA_THEME) this._applyLook(); // the Home Assistant theme: its colours, read now that the card is on the page
     this._clockT = setInterval(() => this._tick(), 1000);
     this._camT = setInterval(() => this._refreshCams(), 4000);
     if (!this._visH) {
@@ -395,7 +397,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!VM.includes(this._mode)) this._mode = VM[0] || 'lights';
     this._noModes = !VM.length; // no mode picked: the view stays as Lights, with no legend
     const modeBar = `<div class="seg" id="modeSeg"${VM.length < 2 ? ' hidden' : ''}>${VM.map(m => `<button data-act="mode" data-mode="${m}"${m === this._mode ? ' class="on"' : ''}>${ic(MI[m][0])}<span>${tr(MI[m][1])}</span></button>`).join('')}</div>`;
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><style id="xcss"></style>
+    this.shadowRoot.innerHTML = `<style id="hacss"></style><style>${CSS}</style><style id="xcss"></style><i id="haprobe" hidden></i>
     ${this._solo ? '<ha-card class="sh-card">' : ''}<div class="app${this._solo ? ' solo' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(this._hass?.locale?.language || 'en')}">
       <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div><div class="xsnow" aria-hidden="true"></div>
       <header class="top">
@@ -604,11 +606,14 @@ export class SweetHomeCard extends HTMLElement {
   get _solo() { return this.constructor.SOLO === true; }
   // light or dark look: `appearance` dark (default) / light / auto (Home Assistant's light or dark theme), in the `theme`
   // picked (classic, terracotta, winter, frieren or carbon). Sweet Home 3D always follows the Home Assistant theme, like the cards around it.
+  // `theme: home-assistant`: the colours of the Home Assistant theme in use (hatheme.js); light or dark as that theme is.
   _applyLook() {
     const a = this._solo ? 'auto' : this._config?.appearance || 'dark';
-    const light = a === 'light' || (a === 'auto' && this._hass?.themes?.darkMode === false);
-    const th = !this._solo && ['terracotta', 'winter', 'frieren', 'carbon'].includes(this._config?.theme) ? this._config.theme : null; // `theme`: terracotta, winter, frieren or carbon (each in its dark or light version, as above) or the classic look
+    const th = !this._solo && ['terracotta', 'winter', 'frieren', 'carbon', HA_THEME].includes(this._config?.theme) ? this._config.theme : null; // `theme`: terracotta, winter, frieren or carbon (each in its dark or light version, as above), home-assistant, or the classic look
     if (this.getAttribute('theme') !== th) { if (th) this.setAttribute('theme', th); else this.removeAttribute('theme'); }
+    const ha = th === HA_THEME && this._haTheme();
+    if (!ha) this._haOff();
+    const light = ha ? ha.look === 'light' : a === 'light' || (a === 'auto' && this._hass?.themes?.darkMode === false);
     // Winter's light version is a frosted blue-grey sky with white text: it keeps the dark look's styles under it, `wtone` paints it
     const wl = th === 'winter' && light, look = light && !wl ? 'light' : 'dark';
     if (this.getAttribute('look') !== look) this.setAttribute('look', look);
@@ -619,6 +624,39 @@ export class SweetHomeCard extends HTMLElement {
     const xs = xm && this.shadowRoot?.getElementById('xcss'); if (xs && !xs.textContent) xs.textContent = xmasCss(); // their pictures: only once they show
     if (xm && !this._xtipT) this._xtipT = setTimeout(() => this._xmasTip(), 2500);
     this._three?.setXmas?.(xm);
+  }
+  // The Home Assistant theme's colours (hatheme.js; #hacss comes before the stylesheet: its rules win by being more specific, and
+  // the stylesheet's own home-assistant rules win over them by coming later), read again when Home Assistant's theme or dark mode changes (and a moment
+  // later: Home Assistant puts a new theme's variables on the page just after it tells the card), or the card is put on a page.
+  _haTheme() {
+    const T = this._hass?.themes || {}, key = JSON.stringify([T.theme, T.darkMode, this._config?.theme, this.isConnected]);
+    if (key !== this._haKey || !this.shadowRoot?.getElementById('hacss')?.textContent) { // (a rebuilt page: its accent rules again)
+      this._haKey = key; clearTimeout(this._haT);
+      if (this.isConnected) this._haT = setTimeout(() => { this._haKey = null; this._haRead(); this._applyLook(); }, 400);
+      this._haRead();
+    }
+    return this._ha;
+  }
+  _haRead() {
+    const p = this.shadowRoot?.getElementById('haprobe'); if (!p || !this.isConnected) { this._ha = this._ha || null; return; }
+    const st = getComputedStyle(this), col = {}, raw = {};
+    for (const [k, vs] of Object.entries(HA_COLORS)) { // each colour through the browser: var() chains, names and hsl() come back as rgb()
+      p.style.color = vs.reduceRight((acc, v) => `var(${v},${acc})`, 'transparent');
+      col[k] = getComputedStyle(p).color;
+    }
+    for (const [k, v] of Object.entries(HA_RAW)) raw[k] = st.getPropertyValue(v);
+    const ha = haTheme(col, raw, this._hass?.themes?.darkMode);
+    const prev = this._haSet || {};
+    for (const v of HA_OUT) { if (v in ha.vars) { if (prev[v] !== ha.vars[v]) this.style.setProperty(v, ha.vars[v]); } else if (v in prev) this.style.removeProperty(v); }
+    this._haSet = ha.vars; this._ha = ha;
+    const css = this.shadowRoot.getElementById('hacss'); if (css && !css.textContent) css.textContent = haAccentCss(CSS); // the fixed teal accents, in the theme's
+    this._three?.setAccent?.(ha.accent);
+  }
+  _haOff() {
+    if (!this._haSet) return;
+    for (const v of Object.keys(this._haSet)) this.style.removeProperty(v);
+    this._haSet = null; this._ha = null; this._haKey = null; clearTimeout(this._haT);
+    this._three?.setAccent?.(null);
   }
   // Sweet Home 3D `room`: the room it is zoomed on (its id, Home Assistant area or name)
   _focusId() {
@@ -1418,6 +1456,7 @@ export class SweetHomeCard extends HTMLElement {
     catch (e) { console.warn('sweet-home: 3D view', e); setLiteGL(); /* the GPU may have crashed: light graphics next time */ this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")} ${tr('Close and reopen the app (or reload the page) to try again.')}</span>`; return; }
     this._three = scene; scene._key = this._houseJSON; // the house it shows
     scene.setXmas(xmasOn(this._config)); // Christmas decorations
+    scene.setAccent(this._ha?.accent); // the Home Assistant theme's accent (`theme: home-assistant`)
     scene._focusWas = this._focus;
     const V = this._view; this._view = null;
     if (V) { for (const k of ['orbit', 'goal']) { Object.assign(scene[k], { theta: V[k].theta, phi: V[k].phi, radius: V[k].radius }); scene[k].target.copy(V[k].target); } scene.vmode = V.vmode; scene._dirty = true; }

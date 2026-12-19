@@ -8,6 +8,7 @@ import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLev
 import { carSide } from '../src/carart.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
+import { parseColor, haTheme, haAccentCss, recolour, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts, FURN_TYPES } from '../src/model.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
@@ -1290,6 +1291,47 @@ test('Media buttons: an entity id or {entity, name, icon}; empty entries dropped
   const m = buildModel({ panels: { media: { buttons: ['switch.kettle', { entity: 'script.movie', name: 'Movie night', icon: 'mdi:popcorn' }, { entity: 'button.gate', presses: 2 }, { name: 'no entity' }, null] } } }, hass);
   assert.deepEqual(m.E.media.buttons, [{ id: 'switch.kettle', confirm: false }, { id: 'script.movie', name: 'Movie night', icon: 'mdi:popcorn', confirm: false }, { id: 'button.gate', name: null, icon: null, confirm: true }]);
   assert.deepEqual(buildModel({}, hass).E.media.buttons, []);
+});
+
+test('Home Assistant theme: colours read from the theme → the card’s variables, light or dark as the theme is', () => {
+  assert.deepEqual(parseColor('rgb(3, 169, 244)'), [3, 169, 244, 1]);
+  assert.deepEqual(parseColor('rgba(0, 0, 0, 0)'), [0, 0, 0, 0]);
+  assert.deepEqual(parseColor('#ff8800'), [255, 136, 0, 1]);
+  assert.deepEqual(parseColor('#f80'), [255, 136, 0, 1]);
+  assert.equal(parseColor('url(x)'), null);
+  // a dark spooky theme: orange accent on near-black cards
+  const spooky = haTheme({ primary: 'rgb(255, 117, 24)', text: 'rgb(240, 230, 210)', text2: 'rgb(170, 150, 120)', bg: 'rgb(12, 8, 16)', card: 'rgb(28, 18, 30)',
+    divider: 'rgba(255, 117, 24, 0.2)', red: 'rgb(200, 30, 30)', amber: 'rgba(0, 0, 0, 0)' }, { radius: ' 20px', shadow: '0 0 20px #f60', page: 'center / cover url("/local/bats.jpg")', bc: '' }, false);
+  assert.equal(spooky.look, 'dark', 'dark cards: dark look, whatever Home Assistant’s dark mode says');
+  assert.equal(spooky.accent, '#ff7518');
+  assert.equal(spooky.vars['--teal'], '#ff7518'); assert.equal(spooky.vars['--tx'], '#f0e6d2'); assert.equal(spooky.vars['--ink'], '240,230,210');
+  assert.equal(spooky.vars['--s2'], '28,18,30'); assert.equal(spooky.vars['--sheet'], '#1c121e'); assert.equal(spooky.vars['--rose'], '#c81e1e');
+  assert.equal(spooky.vars['--line'], 'rgba(255,117,24,0.2)');
+  assert.ok(!('--amber' in spooky.vars), 'a transparent colour is not set: the card’s own stays');
+  assert.equal(spooky.vars['--sh-ha-radius'], '20px'); assert.equal(spooky.vars['--sh-ha-page'], 'center / cover url("/local/bats.jpg")');
+  assert.ok(!('--sh-ha-bc' in spooky.vars));
+  assert.ok(Object.keys(spooky.vars).every(v => HA_OUT.includes(v)), 'every variable set can be cleared');
+  // a light theme: light look
+  const light = haTheme({ primary: 'rgb(3, 169, 244)', text: 'rgb(33, 33, 33)', bg: 'rgb(250, 250, 250)', card: 'rgb(255, 255, 255)' }, {}, true);
+  assert.equal(light.look, 'light'); assert.equal(light.vars['--mu'], 'color-mix(in srgb,#212121 62%,transparent)');
+  // nothing readable: Home Assistant’s dark mode decides, nothing set
+  assert.deepEqual(haTheme({}, {}, false), { look: 'light', vars: {}, accent: null });
+  assert.equal(haTheme({}, {}, true).look, 'dark');
+  // a value that could break out of the style is not taken
+  assert.ok(!('--sh-ha-shadow' in haTheme({}, { shadow: 'none;} .x{color:red' }).vars));
+});
+
+test('Home Assistant theme: the stylesheet’s fixed teal accents in the theme’s accent', () => {
+  assert.equal(recolour('color:#2dd4bf'), 'color:var(--teal)');
+  assert.equal(recolour('background:#2dd4bf1f'), 'background:color-mix(in srgb,var(--teal) 12.2%,transparent)');
+  assert.equal(recolour('border:1px solid rgba(45,212,191,.5)'), 'border:1px solid color-mix(in srgb,var(--teal) 50%,transparent)');
+  assert.equal(recolour('color:#2dd4bfaa;background:#2dd4bf0'), 'color:color-mix(in srgb,var(--teal) 66.7%,transparent);background:#2dd4bf0', 'not a colour: left');
+  const css = haAccentCss('.a{color:#2dd4bf;padding:4px}.b{color:red}:host([look=light]) .c,.d:hover{background:#14b8a633}:host([theme=winter]) .e{color:#2dd4bf}'
+    + ':host([look=light]) .viewport{--teal:#2dd4bf;color:#2dd4bf}@media (hover:hover){.f:hover{border-color:#2dd4bf}}@keyframes k{0%{color:#2dd4bf}}/* #2dd4bf */');
+  assert.equal(css, ':host([theme=home-assistant]) .a{color:var(--teal)}'
+    + ':host([theme=home-assistant][look=light]) .c,:host([theme=home-assistant]) .d:hover{background:color-mix(in srgb,var(--teal) 20%,transparent)}'
+    + ':host([theme=home-assistant][look=light]) .viewport{color:var(--teal)}'
+    + '@media (hover:hover){:host([theme=home-assistant]) .f:hover{border-color:var(--teal)}}');
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

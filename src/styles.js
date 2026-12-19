@@ -1697,4 +1697,21 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=frieren]) .sheet .ch h3,:host([theme=frieren]) .sheet h3{font-family:var(--fz-serif);font-weight:400}
 :host([theme=frieren]) .toast{background:var(--sheet);color:var(--tx);border-color:var(--fz-gold)}
 :host([theme=frieren]) .drawer{border-color:var(--fz-gold2)}
+/* Home Assistant theme (`theme: home-assistant`): the colours of the Home Assistant theme in use (the default one, a HACS
+   theme, a seasonal or spooky one…). The card reads them (src/hatheme.js) and sets its own variables on itself (--tx, --bg,
+   --card, --teal…), light or dark as that theme is; the theme's card corners, shadow, border, blur and dashboard background
+   come in as --sh-ha-*. The stylesheet's fixed teal accents are repainted in the theme's accent by the #hacss rules. */
+:host([theme=home-assistant]) .app:not(.solo){background:var(--sh-ha-page,var(--bg))}
+:host([theme=home-assistant]) .aurora{display:none}
+:host([theme=home-assistant]) .card{background:var(--card,var(--panel));border:var(--sh-ha-bw,1px) solid var(--sh-ha-bc,var(--line));border-radius:var(--sh-ha-radius,16px);box-shadow:var(--sh-ha-shadow,none);backdrop-filter:var(--sh-ha-blur,none);-webkit-backdrop-filter:var(--sh-ha-blur,none)}
+:host([theme=home-assistant]) .card.own{--ha-card-border-radius:var(--sh-ha-radius,16px)}
+:host([theme=home-assistant]) .tabs,:host([theme=home-assistant][look=light]) .tabs{background:var(--card,rgba(var(--s3),.72));border:var(--sh-ha-bw,1px) solid var(--sh-ha-bc,var(--line));border-radius:var(--sh-ha-radius,16px);box-shadow:var(--sh-ha-shadow,none)}
+:host([theme=home-assistant]) .tb.on,:host([theme=home-assistant][look=light]) .tb.on{color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--teal) 40%,transparent)}
+:host([theme=home-assistant]) .clock #time,:host([theme=home-assistant][look=light]) .clock #time{background:none;color:var(--hi);-webkit-text-fill-color:currentColor}
+:host([theme=home-assistant]) .title>ha-icon,:host([theme=home-assistant][look=light]) .title>ha-icon{color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,transparent);box-shadow:none}
+:host([theme=home-assistant]) :is(.sheet,.toast){background:var(--sheet);color:var(--tx);border-color:var(--line)}
+:host([theme=home-assistant]) .drawer{background:rgba(var(--s2),.92)}
+/* the 3D view: its labels keep the 3D view's colours, in the theme's accent; the room panel over it takes the theme's */
+:host([theme=home-assistant]) :is(.viewport,.cam){--teal:var(--sh-ha-accent,#2dd4bf)}
+:host([theme=home-assistant][look=light]) .viewport .drawer,:host([theme=home-assistant][look=light]) .viewport .drawer .dh{--tx:var(--sh-ha-tx,#0f172a);--hi:var(--sh-ha-tx,#0f172a);--mu:var(--sh-ha-mu,#5b6478);--ink:var(--sh-ha-ink,15,23,42);--line:var(--sh-ha-line,rgba(15,23,42,.1));--s1:var(--sh-ha-s,255,255,255);--s2:var(--sh-ha-s,255,255,255);--s3:var(--sh-ha-s,255,255,255);--teal:var(--sh-ha-accent,#0d9488);background:var(--sh-ha-sheet,#fff)}
 `;
