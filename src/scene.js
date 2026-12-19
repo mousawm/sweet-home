@@ -115,6 +115,14 @@ export class HouseScene {
     for (const g of this.xm?.groups || []) g.visible = on;
     this._dirty = true;
   }
+  // the Home Assistant theme's accent (`theme: home-assistant`, a '#rrggbb'; null: the card's teal) on the selected room's
+  // outline and the motion rings
+  setAccent(hex) {
+    const ok = /^#[0-9a-f]{6}$/i.test(hex || ''), ring = ok ? hex : 0x2dd4bf, line = ok ? hex : 0x5eead4;
+    if (this._accent === (ok ? hex : null)) return; this._accent = ok ? hex : null;
+    for (const R of Object.values(this.rooms || {})) { R.ring?.material.color.set(ring); R.outline?.material.color.set(line); }
+    this._dirty = true;
+  }
   _buildXmas() {
     const T = this.T, X = this.xm = { groups: [], bulbs: [] }, cl = this._cl;
     const level = l => { this._cl = l; const g = new T.Group(); this._at().add(g); X.groups.push(g); return g; };
@@ -414,7 +422,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         pts.push(a[0], 0.02, a[1], b[0], 0.02, a[1], b[0], 0.02, a[1], b[0], 0.02, b[1], b[0], 0.02, b[1], a[0], 0.02, b[1], a[0], 0.02, b[1], a[0], 0.02, a[1]);
       }
       const og = new T.BufferGeometry(); og.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
-      const outline = new T.LineSegments(og, new T.LineBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0 }));
+      const outline = new T.LineSegments(og, new T.LineBasicMaterial({ color: this._accent || 0x5eead4, transparent: true, opacity: 0 }));
       grp.add(outline);
       // ceiling light: a small glowing bulb just under the wall tops (the walls are cut away) with a soft glow round it that
       // faces the camera, a point light, and a soft pool of light on the floor. Overlapping pools add up, so where two
@@ -431,7 +439,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const poolOf = (x, z) => { const m = new T.Mesh(poolGeo, new T.MeshBasicMaterial({ map: this._grad('r'), color: 0xffc27a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.035, z); m.renderOrder = 2; grp.add(m); return m; };
       const pool = poolOf(ccx, ccz);
       // presence ring
-      const ring = new T.Mesh(new T.RingGeometry(0.55, 0.7, 48), new T.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false }));
+      const ring = new T.Mesh(new T.RingGeometry(0.55, 0.7, 48), new T.MeshBasicMaterial({ color: this._accent || 0x2dd4bf, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(ccx, 0.04, ccz); grp.add(ring);
       const [bx0, bz0] = this.w(minx, minz), [bx1, bz1] = this.w(maxx, maxz);
       this.rooms[r.id] = { r, mats, outline, lamp, halo, pl, pool, ring, cx: ccx, cz: ccz, box: [bx0, bz0, bx1, bz1], lit: 0, litT: 0, motion: 0, temp: null, col: new T.Color(1, 1, 1), hl: 0,

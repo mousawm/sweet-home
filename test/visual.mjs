@@ -187,6 +187,25 @@ try {
     await p.close();
   }
 
+  console.log('Home Assistant theme (full card)');
+  { // a spooky Home Assistant theme around the card: the cards in its card colour, the selected tab in its orange accent
+    p = await open('?config=demo', { width: 1400, height: 1000 });
+    await p.evaluate(() => {
+      const s = card.parentElement.style, vars = { '--primary-color': '#ff7518', '--primary-text-color': '#f3e9d2', '--secondary-text-color': '#b8a58a',
+        '--primary-background-color': '#0d0a12', '--card-background-color': '#1d1424', '--divider-color': 'rgba(255,117,24,.18)', '--ha-card-box-shadow': 'none' };
+      for (const [k, v] of Object.entries(vars)) s.setProperty(k, v);
+      card.setConfig({ ...card._config, theme: 'home-assistant' }); const h = card._hass._raw || card._hass; card.hass = { ...h, themes: { darkMode: true, theme: 'Spooky' } };
+    });
+    await p.waitForTimeout(1500);
+    const cd = await rectOf(p, '.card'), on = await rectOf(p, '.tb.on');
+    const surface = await pixels(p, { x: cd.x + cd.width - 40, y: cd.y + cd.height - 14, width: 20, height: 6 });
+    check('Home Assistant theme: the cards are drawn in the theme\'s card colour', near(surface, [29, 20, 36], 10), JSON.stringify(surface));
+    const tab = await pixels(p, { x: on.x + 4, y: on.y + 3, width: 8, height: 4 });
+    check('Home Assistant theme: the selected tab is tinted with the theme\'s orange accent', tab.r > tab.g + 15 && tab.g > tab.b, JSON.stringify(tab));
+    check('no page errors (Home Assistant theme)', !p.errors.length, p.errors.join(' | '));
+    await p.close();
+  }
+
   console.log('light graphics steps');
   for (const step of ['1', '2']) {
     const q = await browser.newPage({ viewport: { width: 1100, height: 700 }, deviceScaleFactor: 1 }); q.errors = []; q.on('pageerror', e => q.errors.push(e.message));

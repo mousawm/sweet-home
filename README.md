@@ -45,6 +45,10 @@ security, climate, energy, your car, water, media and music, your home lab and y
   their corners, serif titles and icons in eight-pointed badges, on navy cards (dark) or parchment (light).
 - **Carbon theme**: `theme: carbon`, matte graphite instead of glass: solid cards with raised panels inside them,
   thick ring gauges with a soft glow in their own colour, on charcoal (dark) or pale graphite (light).
+- **Home Assistant theme**: `theme: home-assistant` takes the colours of the Home Assistant theme you use (the
+  default one or any theme from HACS, seasonal and spooky ones included): its text, cards, accent, status colours,
+  card corners and shadows, and dashboard background; light or dark as that theme is. The 3D view's selected room and
+  motion rings take its accent colour.
 - **Live counters**: each tab shows what needs you (open doors, ACs running, alerts…) and follows changes within a
   second.
 - **English, French and Arabic**, with a right-to-left layout for Arabic.
@@ -264,7 +268,7 @@ Each 3D view uses the device's graphics. One or two on a dashboard is fine; it p
 | `room` | Sweet Home 3D only: zoom on one room, by its area, id or name (its floor buttons are hidden) |
 | `height` | Sweet Home 3D only: the height of the 3D view in pixels (default `420`; in a Sections view the card's size is used) |
 | `appearance` | The full card's look: `dark` (default), `light`, or `auto` (light or dark with your Home Assistant theme). The 3D view stays dark in both. Card editor: Look & access → Appearance. Sweet Home 3D always follows the theme. |
-| `theme` | The full card's style: `classic` (default, glass cards), `terracotta` (warm earth colours on textured cards, each tab in its own colour), `winter` (icy frosted glass, frost in the cards' corners) `frieren` (a painted night sky, gold-framed cards with blue flowers, parchment in the light version) or `carbon` (matte graphite cards with raised panels and glowing ring gauges). All come in dark and light: `appearance` picks which. Card editor: Look & access → Theme. |
+| `theme` | The full card's style: `classic` (default, glass cards), `terracotta` (warm earth colours on textured cards, each tab in its own colour), `winter` (icy frosted glass, frost in the cards' corners) `frieren` (a painted night sky, gold-framed cards with blue flowers, parchment in the light version) `carbon` (matte graphite cards with raised panels and glowing ring gauges), all in dark and light (`appearance` picks which), or `home-assistant` (the colours of the Home Assistant theme in use, light or dark as that theme is; `appearance` is not used). Card editor: Look & access → Theme. |
 | `christmas` | Christmas decorations: `season` (the default: only from 1 December to 6 January), `true` (always) or `false` (off). A pine garland with baubles in the header's corner, fairy lights along the header and a Santa hat on the last person's photo, snow on the chips; pine, holly, snow and warm fairy lights on every card, a swag with a bow on each tab's main card, snow and sprigs along the top of popups, a wreath round the open tab's icon, a gold frame round the 3D view and falling snow; on the 3D house, string lights along the outside walls, and a decorated tree in the living room (else the largest room); no snow inside the 3D view. The first time they show on a device, admins see a tip on how to turn them off. Card editor: Look & access → Christmas decorations. |
 | `start_tab` | `home` / `calendar` / `security` / `climate` / `energy` / `water` / `media` / `system` |
 | `tab_order` | The order of the tabs, e.g. `[home, calendar, security]` (named tabs first, the rest after them as usual). Card editor: Tabs & panels → ↑ / ↓ on each tab. |
@@ -701,7 +705,7 @@ card (`ha-card`), so it takes the theme's card background, corners, border and s
 `--ha-card-box-shadow`). Theme rules for cards also apply, such as a card-mod theme's `card-mod-card: ha-card {...}`.
 Its title, buttons and the room pop-up use the theme's text and divider colours (`--primary-text-color`,
 `--secondary-text-color`, `--divider-color`). The 3D picture itself stays dark, like a camera image, with the labels
-on it keeping their own colours. The full Sweet Home dashboard has its own dark look, or a light one with `appearance: light` (or `auto`, to follow your theme's light or dark mode).
+on it keeping their own colours. The full Sweet Home dashboard has its own dark look, or a light one with `appearance: light` (or `auto`, to follow your theme's light or dark mode). To have it take your theme's colours too (text, cards, accent, status colours, card corners and shadows, the dashboard background), set `theme: home-assistant`: switch theme in your profile and the card follows straight away.
 
 **card-mod** works with both cards: add `card_mod:` to the card, as with any other card. On Sweet Home 3D, `ha-card {…}`
 styles the card itself; on both cards you can also style `:host` (the colours) or one of the parts below. The styles
