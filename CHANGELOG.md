@@ -7,6 +7,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Home Assistant theme: a tab's signal (Climate with an AC running, Car charging, Media playing; the Calendar's counter) no longer takes the theme's accent, so it doesn't look like the selected tab: it takes another of the theme's colours, always clearly different from the accent.
+- Home Assistant theme: the card follows a theme picked in your profile as soon as it is picked (it waited for Home Assistant's default theme to change), and a card-mod theme's card rules are read from the theme itself too, including `card-mod-card-yaml`, so its lines and borders reach the cards.
+
 ### Changed
 
 ### Added

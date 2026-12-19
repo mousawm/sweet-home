@@ -1704,7 +1704,12 @@ ha-icon.pulse{animation:none;color:var(--teal)}
    by the #hacss rules (hatheme.js), and a card-mod theme's ha-card rules are put on the cards by #hacm. */
 :host([theme=home-assistant]) .app:not(.solo){background:var(--sh-ha-page,var(--bg))}
 :host([theme=home-assistant]){font-family:var(--sh-ha-font,Inter),'Segoe UI',Roboto,system-ui,sans-serif} /* the theme's font (Arabic keeps the device's Arabic font: [dir=rtl]) */
-:host([theme=home-assistant]) .tb.glow{--g:var(--teal)!important} /* a tab's signal (an AC running, the car charging, something playing) in the theme's accent */
+/* a tab's signal (an AC running, the car charging, something playing; the Calendar's counter) in a colour of the theme's
+   that is clearly not its accent (hatheme.js picks it), so a signalling tab never looks selected */
+:host([theme=home-assistant]) .tb.glow[data-tab=climate]{--g:var(--sh-ha-g-climate,#22d3ee)!important}
+:host([theme=home-assistant]) .tb.glow[data-tab=car]{--g:var(--sh-ha-g-car,#34d399)!important}
+:host([theme=home-assistant]) .tb.glow[data-tab=media]{--g:var(--sh-ha-g-media,#f472b6)!important}
+:host([theme=home-assistant]) .tb .bd.info{background:var(--sh-ha-g-info,var(--blue))}
 :host([theme=home-assistant]) .aurora{display:none}
 :host([theme=home-assistant]) .card{background:var(--card,var(--panel));border:var(--sh-ha-bw,1px) solid var(--sh-ha-bc,var(--line));border-radius:var(--sh-ha-radius,16px);box-shadow:var(--sh-ha-shadow,none);backdrop-filter:var(--sh-ha-blur,none);-webkit-backdrop-filter:var(--sh-ha-blur,none)}
 :host([theme=home-assistant]) .card.own{--ha-card-border-radius:var(--sh-ha-radius,16px)}

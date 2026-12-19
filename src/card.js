@@ -629,7 +629,8 @@ export class SweetHomeCard extends HTMLElement {
   // the stylesheet's own home-assistant rules win over them by coming later), read again when Home Assistant's theme or dark mode changes (and a moment
   // later: Home Assistant puts a new theme's variables on the page just after it tells the card), or the card is put on a page.
   _haTheme() {
-    const T = this._hass?.themes || {}, key = JSON.stringify([T.theme, T.darkMode, this._config?.theme, this.isConnected]);
+    const T = this._hass?.themes || {}, sel = this._hass?.selectedTheme || {}; // the theme picked in the profile (selectedTheme), else the default one
+    const key = JSON.stringify([T.theme, T.darkMode, sel.theme, sel.dark, sel.primaryColor, sel.accentColor, this._config?.theme, this.isConnected]);
     if (key !== this._haKey || !this.shadowRoot?.getElementById('hacss')?.textContent) { // (a rebuilt page: its accent rules again)
       this._haKey = key; clearTimeout(this._haT);
       if (this.isConnected) this._haT = setTimeout(() => { this._haKey = null; this._haRead(); this._applyLook(); }, 400);
@@ -646,6 +647,11 @@ export class SweetHomeCard extends HTMLElement {
       col[k] = getComputedStyle(p).color;
     }
     for (const [k, vs] of Object.entries(HA_RAW)) raw[k] = vs.map(v => st.getPropertyValue(v).trim()).find(Boolean) || '';
+    if (!raw.cardmod) { // card-mod's rules straight from the theme (in its light / dark mode), as card-mod reads them
+      const T = this._hass?.themes || {}, th = T.themes?.[this._hass?.selectedTheme?.theme || T.theme] || {}, md = th.modes?.[T.darkMode ? 'dark' : 'light'] || {};
+      raw.cardmod = md['card-mod-card'] || th['card-mod-card'] || md['card-mod-card-yaml'] || th['card-mod-card-yaml'] || '';
+      if (typeof raw.cardmod !== 'string') raw.cardmod = '';
+    }
     const ha = haTheme(col, raw, this._hass?.themes?.darkMode);
     const prev = this._haSet || {};
     for (const v of HA_OUT) { if (v in ha.vars) { if (prev[v] !== ha.vars[v]) this.style.setProperty(v, ha.vars[v]); } else if (v in prev) this.style.removeProperty(v); }

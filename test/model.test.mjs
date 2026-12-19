@@ -8,7 +8,7 @@ import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLev
 import { carSide } from '../src/carart.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
-import { parseColor, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
+import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts, FURN_TYPES } from '../src/model.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
@@ -1347,6 +1347,21 @@ test('Home Assistant theme: the stylesheet’s fixed colours and drop shadows as
   assert.equal(haInline('<i style="--c:#fbbf24"></i><b style="width:3px">#2dd4bf</b>'), '<i style="--c:var(--amber)"></i><b style="width:3px">#2dd4bf</b>');
 });
 
+test('Home Assistant theme: the tabs’ signals in theme colours clearly apart from the accent (never like the selected tab)', () => {
+  const sig = (primary, more = {}) => { const v = haTheme({ primary, text: 'rgb(240,240,240)', card: 'rgb(30,30,40)', ...more }, {}).vars; return ['climate', 'car', 'media', 'info'].map(k => v[`--sh-ha-g-${k}`]); };
+  // a blue accent (Home Assistant's default theme): climate's cyan and blue are too close, so the theme's purple; car green; media pink
+  const def = { blue: 'rgb(33,150,243)', cyan: 'rgb(0,188,212)', cool: 'rgb(42,147,250)', purple: 'rgb(146,107,199)', pink: 'rgb(233,30,99)', green: 'rgb(76,175,80)' };
+  assert.deepEqual(sig('rgb(3,169,244)', def), ['#926bc7', '#4caf50', '#e91e63', '#926bc7']);
+  // an orange accent: the theme's own state colours as they are
+  assert.deepEqual(sig('rgb(255,117,24)', def), ['#2a93fa', '#4caf50', '#e91e63', '#2196f3']);
+  // a pink accent: media turns purple
+  assert.equal(sig('rgb(233,30,99)', def)[2], '#926bc7');
+  for (const p of ['rgb(3,169,244)', 'rgb(255,117,24)', 'rgb(233,30,99)', 'rgb(76,175,80)', 'rgb(156,39,176)', 'rgb(0,150,136)']) {
+    const acc = parseColor(p); for (const g of [...sig(p, def), ...sig(p)]) assert.ok(apart(parseColor(g), acc), `${g} apart from ${p}`);
+  }
+  assert.deepEqual(sig(undefined), [undefined, undefined, undefined, undefined], 'no accent read: the card’s own colours');
+});
+
 test('Home Assistant theme: a card-mod theme’s ha-card rules on the card’s own cards', () => {
   assert.equal(cardModCss(`ha-card {\n  background: rgba(20,20,30,.6);\n  backdrop-filter: blur(12px);\n  border: 1px solid #f60 !important;\n}\nha-card:hover { transform: scale(1.01) }\n.card-header { color: red }`),
     ':host([theme=home-assistant]) .card:not(.own){background:rgba(20,20,30,.6);backdrop-filter:blur(12px);border:1px solid #f60 !important}'
@@ -1356,6 +1371,9 @@ test('Home Assistant theme: a card-mod theme’s ha-card rules on the card’s o
   assert.equal(cardModCss('ha-card { background: {{ states("sun.sun") }} }'), '', 'templates: left out');
   assert.equal(cardModCss('@media (max-width: 600px) { ha-card { border-radius: 0 } }'), '@media (max-width: 600px){:host([theme=home-assistant]) .card:not(.own){border-radius:0}}');
   assert.equal(cardModCss(''), '');
+  // card-mod-card-yaml: the "." key's styles (the card itself); "$" (inside Home Assistant's card) left out
+  assert.equal(cardModCss('.: |\n  ha-card {\n    border: 1px solid #5ef6ff;\n    box-shadow: 6px 6px 0 #c13bc9;\n  }\n"$": |\n  .card-content { color: red }'),
+    ':host([theme=home-assistant]) .card:not(.own){border:1px solid #5ef6ff;box-shadow:6px 6px 0 #c13bc9}');
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

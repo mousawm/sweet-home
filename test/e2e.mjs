@@ -2538,11 +2538,20 @@ try {
     out.flat = [...card.shadowRoot.querySelectorAll('.ibtn')].every(b => !/rgba?\(0, 0, 0/.test(getComputedStyle(b).boxShadow)); // no drop shadows inside the cards
     out.cardmod = cs('.card').outlineStyle === 'solid' && cs('.card').outlineColor === 'rgb(0, 255, 0)'; // a card-mod theme's ha-card rule
     out.violet = card.style.getPropertyValue('--violet') === '#ff7518'; // the areas' own colours: the accent
+    { // a glowing tab (something playing) is not in the accent: it would look selected
+      const tb = card.shadowRoot.querySelector('.tb[data-tab=media]'), had = tb.className; tb.classList.add('glow'); tb.style.setProperty('--g', '#f472b6');
+      const g = getComputedStyle(tb).getPropertyValue('--g').trim(); tb.className = had; tb.style.removeProperty('--g');
+      out.glow = !!g && g !== '#ff7518' && g === card.style.getPropertyValue('--sh-ha-g-media'); }
     // the theme changed in the profile to a light one: the card follows
     theme({ '--primary-color': '#03a9f4', '--primary-text-color': '#212121', '--secondary-text-color': '#727272', '--primary-background-color': '#fafafa', '--card-background-color': '#ffffff', '--divider-color': 'rgba(0,0,0,.12)', '--error-color': '#db4437' });
     card.hass = { ...h, themes: { darkMode: false, theme: 'Light' } }; await new Promise(r => setTimeout(r, 600));
     out.light = card.getAttribute('look') === 'light' && cs('.card').backgroundColor === 'rgb(255, 255, 255)' && cs('.tb.on').color === 'rgb(3, 169, 244)';
     out.scene2 = !card._three || card._three._accent === '#03a9f4';
+    // a theme picked in the profile (selectedTheme), its card-mod rules read from the theme itself (no --card-mod-card on the page)
+    root.removeProperty('--card-mod-card');
+    card.hass = { ...h, selectedTheme: { theme: 'Cyber' }, themes: { darkMode: true, theme: 'default', themes: { Cyber: { modes: { dark: { 'card-mod-card-yaml': '.: |\n  ha-card { outline: 2px dashed rgb(1, 2, 3) }' } } } } } };
+    await new Promise(r => setTimeout(r, 600));
+    out.profileCardMod = cs('.card').outlineStyle === 'dashed' && cs('.card').outlineColor === 'rgb(1, 2, 3)';
     pick('classic'); await new Promise(r => setTimeout(r, 700));
     out.back = !card.hasAttribute('theme') && !card.style.getPropertyValue('--teal') && cs('.card').backgroundColor === was && (!card._three || card._three._accent === null);
     out.backCm = cs('.card').outlineStyle === 'none' && !getComputedStyle(card).fontFamily.startsWith('Georgia');
