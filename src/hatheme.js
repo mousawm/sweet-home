@@ -19,16 +19,28 @@ export const HA_COLORS = {
   amber: ['--warning-color', '--amber-color', '--yellow-color', '--orange-color', '--state-light-active-color'],
   green: ['--success-color', '--green-color', '--light-green-color', '--state-lock-locked-color'],
   blue: ['--info-color', '--blue-color', '--light-blue-color', '--state-climate-cool-color'],
+  // more of the theme's colours, for the tabs' signals (each must stand apart from the accent: see SIGNALS)
+  cool: ['--state-climate-cool-color'], cyan: ['--cyan-color'], teal2: ['--teal-color'], indigo: ['--indigo-color'],
+  lgreen: ['--light-green-color'], lime: ['--lime-color'], purple: ['--purple-color'], pink: ['--pink-color'], dpurple: ['--deep-purple-color'],
+};
+// A tab's signal (its icon glows: an AC running, the car charging, something playing; the Calendar's counter) in a colour of
+// the theme's that is clearly not its accent, so it never looks like the selected tab: the first candidate (the theme's,
+// then the card's own) whose hue is far enough from the accent's.
+const SIGNALS = {
+  climate: [['cool', 'cyan', 'blue', 'teal2', 'indigo', 'purple'], ['#22d3ee', '#60a5fa', '#818cf8', '#2dd4bf', '#a78bfa', '#34d399']],
+  car: [['green', 'lgreen', 'lime', 'teal2'], ['#34d399', '#a3e635', '#22d3ee']],
+  media: [['pink', 'purple', 'dpurple', 'indigo'], ['#f472b6', '#a78bfa', '#fb923c']],
+  info: [['blue', 'cyan', 'indigo', 'purple'], ['#60a5fa', '#a78bfa', '#2dd4bf']],
 };
 // the theme's card shape, page and font, taken as they are (not colours): card corners, shadow, border, blur, background,
 // font, and a card-mod theme's ha-card rules (the first variable set wins)
 export const HA_RAW = {
   radius: ['--ha-card-border-radius'], shadow: ['--ha-card-box-shadow'], bw: ['--ha-card-border-width'], bc: ['--ha-card-border-color'],
   blur: ['--ha-card-backdrop-filter'], page: ['--lovelace-background'],
-  font: ['--ha-font-family-body', '--paper-font-body1_-_font-family', '--primary-font-family'], cardmod: ['--card-mod-card'],
+  font: ['--ha-font-family-body', '--paper-font-body1_-_font-family', '--primary-font-family'], cardmod: ['--card-mod-card', '--card-mod-card-yaml'],
 };
 // the variables this theme sets on the card (so they can all be cleared when another theme is picked)
-export const HA_OUT = ['--tx', '--hi', '--mu', '--line', '--ink', '--bg', '--card', '--panel', '--panel2', '--sheet', '--s1', '--s2', '--s3',
+export const HA_OUT = ['--sh-ha-g-climate', '--sh-ha-g-car', '--sh-ha-g-media', '--sh-ha-g-info', '--tx', '--hi', '--mu', '--line', '--ink', '--bg', '--card', '--panel', '--panel2', '--sheet', '--s1', '--s2', '--s3',
   '--teal', '--amber', '--rose', '--green', '--blue', '--violet', '--sh-ha-accent', '--sh-ha-radius', '--sh-ha-shadow', '--sh-ha-bw', '--sh-ha-bc',
   '--sh-ha-blur', '--sh-ha-page', '--sh-ha-font', '--sh-ha-tx', '--sh-ha-mu', '--sh-ha-ink', '--sh-ha-line', '--sh-ha-s', '--sh-ha-sheet'];
 
@@ -52,6 +64,19 @@ export function parseColor(s) {
 export function luminance([r, g, b]) {
   const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+// hue (0 … 360) and saturation (0 … 1)
+export function hueSat([r, g, b]) {
+  r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+  if (!d) return [0, 0];
+  const h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, d / (1 - Math.abs(2 * l - 1))];
+}
+// two colours a person tells apart at a glance: hues at least 40° apart (a grey accent: any coloured one)
+export function apart(a, b) {
+  const [ha, sa] = hueSat(a), [hb, sb] = hueSat(b); if (sa < 0.25) return false;
+  if (sb < 0.15) return true;
+  const dh = Math.abs(ha - hb); return Math.min(dh, 360 - dh) >= 40;
 }
 const hex = ([r, g, b]) => '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
 const solid = c => c && c[3] >= 0.05; // set, and not (nearly) transparent
@@ -87,6 +112,11 @@ export function haTheme(colours = {}, raw = {}, darkMode = true) {
   // the card shape and page as the theme gives them (empty: the card's own)
   for (const [k, v] of Object.entries({ radius: '--sh-ha-radius', shadow: '--sh-ha-shadow', bw: '--sh-ha-bw', bc: '--sh-ha-bc', blur: '--sh-ha-blur', page: '--sh-ha-page', font: '--sh-ha-font' })) {
     const s = String(raw[k] ?? '').trim(); if (s && !/[;{}<>]/.test(s)) vars[v] = s;
+  }
+  // the tabs' signals: apart from the accent (no accent: the card's own colours, through the CSS fallbacks)
+  if (c.primary) for (const [k, [roles, own]] of Object.entries(SIGNALS)) {
+    const pick = [...roles.map(r => c[r]).filter(Boolean), ...own.map(parseColor)].find(x => apart(x, c.primary));
+    if (pick) vars[`--sh-ha-g-${k}`] = hex(pick);
   }
   if (vars['--sh-ha-shadow'] === 'none') vars['--sh-ha-shadow'] = '0 0 #0000'; // a shadow layer that draws nothing: it is put before other layers
   return { look: light ? 'light' : 'dark', vars, accent };
@@ -188,8 +218,17 @@ export function haThemeCss(css) {
 // card types (ha-card.type-…), and anything with a template ({{ }} / {% %}) are left out.
 const CM_VARS = { '--ha-card-background': 'background', '--ha-card-border-radius': 'border-radius', '--ha-card-box-shadow': 'box-shadow',
   '--ha-card-border-color': 'border-color', '--ha-card-border-width': 'border-width', '--ha-card-backdrop-filter': 'backdrop-filter' };
+// card-mod-card-yaml: the styles under its "." key (the card itself; "$" and the other keys reach inside Home Assistant's cards)
+export function cardModYaml(text) {
+  const lines = String(text || '').replace(/^(['"])([\s\S]*)\1$/, '$2').split(/\r?\n/);
+  const at = lines.findIndex(l => /^\s*(?:\.|"\."|'\.')\s*:\s*[|>][-+]?\s*$/.test(l)); if (at < 0) return null;
+  const base = lines[at].match(/^\s*/)[0].length, body = [];
+  for (const l of lines.slice(at + 1)) { if (l.trim() && l.match(/^\s*/)[0].length <= base) break; body.push(l); }
+  const ind = Math.min(...body.filter(l => l.trim()).map(l => l.match(/^\s*/)[0].length)); return body.map(l => l.slice(ind)).join('\n').trim();
+}
 export function cardModCss(text) {
-  let s = String(text || '').trim(); if (!s || /\{\{|\{%|<\/?style|@import/i.test(s)) return '';
+  let s = String(text || '').trim(); if (!s.includes('{') || /^\s*(?:\.|"\."|'\.')\s*:/m.test(s)) s = cardModYaml(s) || '';
+  if (!s || /\{\{|\{%|<\/?style|@import/i.test(s)) return '';
   s = s.replace(/^(['"])([\s\S]*)\1$/, '$2').replace(/\/\*[\s\S]*?\*\//g, '');
   const walk = s => {
     let out = '', i = 0;

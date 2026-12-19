@@ -17,6 +17,16 @@ import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
 import { movePiece, buildModel, registry, roomWords, roomIcon, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
+// the full card's themes (`theme`), and what each looks like (the Theme dropdown's help)
+const THEMES = [['classic', 'Classic'], ['terracotta', 'Terracotta'], ['winter', 'Winter'], ['frieren', 'Frieren'], ['carbon', 'Carbon'], ['home-assistant', 'Home Assistant']];
+const THEME_HELP = {
+  classic: 'Classic: glass cards on a deep blue night (Appearance: dark, light, or as Home Assistant).',
+  terracotta: 'Terracotta: warm earth colours on textured cards (Appearance: dark, light, or as Home Assistant).',
+  winter: 'Winter: icy frosted glass with frost in the corners (Appearance: dark, light, or as Home Assistant).',
+  frieren: 'Frieren: a storybook night sky with gold-framed cards and blue flowers (Appearance: dark, light, or as Home Assistant).',
+  carbon: 'Carbon: matte graphite cards with raised panels and glowing ring gauges (Appearance: dark, light, or as Home Assistant).',
+  'home-assistant': 'Home Assistant: the colours, shadows, font and card style of the theme picked in your Home Assistant profile (the default one or one from HACS), light or dark as that theme is.',
+};
 // what the Media card's own buttons can be: turned on / off, pressed, or run
 const MEDIA_BTN_DOMAINS = ['switch', 'input_boolean', 'light', 'fan', 'button', 'input_button', 'script', 'scene'];
 // a room's shape as the card sees it: its outline (from `points`, bends cut into pieces) or null, and its rectangles
@@ -366,8 +376,9 @@ class SweetHomeCardEditor extends HTMLElement {
 
   _form(schema, data, onChange, labels = {}, typing = false) {
     const f = document.createElement('ha-form');
-    f.hass = this._hass; f.data = data; f.schema = trOpts(schema);
     f.computeLabel = s => t(labels[s.name] || s.label || s.name.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()));
+    f.computeHelper = s => (s.help ? t(s.help) : undefined); // a line of help under a field (the Theme dropdown's)
+    f.hass = this._hass; f.data = data; f.schema = trOpts(schema);
     f.addEventListener('value-changed', e => { e.stopPropagation(); onChange(e.detail.value, typing); });
     return f;
   }
@@ -2980,7 +2991,8 @@ class SweetHomeCardEditor extends HTMLElement {
       // Sweet Home 3D: the height of its 3D view (in a sections view, the size picked there wins); the full card: its first tab
       ...(this.solo ? [{ name: 'height', selector: { number: { min: 0, max: 1200, step: 10, unit_of_measurement: 'px', mode: 'box' } } },
         { name: 'room', selector: { select: { mode: 'dropdown', options: [{ value: '', label: t('Whole house') }, ...this._rooms.map((r, i) => ({ value: String(r.area || r.name || ''), label: this._roomName(r, i) })).filter(o => o.value)] } } }]
-        : [{ name: 'theme', seg: [['classic', 'Classic'], ['terracotta', 'Terracotta'], ['winter', 'Winter'], ['frieren', 'Frieren'], ['carbon', 'Carbon'], ['home-assistant', 'Home Assistant']], help: 'Terracotta: warm earth colours on textured cards. Winter: icy frosted glass with frost in the corners. Frieren: a storybook night sky with gold-framed cards and blue flowers. Carbon: matte graphite cards with raised panels and glowing ring gauges. Each in a dark and a light version (Appearance picks which). Home Assistant: the colours of the theme picked in your Home Assistant profile (the default one or one from HACS), light or dark as that theme is.' },
+        : [// the theme: a dropdown (six of them don't fit a row of buttons on a phone), its help saying what the picked one looks like
+          { name: 'theme', selector: { select: { mode: 'dropdown', options: THEMES.map(([value, label]) => ({ value, label })) } }, help: THEME_HELP[data.theme] || THEME_HELP.classic },
           // the Home Assistant theme is light or dark as Home Assistant's theme is: no Appearance to pick
           ...(data.theme === 'home-assistant' ? [] : [{ name: 'appearance', seg: [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Follow Home Assistant']] }]), { name: 'start_tab', selector: { select: { mode: 'dropdown', options: TAB_KEYS.map(([value, label]) => ({ value, label: t(label) })) } } },
         // the tab bar: labels beside the icons, or icons only on phones / everywhere, or small labels under them on phones
@@ -3188,7 +3200,10 @@ class SweetHomeCardEditor extends HTMLElement {
         }
         const run = []; while (i < schema.length && !mine(schema[i])) run.push(schema[i++]);
         const names = run.flatMap(own);
-        box.appendChild(this._form(run, data, (v, typing) => { for (const n of names) data[n] = v[n]; apply(data, typing); }, labels, true));
+        box.appendChild(this._form(run, data, (v, typing) => {
+          const th = data.theme; for (const n of names) data[n] = v[n]; apply(data, typing);
+          if (names.includes('theme') && data.theme !== th) this._render(); // the Appearance row comes or goes, the help follows the pick
+        }, labels, true));
       }
       if (this.solo && key === 'tabs') continue; // Sweet Home 3D has no tabs
       body.appendChild(det);
