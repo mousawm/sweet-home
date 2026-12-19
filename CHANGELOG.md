@@ -7,6 +7,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.85-beta.7 — 2026-12-19
+
+### Fixed
+
 - Home Assistant theme: a tab's signal (Climate with an AC running, Car charging, Media playing; the Calendar's counter) no longer takes the theme's accent, so it doesn't look like the selected tab: it takes another of the theme's colours, always clearly different from the accent.
 - Home Assistant theme: the card follows a theme picked in your profile as soon as it is picked (it waited for Home Assistant's default theme to change), and a card-mod theme's card rules are read from the theme itself too, including `card-mod-card-yaml`, so its lines and borders reach the cards.
 
@@ -14,8 +22,6 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 - Card editor: Theme is a dropdown (six themes no longer wrap onto a second row on phones), and its help describes only the theme picked.
 - Energy History, Custom: the dates are picked in a range picker like Home Assistant's Energy one (a month to tap the first and last day on, the range drawn across it, Cancel / Select; tap the month's name to pick a month or a year quickly); ‹ › move the range by its own length.
-
-### Added
 
 ## v0.6.85-beta.6 — 2026-12-19
 
