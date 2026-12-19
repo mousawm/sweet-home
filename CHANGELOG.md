@@ -11,6 +11,22 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.85-beta.6 — 2026-12-19
+
+### Fixed
+
+- Home Assistant theme: the areas' own colours (Media's violet chips such as Shows / Movies, the tabs' glows) now use the theme's accent, and every fixed status colour (amber, red, green, blue) uses the theme's.
+
+### Changed
+
+- Home Assistant theme: shadows follow the theme everywhere: sheets, the room panel, header chips and toasts take the theme's card shadow, and the shadows inside cards (buttons, rows) go, as on Home Assistant's own cards.
+- Home Assistant theme: the card uses the theme's font (Arabic keeps the device's Arabic font).
+- Home Assistant theme: status colours fall back to the theme's plain and state colours when it has no warning / success / error / info colour.
+
+### Added
+
+- Home Assistant theme: a card-mod theme's `ha-card` rules (background, border, shadow, blur…) apply to the card's own cards too.
+
 ## v0.6.85-beta.5 — 2026-12-19
 
 ### Added

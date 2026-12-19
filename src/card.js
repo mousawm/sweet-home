@@ -28,7 +28,7 @@ import { StartViewPanels } from './panels/startview.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
 import { xmasOn, xmasCss } from './christmas.js';
-import { HA_THEME, HA_COLORS, HA_RAW, HA_OUT, haTheme, haAccentCss } from './hatheme.js';
+import { HA_THEME, HA_COLORS, HA_RAW, HA_OUT, haTheme, haThemeCss, cardModCss, haInline } from './hatheme.js';
 import './strategy.js';
 
 // The card editor is its own file (sweet-home-editor.js, next to this one): only someone editing the card downloads it.
@@ -397,7 +397,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!VM.includes(this._mode)) this._mode = VM[0] || 'lights';
     this._noModes = !VM.length; // no mode picked: the view stays as Lights, with no legend
     const modeBar = `<div class="seg" id="modeSeg"${VM.length < 2 ? ' hidden' : ''}>${VM.map(m => `<button data-act="mode" data-mode="${m}"${m === this._mode ? ' class="on"' : ''}>${ic(MI[m][0])}<span>${tr(MI[m][1])}</span></button>`).join('')}</div>`;
-    this.shadowRoot.innerHTML = `<style id="hacss"></style><style>${CSS}</style><style id="xcss"></style><i id="haprobe" hidden></i>
+    this.shadowRoot.innerHTML = `<style id="hacss"></style><style>${CSS}</style><style id="hacm"></style><style id="xcss"></style><i id="haprobe" hidden></i>
     ${this._solo ? '<ha-card class="sh-card">' : ''}<div class="app${this._solo ? ' solo' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(this._hass?.locale?.language || 'en')}">
       <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div><div class="xsnow" aria-hidden="true"></div>
       <header class="top">
@@ -638,24 +638,28 @@ export class SweetHomeCard extends HTMLElement {
     return this._ha;
   }
   _haRead() {
+    if (this._solo || this._config?.theme !== HA_THEME) return; // a late re-read after another theme was picked
     const p = this.shadowRoot?.getElementById('haprobe'); if (!p || !this.isConnected) { this._ha = this._ha || null; return; }
     const st = getComputedStyle(this), col = {}, raw = {};
     for (const [k, vs] of Object.entries(HA_COLORS)) { // each colour through the browser: var() chains, names and hsl() come back as rgb()
       p.style.color = vs.reduceRight((acc, v) => `var(${v},${acc})`, 'transparent');
       col[k] = getComputedStyle(p).color;
     }
-    for (const [k, v] of Object.entries(HA_RAW)) raw[k] = st.getPropertyValue(v);
+    for (const [k, vs] of Object.entries(HA_RAW)) raw[k] = vs.map(v => st.getPropertyValue(v).trim()).find(Boolean) || '';
     const ha = haTheme(col, raw, this._hass?.themes?.darkMode);
     const prev = this._haSet || {};
     for (const v of HA_OUT) { if (v in ha.vars) { if (prev[v] !== ha.vars[v]) this.style.setProperty(v, ha.vars[v]); } else if (v in prev) this.style.removeProperty(v); }
     this._haSet = ha.vars; this._ha = ha;
-    const css = this.shadowRoot.getElementById('hacss'); if (css && !css.textContent) css.textContent = haAccentCss(CSS); // the fixed teal accents, in the theme's
+    // the stylesheet's fixed colours and drop shadows in the theme's (once per page), then a card-mod theme's ha-card rules
+    const css = this.shadowRoot.getElementById('hacss'); if (css && !css.textContent) css.textContent = this._haCss ||= haThemeCss(CSS);
+    const cm = this.shadowRoot.getElementById('hacm'), cmCss = cardModCss(raw.cardmod); if (cm && cm.textContent !== cmCss) cm.textContent = cmCss;
     this._three?.setAccent?.(ha.accent);
   }
   _haOff() {
     if (!this._haSet) return;
     for (const v of Object.keys(this._haSet)) this.style.removeProperty(v);
     this._haSet = null; this._ha = null; this._haKey = null; clearTimeout(this._haT);
+    const cm = this.shadowRoot?.getElementById('hacm'); if (cm) cm.textContent = ''; // a card-mod theme's card rules
     this._three?.setAccent?.(null);
   }
   // Sweet Home 3D `room`: the room it is zoomed on (its id, Home Assistant area or name)
@@ -830,6 +834,7 @@ export class SweetHomeCard extends HTMLElement {
       html = head('mdi:home-thermometer', tr("Temperatures"), avg != null ? `Average ${avg.toFixed(1)}° · ${Math.min(...inside).toFixed(1)}° – ${Math.max(...inside).toFixed(1)}°` : tr("No readings"))
         + `<div class="dsec">${tr("Rooms")}</div>${rows}${out}`;
     }
+    if (this._ha) html = haInline(html); // the Home Assistant theme: inline colours in its colours
     if (box._html === html) return; box._html = html;
     const tpl = document.createElement('template'); tpl.innerHTML = html;
     if (!box.firstChild) box.replaceChildren(tpl.content); else morph(box, tpl.content, /^(rename|rnbadge):/.test(this._info) ? this._dragging : null); // keeps the name being typed
@@ -921,6 +926,7 @@ export class SweetHomeCard extends HTMLElement {
       sec.force = false;
       this._prev.set(sec.el, sec.deps.map(d => h.states[d]));
       let html = sec.render();
+      if (this._ha && !/^(calendar|agenda)$/.test(sec.el.id)) html = haInline(html); // the Home Assistant theme: inline colours in its colours
       // while the dashboard is edited, every panel gets a pencil next to its title: rename what it shows (this dashboard only)
       if (this._editing && this._hass?.user?.is_admin && RN_SECS.includes(sec.el.id) && html.includes('</h3>') && this._rnPanelIds(sec.el.id, Object.assign(document.createElement('template'), { innerHTML: html }).content).length)
         html = html.replace('</h3>', `</h3><button class="ibtn edit-only rnbtn" data-act="rnsec" data-sec="${sec.el.id}" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>`);

@@ -46,9 +46,10 @@ security, climate, energy, your car, water, media and music, your home lab and y
 - **Carbon theme**: `theme: carbon`, matte graphite instead of glass: solid cards with raised panels inside them,
   thick ring gauges with a soft glow in their own colour, on charcoal (dark) or pale graphite (light).
 - **Home Assistant theme**: `theme: home-assistant` takes the colours of the Home Assistant theme you use (the
-  default one or any theme from HACS, seasonal and spooky ones included): its text, cards, accent, status colours,
-  card corners and shadows, and dashboard background; light or dark as that theme is. The 3D view's selected room and
-  motion rings take its accent colour.
+  default one or any theme from HACS, seasonal and spooky ones included): its text, cards, accent (the areas' own
+  colours too), status colours, font, card corners and shadows (sheets and chips included; nothing inside a card has
+  one, as on Home Assistant's cards), dashboard background, and a card-mod theme's `ha-card` rules; light or dark as
+  that theme is. The 3D view's selected room and motion rings take its accent colour (the house keeps its own look).
 - **Live counters**: each tab shows what needs you (open doors, ACs running, alerts…) and follows changes within a
   second.
 - **English, French and Arabic**, with a right-to-left layout for Arabic.

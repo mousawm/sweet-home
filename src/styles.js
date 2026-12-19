@@ -1700,8 +1700,11 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* Home Assistant theme (`theme: home-assistant`): the colours of the Home Assistant theme in use (the default one, a HACS
    theme, a seasonal or spooky one…). The card reads them (src/hatheme.js) and sets its own variables on itself (--tx, --bg,
    --card, --teal…), light or dark as that theme is; the theme's card corners, shadow, border, blur and dashboard background
-   come in as --sh-ha-*. The stylesheet's fixed teal accents are repainted in the theme's accent by the #hacss rules. */
+   come in as --sh-ha-*, with its font. The stylesheet's fixed colours and drop shadows are repainted as the theme has them
+   by the #hacss rules (hatheme.js), and a card-mod theme's ha-card rules are put on the cards by #hacm. */
 :host([theme=home-assistant]) .app:not(.solo){background:var(--sh-ha-page,var(--bg))}
+:host([theme=home-assistant]){font-family:var(--sh-ha-font,Inter),'Segoe UI',Roboto,system-ui,sans-serif} /* the theme's font (Arabic keeps the device's Arabic font: [dir=rtl]) */
+:host([theme=home-assistant]) .tb.glow{--g:var(--teal)!important} /* a tab's signal (an AC running, the car charging, something playing) in the theme's accent */
 :host([theme=home-assistant]) .aurora{display:none}
 :host([theme=home-assistant]) .card{background:var(--card,var(--panel));border:var(--sh-ha-bw,1px) solid var(--sh-ha-bc,var(--line));border-radius:var(--sh-ha-radius,16px);box-shadow:var(--sh-ha-shadow,none);backdrop-filter:var(--sh-ha-blur,none);-webkit-backdrop-filter:var(--sh-ha-blur,none)}
 :host([theme=home-assistant]) .card.own{--ha-card-border-radius:var(--sh-ha-radius,16px)}

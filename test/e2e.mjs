@@ -2521,7 +2521,8 @@ try {
     // the test page has its own theme on the page)
     const root = card.parentElement.style, theme = v => { for (const [k, x] of Object.entries(v)) root.setProperty(k, x); };
     theme({ '--primary-color': '#ff7518', '--primary-text-color': '#f0e6d2', '--secondary-text-color': '#aa9678', '--primary-background-color': '#0c0810',
-      '--card-background-color': '#1c121e', '--divider-color': 'rgba(255,117,24,.2)', '--ha-card-border-radius': '6px', '--error-color': 'crimson' });
+      '--card-background-color': '#1c121e', '--divider-color': 'rgba(255,117,24,.2)', '--ha-card-border-radius': '6px', '--error-color': 'crimson',
+      '--ha-card-box-shadow': '0 0 12px rgb(255, 117, 24)', '--ha-font-family-body': 'Georgia, serif', '--card-mod-card': 'ha-card { outline: 3px solid rgb(0, 255, 0) }' });
     card.hass = { ...h, themes: { darkMode: true, theme: 'Spooky' } };
     pick('home-assistant'); await new Promise(r => setTimeout(r, 900));
     out.saved = editor._config.theme === 'home-assistant' && card.getAttribute('theme') === 'home-assistant';
@@ -2532,6 +2533,11 @@ try {
     out.named = card.style.getPropertyValue('--rose') === '#dc143c'; // a colour name (crimson) read through the browser
     out.accent = !!card.shadowRoot.getElementById('hacss').textContent && cs('.tb.on').color === 'rgb(255, 117, 24)';
     out.scene = !card._three || card._three._accent === '#ff7518';
+    out.font = getComputedStyle(card).fontFamily.startsWith('Georgia');
+    out.shadow = cs('.card').boxShadow.includes('rgb(255, 117, 24) 0px 0px 12px'); // the theme's card shadow
+    out.flat = [...card.shadowRoot.querySelectorAll('.ibtn')].every(b => !/rgba?\(0, 0, 0/.test(getComputedStyle(b).boxShadow)); // no drop shadows inside the cards
+    out.cardmod = cs('.card').outlineStyle === 'solid' && cs('.card').outlineColor === 'rgb(0, 255, 0)'; // a card-mod theme's ha-card rule
+    out.violet = card.style.getPropertyValue('--violet') === '#ff7518'; // the areas' own colours: the accent
     // the theme changed in the profile to a light one: the card follows
     theme({ '--primary-color': '#03a9f4', '--primary-text-color': '#212121', '--secondary-text-color': '#727272', '--primary-background-color': '#fafafa', '--card-background-color': '#ffffff', '--divider-color': 'rgba(0,0,0,.12)', '--error-color': '#db4437' });
     card.hass = { ...h, themes: { darkMode: false, theme: 'Light' } }; await new Promise(r => setTimeout(r, 600));
@@ -2539,10 +2545,11 @@ try {
     out.scene2 = !card._three || card._three._accent === '#03a9f4';
     pick('classic'); await new Promise(r => setTimeout(r, 700));
     out.back = !card.hasAttribute('theme') && !card.style.getPropertyValue('--teal') && cs('.card').backgroundColor === was && (!card._three || card._three._accent === null);
+    out.backCm = cs('.card').outlineStyle === 'none' && !getComputedStyle(card).fontFamily.startsWith('Georgia');
     for (const k of [...root]) if (k.startsWith('--')) root.removeProperty(k);
     card.hass = h; editor._step = 'rooms'; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }); check('editor, Look: Theme Home Assistant: the colours of the Home Assistant theme in use (a spooky one, then a light one), no Appearance row', r === true, r); }
+  }); check('editor, Look: Theme Home Assistant: the colours, shadow, font and card-mod card rules of the Home Assistant theme in use (a spooky one, then a light one), no Appearance row', r === true, r); }
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const row = () => editor.querySelector('[data-seg=christmas]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();
