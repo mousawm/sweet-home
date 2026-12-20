@@ -11,6 +11,25 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.85 — 2026-12-20
+
+### Fixed
+- The 3D view's start angle (My view, `my_view`) frames each floor in the middle again. An angle saved or written without a centre (`x` / `z`) looked at one corner of the house on every floor; it now frames the shown floor (as Fill the window does), and 📷 → Save what I see leaves the centre out unless the view was moved off its framing.
+- Carbon theme: the Media card's play / pause button is coloured again (it was a white icon on a light button).
+
+### Changed
+- Energy History, Custom: the dates are picked in a range picker like Home Assistant's Energy one: tap the first and last day on a month with the range drawn across it, then Select; tap the month's name to pick a month or a year quickly. ‹ › move the range by its own length, and the range shows its dates and number of days.
+- Energy History: every number now shows its unit (kWh) in small grey text: the totals, imported / exported, the device list and a picked bar's details.
+- Card editor: Theme is a dropdown (six themes no longer wrap onto a second row on phones), and its help describes only the theme picked.
+
+### Added
+- New theme “Home Assistant” (`theme: home-assistant`): the card takes the look of the Home Assistant theme in use (the default one, the one picked in your profile, or any theme from HACS, a spooky one included), light or dark as that theme is:
+  - its colours everywhere, the areas' own colours (Media's chips, the tabs' glows) and status colours included; a tab's signal (an AC running, the car charging, media playing) takes another of the theme's colours, so it never looks like the selected tab;
+  - its card corners, borders, shadows, font and dashboard background, also in a full-page (panel) view such as the Sweet Home dashboard;
+  - a card-mod theme's `ha-card` rules (lines, borders, background, blur…), `card-mod-card-yaml` included, on the card's own cards;
+  - the 3D view's selected room and motion rings in the theme's accent colour.
+- New Carbon theme (`theme: carbon`): matte graphite cards with raised panels and glowing ring gauges, in a dark and a light version (Card editor: Look & access → Theme).
+
 ## v0.6.85-beta.9 — 2026-12-19
 
 ### Fixed

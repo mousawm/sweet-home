@@ -197,7 +197,10 @@ try {
       card.setConfig({ ...card._config, theme: 'home-assistant' }); const h = card._hass._raw || card._hass; card.hass = { ...h, themes: { darkMode: true, theme: 'Spooky' } };
     });
     await p.waitForTimeout(1500);
-    const cd = await rectOf(p, '.card'), on = await rectOf(p, '.tb.on');
+    // the page still settling on a slow machine (CI): wait until the card stops moving, so the patch measured is inside it
+    let cd = await rectOf(p, '.card');
+    for (let i = 0; i < 20; i++) { await p.waitForTimeout(300); const n = await rectOf(p, '.card'); if (JSON.stringify(n) === JSON.stringify(cd)) break; cd = n; }
+    const on = await rectOf(p, '.tb.on');
     const surface = await pixels(p, { x: cd.x + cd.width - 40, y: cd.y + cd.height - 14, width: 20, height: 6 });
     check('Home Assistant theme: the cards are drawn in the theme\'s card colour', near(surface, [29, 20, 36], 10), JSON.stringify(surface));
     const tab = await pixels(p, { x: on.x + 4, y: on.y + 3, width: 8, height: 4 });
