@@ -219,7 +219,8 @@ try {
       for (const [k, rgb] of [['light.st_a', [255, 0, 0]], ['light.st_b', [0, 255, 0]]]) S[k] = { entity_id: k, state: 'on', attributes: { friendly_name: k, brightness: 255, rgb_color: rgb } };
       card.hass = { ...h, states: { ...S } }; card.setConfig(c);
       const t0 = performance.now(); await new Promise(res => setTimeout(res, 1000)); // the strips fade in; slower machines take longer
-      while (card._three._busy && performance.now() - t0 < 8000) await new Promise(res => setTimeout(res, 200));
+      // (`_busy` is set by each frame drawn: until the rebuilt view has drawn one it is undefined, which is not "settled")
+      while (card._three._busy !== false && performance.now() - t0 < 8000) await new Promise(res => setTimeout(res, 200));
       const R = card._three.rooms[id], out = { perLight: (R.strips || []).length, one: !!R.strip, busy: card._three._busy, ms: Math.round(performance.now() - t0) };
       for (const k of ['light.st_a', 'light.st_b']) delete S[k];
       card.hass = { ...h, states: { ...S } }; card.setConfig(JSON.parse(keep)); await new Promise(res => setTimeout(res, 800));
