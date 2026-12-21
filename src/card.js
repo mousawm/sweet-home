@@ -75,7 +75,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!this._built || prev === this._cfgJSON) return;
     this._softNext = (this._softNext ?? true) && prevHouse === this._houseJSON; // soft only if no change in the batch touched the house
     clearTimeout(this._rbT);
-    this._rbT = setTimeout(() => { const soft = this._softNext; this._softNext = null; this._rebuild(soft); }, this._softNext ? 250 : 600);
+    this._rbT = setTimeout(() => { this._rbT = null; const soft = this._softNext; this._softNext = null; this._rebuild(soft); }, this._softNext ? 250 : 600);
   }
   getCardSize() { return 20; }
   // Renaming devices and moving furniture are for editing the dashboard: their buttons show only while it is in edit
@@ -153,7 +153,7 @@ export class SweetHomeCard extends HTMLElement {
   }
   // a new config (card editor): throw the old house away and build again
   _rebuild(soft = false) {
-    clearTimeout(this._rbT);
+    clearTimeout(this._rbT); this._rbT = null;
     const T3 = this._three;
     if (soft && T3 && this.$('viewport')) this._keep3d = { scene: T3, vp: this.$('viewport') }; // moved into the new page as it is
     else {
@@ -1478,7 +1478,7 @@ export class SweetHomeCard extends HTMLElement {
     sc._wake?.();
     this._noRoomsMsg();
     // the house itself changed: a new 3D view once the changes pause, seen from the same place
-    if (sc._key !== this._houseJSON) { clearTimeout(this._rbT); this._rbT = setTimeout(() => { if (this.isConnected && this._three === sc) this._rebuild(false); }, 600); }
+    if (sc._key !== this._houseJSON) { clearTimeout(this._rbT); this._rbT = setTimeout(() => { this._rbT = null; if (this.isConnected && this._three === sc) this._rebuild(false); }, 600); }
     return true;
   }
   // no rooms yet: say how to get them instead of an empty 3D view (a new view, or one handed over by the card this one replaces)

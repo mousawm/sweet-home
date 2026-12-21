@@ -4,7 +4,27 @@ on:
     branches: [main]
   pull_request:
 jobs:
-  build:
+  # The browser tests, split into parts (test/e2e.mjs, E2E_PARTS) that run side by side
+  browser:
+    name: browser (${{ matrix.parts }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parts: [card1, card2, 'extras,arabic', editor, zigbee]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: node test/e2e.mjs
+        env:
+          E2E_PARTS: ${{ matrix.parts }}
+  visual:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,6 +34,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm test
+      - run: npm run build
+      - run: npm run test:visual
+  # The check main requires: passes only once every browser part and the visual tests have passed
+  build:
+    needs: [browser, visual]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:model
       - name: dist/ is up to date
         run: git diff --exit-code -- dist/ || (echo "Run npm run build and commit dist/" && exit 1)
