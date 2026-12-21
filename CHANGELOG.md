@@ -8,6 +8,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+
+### Added
+
+## v0.6.86-beta.5 — 2026-12-21
+
+### Changed
 - Tests run faster: the browser tests wait until the card is ready instead of fixed pauses, and on GitHub they run as parallel jobs.
 
 ### Added
