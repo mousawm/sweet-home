@@ -694,9 +694,14 @@ try {
     const set = async en => { const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), energy: en }; card.setConfig(c); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 800)); card._etot = { d: 1.5, m: 42.25, y: 300, at: Date.now() }; };
     await set({ month_sensor: 'sensor.my_month' }); const on = kpis().find(k => k[0] === 'Month');
     await set({ month_sensor: 'sensor.my_month', energy_dashboard_totals: false }); const off = kpis().find(k => k[0] === 'Month');
+    // Month from a start day: the date it counts from, under it (not on the 1st, not with an own month sensor)
+    const fromOf = () => { const t = document.createElement('template'); t.innerHTML = card._eCardKpis(); return t.content.querySelector('.efrom')?.textContent || ''; };
+    const offFrom = fromOf();
+    await set({ month_start_day: 15 }); card._etot.m0 = +new Date(2026, 10, 15); const from15 = fromOf();
+    await set({}); card._etot.m0 = +new Date(2026, 11, 1); const from1 = fromOf();
     delete h.states['sensor.my_month']; card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 800));
-    return (on?.[1] !== 'sensor.my_month' && /42\.3/.test(on?.[2]) && off?.[1] === 'sensor.my_month' && /999/.test(off?.[2])) || JSON.stringify({ on, off });
-  }); check('Energy card: Month and Year come from Home Assistant\'s Energy data, also when Month / Year sensors are set (switch on by default)', r === true, r); }
+    return (on?.[1] !== 'sensor.my_month' && /42\.3/.test(on?.[2]) && off?.[1] === 'sensor.my_month' && /999/.test(off?.[2]) && !offFrom && /15/.test(from15) && /Nov/.test(from15) && !from1) || JSON.stringify({ on, off, offFrom, from15, from1 });
+  }); check('Energy card: Month and Year come from Home Assistant\'s Energy data, also when Month / Year sensors are set (switch on by default); Month from a start day shows that date', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Stored: shown on the Energy card with a stored-energy sensor; not shown when none is set or it doesn't exist
     const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config));
@@ -1380,6 +1385,16 @@ try {
     out.gas = /Gas/.test(E2.querySelector('.gwt')?.textContent || '') && E2.querySelectorAll('.gwt .gwb i').length === 24;
     const rows = [...E2.querySelectorAll('.cons .ehrow')];
     out.nested = rows[0]?.dataset.id === 'sensor.kitchen' && rows[1]?.dataset.id === 'sensor.fridge' && rows[1].classList.contains('sub') && !E2.querySelector('.ehrow.untr') === false || rows.map(r => r.dataset.id + (r.classList.contains('sub') ? '>' : '')).join();
+    // a phone: a tab row under the date (Summary, Cost, Solar), one panel at a time; on a wide card, hidden, every panel shown.
+    // Net Imported: only the net and its bar (imported and exported are the totals above it)
+    const tb = () => [...card.shadowRoot.querySelectorAll('#ehist .ehtabs button')];
+    out.tabs = tb().map(x => x.textContent + (x.classList.contains('on') ? '*' : '')).join() === 'Summary*,Cost,Solar' && getComputedStyle(card.shadowRoot.querySelector('#ehist .ehtabs')).display === 'none'
+      && getComputedStyle(card.shadowRoot.querySelector('#ehist .ehcost')).display !== 'none' && !card.shadowRoot.querySelector('#ehist .ehbal-l') || tb().map(x => x.textContent).join();
+    tb()[1].click(); await wait(100);
+    const on = () => [...card.shadowRoot.querySelectorAll('#ehist .ehpn.on')].map(x => x.className.split(' ')[0]).join();
+    out.tabCost = card._ehTab === 'cost' && on() === 'ehcost' && tb()[1].getAttribute('aria-selected') === 'true' || on();
+    tb()[2].click(); await wait(100); out.tabSolar = on() === 'gauges' || on();
+    card._ehTab = null;
     // the Energy tab's parts switch off one by one
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { show: { battery: false, cost: false, flow: false } } } }); await wait(900); await card._loadEPrefs(); await card._loadETotals();
     const g = html(card._rEnergy()); out.hidden = !g.querySelector('.flow') && !g.querySelector('.ecost') && !card._batShown();
@@ -1961,7 +1976,16 @@ try {
     const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('[data-energy-src]'));
     const d0 = det(); if (!d0) return 'no source switch'; d0.open = true; await wait(50);
     const src = () => det().querySelector('[data-energy-src]'), has = n => !!det().querySelector(`input[name=${n}]`);
-    const out = { on: src().checked, found: !!det().querySelector('.sh-efound'), haFields: has('current') && has('exclude') && has('battery_level') && !has('grid_power') && !has('energy_dashboard_totals') };
+    const out = { on: src().checked, found: !!det().querySelector('.sh-efound'), haFields: has('current') && has('exclude') && has('battery_level') && !has('grid_power') && has('energy_dashboard_totals') && !has('month_sensor') };
+    { // Month / Year from own sensors with HA's Energy settings on too: the switch shows the two sensors when off
+      const sw = () => det().querySelector('input[name=energy_dashboard_totals]');
+      sw().checked = false; sw().dispatchEvent(new Event('change')); await wait(50);
+      out.haTotals = editor._config.panels?.energy?.energy_dashboard_totals === false && has('month_sensor') && has('year_sensor');
+      sw().checked = true; sw().dispatchEvent(new Event('change')); await wait(50);
+      out.haTotalsBack = editor._config.panels?.energy?.energy_dashboard_totals === undefined && !has('month_sensor');
+      const md = () => det().querySelector('input[name=month_start_day]'); out.mdShown = md()?.value === '1';
+      md().value = '15'; md().dispatchEvent(new Event('change')); out.md15 = editor._config.panels?.energy?.month_start_day === 15;
+      md().value = '1'; md().dispatchEvent(new Event('change')); out.md1 = editor._config.panels?.energy?.month_start_day === undefined; }
     const row = k => det().querySelector(`.sh-eshr[data-show=${k}]`);
     out.greyed = row('cost')?.classList.contains('na') && row('cost').querySelector('ha-switch').disabled && /price/i.test(row('cost').textContent);
     const cs = row('compare').querySelector('ha-switch'); cs.checked = false; cs.dispatchEvent(new Event('change'));
@@ -1980,6 +2004,9 @@ try {
     out.picked = editor._config.panels.energy.grid_power === 'sensor.grid_power' && /1 of 4/.test(det().querySelector('.sh-eg[data-eg=grid] summary').textContent);
     src().checked = true; src().dispatchEvent(new Event('change')); await wait(50);
     out.backOn = editor._config.panels.energy.energy_settings === true && src().checked && editor._config.panels.energy.grid_power === 'sensor.grid_power';
+    // a dashboard that names its own sensors without the switch: on, its sensors listed as used in HA's place
+    editor._config.panels.energy = { grid_power: 'sensor.grid_power' }; editor._emit(); editor._render(); await wait(50); det().open = true; await wait(50);
+    out.fill = src().checked && !!det().querySelector('.sh-efound') && has('grid_power') && !has('grid_import') && /in place of/.test(det().textContent);
     if (en0) editor._config.panels.energy = en0; else delete editor._config.panels.energy; editor._emit(); editor._render(); await wait(50);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('editor, Energy: the data source switch (Home Assistant\'s Energy settings or your own sensors, grouped), Month / Year, and one switch per part of the Energy tab', r === true, r); }

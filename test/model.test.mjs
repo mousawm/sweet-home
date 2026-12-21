@@ -8,7 +8,7 @@ import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLev
 import { carSide } from '../src/carart.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
-import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel } from '../src/energysrc.js';
+import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
@@ -1427,7 +1427,16 @@ test('Energy: the data source switch (energy_settings); a card that names its ow
   assert.equal(energyMode({}), 'ha');
   assert.equal(energyMode(null), 'ha');
   assert.equal(energyMode({ current: 'sensor.a', exclude: ['sensor.b'], battery_level: 'sensor.c', devices: [{ entity: 'sensor.d', name: 'D' }] }), 'ha', 'what HA can\'t hold, and names for devices, keep HA');
-  assert.equal(energyMode({ grid_power: 'sensor.g' }), 'own');
+  assert.equal(energyMode({ grid_power: 'sensor.g' }), 'fill', 'sensors named, switch not set: HA, with them in its place');
+  assert.equal(energyMode({ grid_power: 'sensor.g', energy_settings: false }), 'own');
+  { // fill: each sensor picked in the card in HA's place, the rest (solar, battery, gas…) from HA
+    const P = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.gi', stat_cost: 'sensor.gi_cost' }], power: [{ stat_rate: 'sensor.grid_w' }] },
+      { type: 'solar', stat_energy_from: 'sensor.pv', stat_rate: 'sensor.pv_w' }, { type: 'battery', stat_energy_from: 'sensor.bo', stat_energy_to: 'sensor.bi' }] };
+    const F = energySources(P, { grid_power: 'sensor.mine_w', solar_energy: 'sensor.pv_total' });
+    assert.deepEqual([F.mode, F.gridRate, F.gridIn, F.solar, F.solarRates, F.batOut, F.costIn], ['fill', 'sensor.mine_w', 'sensor.gi', ['sensor.pv_total'], ['sensor.pv_w'], ['sensor.bo'], ['sensor.gi_cost']]);
+    const F2 = energySources(P, { grid_import: 'sensor.my_in', price: 0.25 });
+    assert.deepEqual([F2.gridIns, F2.costIn, F2.price, F2.priced, F2.solar], [['sensor.my_in'], [], 0.25, true, ['sensor.pv']], 'a picked price replaces HA\'s costs');
+  }
   assert.equal(energyMode({ solar_power: [] }), 'ha', 'an empty list is nothing picked');
   assert.equal(energyMode({ grid_power: 'sensor.g', energy_settings: true }), 'ha', 'the switch wins');
   assert.equal(energyMode({ energy_settings: false }), 'ha', 'off with no sensor picked: nothing to read, HA\'s Energy settings');
@@ -1479,6 +1488,17 @@ test('Energy: the power split (battery charges from spare solar first), nested d
   assert.deepEqual(compareSum([1, 2, 3, 4], [2, 2, 2, 2], 1), { cur: 3, prev: 4, pct: -25 }, 'the same days only');
   assert.equal(costFromPrice({ 0: 2, 3600000: 1 }, { 0: 0.3 }, 0.1), 0.7);
   assert.equal(costFromPrice({ 0: 2 }, {}, null), null);
+  // Month's start day: this month's, or last month's while it is still ahead; a short month starts on its last day
+  const ms = (y, m, d, day) => { const r = monthStart(new Date(y, m, d, 12), day); return [r.getFullYear(), r.getMonth(), r.getDate(), r.getHours()]; };
+  assert.deepEqual(ms(2026, 11, 21, 1), [2026, 11, 1, 0], 'the 1st (default)');
+  assert.deepEqual(ms(2026, 11, 21, undefined), [2026, 11, 1, 0], 'not set: the 1st');
+  assert.deepEqual(ms(2026, 11, 21, 15), [2026, 11, 15, 0], 'the 15th, passed this month');
+  assert.deepEqual(ms(2026, 11, 15, 15), [2026, 11, 15, 0], 'on the day itself');
+  assert.deepEqual(ms(2026, 11, 10, 15), [2026, 10, 15, 0], 'before the 15th: last month\'s');
+  assert.deepEqual(ms(2027, 0, 5, 15), [2026, 11, 15, 0], 'across the new year');
+  assert.deepEqual(ms(2026, 2, 10, 31), [2026, 1, 28, 0], '31 in February: its last day');
+  assert.deepEqual(ms(2026, 3, 30, 31), [2026, 3, 30, 0], '31 in April: the 30th');
+  assert.deepEqual(ms(2026, 4, 1, 99), [2026, 3, 30, 0], 'out of range: 31');
 });
 
 test('Energy: the solar forecasts of HA\'s Energy settings added up; the battery level found on its device', () => {

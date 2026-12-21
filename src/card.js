@@ -1215,6 +1215,7 @@ export class SweetHomeCard extends HTMLElement {
       case 'jfqc': this._jfQcDone = true; break;
       case 'mtab': this._mTab = { ...(this._mTab || {}), [t.dataset.s]: t.dataset.k }; this._renderInfo(); { const sh = this.$('sheet')?.querySelector('.sheet'); if (sh) sh.scrollTop = 0; } break;
       case 'jfseason': this._jfSeason = { ...(this._jfSeason || {}), [t.dataset.show]: Number(t.dataset.i) }; this._renderInfo(); break;
+      case 'ehtab': this._ehTab = t.dataset.t; this._rerender('ehist'); break; // Energy History's panel on a phone: Summary, Cost, Solar
       case 'ehcmp': this._eh = { ...this._eh, cmp: !this._eh?.cmp }; this._rerender('ehist'); break; // Compare with the previous period
       case 'ehp': this._eh = { ...this._eh, p: t.dataset.p, off: 0, bar: null }; if (t.dataset.p === 'custom' && !this._eh.cs) this._ehDays(7); this._rerender('ehist'); break;
       // Energy History → Custom: the range picker (daterange.js): open it on the range shown, a day tapped, a month, Select;

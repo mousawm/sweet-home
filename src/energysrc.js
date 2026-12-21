@@ -4,8 +4,9 @@ const arr = v => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const uniq = a => [...new Set(a.filter(Boolean))];
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
-// Where the Energy tab's data comes from: 'ha' (Home Assistant's Energy settings) or 'own' (only the sensors picked in the
-// card). `energy_settings` decides; not set, a card that names its own sensors is 'own' (as it was), any other 'ha'.
+// Where the Energy tab's data comes from: 'ha' (Home Assistant's Energy settings), 'own' (only the sensors picked in the
+// card: the editor's switch off) or 'fill' (switch not set, some sensors named: Home Assistant's Energy settings, each
+// sensor picked in the card used in place of HA's; as dashboards worked before the switch).
 // Current, Meters to leave out and Battery level are not sensors of their own: HA's Energy settings can't hold them.
 export const OWN_KEYS = ['grid_power', 'grid_import', 'grid_export', 'price', 'solar_power', 'solar_energy', 'battery_power', 'battery_energy_in', 'battery_energy_out', 'consumers', 'gas_meter', 'water_meter'];
 export const energyOwnPicked = o => OWN_KEYS.some(k => arr(o?.[k]).filter(x => x !== '' && x != null).length);
@@ -13,8 +14,8 @@ export const energyMode = (o = {}) => {
   o = o || {};
   // switched off with no sensor picked: nothing to read, so Home Assistant's Energy settings (hiding the Energy tab is its
   // own switch); the editor shows it on again the next time it opens
-  if (o.energy_settings === true) return 'ha';
-  return energyOwnPicked(o) ? 'own' : 'ha';
+  if (o.energy_settings === true || !energyOwnPicked(o)) return 'ha';
+  return o.energy_settings === false ? 'own' : 'fill';
 };
 
 // what the Energy tab shows (`show`: one switch each, stored only when off); `solar_forecast: false` is the older way to hide
@@ -38,7 +39,20 @@ const hasPrice = f => !!(f?.stat_cost || f?.stat_compensation || f?.entity_energ
 // solar sources. `info` is energy/info (the cost statistics HA makes for a price). 'own': only the card's own sensors.
 export const energySources = (prefs, opts = {}, fallback = {}, info = null) => {
   opts = opts || {};
-  if (energyMode(opts) === 'own') {
+  const mode = energyMode(opts);
+  if (mode === 'fill') { // Home Assistant's, with each sensor picked in the card in its place
+    const H = energySources(prefs, { ...opts, energy_settings: true }, fallback, info), O = energySources(null, { ...opts, energy_settings: false });
+    const pick = (k, ...keys) => (keys.some(x => arr(opts[x]).filter(Boolean).length) ? O[k] : H[k]);
+    const ownPrice = O.priced;
+    return { ...H, mode: 'fill',
+      gridIn: pick('gridIn', 'grid_import'), gridIns: pick('gridIns', 'grid_import'), gridOut: pick('gridOut', 'grid_export'), gridOuts: pick('gridOuts', 'grid_export'),
+      solar: pick('solar', 'solar_energy'), solarRates: pick('solarRates', 'solar_power'), gridRate: pick('gridRate', 'grid_power'),
+      batIn: pick('batIn', 'battery_energy_in'), batOut: pick('batOut', 'battery_energy_out'), batRates: pick('batRates', 'battery_power'),
+      // a price picked in the card: the import × that price, in place of HA's cost statistics
+      costIn: ownPrice ? [] : H.costIn, costOut: ownPrice ? [] : H.costOut, price: ownPrice ? O.price : null, priced: ownPrice || H.priced,
+      gas: pick('gas', 'gas_meter'), water: pick('water', 'water_meter') };
+  }
+  if (mode === 'own') {
     const gi = uniq(arr(opts.grid_import)), go = uniq(arr(opts.grid_export)), price = opts.price ?? null;
     return {
       mode: 'own', gridIn: gi[0] || null, gridOut: go[0] || null, gridIns: gi, gridOuts: go,
@@ -157,6 +171,13 @@ export const forecastSum = (fc, entries, now = new Date()) => {
 
 // a period's grid cost from a price (own sensors): each hour's import × that hour's price (its statistics' mean); hours
 // without one use `now` (the price sensor's state, or a fixed number)
+// Month's start: the given day (1–31) of this month, or of last month while that day is still ahead; a month shorter
+// than the day starts on its last day (31 → 30 Apr, 28 / 29 Feb)
+export const monthStart = (now, day = 1) => {
+  const d = Math.min(31, Math.max(1, Math.round(Number(day)) || 1)), at = (y, m) => new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate()));
+  const c = at(now.getFullYear(), now.getMonth());
+  return c > now ? at(now.getFullYear(), now.getMonth() - 1) : c;
+};
 export const costFromPrice = (giByHour, priceByHour, now) => {
   let c = 0, any = false;
   for (const [h, kwh] of Object.entries(giByHour)) { const p = priceByHour[h] ?? now; if (p == null || !isFinite(p)) continue; c += kwh * p; any = true; }

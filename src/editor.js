@@ -10,7 +10,7 @@
  */
 import { configEntities, brokenEntities } from './repairs.js';
 import { CAR_MODELS } from './car.js';
-import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel } from './energysrc.js';
+import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel, OWN_KEYS } from './energysrc.js';
 import { xmasMode } from './christmas.js';
 import { myViewOk, angleOk, devType, ownView, forgetOwn, saveUserView } from './myview.js';
 import { t, setLang, isRTL } from './i18n.js';
@@ -1839,7 +1839,8 @@ class SweetHomeCardEditor extends HTMLElement {
   // listed, and only what HA can't hold is asked: Current, Meters to leave out, Battery level) or only the sensors picked
   // here (off: grouped by Grid, Solar, Battery, Devices, Gas & water) — then one switch per part of the Energy tab
   _energyForms(det, cur, set) {
-    const ha = cur.energy_settings !== false && energyMode(cur) === 'ha', st = this._hass.states; // just switched off: off, so sensors can be picked
+    // just switched off: off, so sensors can be picked. 'fill' (the switch not set, sensors named): on, with those sensors in HA's place
+    const mode = cur.energy_settings === false ? 'own' : energyMode(cur), ha = mode !== 'own', st = this._hass.states;
     const save = o => { set('energy', Object.keys(o).length ? o : undefined); };
     const now = () => ({ ...(typeof this._config.panels?.energy === 'object' && this._config.panels.energy ? this._config.panels.energy : {}) }); // as it is now (a field may have changed since this was drawn)
     const box = (cls, html) => { const b = document.createElement('div'); b.className = cls; if (html) b.innerHTML = html; det.appendChild(b); return b; };
@@ -1870,21 +1871,23 @@ class SweetHomeCardEditor extends HTMLElement {
       devices: 'Devices: energy meters (kWh)', consumers: 'Devices: power now (W)', gas_meter: 'Gas meter', water_meter: 'Water meter',
       current: 'Current (shown next to Home)', exclude: 'Meters to leave out (e.g. a charger that is not behind the house meter)',
       stored_sensor: 'Energy stored (shown as Stored on the Energy card; empty: not shown)', extra: 'More rows on the Energy card',
-      energy_dashboard_totals: 'Month and Year from the energy meters’ statistics (like Energy History); off: pick your own sensors', month_sensor: 'Month total sensor', year_sensor: 'Year total sensor' };
+      energy_dashboard_totals: ha ? 'Month and Year from Home Assistant’s Energy data (like Energy History); off: pick your own sensors' : 'Month and Year from the energy meters’ statistics (like Energy History); off: pick your own sensors', month_sensor: 'Month total sensor', year_sensor: 'Year total sensor',
+      month_start_day: 'Month starts on day (e.g. 15: from the 15th to the 15th of next month; a shorter month starts on its last day)' };
     const ent = (dc, multiple, domain = 'sensor') => ({ entity: { domain, ...(dc ? { device_class: dc } : {}), ...(multiple ? { multiple: true } : {}) } });
     const FIELDS = { grid_power: ent('power'), grid_import: ent('energy'), grid_export: ent('energy'), price: ent(null, false, ['sensor', 'input_number', 'number']),
       solar_power: ent('power', true), solar_energy: ent('energy', true), battery_power: ent('power', true), battery_energy_in: ent('energy', true), battery_energy_out: ent('energy', true),
       battery_level: ent('battery'), devices: ent('energy', true), consumers: ent('power', true), gas_meter: ent(null), water_meter: ent(null),
-      current: ent('current'), exclude: ent(null, true), stored_sensor: ent(null), extra: ent(null, true), energy_dashboard_totals: { boolean: {} }, month_sensor: ent(null), year_sensor: ent(null) };
+      current: ent('current'), exclude: ent(null, true), stored_sensor: ent(null), extra: ent(null, true), energy_dashboard_totals: { boolean: {} }, month_sensor: ent(null), year_sensor: ent(null), month_start_day: { number: { min: 1, max: 31, step: 1, mode: 'box' } } };
     const MULTI = ['solar_power', 'solar_energy', 'battery_power', 'battery_energy_in', 'battery_energy_out', 'devices', 'consumers', 'exclude', 'extra'];
     const KEEP = ['devices', 'consumers', 'extra']; // a row written as {entity, name, icon…} keeps them
-    const val = (k) => k === 'energy_dashboard_totals' ? cur[k] !== false : MULTI.includes(k) ? arr(cur[k]).map(entityId).filter(Boolean) : cur[k] ?? '';
+    const val = (k) => k === 'energy_dashboard_totals' ? cur[k] !== false : k === 'month_start_day' ? Number(cur[k]) || 1 : MULTI.includes(k) ? arr(cur[k]).map(entityId).filter(Boolean) : cur[k] ?? '';
     const form = (names, el) => {
       const f = this._form(names.map(name => ({ name, selector: FIELDS[name] })), Object.fromEntries(names.map(k => [k, val(k)])), v => {
         const next = now();
         let redraw = false;
         for (const [k, vv] of Object.entries(v)) {
           if (k === 'energy_dashboard_totals') { const was = next[k] !== false; if (vv === false) next[k] = false; else delete next[k]; if (was !== (vv !== false)) redraw = true; continue; }
+          if (k === 'month_start_day') { const d = Math.round(Number(vv)); if (d >= 2 && d <= 31) next[k] = d; else delete next[k]; continue; } // the 1st: the default, not stored
           let x = vv;
           if (KEEP.includes(k)) x = arr(vv).map(id => arr(next[k]).find(o => typeof o === 'object' && entityId(o) === id) || id);
           if (x === '' || x == null || (Array.isArray(x) && !x.length)) delete next[k]; else next[k] = x;
@@ -1910,8 +1913,14 @@ class SweetHomeCardEditor extends HTMLElement {
         ];
         for (const [icon, name, detail] of rows) fb.insertAdjacentHTML('beforeend', `<div class="sh-intr ${detail ? 'ok' : 'no'}"><ha-icon icon="${icon}"></ha-icon><span><b>${esc(t(name))}</b><small>${esc(detail || t(name === 'Electricity Maps' ? 'Not found: add the Electricity Maps integration' : 'Not set in Energy settings'))}</small></span><ha-icon icon="${detail ? 'mdi:check-circle' : 'mdi:information-outline'}"></ha-icon></div>`);
       }
+      if (mode === 'fill') { // sensors named in the card before the switch: each is used in place of Home Assistant's
+        head('Your own sensors, used in place of Home Assistant’s');
+        form(OWN_KEYS.filter(k => arr(cur[k]).filter(x => x !== '' && x != null).length));
+        box('sh-hint', esc(t('Everything else comes from Home Assistant’s Energy settings. Switch off to use only your own sensors.')));
+      }
       head('Not in Home Assistant’s Energy settings');
-      form(['current', 'exclude', 'battery_level', 'stored_sensor', 'extra']);
+      // Month / Year: Home Assistant's Energy statistics (on by default), else your own total sensors
+      form(['current', 'exclude', 'battery_level', 'stored_sensor', 'extra', 'energy_dashboard_totals', ...(cur.energy_dashboard_totals === false ? ['month_sensor', 'year_sensor'] : []), 'month_start_day']);
       if (!cur.battery_level && lvlFound) box('sh-hint', esc(t('Battery level found: {0}', lvlFound)));
     } else {
       // your own sensors, grouped; a group opens with a tap (Grid opens by itself)
@@ -1920,8 +1929,9 @@ class SweetHomeCardEditor extends HTMLElement {
       for (const [key, title, icon, names] of [['grid', 'Grid', 'mdi:transmission-tower', ['grid_power', 'grid_import', 'grid_export', 'price']], ['solar', 'Solar', 'mdi:solar-panel-large', ['solar_power', 'solar_energy']],
         ['battery', 'Battery', 'mdi:home-battery', ['battery_power', 'battery_energy_in', 'battery_energy_out', 'battery_level']], ['devices', 'Devices', 'mdi:power-plug', ['devices', 'consumers']],
         ['gas', 'Gas & water', 'mdi:fire', ['gas_meter', 'water_meter']],
-        ['more', 'More', 'mdi:dots-horizontal', ['current', 'exclude', 'stored_sensor', 'extra', 'energy_dashboard_totals', ...(cur.energy_dashboard_totals === false ? ['month_sensor', 'year_sensor'] : [])]]]) {
-        const of = names.filter(k => k !== 'energy_dashboard_totals').length, count = o => names.filter(k => k !== 'energy_dashboard_totals' && arr(o[k]).filter(x => x !== '' && x != null).length).length;
+        ['more', 'More', 'mdi:dots-horizontal', ['current', 'exclude', 'stored_sensor', 'extra', 'energy_dashboard_totals', ...(cur.energy_dashboard_totals === false ? ['month_sensor', 'year_sensor'] : []), 'month_start_day']]]) {
+        const SET = k => !['energy_dashboard_totals', 'month_start_day'].includes(k); // settings, not sensors: not counted
+        const of = names.filter(SET).length, count = o => names.filter(k => SET(k) && arr(o[k]).filter(x => x !== '' && x != null).length).length;
         const d = document.createElement('details'); d.className = 'sh-eg'; d.dataset.eg = key; d.open = open.has(key);
         d.innerHTML = `<summary><ha-icon icon="${icon}"></ha-icon><span>${esc(t(title))}</span><small>${esc(t('{0} of {1} set', count(cur), of))}</small></summary>`;
         d._count = o => { d.querySelector('summary small').textContent = t('{0} of {1} set', count(o), of); };

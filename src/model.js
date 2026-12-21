@@ -1360,13 +1360,14 @@ export function buildModel(cfg = {}, hass) {
     energy: {
       // where the data comes from: Home Assistant's Energy settings ('ha') or only the sensors picked here ('own'); what shows
       mode: energyMode(EN), show: energyShow(EN),
-      grid: (energyMode(EN) === 'own' && EN.grid_power) || null, solar: (energyMode(EN) === 'own' && arr(EN.solar_power)[0]) || null,
-      solars: energyMode(EN) === 'own' ? arr(EN.solar_power).filter(Boolean) : [], current: EN.current || null,
-      batteries: energyMode(EN) === 'own' ? arr(EN.battery_power).filter(Boolean) : [], batteryLevel: EN.battery_level || null,
+      grid: (energyMode(EN) !== 'ha' && EN.grid_power) || null, solar: (energyMode(EN) !== 'ha' && arr(EN.solar_power)[0]) || null,
+      solars: energyMode(EN) !== 'ha' ? arr(EN.solar_power).filter(Boolean) : [], current: EN.current || null,
+      batteries: energyMode(EN) !== 'ha' ? arr(EN.battery_power).filter(Boolean) : [], batteryLevel: EN.battery_level || null,
       // Month / Year: from Home Assistant's Energy statistics (energy_dashboard_totals, on by default), else the picked sensors
       monthly: EN.energy_dashboard_totals === false ? EN.month_sensor || null : null, yearly: EN.energy_dashboard_totals === false ? EN.year_sensor || null : null,
+      monthStartDay: Math.min(31, Math.max(1, Math.round(Number(EN.month_start_day)) || 1)), // Month counts from this day
       stored: EN.stored_sensor || null,
-      consumers: (energyMode(EN) === 'own' ? arr(EN.consumers) : []).map(c => (typeof c === 'string' ? { entity: c } : c)).filter(c => c?.entity).map(c => [c.entity, c.name || R.name(c.entity), c.icon || 'mdi:flash']),
+      consumers: (energyMode(EN) !== 'ha' ? arr(EN.consumers) : []).map(c => (typeof c === 'string' ? { entity: c } : c)).filter(c => c?.entity).map(c => [c.entity, c.name || R.name(c.entity), c.icon || 'mdi:flash']),
       extra: arr(EN.extra).map(c => (typeof c === 'string' ? { entity: c } : c || {})).filter(c => c.entity).map(c => ({ id: c.entity, name: c.name || R.name(c.entity), icon: c.icon || 'mdi:flash' })), // entity_id or {entity, name, icon}
       exclude: arr(EN.exclude),
     },
