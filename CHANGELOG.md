@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Energy History: on tablets and computers, Custom and Compare show their names next to the icon again (icons only on a phone); the Cost and Solar panels have the same room under them as Summary, so the chart no longer sits right against them.
 
 ### Changed
 
