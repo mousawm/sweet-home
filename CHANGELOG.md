@@ -11,6 +11,24 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.86-beta.2 — 2026-12-21
+
+### Fixed
+- Energy: devices Home Assistant marks as inside another (a fridge on a metered kitchen circuit) show under it, indented, and are counted once: the devices no longer add up to more than the home used, and Untracked shows again.
+- Energy: grid energy from every tariff in Home Assistant's Energy settings (peak / off-peak) is added up; only the first was read.
+
+### Changed
+- Energy, card editor: one switch, *Use Home Assistant's Energy settings*. On (new dashboards): everything comes from Settings → Dashboards → Energy, and the editor lists what it found there. Off: the card uses only the sensors you pick, grouped by Grid, Solar, Battery, Devices and Gas & water. A dashboard that already names its own sensors starts off, and from now on reads only what it picks (add its grid import / export meters for Energy History). Off with no sensor picked reads Home Assistant's Energy settings again.
+- Energy: the Solar Forecast box reads the forecasts linked to the solar sources in Home Assistant's Energy settings (several added up), else the Forecast.Solar sensors as before.
+
+### Added
+- Energy: home batteries: a Battery bubble under the flow (power, charging or discharging, charge level), its flow lines, and the battery in today's power chart; Home now counts the battery in or out. `battery_level` picks the charge sensor when it isn't found on the battery's device.
+- Energy: costs (with prices set): under Today / Month / Year, and grid cost, export income, net cost and what solar saved in Energy History.
+- Energy History: self-sufficiency and solar used at home gauges, and the low-carbon share with Electricity Maps.
+- Energy History: Compare, the previous period as faded bars behind and the change over the same days.
+- Energy History: Gas and Water tiles (total, cost, change, daily bars) when set in Home Assistant's Energy settings.
+- Card editor, Energy: *Show on the Energy tab*, one switch per part (energy flow, today's power, battery, costs, gauges, Compare, gas & water, low-carbon, solar forecast, devices); a part with no data is greyed with the reason (`show`).
+
 ## v0.6.86-beta.1 — 2026-12-21
 
 ### Fixed

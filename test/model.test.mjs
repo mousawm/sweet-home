@@ -8,7 +8,7 @@ import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLev
 import { carSide } from '../src/carart.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
-import { energySources, sumSeries, spkHideRead, spkHideWrite } from '../src/energysrc.js';
+import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
@@ -1417,10 +1417,80 @@ test("Energy: every solar source is read (added up), or the card's own solar_ene
   assert.deepEqual(S.solarRates, ['sensor.pv1_w', 'sensor.pv2_w']);
   assert.deepEqual(energySources(prefs, { solar_energy: 'sensor.pv_total' }).solar, ['sensor.pv_total'], 'solar_energy wins');
   assert.deepEqual(energySources(prefs, { solar_energy: ['sensor.a', 'sensor.b'] }).solar, ['sensor.a', 'sensor.b']);
-  assert.deepEqual(energySources(null, {}, { gridIn: 'sensor.x', solar: 'sensor.s' }), { gridIn: 'sensor.x', gridOut: null, solar: ['sensor.s'], solarRates: [] }, "no Energy settings: the card's fallback");
+  { const F = energySources(null, {}, { gridIn: 'sensor.x', solar: 'sensor.s' }); assert.deepEqual([F.gridIn, F.gridOut, F.solar, F.solarRates, F.gridIns], ['sensor.x', null, ['sensor.s'], [], ['sensor.x']], "no Energy settings: the card's fallback"); }
   assert.deepEqual(energySources(null).solar, []);
   assert.deepEqual(sumSeries([[0, 1, null, null], [2, null, 3, null], [0, 0, 1, null]]), [2, 1, 4, null]);
   assert.deepEqual(sumSeries([]), []);
+});
+
+test('Energy: the data source switch (energy_settings); a card that names its own sensors stays on them', () => {
+  assert.equal(energyMode({}), 'ha');
+  assert.equal(energyMode(null), 'ha');
+  assert.equal(energyMode({ current: 'sensor.a', exclude: ['sensor.b'], battery_level: 'sensor.c', devices: [{ entity: 'sensor.d', name: 'D' }] }), 'ha', 'what HA can\'t hold, and names for devices, keep HA');
+  assert.equal(energyMode({ grid_power: 'sensor.g' }), 'own');
+  assert.equal(energyMode({ solar_power: [] }), 'ha', 'an empty list is nothing picked');
+  assert.equal(energyMode({ grid_power: 'sensor.g', energy_settings: true }), 'ha', 'the switch wins');
+  assert.equal(energyMode({ energy_settings: false }), 'ha', 'off with no sensor picked: nothing to read, HA\'s Energy settings');
+  assert.equal(energyMode({ energy_settings: false, grid_import: 'sensor.i' }), 'own');
+  // strictly the picked sensors when off: nothing from HA's Energy settings
+  const prefs = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.gi' }] }, { type: 'solar', stat_energy_from: 'sensor.pv' }] };
+  const O = energySources(prefs, { energy_settings: false, grid_import: 'sensor.mine', price: 0.3 });
+  assert.deepEqual([O.mode, O.gridIn, O.solar, O.priced, O.price], ['own', 'sensor.mine', [], true, 0.3]);
+  // what shows: every part by default; stored only when off; the older solar_forecast: false
+  assert.ok(Object.values(energyShow({})).every(Boolean));
+  assert.deepEqual([energyShow({ show: { cost: false } }).cost, energyShow({ show: { cost: false } }).flow, energyShow({ solar_forecast: false }).forecast], [false, true, false]);
+});
+
+test('Energy: batteries, prices, gas, water and the solar forecast from Home Assistant\'s Energy settings', () => {
+  const prefs = { energy_sources: [
+    { type: 'grid', flow_from: [{ stat_energy_from: 'sensor.peak', stat_cost: 'sensor.peak_cost' }, { stat_energy_from: 'sensor.offpeak', number_energy_price: 0.2 }],
+      flow_to: [{ stat_energy_to: 'sensor.out', entity_energy_price: 'sensor.feed_in' }], power: [{ stat_rate: 'sensor.grid_w' }] },
+    { type: 'solar', stat_energy_from: 'sensor.pv', config_entry_solar_forecast: ['fc1', 'fc2'] }, { type: 'solar', stat_energy_from: 'sensor.pv2', config_entry_solar_forecast: ['fc2'] },
+    { type: 'battery', stat_energy_from: 'sensor.bat_out', stat_energy_to: 'sensor.bat_in', stat_rate: 'sensor.bat_w' },
+    { type: 'gas', stat_energy_from: 'sensor.gas', stat_cost: 'sensor.gas_cost' }, { type: 'water', stat_energy_from: 'sensor.water' }],
+    device_consumption: [{ stat_consumption: 'sensor.fridge', included_in_stat: 'sensor.kitchen' }] };
+  const info = { cost_sensors: { 'sensor.offpeak': 'sensor.offpeak_cost', 'sensor.out': 'sensor.out_compensation', 'sensor.water': 'sensor.water_cost' } };
+  const S = energySources(prefs, {}, {}, info);
+  assert.deepEqual(S.gridIns, ['sensor.peak', 'sensor.offpeak'], 'every tariff');
+  assert.deepEqual([S.gridRate, S.batIn, S.batOut, S.batRates], ['sensor.grid_w', ['sensor.bat_in'], ['sensor.bat_out'], ['sensor.bat_w']]);
+  assert.deepEqual([S.costIn, S.costOut, S.priced], [['sensor.peak_cost', 'sensor.offpeak_cost'], ['sensor.out_compensation'], true]);
+  assert.deepEqual([S.gas, S.water], [[{ stat: 'sensor.gas', cost: 'sensor.gas_cost' }], [{ stat: 'sensor.water', cost: 'sensor.water_cost' }]]);
+  assert.deepEqual(S.forecasts, ['fc1', 'fc2']);
+  assert.equal(S.devices[0].included_in_stat, 'sensor.kitchen');
+  // the newer form: the meters on the grid source itself
+  const N = energySources({ energy_sources: [{ type: 'grid', stat_energy_from: 'sensor.a', stat_energy_to: 'sensor.b', stat_rate: 'sensor.w' }] });
+  assert.deepEqual([N.gridIn, N.gridOut, N.gridRate, N.priced], ['sensor.a', 'sensor.b', 'sensor.w', false]);
+});
+
+test('Energy: the power split (battery charges from spare solar first), nested devices, gauges, low-carbon, compare', () => {
+  assert.deepEqual(powerSplit(350, 3200, 0, 1400), { S: 1800, B: 0, I: 350, C: 1400, X: 0, home: 2150 });
+  assert.deepEqual(powerSplit(-500, 2000), { S: 1500, B: 0, I: 0, C: 0, X: 500, home: 1500 }, 'no battery: as before');
+  assert.equal(powerSplit(100, 0, 600, 0).home, 700, 'battery discharging into the home');
+  // a fridge and a dishwasher on a metered kitchen circuit: under it, counted once
+  const N = nestDevices([{ id: 'ac', t: 3.6 }, { id: 'fridge', parent: 'kitchen', t: 2 }, { id: 'kitchen', t: 6.2 }, { id: 'dish', parent: 'kitchen', t: 1.5 }, { id: 'lost', parent: 'nowhere', t: 1 }]);
+  assert.deepEqual(N.list.map(x => `${x.id}:${x.depth}`), ['kitchen:0', 'fridge:1', 'dish:1', 'ac:0', 'lost:0']);
+  assert.deepEqual(N.roots, ['kitchen', 'ac', 'lost']);
+  assert.deepEqual(nestDevices([{ id: 'a', parent: 'b', t: 1 }, { id: 'b', parent: 'a', t: 2 }]).list.length, 2, 'a loop shows each once');
+  assert.equal(ownPart(6.2, [2, 1.5]), 2.7);
+  assert.deepEqual(gauges({ used: 10, gi: 2.9, go: 1, so: 8 }), { self: 71, solar: 88 });
+  assert.deepEqual(gauges({ used: 0, gi: 0, go: 0, so: 0 }), { self: null, solar: null });
+  assert.deepEqual(lowCarbon([1, 1], [50, null], 4), { low: 3, pct: 75 }, 'an hour without a reading takes the average');
+  assert.equal(lowCarbon([1], [null], 1), null);
+  assert.deepEqual(compareSum([1, 2, 3, 4], [2, 2, 2, 2], 1), { cur: 3, prev: 4, pct: -25 }, 'the same days only');
+  assert.equal(costFromPrice({ 0: 2, 3600000: 1 }, { 0: 0.3 }, 0.1), 0.7);
+  assert.equal(costFromPrice({ 0: 2 }, {}, null), null);
+});
+
+test('Energy: the solar forecasts of HA\'s Energy settings added up; the battery level found on its device', () => {
+  const now = new Date(2026, 11, 21, 12, 30), h = (d, hr) => new Date(2026, 11, d, hr).toISOString();
+  const fc = { a: { wh_hours: { [h(21, 9)]: 1000, [h(21, 12)]: 3000, [h(21, 15)]: 2000, [h(22, 12)]: 5000 } }, b: { wh_hours: { [h(21, 12)]: 1000 } }, c: { wh_hours: { [h(21, 13)]: 9999 } } };
+  const F = forecastSum(fc, ['a', 'b'], now);
+  assert.deepEqual([F.today, F.tomorrow, F.remaining, F.peak.getHours()], [7, 5, 4, 12]);
+  assert.equal(forecastSum(fc, [], now), null);
+  const hass = { entities: { 'sensor.bat_w': { device_id: 'D' }, 'sensor.soc': { device_id: 'D' }, 'sensor.other': { device_id: 'X' } },
+    states: { 'sensor.soc': { state: '82', attributes: { device_class: 'battery' } }, 'sensor.other': { state: '5', attributes: { device_class: 'battery' } } } };
+  assert.equal(findBatteryLevel(hass, ['sensor.nope', 'sensor.bat_w']), 'sensor.soc');
+  assert.equal(findBatteryLevel(hass, []), null);
 });
 
 test("Energy: the power chart's hidden legend items are kept as text", () => {

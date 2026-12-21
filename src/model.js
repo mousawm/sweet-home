@@ -8,6 +8,7 @@
 import { zbConfig } from './zigbee.js';
 import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
 import { carFind, carModel, guessModel, carKind } from './car.js';
+import { energyMode, energyShow } from './energysrc.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -1232,7 +1233,7 @@ export function buildModel(cfg = {}, hass) {
   const hasMS = !!((!mserver.plex.off) || (!mserver.jellyfin.off && (mserver.jellyfin.clients || R.ofPlatform(mserver.jellyfin.view, /^media_player\./).length || R.ofPlatform('jellyfin', /^media_player\./).length)) || mserver.sonarr.upcoming || mserver.radarr.movies || mserver.qbt.down);
 
   // solar forecast (Forecast.Solar)
-  const fs = re => ((P.energy || {}).solar_forecast === false ? null : plat('forecast_solar', re)); // off in the editor: hidden
+  const fs = re => (!energyShow(P.energy || {}).forecast ? null : plat('forecast_solar', re)); // off in the editor: hidden
   const forecast = { today: fs(/energy_production_today$/), remaining: fs(/energy_production_today_remaining$/), tomorrow: fs(/energy_production_tomorrow$/), peak: fs(/power_highest_peak_time_today$/) };
 
   const media = P.media || {};
@@ -1355,13 +1356,17 @@ export function buildModel(cfg = {}, hass) {
       batteryMax: num(AT.battery_threshold, 15), batteryExcludeDevices: arr(AT.battery_exclude_devices), batteryExclude: arr(AT.battery_exclude),
       batteryExtra: AT.battery_extra || {}, rssiMin: num(AT.wifi_threshold, -75), tunnels: AT.tunnels !== false,
     },
-    ehist: { gridIn: null, gridOut: null, solar: null, devices: arr(EN.devices).map(d => [d.entity, d.name, d.icon || 'mdi:flash', d.color || '#38bdf8', d.max_kwh_per_hour]) },
+    ehist: { gridIn: null, gridOut: null, solar: null, devices: arr(EN.devices).map(d => (typeof d === 'string' ? { entity: d } : d)).filter(d => d?.entity).map(d => [d.entity, d.name, d.icon || 'mdi:flash', d.color || '#38bdf8', d.max_kwh_per_hour, d.included_in || null]) },
     energy: {
-      grid: EN.grid_power || null, solar: arr(EN.solar_power)[0] || null, solars: arr(EN.solar_power).filter(Boolean), current: EN.current || null,
+      // where the data comes from: Home Assistant's Energy settings ('ha') or only the sensors picked here ('own'); what shows
+      mode: energyMode(EN), show: energyShow(EN),
+      grid: (energyMode(EN) === 'own' && EN.grid_power) || null, solar: (energyMode(EN) === 'own' && arr(EN.solar_power)[0]) || null,
+      solars: energyMode(EN) === 'own' ? arr(EN.solar_power).filter(Boolean) : [], current: EN.current || null,
+      batteries: energyMode(EN) === 'own' ? arr(EN.battery_power).filter(Boolean) : [], batteryLevel: EN.battery_level || null,
       // Month / Year: from Home Assistant's Energy statistics (energy_dashboard_totals, on by default), else the picked sensors
       monthly: EN.energy_dashboard_totals === false ? EN.month_sensor || null : null, yearly: EN.energy_dashboard_totals === false ? EN.year_sensor || null : null,
       stored: EN.stored_sensor || null,
-      consumers: arr(EN.consumers).map(c => [c.entity, c.name || R.name(c.entity), c.icon || 'mdi:flash']),
+      consumers: (energyMode(EN) === 'own' ? arr(EN.consumers) : []).map(c => (typeof c === 'string' ? { entity: c } : c)).filter(c => c?.entity).map(c => [c.entity, c.name || R.name(c.entity), c.icon || 'mdi:flash']),
       extra: arr(EN.extra).map(c => (typeof c === 'string' ? { entity: c } : c || {})).filter(c => c.entity).map(c => ({ id: c.entity, name: c.name || R.name(c.entity), icon: c.icon || 'mdi:flash' })), // entity_id or {entity, name, icon}
       exclude: arr(EN.exclude),
     },

@@ -883,6 +883,33 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 /* Energy History tiles: number + unit stay on one line; on narrow phones the text shrinks with the row's width */
 .kpis.eh4{container-type:inline-size}.kpis.eh4 b{font-size:min(15px,3.9cqw)}.kpis.eh4 b small{font-size:max(.62em,8px);margin-left:1px}
 .kpis.e4 div{padding:8px 8px}.kpis.e4 b{white-space:normal;line-height:1.15}.kpis.e4 b small{white-space:nowrap}
+/* energy: the battery (flow bubble under Grid / Home, its lines), costs, gauges, Compare, gas & water, sub-devices */
+.n-bat{left:50%;transform:translateX(-50%)}.n-bat ha-icon{background:rgba(45,212,191,.16);color:#2dd4bf}.n-bat.on ha-icon{box-shadow:0 0 24px -6px #2dd4bf}
+.n-bat span em{font-style:normal;color:#2dd4bf;font-weight:600}.batbar{display:block;width:54px;height:4px;margin-top:4px;border-radius:2px;background:rgba(var(--ink),.1);overflow:hidden}.batbar i{display:block;height:100%;background:#2dd4bf;border-radius:2px}
+.fl.act.bat{stroke:#2dd4bf;filter:drop-shadow(0 0 4px #2dd4bf)}
+.pwbig.four{grid-template-columns:repeat(2,1fr)}
+.kpis em.ecost{color:var(--amber);font-weight:600;margin-top:1px;white-space:nowrap}
+.ehcost{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 8px}.ehcost.two{grid-template-columns:repeat(2,1fr)}
+.ehcost>div{padding:9px 10px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.ehcost>div[data-act]{cursor:pointer}.ehcost span{font-size:10.5px;color:var(--mu)}.ehcost b{font-size:15px;font-weight:700;white-space:nowrap}.ehcost b.red{color:#f87171}.ehcost b.green{color:var(--green)}.ehcost b.amber{color:var(--amber)}
+.ehcost em{font-style:normal;font-size:10.5px;color:var(--green);margin-top:2px}
+.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin:0 0 10px}
+.gauge{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 6px 9px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);min-width:0}.gauge[data-act]{cursor:pointer}
+.gauge svg{width:58px;height:58px;transform:rotate(135deg)}.gauge circle{fill:none;stroke-width:4;stroke-linecap:round}.gtrack{stroke:rgba(var(--ink),.1);stroke-dasharray:75 100}
+.gauge>b{position:absolute;top:30px;left:0;right:0;font-size:14px;font-weight:700}.gauge>b small{font-size:9px}
+.gauge>span{font-size:11.5px;font-weight:600;margin-top:-6px}.gauge>small{font-size:10px;color:var(--mu);margin:1px 0 0;opacity:1;line-height:1.25}
+.seg.ehseg.six{grid-template-columns:repeat(6,1fr)}.seg.ehseg button.ehcmp.on{color:var(--teal)}
+.ehprev{fill:rgba(var(--ink),.05);stroke:rgba(var(--ink),.38);stroke-width:1;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}.ehlg .lg i.prev{background:rgba(var(--ink),.06);border:1px dashed rgba(var(--ink),.45)}
+.ehcmpl{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:0 0 10px;padding:9px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);font-size:12px;color:var(--mu)}
+.ehcmpl ha-icon{--mdc-icon-size:18px}.ehcmpl strong{font-size:17px;font-weight:700}.ehcmpl span b{color:var(--tx)}
+.ehcmpl.down{border-color:rgba(52,211,153,.4)}.ehcmpl.down ha-icon,.ehcmpl.down strong{color:var(--green)}.ehcmpl.up{border-color:rgba(251,191,36,.4)}.ehcmpl.up ha-icon,.ehcmpl.up strong{color:var(--amber)}
+.gws{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin:12px 0 4px}
+.gwt{display:flex;flex-direction:column;padding:10px 12px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);cursor:pointer;min-width:0}
+.gwh{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600}.gwh ha-icon{--mdc-icon-size:17px;color:var(--c)}
+.gwt>b{font-size:19px;font-weight:700;margin-top:4px}.gwt>small{font-size:10.5px;color:var(--mu);margin:0;opacity:1}
+.gwb{display:flex;align-items:flex-end;gap:2px;height:28px;margin-top:8px}.gwb i{flex:1;min-width:1px;background:var(--c);opacity:.8;border-radius:2px 2px 0 0}
+.crow.ehrow.sub{margin-inline-start:calc(var(--d,1) * 16px);border-inline-start:2px solid rgba(var(--ink),.08);border-radius:0 10px 10px 0}
+.fc .fcsrc{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--blue);margin:3px 0 0;opacity:1}.fc .fcsrc ha-icon{--mdc-icon-size:12px}
 .cons{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .crow{display:grid;grid-template-columns:20px 84px 1fr 62px;align-items:center;gap:8px;font-size:12px;cursor:pointer}
 .crow ha-icon{--mdc-icon-size:16px;color:var(--mu)}.crow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crow b{text-align:right;font-size:12px}
