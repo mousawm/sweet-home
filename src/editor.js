@@ -1872,7 +1872,8 @@ class SweetHomeCardEditor extends HTMLElement {
       current: 'Current (shown next to Home)', exclude: 'Meters to leave out (e.g. a charger that is not behind the house meter)',
       stored_sensor: 'Energy stored (shown as Stored on the Energy card; empty: not shown)', extra: 'More rows on the Energy card',
       energy_dashboard_totals: ha ? 'Month and Year from Home Assistant’s Energy data (like Energy History); off: pick your own sensors' : 'Month and Year from the energy meters’ statistics (like Energy History); off: pick your own sensors', month_sensor: 'Month total sensor', year_sensor: 'Year total sensor',
-      month_start_day: 'Month starts on day (e.g. 15: from the 15th to the 15th of next month; a shorter month starts on its last day)' };
+      month_start_day: 'Month starts on day' };
+    const HELP = { month_start_day: 'e.g. 15: from the 15th to the 15th of next month; a shorter month starts on its last day' }; // a line under the field
     const ent = (dc, multiple, domain = 'sensor') => ({ entity: { domain, ...(dc ? { device_class: dc } : {}), ...(multiple ? { multiple: true } : {}) } });
     const FIELDS = { grid_power: ent('power'), grid_import: ent('energy'), grid_export: ent('energy'), price: ent(null, false, ['sensor', 'input_number', 'number']),
       solar_power: ent('power', true), solar_energy: ent('energy', true), battery_power: ent('power', true), battery_energy_in: ent('energy', true), battery_energy_out: ent('energy', true),
@@ -1882,7 +1883,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const KEEP = ['devices', 'consumers', 'extra']; // a row written as {entity, name, icon…} keeps them
     const val = (k) => k === 'energy_dashboard_totals' ? cur[k] !== false : k === 'month_start_day' ? Number(cur[k]) || 1 : MULTI.includes(k) ? arr(cur[k]).map(entityId).filter(Boolean) : cur[k] ?? '';
     const form = (names, el) => {
-      const f = this._form(names.map(name => ({ name, selector: FIELDS[name] })), Object.fromEntries(names.map(k => [k, val(k)])), v => {
+      const f = this._form(names.map(name => ({ name, selector: FIELDS[name], ...(HELP[name] ? { help: HELP[name] } : {}) })), Object.fromEntries(names.map(k => [k, val(k)])), v => {
         const next = now();
         let redraw = false;
         for (const [k, vv] of Object.entries(v)) {

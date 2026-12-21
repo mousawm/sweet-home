@@ -1381,15 +1381,15 @@ try {
     const E2 = card.shadowRoot.getElementById('ehist');
     out.costRow = E2.querySelectorAll('.ehcost > div').length === 3 && /saved by solar/.test(E2.querySelector('.ehcost').textContent);
     out.gauges = [...E2.querySelectorAll('.gauge > span')].map(x => x.textContent).join() === 'Self-sufficiency,Solar used at home,Low-carbon' || [...E2.querySelectorAll('.gauge > span')].map(x => x.textContent).join();
-    out.compare = !!E2.querySelector('.ehcmpl') && !!E2.querySelector('.ehprev') && E2.querySelector('[data-act=ehcmp]').classList.contains('on');
+    out.compare = !!E2.querySelector('.ehcmpl .sht') && getComputedStyle(E2.querySelector('.ehcmpl .sht')).display !== 'none' && /same time/.test(E2.querySelector('.ehcmpl').title) && !!E2.querySelector('.ehcmpl') && !!E2.querySelector('.ehprev') && E2.querySelector('[data-act=ehcmp]').classList.contains('on');
     out.gas = /Gas/.test(E2.querySelector('.gwt')?.textContent || '') && E2.querySelectorAll('.gwt .gwb i').length === 24;
     const rows = [...E2.querySelectorAll('.cons .ehrow')];
     out.nested = rows[0]?.dataset.id === 'sensor.kitchen' && rows[1]?.dataset.id === 'sensor.fridge' && rows[1].classList.contains('sub') && !E2.querySelector('.ehrow.untr') === false || rows.map(r => r.dataset.id + (r.classList.contains('sub') ? '>' : '')).join();
-    // a phone: a tab row under the date (Summary, Cost, Solar), one panel at a time; on a wide card, hidden, every panel shown.
+    // every width: a tab row under the date (Summary, Cost, Solar), one panel at a time.
     // Net Imported: only the net and its bar (imported and exported are the totals above it)
     const tb = () => [...card.shadowRoot.querySelectorAll('#ehist .ehtabs button')];
-    out.tabs = tb().map(x => x.textContent + (x.classList.contains('on') ? '*' : '')).join() === 'Summary*,Cost,Solar' && getComputedStyle(card.shadowRoot.querySelector('#ehist .ehtabs')).display === 'none'
-      && getComputedStyle(card.shadowRoot.querySelector('#ehist .ehcost')).display !== 'none' && !card.shadowRoot.querySelector('#ehist .ehbal-l') || tb().map(x => x.textContent).join();
+    out.tabs = tb().map(x => x.textContent + (x.classList.contains('on') ? '*' : '')).join() === 'Summary*,Cost,Solar' && getComputedStyle(card.shadowRoot.querySelector('#ehist .ehtabs')).display !== 'none'
+      && getComputedStyle(card.shadowRoot.querySelector('#ehist .ehcost')).display === 'none' && !card.shadowRoot.querySelector('#ehist .ehbal-l') || tb().map(x => x.textContent).join();
     tb()[1].click(); await wait(100);
     const on = () => [...card.shadowRoot.querySelectorAll('#ehist .ehpn.on')].map(x => x.className.split(' ')[0]).join();
     out.tabCost = card._ehTab === 'cost' && on() === 'ehcost' && tb()[1].getAttribute('aria-selected') === 'true' || on();
