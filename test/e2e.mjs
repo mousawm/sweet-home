@@ -16,6 +16,11 @@ const server = createServer(async (req, res) => {
 }).listen(0);
 const base = `http://127.0.0.1:${server.address().port}/test/`;
 
+// E2E_PARTS=card1,card2 runs only those parts (CI runs them as parallel jobs); left out, every part runs
+const PARTS = ['card1', 'card2', 'extras', 'editor', 'arabic', 'zigbee'];
+const want = (process.env.E2E_PARTS || '').split(',').map(s => s.trim()).filter(Boolean);
+for (const w of want) if (!PARTS.includes(w)) { console.error(`unknown part "${w}" (parts: ${PARTS.join(', ')})`); process.exit(1); }
+const part = name => !want.length || want.includes(name);
 let failed = 0;
 const check = (name, ok, info = '') => { if (ok) console.log('  ok  ', name); else { failed++; console.log('  FAIL', name, info); } };
 const browser = await chromium.launch();
@@ -42,10 +47,12 @@ async function open(query, viewport = { width: 1500, height: 2200 }) {
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   });
 try {
-  console.log('card');
-  let p = await open('?config=demo');
-  // Tabs & panels: a panel's fields are built when it is opened; open them all (they stay open across redraws)
+  let p;
   const openPanels = () => p.evaluate(async () => { for (const d of editor.querySelectorAll('details.sh-panel')) d.open = true; await new Promise(r => setTimeout(r, 30)); });
+  if (part('card1')) {
+  console.log('card');
+  p = await open('?config=demo');
+  // Tabs & panels: a panel's fields are built when it is opened; open them all (they stay open across redraws)
   check('two floors and a floor switch', await p.evaluate(() => card._model.levels.length === 2 && card.shadowRoot.querySelectorAll('[data-act=level]').length === 2));
   await p.evaluate(() => card.shadowRoot.querySelector('[data-act=level][data-level="1"]').click());
   check('switching floors', await p.evaluate(() => card._level === 1 && card._three.level === 1));
@@ -434,7 +441,7 @@ try {
   { const r = await p.evaluate(async () => {
     const R = card.shadowRoot, wait = ms => new Promise(res => setTimeout(res, ms)), d = R.getElementById('drawer');
     if (card._info) { card._closeSheet(); await wait(300); }
-    card._select('living_room'); await settle({ still: true });
+    card._select('living_room'); await wait(600);
     const dr = d.getBoundingClientRect(), lbl = [...R.querySelectorAll('.lbl')].find(el => el.style.display !== 'none' && !el.classList.contains('dim'));
     // a label moved under the panel, as the 3D view's labels are when the house sits behind it
     const lr = R.getElementById('labels').getBoundingClientRect(), was = lbl.style.transform; lbl.style.transform = `translate(${dr.left - lr.left + 20}px,${dr.top - lr.top + 80}px)`;
@@ -620,6 +627,12 @@ try {
       picked: { shown: 'media_player.t_kids', kept: 'media_player.t_kids', sel: 'media_player.t_kids' }, acts: 'media_player.t_kids', stays: 'media_player.t_kids', badge: '2', lastPicked: 'media_player.t_kids', one: 0 });
     return got === want || got;
   }); check('media, several TVs: a tab each; opens on the playing TV, a tapped tab is kept and its controls act on it; the Media tab counts the TVs playing', r === true, r); }
+  check('no page errors (card, part 1)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+  }
+  if (part('card2')) {
+  console.log('card, part 2');
+  p = await open('?config=demo');
   // ---- Jellyfin + JellyHA: Now Watching, clients and library from JellyHA; playing on the TV through the official integration
   // a shared setup: JellyHA's players and sensor, the official integration's phone app, a Shield (Android TV over ADB)
   const jfSetup = `(() => {
@@ -1428,6 +1441,8 @@ try {
   }); check('energy: battery (bubble, level, flow, chart), costs, gauges, low-carbon, Compare, gas, devices inside another, the forecast from Energy settings, and parts switched off', r === true, r); }
   check('no page errors (card)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
+  if (part('extras')) {
 
   // a home with no rooms yet: say what to do; a panel switched off is hidden. Another card on the page keeps running
   // (it switches the shared model to its own house), as on a dashboard with two cards
@@ -1630,6 +1645,8 @@ try {
     }); check('calendar & to-do: own tab (name by mode, order), badge and tiles open it, month / week / day, hide a calendar, event details, add / delete, to-do tick / add / clear', r === true, r); }
   check('no page errors (calendar)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
+  if (part('editor')) {
 
   console.log('editor');
   p = await open('?config=demo&editor=1');
@@ -2955,6 +2972,8 @@ try {
   }); check('French: no translatable English text left on any tab', r === true, r); }
   check('no page errors (french)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
+  if (part('arabic')) {
 
   console.log('arabic');
   p = await open('?config=demo&lang=ar', { width: 1280, height: 900 });
@@ -3340,6 +3359,8 @@ try {
   check('no Zigbee button on the 3D view without Zigbee devices', await p.evaluate(() => !card.shadowRoot.querySelector('#modeSeg [data-mode=zigbee]')));
   check('no page errors (arabic)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
+  if (part('zigbee')) {
   // Zigbee (System tab): a made-up Zigbee2MQTT network (?zigbee=1) and a fake MQTT feed (window.mqttSend)
   console.log('zigbee');
   p = await open('?zigbee=1');
@@ -3796,7 +3817,8 @@ try {
     }); check('view only: locked tabs and cards open but need the PIN, locked / allowed devices, the 3D view, pop-ups keep their card, the rest works, selectors ask first', r === true, r); }
   check('no page errors (zigbee map)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
 } finally { await browser.close(); server.close(); }
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
-console.log('\nall browser tests passed');
+console.log(want.length ? `\nbrowser tests passed (${want.join(', ')})` : '\nall browser tests passed');
