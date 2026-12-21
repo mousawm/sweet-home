@@ -596,6 +596,30 @@ try {
     card.setConfig(cfg0); for (const id of ['switch.tv_amp', 'button.tv_reboot', 'sensor.yt_watched']) delete h.states[id]; card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 900));
     return (under && first === 0 && asked && second === 1 && off === 2 && calls === JSON.stringify([['button', 'press', 'button.tv_reboot'], ['homeassistant', 'toggle', 'switch.tv_amp']])) || JSON.stringify({ under, first, asked, second, off, calls });
   }); check('media: a button set to two presses asks for a second tap (turning a switch off is one), and the buttons sit under Watched today', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Media, several TVs: one tab each (name, dot, state); the card opens on the TV that plays, a tapped tab is kept on this
+    // device and shown from then on (its controls act on it); the Media tab counts the TVs playing; one TV: no tabs
+    const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), wait = ms => new Promise(r => setTimeout(r, ms)), put = (id, state, a = {}) => { h.states[id] = { entity_id: id, state, attributes: a }; };
+    put('media_player.t_living', 'idle', { friendly_name: 'Living TV' }); put('media_player.t_bed', 'playing', { friendly_name: 'Bed TV', media_title: 'Night show' }); put('media_player.t_kids', 'off', { friendly_name: 'Kids TV' });
+    const { devSet, devGet } = await import('/src/core.js'); devSet('tv', null);
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), player: [{ entity: 'media_player.t_living', name: 'Living room' }, { entity: 'media_player.t_bed', name: 'Bedroom' }, { entity: 'media_player.t_kids', name: 'Kids room' }] } } });
+    const tab0 = card._tab; card._setTab('media'); card._tvId = null; card.hass = { ...h, states: { ...h.states } }; await wait(900);
+    const read = () => { const t = document.createElement('template'); t.innerHTML = card._rMedia(); return { tabs: [...t.content.querySelectorAll('.tvt button')].map(b => [b.dataset.id, b.querySelector('span').textContent, b.querySelector('em').textContent, b.className.trim()]),
+      shown: t.content.querySelector('.mplay .npt').dataset.id, pill: t.content.querySelector('.ch .pill').textContent }; };
+    const first = read();
+    const mbox = card.shadowRoot.querySelector('#media'); mbox.querySelector('.tvt button[data-id="media_player.t_kids"]').click(); await wait(50);
+    const picked = { shown: mbox.querySelector('.mplay .npt')?.dataset.id, kept: devGet('tv'), sel: mbox.querySelector('.tvt button.on')?.dataset.id };
+    window.calls = []; mbox.querySelector('.mplay [data-svc="media_play_pause"]').click(); await wait(50); const acts = window.calls.map(c => c[2]?.entity_id).join();
+    put('media_player.t_living', 'playing'); card.hass = { ...h, states: { ...h.states } }; await wait(300);
+    const stays = read().shown, badge = card.shadowRoot.querySelector('.tb[data-tab="media"] .bd')?.textContent;
+    card._tvId = null; put('media_player.t_living', 'idle'); put('media_player.t_bed', 'off'); card.hass = { ...h, states: { ...h.states } }; await wait(300); const lastPicked = read().shown;
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), player: 'media_player.t_bed' } } }); card.hass = { ...h, states: { ...h.states } }; await wait(900); const one = read().tabs.length;
+    card.setConfig(cfg0); for (const id of ['media_player.t_living', 'media_player.t_bed', 'media_player.t_kids']) delete h.states[id]; devSet('tv', null); card._tvId = null; card._setTab(tab0); card.hass = { ...h, states: { ...h.states } }; await wait(900);
+    const got = JSON.stringify({ first, picked, acts, stays, badge, lastPicked, one });
+    const want = JSON.stringify({ first: { tabs: [['media_player.t_living', 'Living room', 'Idle', 'idle'], ['media_player.t_bed', 'Bedroom', 'Playing', 'on play'], ['media_player.t_kids', 'Kids room', 'Off', 'off']], shown: 'media_player.t_bed', pill: '1 of 3 playing' },
+      picked: { shown: 'media_player.t_kids', kept: 'media_player.t_kids', sel: 'media_player.t_kids' }, acts: 'media_player.t_kids', stays: 'media_player.t_kids', badge: '2', lastPicked: 'media_player.t_kids', one: 0 });
+    return got === want || got;
+  }); check('media, several TVs: a tab each; opens on the playing TV, a tapped tab is kept and its controls act on it; the Media tab counts the TVs playing', r === true, r); }
   // ---- Jellyfin + JellyHA: Now Watching, clients and library from JellyHA; playing on the TV through the official integration
   // a shared setup: JellyHA's players and sensor, the official integration's phone app, a Shield (Android TV over ADB)
   const jfSetup = `(() => {

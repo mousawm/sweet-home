@@ -502,7 +502,7 @@ export class SweetHomeCard extends HTMLElement {
     const roomEnts = ROOMS.map(r => [r.temp, r.hum, r.lights, r.motion, r.climate, r.count, r.fan, r.locks, r.doors, (r.doors || []).map(d => DOOR_INFO[d]?.timeout), (r.plugs || []).map(p => [p.id, p.power]), r.media, (r.entities || []).map(e => e.id), r.furnEnts]);
     const acEnts = E.acs.map(a => [a.id, a.power, this._acExtras(a.id)]);
     const glanceEnts = all(E.alarm, E.doors.map(d => d.id), E.locks.map(l => l.id), roomEnts, acEnts, E.energy.grid, E.energy.solar,
-      E.water.tank, E.car.charging, E.car.parking, E.car.lock, E.car.doors, E.car.boot, E.music.players, E.cameras.map(c => [c.person, c.car]), E.media.tv, E.lab.cpu, E.lab.status);
+      E.water.tank, E.car.charging, E.car.parking, E.car.lock, E.car.doors, E.car.boot, E.music.players, E.cameras.map(c => [c.person, c.car]), (E.media.tvs || []).map(x => x.id), E.lab.cpu, E.lab.status);
     const zbEnts = this._zbEnts();
     const C = E.car, carEnts = all(Object.values(C).filter(v => typeof v === 'string' && v.includes('.')), Object.values(C.tires), C.doors, Object.values(C.seats.heat), Object.values(C.seats.vent));
     this._sections = [
@@ -534,7 +534,7 @@ export class SweetHomeCard extends HTMLElement {
       // Music (panels/media.js): the music players; the progress bar moves with the clock (_tick)
       { el: $('music'), deps: E.music.players, render: () => this._rMusic() },
       { el: $('cams'), deps: all(E.cameras.map(c => [c.person, c.car, c.motion, c.face, c.plate, c.relay, c.door]), E.face), render: () => this._rCams(), after: () => this._refreshCams(true) },
-      { el: $('media'), deps: all(E.media.tv, E.media.shield, E.media.echoes, E.media.screens.flatMap(x => [x.timer, x.limit, x.block, x.force, ...x.selects.map(o => o.id)]), E.media.buttons.map(b => b.id)), render: () => this._rMedia() },
+      { el: $('media'), deps: all((E.media.tvs || []).map(x => x.id), E.media.shield, E.media.echoes, E.media.screens.flatMap(x => [x.timer, x.limit, x.block, x.force, ...x.selects.map(o => o.id)]), E.media.buttons.map(b => b.id)), render: () => this._rMedia() },
       { el: $('mserver'), deps: all(Object.values(E.mserver).map(o => [Object.values(o).filter(v => typeof v === 'string'), (o.more || []).map(m => Object.values(m))]), this._jfPlayers()), render: () => this._rMServer() },
       // Zigbee: the Summary and Device list cards (panels/zigbee.js); also redrawn when something new is heard on MQTT / from ZHA
       { el: $('zigbee'), deps: zbEnts, render: () => this._rZigbee() },
@@ -1198,6 +1198,7 @@ export class SweetHomeCard extends HTMLElement {
       case 'stopen': this._openInfo('st:' + t.dataset.k); break; // a screen time's row: its sheet (panels/media.js)
       case 'stacc': this._stAccess(Number(t.dataset.k), t.dataset.mode); break; // its Access: By limit / Block now / Allow anyway
       case 'car': this._carAct(t); break; // the Car tab: open / close, press, toggle, step a seat heater (panels/car.js)
+      case 'tvsel': this._tvPick(t.dataset.id); break; // Media: a TV's tab
       case 'mus': this._musAct(t, e); break; // Music: the player, its controls and library (panels/media.js)
       case 'select': this._gateOpen(id, () => this._openPicker(id, 'select')); break; // view only: the PIN before the options
       case 'pick': { const k = t.dataset.kind; this._gateOpen(id, () => this._openPicker(id, k)); break; }
@@ -1416,6 +1417,7 @@ export class SweetHomeCard extends HTMLElement {
   // a tap on a furniture piece that has entities: open its room with the piece at the top of the popup
   _selectFurn(idx) {
     const f = FURN[idx]; if (!f || !f.entities?.length) return;
+    if (f.type === 'tv') { const id = f.entities.find(e => (E.media.tvs || []).some(x => x.id === e)); if (id) this._tvPick(id, false); } // the Media card shows that TV
     if (!f.room || !ROOM[f.room]) { this.more(f.entities[0]); return; }
     this._fsel = idx;
     if (this._sel === f.room) { this._rerender('drawer'); this.$('drawer').scrollTop = 0; } else this._select(f.room, true);

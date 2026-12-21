@@ -1305,6 +1305,17 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .mpl button{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:12.5px;color:var(--mu);max-width:200px}
 .mpl button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mpl ha-icon{--mdc-icon-size:16px}
 .mpl button.on{color:var(--hi);border-color:color-mix(in srgb,var(--violet) 60%,transparent);background:color-mix(in srgb,var(--violet) 18%,transparent)}.mpl button.playing ha-icon{color:var(--violet)}
+.tvt{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;margin:-4px 0 12px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+.tvt.many{grid-auto-columns:minmax(104px,1fr);overflow-x:auto;scrollbar-width:none}
+.tvt button{min-height:48px;min-width:0;padding:5px 6px;border-radius:11px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--tx);transition:background .2s}
+.tvt button b{display:flex;align-items:center;gap:6px;max-width:100%;font-size:12.5px;font-weight:600}
+.tvt button b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tvt button em{font-style:normal;font-size:11px;color:var(--mu);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tvt button i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--mu)}
+.tvt button.play i{background:#f472b6;box-shadow:0 0 8px #f472b6}
+.tvt button.pause i{background:var(--amber)}
+.tvt button.off i{background:color-mix(in srgb,var(--mu) 55%,transparent)}
+.tvt button.on{background:color-mix(in srgb,#f472b6 16%,var(--panel2));box-shadow:inset 0 0 0 1px color-mix(in srgb,#f472b6 40%,transparent)}
 .mnp{position:relative;display:flex;gap:16px;align-items:center;padding:14px;border-radius:20px;overflow:hidden;isolation:isolate;border:1px solid var(--line);margin-bottom:12px;background:linear-gradient(120deg,rgba(139,92,246,.22),rgba(236,72,153,.12))}
 .mnp::before{content:"";position:absolute;inset:-30px;z-index:-1;background:var(--art,none) center/cover;filter:blur(28px) saturate(140%);opacity:.55}
 .mnp::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(6,10,20,.55),rgba(6,10,20,.2))}

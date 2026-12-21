@@ -2567,7 +2567,7 @@ class SweetHomeCardEditor extends HTMLElement {
       water: [{ name: 'tank', selector: { entity: { domain: 'sensor' } } }, { name: 'trend_hours', selector: { select: { mode: 'dropdown', options: [2, 6, 12, 24].map(h => ({ value: String(h), label: t('Last {0} hours', h) })) } } }, { name: 'quality', selector: { entity: { domain: 'sensor' } } }, { name: 'temperature', selector: { entity: { domain: 'sensor' } } },
         { name: 'pumps', selector: { entity: { domain: ['switch', 'input_boolean'], multiple: true } } }, { name: 'entities', selector: { entity: { multiple: true } } }],
       irrigation: [{ name: 'zones', selector: { entity: { domain: ['valve', 'switch', 'input_boolean'], multiple: true } } }, { name: 'interval', selector: { entity: { domain: ['select', 'input_select'] } } }, { name: 'weekday', selector: { entity: { domain: ['select', 'input_select'] } } }, { name: 'tomorrow', selector: { entity: { domain: ['input_boolean', 'switch'] } } }, { name: 'next', selector: { entity: {} } }, { name: 'notification', selector: { entity: {} } }, { name: 'time', selector: { entity: {} } }],
-      media: [{ name: 'player', selector: { entity: { domain: 'media_player' } } }, { name: 'speakers', selector: { entity: { domain: 'media_player', multiple: true } } },
+      media: [{ name: 'player', selector: { entity: { domain: 'media_player', multiple: true } } }, { name: 'speakers', selector: { entity: { domain: 'media_player', multiple: true } } },
         // screen-time limits: watched today and the daily limit (H:MM:SS, or a duration such as History Stats' hours, or a
         // number helper in minutes; the limit empty: read from the limit picker's option), the limit picker, Block / Force Unblock
         { name: 'watch_timer', selector: { entity: { domain: ['sensor', 'input_text', 'input_datetime', 'input_number', 'number'] } } }, { name: 'watch_limit', selector: { entity: { domain: ['sensor', 'input_text', 'input_datetime', 'input_number', 'number'] } } },
@@ -2727,6 +2727,7 @@ class SweetHomeCardEditor extends HTMLElement {
           if (k === 'irrigation' && (cur.zones || cur.valves)) { data.zones = arr(cur.zones ?? cur.valves).map(entityId).filter(Boolean); delete data.valves; }
           if (k === 'car' && cur.color) data.color = hex2rgb(cur.color);
           if (k === 'energy') for (const f of ['solar_power', 'solar_energy']) if (cur[f]) data[f] = arr(cur[f]); // one sensor or a list: shown as a list
+          if (k === 'media' && cur.player) data.player = arr(cur.player).map(entityId).filter(Boolean); // one TV or several: shown as a list
           let schema = enStats ? schemas[k].filter(f => !['month_sensor', 'year_sensor'].includes(f.name)) : schemas[k];
           if (k === 'calendar') { const m = data.mode; schema = schema.filter(f => !(m === 'todo' && ['entities', 'view', 'badge', 'days'].includes(f.name)) && !(m === 'calendar' && f.name === 'todo')); } // only what the tab holds
           if (k === 'security' && cur.doors_view === 'list') schema = schema.filter(f => !['doors_timeline', 'doors_hours'].includes(f.name)); // the bars' layout and span are for the timeline
@@ -2810,6 +2811,9 @@ class SweetHomeCardEditor extends HTMLElement {
                 if (kk === 'days') { const n = Math.round(Number(vv)); val = vv === '' || vv == null || !isFinite(n) || n === 7 ? null : Math.min(31, Math.max(1, n)); }
                 if (kk === 'home') { if (vv === false) next.home = false; else delete next.home; continue; } // on by default: stored only when off
               }
+              if (k === 'media' && kk === 'player') { // the TVs (one tab each); a TV's own name stays; one TV is stored as before, as one entity_id
+                val = arr(vv).map(id => arr(next.player).find(o => typeof o === 'object' && entityId(o) === id) || id); if (val.length === 1 && typeof val[0] === 'string') val = val[0];
+              }
               if (k === 'tv_light' && kk === 'selects') val = arr(vv).map(id => arr(next.selects).find(o => typeof o === 'object' && entityId(o) === id) || id); // a selector's name / icon stay
               if (k === 'security' && kk === 'locks') val = arr(vv).map(id => arr(next.locks).find(o => typeof o === 'object' && entityId(o) === id) || id); // a lock's name, kind and icon stay
               if (k === 'energy' && kk === 'extra') val = arr(vv).map(id => arr(next.extra).find(o => typeof o === 'object' && entityId(o) === id) || id); // a row's name and icon stay
@@ -2885,7 +2889,7 @@ class SweetHomeCardEditor extends HTMLElement {
             unavailable_domains: 'Unavailable: list these kinds of entities', unavailable_integrations: 'Unavailable: also list everything from these integrations',
             auto_guests: 'Show every container and VM automatically (off: only the servers picked below)',
             pinned: k === 'homelab' && cur.auto_guests === false ? 'Servers to show' : 'Servers pinned at the top',
-            player: 'TV', speakers: 'Speakers', watch_timer: 'Screen time: watched today (a timer, or a History Stats sensor)', watch_limit: 'Screen time: daily limit (empty: read from the limit picker)', limit_select: 'Screen time: daily limit picker',
+            player: 'TVs (one tab each; empty: every TV found)', speakers: 'Speakers', watch_timer: 'Screen time: watched today (a timer, or a History Stats sensor)', watch_limit: 'Screen time: daily limit (empty: read from the limit picker)', limit_select: 'Screen time: daily limit picker',
             block_switch: 'Screen time: Block switch', unblock_switch: 'Screen time: Force Unblock switch', buttons: 'Buttons (switches turn on / off; buttons, scripts and scenes run)', light: k === 'tv_light' ? 'TV backlight' : undefined, selects: 'Backlight modes / effects (selectors)',
             pumps: 'Pumps', entities: k === 'calendar' ? 'Calendars' : k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition: the last recognised face (badge on the Cameras card; empty: the cameras’ own face sensors)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' };
           if (k === 'calendar') this._calForms(det, P, schema, data, onForm, formLabels); // grouped: the tab, then Calendars, then To-do lists

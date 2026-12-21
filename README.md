@@ -588,7 +588,13 @@ listed below).
     drawing, seen from above with the front at the top), `drive` (`left` / `right`; not set: from your country),
     `charge_port_side` (`left` / `right`).
 - **media**:
-  - `player`, `speakers`
+  - `player`: the TV, or several TVs (a list of `media_player` entities, or `{entity, name}` items). With more than one,
+    the Media card gets a tab per TV, named after the room its TV piece stands in (else its area; `name` sets your own).
+    It opens on the TV that's playing, otherwise the one last picked on this device; tapping a TV in the 3D house selects
+    it there too. The Media tab glows while any TV plays and shows how many when it's more than one. Not set: every
+    `media_player` Home Assistant calls a TV, plus the players linked to the TV pieces you placed. Card editor: Tabs &
+    panels → Media → TVs.
+  - `speakers`
 - **music** (the **Music** card on the Media tab; card editor → Tabs & panels → Music): `players`, the `media_player` entities to
   show. Not set: your Music Assistant players (and Spotify), else the speakers found from Sonos, Cast, HomePod, Squeezebox,
   Bluesound, Linkplay, Yamaha, Denon / HEOS and similar integrations (not TVs). One chip per player, then the cover art,

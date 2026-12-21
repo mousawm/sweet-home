@@ -2,7 +2,7 @@
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
 import { durSec, textSec, fmtDur, stStatus } from '../screentime.js';
-import { E, tc, esc, ic, clamp, BAD, skl, skPill, pretty, bidi, ago, domIcon } from '../core.js';
+import { E, tc, esc, ic, clamp, BAD, skl, skPill, pretty, bidi, ago, domIcon, devGet, devSet } from '../core.js';
 
 export class MediaPanels {
   // ---------- Jellyfin library browser ----------
@@ -519,8 +519,25 @@ export class MediaPanels {
     const set = (id, on) => { if (id && this.s(id) && this.on(id) !== on) this.call('homeassistant', on ? 'turn_on' : 'turn_off', { entity_id: id }); };
     set(x.block, mode === 'block'); set(x.force, mode === 'allow');
   }
+  // ---------- the TVs (E.media.tvs): one tab each ----------
+  // the TV shown: the one picked (a tab, or a TV tapped in 3D) while it is still there; else one that plays, then one
+  // paused, then the one last picked on this device, then the first
+  _tvList() { return (E.media.tvs || []).filter(t => this.s(t.id)); }
+  _tvSel() {
+    const L = this._tvList(), has = id => id && L.some(t => t.id === id); if (has(this._tvId)) return this._tvId;
+    const v = t => this.v(t.id), last = devGet('tv');
+    return (L.find(t => v(t) === 'playing') || L.find(t => v(t) === 'paused') || (has(last) && L.find(t => t.id === last)) || L[0])?.id || E.media.tv;
+  }
+  _tvPick(id, keep = true) { this._tvId = id; if (keep) devSet('tv', id); this._rerender('media'); }
+  _tvTabs(sel) {
+    const L = this._tvList(); if (L.length < 2) return '';
+    const dot = v => (v === 'playing' ? 'play' : v === 'paused' ? 'pause' : BAD.includes(v) || ['off', 'standby'].includes(v) ? 'off' : 'idle');
+    return `<div class="tvt${L.length > 4 ? ' many' : ''}" role="tablist" aria-label="${tr('TVs')}">${L.map(t => { const v = this.v(t.id), on = t.id === sel;
+      return `<button class="${on ? 'on' : ''} ${dot(v)}" role="tab" aria-selected="${on}" data-act="tvsel" data-id="${esc(t.id)}" title="${esc(t.name)}"><b><i aria-hidden="true"></i><span>${esc(t.name)}</span></b><em>${esc(v ? tr(pretty(v)) : '—')}</em></button>`; }).join('')}</div>`;
+  }
   _rMedia() {
-    const M = E.media; const tv = this.s(M.tv);
+    const M = { ...E.media, tv: this._tvSel() }; const tv = this.s(M.tv);
+    const L = this._tvList(), nPlay = L.filter(t => this.v(t.id) === 'playing').length;
     const playing = tv?.state === 'playing';
     const a = tv?.attributes || {};
     const pic = a.entity_picture;
@@ -528,7 +545,9 @@ export class MediaPanels {
     const sub = [a.media_artist, a.app_name].filter(x => x && x !== (a.media_title || a.app_name)).join(' · ') || tc(a.friendly_name || 'TV');
     const btn = (svc, icon, label, big = false) => `<button class="ibtn${big ? ' big' : ''}" data-act="media" data-svc="${svc}" data-id="${M.tv}" aria-label="${tr(label)}">${ic(icon)}</button>`;
     const btns = this._mediaButtons();
-    return `<div class="ch">${ic('mdi:television-classic')}<h3>${tr("Media")}</h3><span class="pill" style="--c:${playing ? '#f472b6' : '#94a3b8'}">${esc(tv?.state ? tr(pretty(tv.state)) : '—')}</span></div>
+    const pill = L.length > 1 ? (nPlay ? tr('{0} of {1} playing', nPlay, L.length) : tr('{0} TVs', L.length)) : tv?.state ? tr(pretty(tv.state)) : '—';
+    return `<div class="ch">${ic('mdi:television-classic')}<h3>${tr("Media")}</h3><span class="pill" style="--c:${(L.length > 1 ? nPlay : playing) ? '#f472b6' : '#94a3b8'}">${esc(pill)}</span></div>
+      ${this._tvTabs(M.tv)}
       <div class="mplay ${playing ? 'playing' : ''}">
         <div class="art" data-act="more" data-id="${M.tv}">${pic ? `<img src="${esc(pic)}" alt="">` : ic(a.app_name === 'YouTube' ? 'mdi:youtube' : 'mdi:television-play')}</div>
         <div class="npt" data-act="more" data-id="${M.tv}"><b>${esc(title)}</b><span>${esc(sub)}</span></div>
