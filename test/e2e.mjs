@@ -105,9 +105,9 @@ try {
     room.furniture.push({ type: 'curtain', from: [3, 0], to: [5, 0], entity: id }); card.setConfig(c);
     for (let i = 0; i < 60 && !card._three?.blinds?.some(B => B.curtain && B.entity === id); i++) await wait(100);
     const B = card._three?.blinds?.find(x => x.curtain && x.entity === id); if (!B) return 'no curtain in 3D';
-    await settle({ still: true }); const open = B.parts[0].scale.x;
+    await settle(); await until(() => B.parts[0].scale.x < B.each * 0.3); const open = B.parts[0].scale.x;
     h.states[id] = { ...h.states[id], state: 'closed', attributes: { ...h.states[id].attributes, current_position: 0 } }; card.hass = { ...h, states: { ...h.states } };
-    await settle({ still: true }); const closed = B.parts[0].scale.x;
+    await until(() => B.parts[0].scale.x > B.each * 0.9); const closed = B.parts[0].scale.x;
     if (!(B.parts.length === 2 && open < B.each * 0.3 && closed > B.each * 0.9)) return { open, closed, each: B.each, n: B.parts.length };
     card._select('living_room'); await wait(300);
     const D = card.shadowRoot.querySelector('#drawer'), sl = D.querySelector(`input[data-pos="${id}"]`), stop = D.querySelector(`[data-act=posstop][data-id="${id}"]`);
@@ -190,6 +190,7 @@ try {
     r.plugs = keep; icons();
     return fan.includes('mdi:fan') && !fan.includes('mdi:battery-charging') && chg.includes('mdi:battery-charging') && plain || JSON.stringify({ fan, chg, plain });
   }); check('room badge: a fan plug that is on shows a plain fan icon (no tile), not a charging battery; only a charger shows the battery', r === true, r); }
+  await p.waitForFunction(() => card._three?.chargers?.[0]?.parts[0].visible, null, { timeout: 8000 }).catch(() => {}); // the house rebuilt just before: wait for its 3D view
   check('bedside table: the phone shows while its charger plug draws power (power sensor found from the plug)', await p.evaluate(() => card._model.furniture.find(f => f.type === 'nightstand' && f.plug)?.power === 'sensor.phone_charger_power' && card._three.chargers[0].parts[0].visible));
   await p.evaluate(() => { const h = window.hassObj; h.states['sensor.phone_charger_power'] = { ...h.states['sensor.phone_charger_power'], state: '0.2' }; card.hass = { ...h, states: { ...h.states } }; });
   check('…and is gone once it stops charging', await p.waitForFunction(() => !card._three.chargers[0].parts[0].visible, null, { timeout: 5000 }).then(() => true, () => false));
@@ -439,9 +440,11 @@ try {
     check('My view for this device is kept in Home Assistant too: back after the browser\'s cache is cleared (the view turns to it unless moved by hand); Back to automatic forgets it there', Object.values(r).every(Boolean), JSON.stringify(r));
   }
   { const r = await p.evaluate(async () => {
-    const R = card.shadowRoot, wait = ms => new Promise(res => setTimeout(res, ms)), d = R.getElementById('drawer');
+    const R = card.shadowRoot, wait = ms => new Promise(res => setTimeout(res, ms));
+    await settle(); // the test before changed the settings: its rebuild first (it would close the room again)
     if (card._info) { card._closeSheet(); await wait(300); }
-    card._select('living_room'); await wait(600);
+    card._select('living_room'); await until(() => R.getElementById('drawer').classList.contains('open'));
+    const d = R.getElementById('drawer'); await until(() => Math.abs(new DOMMatrix(getComputedStyle(d).transform).m41) < 1); // slid in
     const dr = d.getBoundingClientRect(), lbl = [...R.querySelectorAll('.lbl')].find(el => el.style.display !== 'none' && !el.classList.contains('dim'));
     // a label moved under the panel, as the 3D view's labels are when the house sits behind it
     const lr = R.getElementById('labels').getBoundingClientRect(), was = lbl.style.transform; lbl.style.transform = `translate(${dr.left - lr.left + 20}px,${dr.top - lr.top + 80}px)`;
@@ -999,7 +1002,7 @@ try {
       const S = card._three.doors.find(D => D.d.id === id), G = card._three.doors.find(D => D.d.style === 'glass');
       const slider = () => { let x = 0; S.pivot.traverse(o => { if (o.isGroup && o !== S.pivot && o.parent?.parent === S.pivot) x = Math.min(x, o.position.x); }); return x; };
       const out = { styles: [card._model.doors.find(d => d.id === id)?.style, G?.d.style], slideRoll: !!S?.roll, slideAng: S?.ang, glassAng: G?.ang, shut: slider() };
-      h.states[id] = { ...h.states[id], state: 'on' }; card.hass = { ...h, states: { ...h.states } }; await settle({ still: true });
+      h.states[id] = { ...h.states[id], state: 'on' }; card.hass = { ...h, states: { ...h.states } }; await until(() => slider() < -0.3);
       out.open = slider(); out.rot = S.pivot.rotation.y;
       h.states[id] = { ...h.states[id], state: 'off' }; card.hass = { ...h, states: { ...h.states } };
       card.setConfig(JSON.parse(keep)); await settle({ still: true });
