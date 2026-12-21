@@ -8,6 +8,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- Tests run faster: the browser tests wait until the card is ready instead of fixed pauses, and on GitHub they run as parallel jobs.
 
 ### Added
 - Media: several TVs. The Media card shows a tab for each TV (room name, a dot and Playing / Paused / Off). It opens on the TV that's playing, otherwise the last one you picked on this device, and tapping a TV in the 3D house selects it there too. The Media tab glows while any TV plays and counts them when it's more than one. Pick the TVs in the card editor under Tabs & panels → Media → TVs; left empty, every TV is found on its own.

@@ -16,6 +16,11 @@ const server = createServer(async (req, res) => {
 }).listen(0);
 const base = `http://127.0.0.1:${server.address().port}/test/`;
 
+// E2E_PARTS=card1,card2 runs only those parts (CI runs them as parallel jobs); left out, every part runs
+const PARTS = ['card1', 'card2', 'extras', 'editor', 'arabic', 'zigbee'];
+const want = (process.env.E2E_PARTS || '').split(',').map(s => s.trim()).filter(Boolean);
+for (const w of want) if (!PARTS.includes(w)) { console.error(`unknown part "${w}" (parts: ${PARTS.join(', ')})`); process.exit(1); }
+const part = name => !want.length || want.includes(name);
 let failed = 0;
 const check = (name, ok, info = '') => { if (ok) console.log('  ok  ', name); else { failed++; console.log('  FAIL', name, info); } };
 const browser = await chromium.launch();
@@ -34,18 +39,20 @@ async function open(query, viewport = { width: 1500, height: 2200 }) {
     const cm = document.createElement('card-mod'); cm.innerHTML = '<style>:host{--teal:rgb(1, 2, 3)}</style>'; R.appendChild(cm);
     const teal = () => getComputedStyle(card).getPropertyValue('--teal').trim();
     out.applied = teal() === 'rgb(1, 2, 3)';
-    card.setConfig({ ...cfg0, title: 'Renamed' }); await wait(700); // a soft redraw (the house is the same)
+    card.setConfig({ ...cfg0, title: 'Renamed' }); await settle(); // a soft redraw (the house is the same)
     out.soft = cm.isConnected && cm.parentNode === R && teal() === 'rgb(1, 2, 3)' && R.querySelectorAll('card-mod').length === 1;
-    card.setConfig({ ...cfg0, house: { ...(cfg0.house || {}), wall_height: 1.2 } }); await wait(1200); // the house changed: rebuilt
+    card.setConfig({ ...cfg0, house: { ...(cfg0.house || {}), wall_height: 1.2 } }); await settle(); // the house changed: rebuilt
     out.hard = cm.isConnected && teal() === 'rgb(1, 2, 3)' && R.querySelectorAll('card-mod').length === 1;
-    card.setConfig(cfg0); await wait(1200); cm.remove();
+    card.setConfig(cfg0); await settle(); cm.remove();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   });
 try {
-  console.log('card');
-  let p = await open('?config=demo');
-  // Tabs & panels: a panel's fields are built when it is opened; open them all (they stay open across redraws)
+  let p;
   const openPanels = () => p.evaluate(async () => { for (const d of editor.querySelectorAll('details.sh-panel')) d.open = true; await new Promise(r => setTimeout(r, 30)); });
+  if (part('card1')) {
+  console.log('card');
+  p = await open('?config=demo');
+  // Tabs & panels: a panel's fields are built when it is opened; open them all (they stay open across redraws)
   check('two floors and a floor switch', await p.evaluate(() => card._model.levels.length === 2 && card.shadowRoot.querySelectorAll('[data-act=level]').length === 2));
   await p.evaluate(() => card.shadowRoot.querySelector('[data-act=level][data-level="1"]').click());
   check('switching floors', await p.evaluate(() => card._level === 1 && card._three.level === 1));
@@ -56,7 +63,7 @@ try {
     old._setTab('home'); old._select(rid); await wait(300);
     const sc = old._three; old.editMode = true;
     const el = document.createElement(old.localName); el.setConfig(JSON.parse(JSON.stringify(old._config)));
-    old.remove(); document.body.appendChild(el); el.hass = window.hassObj; window.card = el; await wait(900);
+    old.remove(); document.body.appendChild(el); el.hass = window.hassObj; window.card = el; await settle();
     const R = el.shadowRoot, drs = R.querySelectorAll('#drawer'), dr = drs[0], sec = el._sections.find(x => x.el.id === 'drawer');
     const ok = el._three === sc && drs.length === 1 && dr.classList.contains('open') && dr.textContent.trim().length > 0 && sec?.el === dr && el._sel === rid;
     el._select(null); await wait(200);
@@ -79,7 +86,7 @@ try {
   await p.evaluate(() => card.shadowRoot.querySelector('#drawer [data-act=run]').click());
   check('a room\'s other sensors (a people count) are under Sensors, scripts stay under Other', await p.evaluate(async () => {
     const h = window.hassObj; h.states['sensor.living_people'] = { entity_id: 'sensor.living_people', state: '2', attributes: { friendly_name: 'People Detected' } }; h.entities['sensor.living_people'] = { entity_id: 'sensor.living_people', area_id: 'living_room' };
-    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; const c = JSON.parse(JSON.stringify(card._config)); c.house.rooms.find(r => r.area === 'living_room').entities = ['script.movie_night', 'cover.living_room_blinds', 'sensor.living_people']; card.setConfig(c); await new Promise(r => setTimeout(r, 800)); card._select('living_room'); await new Promise(r => setTimeout(r, 200));
+    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; const c = JSON.parse(JSON.stringify(card._config)); c.house.rooms.find(r => r.area === 'living_room').entities = ['script.movie_night', 'cover.living_room_blinds', 'sensor.living_people']; card.setConfig(c); await settle(); card._select('living_room'); await new Promise(r => setTimeout(r, 200));
     const secOf = id => { let n = card.shadowRoot.querySelector(`#drawer [data-id="${id}"]`); while (n && !n.classList?.contains('dsec')) n = n.previousElementSibling || n.parentElement; return n?.textContent; };
     return secOf('sensor.living_people') === 'Sensors' && secOf('script.movie_night') === 'Other';
   }));
@@ -98,9 +105,9 @@ try {
     room.furniture.push({ type: 'curtain', from: [3, 0], to: [5, 0], entity: id }); card.setConfig(c);
     for (let i = 0; i < 60 && !card._three?.blinds?.some(B => B.curtain && B.entity === id); i++) await wait(100);
     const B = card._three?.blinds?.find(x => x.curtain && x.entity === id); if (!B) return 'no curtain in 3D';
-    await wait(1200); const open = B.parts[0].scale.x;
+    await settle({ still: true }); const open = B.parts[0].scale.x;
     h.states[id] = { ...h.states[id], state: 'closed', attributes: { ...h.states[id].attributes, current_position: 0 } }; card.hass = { ...h, states: { ...h.states } };
-    await wait(1500); const closed = B.parts[0].scale.x;
+    await settle({ still: true }); const closed = B.parts[0].scale.x;
     if (!(B.parts.length === 2 && open < B.each * 0.3 && closed > B.each * 0.9)) return { open, closed, each: B.each, n: B.parts.length };
     card._select('living_room'); await wait(300);
     const D = card.shadowRoot.querySelector('#drawer'), sl = D.querySelector(`input[data-pos="${id}"]`), stop = D.querySelector(`[data-act=posstop][data-id="${id}"]`);
@@ -200,11 +207,11 @@ try {
       S['light.cl_a'] = { entity_id: 'light.cl_a', state: 'on', attributes: { friendly_name: 'A', brightness: 26, rgb_color: [128, 128, 255] } };
       S['light.tv_a'] = { entity_id: 'light.tv_a', state: 'on', attributes: { friendly_name: 'TV A', brightness: 255, rgb_color: [255, 0, 0] } };
       S['light.tv_b'] = { entity_id: 'light.tv_b', state: 'on', attributes: { friendly_name: 'TV B', brightness: 255, rgb_color: [0, 0, 255] } };
-      card.hass = { ...h, states: { ...S } }; card.setConfig(c); await new Promise(res => setTimeout(res, 1500));
+      card.hass = { ...h, states: { ...S } }; card.setConfig(c); await settle();
       const R = card._three.rooms[id], L = (R.cl || []).find(x => x.id === 'light.cl_a');
       const out = { colR: L?.colT.r, colB: L?.colT.b, t: L?.t, tvR: R.tvCol.r, tvB: R.tvCol.b, tintR: R.tintT.r };
       for (const k of ['light.cl_a', 'light.tv_a', 'light.tv_b']) delete S[k];
-      card.hass = { ...h, states: { ...S } }; card.setConfig(JSON.parse(keep)); await new Promise(res => setTimeout(res, 800));
+      card.hass = { ...h, states: { ...S } }; card.setConfig(JSON.parse(keep)); await settle();
       return out;
     });
     const near = (a, b) => Math.abs(a - b) < 0.01;
@@ -218,12 +225,12 @@ try {
       rc.lights = ['light.st_a', 'light.st_b']; rc.light_fx = { 'light.st_a': 'strip', 'light.st_b': 'strip' }; rc.light_place = { 'light.st_a': 'w', 'light.st_b': 'e' };
       for (const [k, rgb] of [['light.st_a', [255, 0, 0]], ['light.st_b', [0, 255, 0]]]) S[k] = { entity_id: k, state: 'on', attributes: { friendly_name: k, brightness: 255, rgb_color: rgb } };
       card.hass = { ...h, states: { ...S } }; card.setConfig(c);
-      const t0 = performance.now(); await new Promise(res => setTimeout(res, 1000)); // the strips fade in; slower machines take longer
+      const t0 = performance.now(); await settle(); // the strips fade in; slower machines take longer
       // (`_busy` is set by each frame drawn: until the rebuilt view has drawn one it is undefined, which is not "settled")
       while (card._three._busy !== false && performance.now() - t0 < 8000) await new Promise(res => setTimeout(res, 200));
       const R = card._three.rooms[id], out = { perLight: (R.strips || []).length, one: !!R.strip, busy: card._three._busy, ms: Math.round(performance.now() - t0) };
       for (const k of ['light.st_a', 'light.st_b']) delete S[k];
-      card.hass = { ...h, states: { ...S } }; card.setConfig(JSON.parse(keep)); await new Promise(res => setTimeout(res, 800));
+      card.hass = { ...h, states: { ...S } }; card.setConfig(JSON.parse(keep)); await settle();
       return out;
     });
     check('a room with a strip per light settles: the 3D view is no longer busy once they have faded in', r.perLight === 2 && !r.one && r.busy === false, JSON.stringify(r));
@@ -245,7 +252,7 @@ try {
       const one = card._model.rooms.find(m => (m.lights || []).filter(l => card.s(l)).length === 1);
       const ids = room.lights.filter(l => card.s(l)), anyOn = ids.some(l => card.v(l) === 'on'), out = {};
       card._select(room.id); await wait(300); out.offByDefault = !q(); card._select(null);
-      card.setConfig({ ...JSON.parse(keep), lights_switch: true }); await wait(800);
+      card.setConfig({ ...JSON.parse(keep), lights_switch: true }); await settle();
       card._select(room.id); await wait(300);
       const btn = q(); window.calls = []; btn?.click(); await wait(100);
       const c = (window.calls || []).find(x => x[0] === 'homeassistant');
@@ -256,7 +263,7 @@ try {
       const realApply = card._applyConfig; let saved = null;
       card._applyConfig = async cfg => { saved = cfg; card.setConfig(cfg); return true; };
       card.editMode = true; await wait(100); card._select(room.id); await wait(300);
-      card.shadowRoot.querySelector('#drawer [data-act=rlhide]')?.click(); await wait(1000);
+      card.shadowRoot.querySelector('#drawer [data-act=rlhide]')?.click(); await settle();
       const rc = saved?.house?.rooms?.[room.ci];
       out.savedHide = room.ci != null ? rc?.lights_switch === false : (saved?.lights_switch_hide || []).includes(room.id);
       card._select(null); await wait(100); card._select(room.id); await wait(300);
@@ -265,11 +272,11 @@ try {
       out.hidden = !q(); card._select(null);
       // and the eye again shows it
       card.editMode = true; await wait(100); card._select(room.id); await wait(300);
-      card.shadowRoot.querySelector('#drawer [data-act=rlhide]')?.click(); await wait(1000);
+      card.shadowRoot.querySelector('#drawer [data-act=rlhide]')?.click(); await settle();
       const rc2 = saved?.house?.rooms?.[room.ci];
       out.savedShow = !(rc2 && 'lights_switch' in rc2) && !(saved?.lights_switch_hide || []).includes(room.id);
       card._select(null); card.editMode = false; card._applyConfig = realApply;
-      card.setConfig(JSON.parse(keep)); await wait(800);
+      card.setConfig(JSON.parse(keep)); await settle();
       return out;
     });
     check('room pop-up: All on / All off is off by default; with lights_switch: true it switches every light in the room with one call (not shown with one light)', r.offByDefault && r.btn && r.svc === r.want && r.n === r.ids && r.oneLight !== false, JSON.stringify(r));
@@ -281,10 +288,10 @@ try {
       const before = meshes(), c = JSON.parse(JSON.stringify(card._config)), keep = JSON.stringify(card._config), rc = c.house.rooms.find(x => x.area === 'balcony');
       rc.furniture = [...(rc.furniture || []), { type: 'path', from: [6.2, 5.2], to: [7, 8.8], surface: 'gravel' }, { type: 'planter', from: [7.2, 5.2], to: [9, 6] }, { type: 'plant', x: 8, z: 5.6 },
         { type: 'bench', from: [7.2, 8.2], to: [8.8, 8.8], back: 's' }, { type: 'picnic', x: 8, z: 7, w: 1.4, d: 1.6 }, { type: 'shed', from: [9, 6.2], to: [9.9, 7.4], facing: 'w' }, { type: 'bbq', x: 9.5, z: 8.5 }];
-      card.setConfig(c); await new Promise(res => setTimeout(res, 1500));
+      card.setConfig(c); await settle();
       const after = meshes(), plant = card._model.furniture.find(f => f.type === 'plant' && f.z === 5.6); // x is shifted with the house, z is not
       card.setConfig(JSON.parse(keep)); for (let i = 0; i < 50 && !card._three?.scene; i++) await new Promise(res => setTimeout(res, 100)); // rebuilt: wait for the 3D view
-      await new Promise(res => setTimeout(res, 800));
+      await settle();
       return { before, after, plantY: plant?.y };
     });
     check('garden pieces: a path, a raised bed with a plant sitting on it, a bench, a picnic table, a shed and a BBQ are drawn', r.after - r.before > 30 && r.plantY === 0.4, JSON.stringify(r));
@@ -295,9 +302,9 @@ try {
       const c = JSON.parse(JSON.stringify(card._config)), keep = JSON.stringify(card._config), rc = c.house.rooms.find(x => x.area === 'balcony');
       const before = meshes(), kinds = ['palm', 'banana', 'fern', 'shrub', 'grass'];
       rc.furniture = [...(rc.furniture || []), ...kinds.map((k, i) => ({ type: 'plant', kind: k, x: 6.5 + i * 0.7, z: 6 })), { type: 'plant', kind: 'palm', stems: 3, x: 8, z: 8 }];
-      card.setConfig(c); await new Promise(res => setTimeout(res, 1500));
+      card.setConfig(c); await settle();
       const added = meshes() - before; card.setConfig(JSON.parse(keep)); for (let i = 0; i < 50 && !card._three?.scene; i++) await new Promise(res => setTimeout(res, 100)); // rebuilt: wait for the 3D view
-      await new Promise(res => setTimeout(res, 800));
+      await settle();
       return { added };
     });
     check('plant kinds: a palm, a clump of palms, a banana, a fern, a shrub and a grass are drawn, each in a few meshes', r.added >= 6 && r.added <= 6 * 6, JSON.stringify(r));
@@ -331,7 +338,7 @@ try {
     let up = null;
     if (levels.length > 1) { await p.evaluate(l => card._three.setLevel(l), levels.find(l => l !== 0)); await p.waitForTimeout(2500); up = await fit(); await p.evaluate(() => card._three.setLevel(0)); await p.waitForTimeout(2500); }
     check('view fit: off by default (the view as before); with fit_view the shown floor fills the 3D view and stays inside it, on each floor', !off.fit && !off.baseT && g.inside && g.fill > 0.6 && (!up || (up.inside && up.fill > 0.5)), JSON.stringify({ off, g, up }));
-    await p.evaluate(async () => { const c = { ...card._config }; delete c.fit_view; card.setConfig(c); await new Promise(r => setTimeout(r, 1500)); });
+    await p.evaluate(async () => { const c = { ...card._config }; delete c.fit_view; card.setConfig(c); await settle(); });
     check('view fit: turned off again, the view goes back as before', await p.evaluate(() => !card._three.fitView && !card._three.baseT));
     check('view fit: the floor plan from above turns like the 3D view (a long house across a wide window), north up without fit_view', await p.evaluate(() => {
       const f = card._three._topTheta, at = (fit, box, aspect) => f.call({ fitView: fit, rooms: { a: { box } }, cam: { aspect } });
@@ -374,10 +381,10 @@ try {
       btn().click(); await wait(50); card.shadowRoot.querySelector('#sheet [data-do="auto"]').click(); await wait(300);
       out.auto = !card._myView() && card._defView() === '3d';
       // the config's My view for all computers
-      card.setConfig({ ...card._config, my_view: { pc: { view: '3d', angle: { theta: -2, phi: 0.7, zoom: 1, x: 0, z: 0 } } } }); await wait(1500);
+      card.setConfig({ ...card._config, my_view: { pc: { view: '3d', angle: { theta: -2, phi: 0.7, zoom: 1, x: 0, z: 0 } } } }); await settle();
       t().view('reset'); await wait(50);
       out.cfg = card._myView()?.by === 'all' && near(t().goal.theta, -2) && near(t().goal.phi, 0.7);
-      const c = { ...card._config }; delete c.my_view; card.setConfig(c); await wait(1500);
+      const c = { ...card._config }; delete c.my_view; card.setConfig(c); await settle();
       card.editMode = false; await wait(50); t().view('reset');
       return out;
     });
@@ -388,7 +395,7 @@ try {
     const r = await p.evaluate(async () => {
       const wait = ms => new Promise(res => setTimeout(res, ms)), t = () => card._three, out = {};
       const mid = () => { const g = t().goal, f = t()._fit(g.theta, g.phi); return !!f && Math.hypot(g.target.x - f.target.x, g.target.z - f.target.z) < 0.05 && Math.abs(g.theta + 1.15) < 0.02; };
-      card.setConfig({ ...card._config, fit_view: true, my_view: { pc: { view: '3d', angle: { theta: -1.15, phi: 0.92 } } } }); await wait(1500);
+      card.setConfig({ ...card._config, fit_view: true, my_view: { pc: { view: '3d', angle: { theta: -1.15, phi: 0.92 } } } }); await settle();
       t().view('reset'); await wait(100);
       const levels = [...new Set(Object.values(t().rooms).map(R => R.r.level ?? 0))], first = t().level;
       out.floors = levels.length;
@@ -396,7 +403,7 @@ try {
       t().setLevel(first); await wait(100);
       const a = t().angleNow(); out.savedFramed = !!a && !('x' in a) && !('z' in a);
       t().goal.target.x += 1; const b = t().angleNow(); out.savedMoved = Number.isFinite(b?.x) && Number.isFinite(b?.z);
-      const c = { ...card._config }; delete c.my_view; delete c.fit_view; card.setConfig(c); await wait(1500); t().view('reset');
+      const c = { ...card._config }; delete c.my_view; delete c.fit_view; card.setConfig(c); await settle(); t().view('reset');
       return out;
     });
     check('My view: an angle with no centre frames each floor in the middle; Save what I see keeps no centre unless the view was moved', r.floors > 1 && Object.values(r).every(v => v === true || typeof v === 'number'), JSON.stringify(r));
@@ -503,14 +510,14 @@ try {
     const sheet = () => card.shadowRoot.querySelector('#sheet .sheet');
     const modes = async media => {
       card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), ...media } } }); card.hass = { ...h, states: { ...h.states } };
-      await wait(900); card._openInfo('st:0'); await wait(50);
+      await settle(); card._openInfo('st:0'); await wait(50);
       return [...(sheet()?.querySelectorAll('[data-act=stacc]') || [])].map(b => b.dataset.mode).join(',');
     };
     const out = { none: await modes({ watch_timer: 'sensor.yt_watched' }), gone: await modes({ watch_timer: 'sensor.yt_watched', block_switch: 'switch.not_there' }),
       block: await modes({ watch_timer: 'sensor.yt_watched', block_switch: 'switch.yt_block' }) };
     window.calls = []; sheet().querySelector('[data-mode=block]').click(); await wait(30);
     out.calls = JSON.stringify(window.calls.map(c => [c[0], c[1], c[2]?.entity_id]));
-    card._closeSheet(); card.setConfig(cfg0); delete h.states['sensor.yt_watched']; delete h.states['switch.yt_block']; card.hass = { ...h, states: { ...h.states } }; await wait(900);
+    card._closeSheet(); card.setConfig(cfg0); delete h.states['sensor.yt_watched']; delete h.states['switch.yt_block']; card.hass = { ...h, states: { ...h.states } }; await settle();
     return (out.none === '' && out.gone === '' && out.block === 'limit,block' && out.calls === JSON.stringify([['homeassistant', 'turn_on', 'switch.yt_block']])) || JSON.stringify(out);
   }); check('media, screen time: the sheet offers Block now only with a block switch that exists, and Block now turns it on', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -522,7 +529,7 @@ try {
     put('select.kid_day', '1 hour', { options: ['1 hour', '2 hours'], friendly_name: 'Kid day' }); put('select.kid_weekend', '2 hours', { options: ['1 hour', '2 hours'], friendly_name: 'Kid weekend' }); put('select.kid_bed', '21:00', { options: ['20:00', '21:00'], friendly_name: 'Kid bed' });
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), watch_timer: 'sensor.tv1_watched', watch_limit: 'sensor.tv1_limit', watch_name: 'Living room TV',
       screen_time: [{ watch_timer: 'sensor.kid_watched', block_switch: 'switch.kid_block', icon: 'mdi:human-child', limit_select: 'select.kid_day', limit_selects: ['select.kid_weekend', { entity: 'select.kid_bed', name: 'Bed time on school days', icon: 'mdi:bed' }] }, { name: 'Nothing set' }] } } });
-    card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 900));
+    card.hass = { ...h, states: { ...h.states } }; await settle();
     const t = document.createElement('template'); t.innerHTML = card._rMedia();
     const rows = [...t.content.querySelectorAll('.yt .yrow')].map(b => [b.className.replace('yrow', '').trim(), b.dataset.id, b.querySelector('.ytop b').textContent, b.querySelector('.ytop em').textContent,
       b.querySelector('.yav ha-icon')?.getAttribute('icon') || b.querySelector('.yav').textContent, b.querySelector('.bar i').style.width, b.querySelector('.pill')?.textContent || '']);
@@ -530,7 +537,7 @@ try {
     card._openInfo('st:1'); await new Promise(r => setTimeout(r, 50)); const sh = card.shadowRoot.querySelector('#sheet .sheet');
     const picks = [...sh.querySelectorAll('.pick')].map(x => [x.dataset.id, x.querySelector('span').textContent, x.querySelector('ha-icon')?.getAttribute('icon')]);
     const acc = [...sh.querySelectorAll('[data-act=stacc]')].map(b => b.dataset.mode + (b.classList.contains('on') ? '*' : '')).join(); card._closeSheet();
-    card.setConfig(cfg0); for (const id of ['sensor.tv1_watched', 'sensor.tv1_limit', 'sensor.kid_watched', 'switch.kid_block', 'select.kid_day', 'select.kid_weekend', 'select.kid_bed']) delete h.states[id]; card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 900));
+    card.setConfig(cfg0); for (const id of ['sensor.tv1_watched', 'sensor.tv1_limit', 'sensor.kid_watched', 'switch.kid_block', 'select.kid_day', 'select.kid_weekend', 'select.kid_bed']) delete h.states[id]; card.hass = { ...h, states: { ...h.states } }; await settle();
     const want = JSON.stringify({ rows: [['some', 'sensor.tv1_watched', 'Living room TV', '30 min of 1 h', 'L', '50%', '30 min left'], ['blocked', 'sensor.kid_watched', 'Kid Watched', '1 h of 1 h', 'mdi:human-child', '100%', 'Blocked']],
       sum: '1 blocked', picks: [['select.kid_day', 'Daily Limit', 'mdi:timer-sand'], ['select.kid_weekend', 'Kid Weekend', 'mdi:timer-sand'], ['select.kid_bed', 'Bed time on school days', 'mdi:bed']], acc: 'limit,block*' });
     const got = JSON.stringify({ rows, sum, picks, acc });
@@ -542,14 +549,14 @@ try {
     const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), wait = ms => new Promise(r => setTimeout(r, ms)), put = (id, state, a = {}) => { h.states[id] = { entity_id: id, state, attributes: a }; };
     put('sensor.st_watched', '0:10:00'); put('select.st_limit', '1 hour', { options: ['1 hour', '2 hours'] });
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), watch_timer: 'sensor.st_watched', limit_select: 'select.st_limit' } } });
-    card.hass = { ...h, states: { ...h.states } }; await wait(900);
+    card.hass = { ...h, states: { ...h.states } }; await settle();
     const sheet = () => card.shadowRoot.querySelector('#sheet .sheet');
     card._openInfo('st:0'); await wait(50); sheet().querySelector('.pick[data-id="select.st_limit"]').click(); await wait(50);
     put('sensor.st_watched', '0:11:00'); card.hass = { ...h, states: { ...h.states } }; await wait(300); // an update while the options are open
     const open = !!sheet()?.querySelector('.opts .opt');
     window.calls = []; [...(sheet()?.querySelectorAll('.opts .opt') || [])].find(b => b.textContent.includes('2 hours'))?.click(); await wait(50);
     const calls = JSON.stringify(window.calls.map(c => [c[0], c[1], c[2]?.entity_id, c[2]?.option])), back = !!sheet()?.querySelector('.ysum');
-    card._closeSheet(); card.setConfig(cfg0); delete h.states['sensor.st_watched']; delete h.states['select.st_limit']; card.hass = { ...h, states: { ...h.states } }; await wait(900);
+    card._closeSheet(); card.setConfig(cfg0); delete h.states['sensor.st_watched']; delete h.states['select.st_limit']; card.hass = { ...h, states: { ...h.states } }; await settle();
     return (open && back && calls === JSON.stringify([['select', 'select_option', 'select.st_limit', '2 hours']])) || JSON.stringify({ open, back, calls });
   }); check('media, screen time: the sheet\'s limit picker stays open through updates, sets the option, and the sheet comes back', r === true, r); }
   { const r = await p.evaluate(() => {
@@ -566,7 +573,7 @@ try {
     const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), put = (id, state, a = {}) => { h.states[id] = { entity_id: id, state, attributes: a }; };
     put('switch.tv_amp', 'on', { friendly_name: 'TV amp' }); put('button.tv_reboot', 'unknown', { friendly_name: 'Reboot TV' }); put('script.movie_mode', 'off', { friendly_name: 'Movie mode' });
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), buttons: [{ entity: 'switch.tv_amp', name: 'Amplifier', icon: 'mdi:speaker' }, 'button.tv_reboot', 'script.movie_mode', 'switch.gone'] } } });
-    card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 900));
+    card.hass = { ...h, states: { ...h.states } }; await settle();
     const t = document.createElement('template'); t.innerHTML = card._rMedia();
     const tiles = [...t.content.querySelectorAll('.mbtns .tile')].map(b => [b.dataset.act, b.dataset.id, b.textContent.trim(), b.querySelector('ha-icon')?.getAttribute('icon'), b.classList.contains('on')]);
     const dim = t.content.querySelectorAll('.mbtns .tile.na').length; // a button never pressed reads "unknown": not greyed out
@@ -575,7 +582,7 @@ try {
     const mbox = card.shadowRoot.querySelector('#media'); mbox.innerHTML = t.innerHTML; window.calls = [];
     for (const b of mbox.querySelectorAll('.mbtns .tile')) { b.click(); await new Promise(r => setTimeout(r, 30)); }
     const calls = JSON.stringify(window.calls.map(c => [c[0], c[1], c[2]?.entity_id]));
-    card.setConfig(cfg0); for (const id of ['switch.tv_amp', 'button.tv_reboot', 'script.movie_mode']) delete h.states[id]; card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 900));
+    card.setConfig(cfg0); for (const id of ['switch.tv_amp', 'button.tv_reboot', 'script.movie_mode']) delete h.states[id]; card.hass = { ...h, states: { ...h.states } }; await settle();
     const okCalls = calls === JSON.stringify([['homeassistant', 'toggle', 'switch.tv_amp'], ['button', 'press', 'button.tv_reboot'], ['homeassistant', 'turn_on', 'script.movie_mode']]);
     return (JSON.stringify(tiles) === want && tiles.every(x => x[3]) && okCalls && !dim) || JSON.stringify({ tiles, calls, dim });
   }); check('media: the card\'s own buttons show with their name and icon; a switch toggles, a button is pressed, a script runs', r === true, r); }
@@ -585,7 +592,7 @@ try {
     const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), put = (id, state, a = {}) => { h.states[id] = { entity_id: id, state, attributes: a }; };
     put('button.tv_reboot', 'unknown', { friendly_name: 'Reboot TV' }); put('switch.tv_amp', 'on', { friendly_name: 'TV amp' }); put('sensor.yt_watched', '0:10:00');
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), watch_timer: 'sensor.yt_watched', buttons: [{ entity: 'button.tv_reboot', presses: 2 }, { entity: 'switch.tv_amp', presses: 2 }] } } });
-    card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 900));
+    card.hass = { ...h, states: { ...h.states } }; await settle();
     const t = document.createElement('template'); t.innerHTML = card._rMedia();
     const kids = [...t.content.children], under = kids.findIndex(e => e.classList.contains('mbtns')) > kids.findIndex(e => e.classList.contains('yt'));
     const mbox = card.shadowRoot.querySelector('#media'); mbox.innerHTML = t.innerHTML; window.calls = []; card._confirm = {};
@@ -593,7 +600,7 @@ try {
     btn.click(); const first = n(), asked = btn.classList.contains('confirm'); btn.click(); const second = n();
     sw.click(); const off = n();
     const calls = JSON.stringify(window.calls.map(c => [c[0], c[1], c[2]?.entity_id]));
-    card.setConfig(cfg0); for (const id of ['switch.tv_amp', 'button.tv_reboot', 'sensor.yt_watched']) delete h.states[id]; card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 900));
+    card.setConfig(cfg0); for (const id of ['switch.tv_amp', 'button.tv_reboot', 'sensor.yt_watched']) delete h.states[id]; card.hass = { ...h, states: { ...h.states } }; await settle();
     return (under && first === 0 && asked && second === 1 && off === 2 && calls === JSON.stringify([['button', 'press', 'button.tv_reboot'], ['homeassistant', 'toggle', 'switch.tv_amp']])) || JSON.stringify({ under, first, asked, second, off, calls });
   }); check('media: a button set to two presses asks for a second tap (turning a switch off is one), and the buttons sit under Watched today', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -603,7 +610,7 @@ try {
     put('media_player.t_living', 'idle', { friendly_name: 'Living TV' }); put('media_player.t_bed', 'playing', { friendly_name: 'Bed TV', media_title: 'Night show' }); put('media_player.t_kids', 'off', { friendly_name: 'Kids TV' });
     const { devSet, devGet } = await import('/src/core.js'); devSet('tv', null);
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), player: [{ entity: 'media_player.t_living', name: 'Living room' }, { entity: 'media_player.t_bed', name: 'Bedroom' }, { entity: 'media_player.t_kids', name: 'Kids room' }] } } });
-    const tab0 = card._tab; card._setTab('media'); card._tvId = null; card.hass = { ...h, states: { ...h.states } }; await wait(900);
+    const tab0 = card._tab; card._setTab('media'); card._tvId = null; card.hass = { ...h, states: { ...h.states } }; await settle();
     const read = () => { const t = document.createElement('template'); t.innerHTML = card._rMedia(); return { tabs: [...t.content.querySelectorAll('.tvt button')].map(b => [b.dataset.id, b.querySelector('span').textContent, b.querySelector('em').textContent, b.className.trim()]),
       shown: t.content.querySelector('.mplay .npt').dataset.id, pill: t.content.querySelector('.ch .pill').textContent }; };
     const first = read();
@@ -613,13 +620,19 @@ try {
     put('media_player.t_living', 'playing'); card.hass = { ...h, states: { ...h.states } }; await wait(300);
     const stays = read().shown, badge = card.shadowRoot.querySelector('.tb[data-tab="media"] .bd')?.textContent;
     card._tvId = null; put('media_player.t_living', 'idle'); put('media_player.t_bed', 'off'); card.hass = { ...h, states: { ...h.states } }; await wait(300); const lastPicked = read().shown;
-    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), player: 'media_player.t_bed' } } }); card.hass = { ...h, states: { ...h.states } }; await wait(900); const one = read().tabs.length;
-    card.setConfig(cfg0); for (const id of ['media_player.t_living', 'media_player.t_bed', 'media_player.t_kids']) delete h.states[id]; devSet('tv', null); card._tvId = null; card._setTab(tab0); card.hass = { ...h, states: { ...h.states } }; await wait(900);
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), player: 'media_player.t_bed' } } }); card.hass = { ...h, states: { ...h.states } }; await settle(); const one = read().tabs.length;
+    card.setConfig(cfg0); for (const id of ['media_player.t_living', 'media_player.t_bed', 'media_player.t_kids']) delete h.states[id]; devSet('tv', null); card._tvId = null; card._setTab(tab0); card.hass = { ...h, states: { ...h.states } }; await settle();
     const got = JSON.stringify({ first, picked, acts, stays, badge, lastPicked, one });
     const want = JSON.stringify({ first: { tabs: [['media_player.t_living', 'Living room', 'Idle', 'idle'], ['media_player.t_bed', 'Bedroom', 'Playing', 'on play'], ['media_player.t_kids', 'Kids room', 'Off', 'off']], shown: 'media_player.t_bed', pill: '1 of 3 playing' },
       picked: { shown: 'media_player.t_kids', kept: 'media_player.t_kids', sel: 'media_player.t_kids' }, acts: 'media_player.t_kids', stays: 'media_player.t_kids', badge: '2', lastPicked: 'media_player.t_kids', one: 0 });
     return got === want || got;
   }); check('media, several TVs: a tab each; opens on the playing TV, a tapped tab is kept and its controls act on it; the Media tab counts the TVs playing', r === true, r); }
+  check('no page errors (card, part 1)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+  }
+  if (part('card2')) {
+  console.log('card, part 2');
+  p = await open('?config=demo');
   // ---- Jellyfin + JellyHA: Now Watching, clients and library from JellyHA; playing on the TV through the official integration
   // a shared setup: JellyHA's players and sensor, the official integration's phone app, a Shield (Android TV over ADB)
   const jfSetup = `(() => {
@@ -652,7 +665,7 @@ try {
       [E1 + '/season/' + SE]: { children: [{ title: '1. Pilot', media_content_id: E1 + '/item/' + EP, can_play: true, can_expand: false, media_class: 'episode' }] } };
     const orig = h.callWS; h.callWS = async m => m.type === 'media_source/browse_media' && m.media_content_id.startsWith(M) ? tree[m.media_content_id] || { children: [] } : orig(m);
     const c2 = JSON.parse(JSON.stringify(cfg)); c2.panels = { ...(c2.panels || {}), media_server: { integration: 'hybrid' } };
-    card.setConfig(c2); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 1500)); card._jfc = {};
+    card.setConfig(c2); card.hass = { ...h, states: { ...h.states } }; await settle(); card._jfc = {};
     const tpl = document.createElement('template'); tpl.innerHTML = card._rMServer();
     const rows = [...tpl.content.querySelectorAll('.jfs')], out = {
       rows: rows.length, rowTxt: rows[0]?.textContent.replace(/\s+/g, ' ').trim(), clients: /\b2 clients/.test(tpl.content.textContent) && !/38 clients/.test(tpl.content.textContent),
@@ -678,7 +691,7 @@ try {
     card._openInfo(showBtn?.dataset.kind || 'jfshow:none'); await new Promise(r => setTimeout(r, 400));
     out.eps = [...sh().querySelectorAll('.jfep')].map(b => [b.dataset.item, b.querySelector('b')?.textContent]);
     card._closeSheet(); h.callWS = orig; window.jfCleanup();
-    card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 1200)); card._jfc = {};
+    card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle(); card._jfc = {};
     const ok = out.count && out.rows === 1 && /SHIELD/.test(out.rowTxt) && !/JellyHA/.test(out.rowTxt) && out.clients && out.sessions === 'media_player.pixel_8' && out.targets === ''
       && JSON.stringify(out.items) === JSON.stringify([[G1, 'Heat (1995)'], [G2, 'No Year']]) && JSON.stringify(out.eps) === JSON.stringify([[EP, '1. Pilot']]);
     return ok || JSON.stringify(out);
@@ -689,7 +702,7 @@ try {
     eval(setup); const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config)), G = 'f'.repeat(32);
     const calls = [], origS = h.callService; h.callService = async (d, sv, data) => { calls.push([d, sv, data]); };
     const c2 = JSON.parse(JSON.stringify(cfg)); c2.panels = { ...(c2.panels || {}), media_server: { integration: 'hybrid', ...(qc ? { jellyfin_tv: { quick_connect: true } } : {}) } };
-    card.setConfig(c2); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 1200));
+    card.setConfig(c2); card.hass = { ...h, states: { ...h.states } }; await settle();
     window.calls = []; card._openInfo('jflib:movies');
     const all = () => [...calls, ...window.calls];
     const done = card._jfPlay(G, 'movie', 'Heat');
@@ -699,14 +712,14 @@ try {
       const btn = () => card.shadowRoot.querySelector('#sheet [data-act="jfqc"]');
       for (let i = 0; i < 40 && !btn(); i++) await new Promise(r => setTimeout(r, 100));
       out.asked = !!btn(); window.jfShieldSession(); card.hass = { ...h, states: { ...h.states } };
-      await new Promise(r => setTimeout(r, 1000)); out.sentBeforePlay = all().some(([, sv, x]) => sv === 'play_media' && x.entity_id !== 'media_player.shield');
+      await settle(); out.sentBeforePlay = all().some(([, sv, x]) => sv === 'play_media' && x.entity_id !== 'media_player.shield');
       btn()?.click();
-    } else { await new Promise(r => setTimeout(r, 500)); window.jfShieldSession(); card.hass = { ...h, states: { ...h.states } }; }
+    } else { await settle(); window.jfShieldSession(); card.hass = { ...h, states: { ...h.states } }; }
     await done;
     const sent = all().filter(([, sv, x]) => sv === 'play_media' && x.media_content_type !== 'app').map(([, , x]) => x.entity_id + ':' + x.media_content_id);
     out.sent = sent; out.jellyha = all().some(([d]) => d === 'jellyha');
     card._closeSheet(); h.callService = origS; window.jfCleanup();
-    card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 1200));
+    card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle();
     const ok = out.opened && out.restarted && sent.length === 1 && sent[0] === 'media_player.shield_jellyfin:' + G && !out.jellyha && (!qc || (out.asked && !out.sentBeforePlay));
     return ok || JSON.stringify(out);
   }, [jfSetup, qc]); check(qc ? 'Jellyfin + JellyHA with Quick Connect: Jellyfin opens on the TV, the sheet asks to sign in, the movie goes to the TV\'s official Jellyfin session only after Play'
@@ -715,7 +728,7 @@ try {
     const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config));
     h.states['sensor.my_month'] = { entity_id: 'sensor.my_month', state: '999', attributes: { unit_of_measurement: 'kWh' } };
     const kpis = () => { const t = document.createElement('template'); t.innerHTML = card._eCardKpis(); return [...t.content.querySelectorAll('div > div')].map(d => [d.querySelector('span')?.textContent, d.dataset.id, d.querySelector('b')?.textContent]); };
-    const set = async en => { const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), energy: en }; card.setConfig(c); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 800)); card._etot = { d: 1.5, m: 42.25, y: 300, at: Date.now() }; };
+    const set = async en => { const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), energy: en }; card.setConfig(c); card.hass = { ...h, states: { ...h.states } }; await settle(); card._etot = { d: 1.5, m: 42.25, y: 300, at: Date.now() }; };
     await set({ month_sensor: 'sensor.my_month' }); const on = kpis().find(k => k[0] === 'Month');
     await set({ month_sensor: 'sensor.my_month', energy_dashboard_totals: false }); const off = kpis().find(k => k[0] === 'Month');
     // Month from a start day: the date it counts from, under it (not on the 1st, not with an own month sensor)
@@ -723,7 +736,7 @@ try {
     const offFrom = fromOf();
     await set({ month_start_day: 15 }); card._etot.m0 = +new Date(2026, 10, 15); const from15 = fromOf();
     await set({}); card._etot.m0 = +new Date(2026, 11, 1); const from1 = fromOf();
-    delete h.states['sensor.my_month']; card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 800));
+    delete h.states['sensor.my_month']; card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle();
     return (on?.[1] !== 'sensor.my_month' && /42\.3/.test(on?.[2]) && off?.[1] === 'sensor.my_month' && /999/.test(off?.[2]) && !offFrom && /15/.test(from15) && /Nov/.test(from15) && !from1) || JSON.stringify({ on, off, offFrom, from15, from1 });
   }); check('Energy card: Month and Year come from Home Assistant\'s Energy data, also when Month / Year sensors are set (switch on by default); Month from a start day shows that date', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -731,11 +744,11 @@ try {
     const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config));
     h.states['sensor.energy_stored'] = { entity_id: 'sensor.energy_stored', state: '12.4', attributes: { unit_of_measurement: 'kWh' } };
     const tiles = () => { const t = document.createElement('template'); t.innerHTML = card._eCardKpis(); return [...t.content.querySelectorAll('.kpis > div')].map(d => [d.querySelector('span')?.textContent, d.dataset.id || '']); };
-    const set = async en => { const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), energy: en }; card.setConfig(c); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 800)); };
+    const set = async en => { const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), energy: en }; card.setConfig(c); card.hass = { ...h, states: { ...h.states } }; await settle(); };
     await set({ stored_sensor: 'sensor.energy_stored' }); const withS = tiles();
     await set({}); const none = tiles();
     await set({ stored_sensor: 'sensor.not_there' }); const missing = tiles();
-    delete h.states['sensor.energy_stored']; card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 800));
+    delete h.states['sensor.energy_stored']; card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle();
     const names = x => x.map(t => t[0]).join();
     return (names(withS) === 'Today,Month,Year,Stored' && withS[3][1] === 'sensor.energy_stored' && names(none) === 'Today,Month,Year' && names(missing) === 'Today,Month,Year') || JSON.stringify({ withS, none, missing });
   }); check('Energy card: Stored shows with a stored-energy sensor, and is hidden when none is set or it doesn\'t exist', r === true, r); }
@@ -743,9 +756,9 @@ try {
     // the TV light panel switched off in the editor hides its card
     const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config));
     h.states['light.tv_backlight'] = { entity_id: 'light.tv_backlight', state: 'on', attributes: { friendly_name: 'TV Backlight' } };
-    const show = async tl => { const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), tv_light: tl }; card.setConfig(c); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 900)); return card.shadowRoot.getElementById('tvlight')?.style.display !== 'none'; };
+    const show = async tl => { const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), tv_light: tl }; card.setConfig(c); card.hass = { ...h, states: { ...h.states } }; await settle(); return card.shadowRoot.getElementById('tvlight')?.style.display !== 'none'; };
     const on = await show({ light: 'light.tv_backlight' }), off = await show(false);
-    delete h.states['light.tv_backlight']; card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 900));
+    delete h.states['light.tv_backlight']; card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle();
     return (on && !off) || JSON.stringify({ on, off });
   }); check('TV light card: shown with a backlight, hidden when its panel is switched off', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -753,12 +766,12 @@ try {
     const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config));
     h.states['sensor.my_cpu'] = { entity_id: 'sensor.my_cpu', state: '77', attributes: { unit_of_measurement: '%' } };
     const html = () => { const t = document.createElement('template'); t.innerHTML = card._rLab(); return t.content; };
-    const set = async hl => { const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), homelab: hl }; card.setConfig(c); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 800)); card._labMore = true; };
+    const set = async hl => { const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), homelab: hl }; card.setConfig(c); card.hass = { ...h, states: { ...h.states } }; await settle(); card._labMore = true; };
     await set({}); const all = html().querySelectorAll('.vm').length;
     await set({ cpu: 'sensor.my_cpu', auto_guests: false, pinned: ['lxc_jellyfin_102', 'qemu_haos_103'] });
     const c = html(), only = [...c.querySelectorAll('.vm')].map(v => v.dataset.gid).join(), cpu = c.querySelector('.ring')?.dataset.id, more = !!c.querySelector('[data-act=labmore]');
     await set({ pinned: ['lxc_jellyfin_102'] }); const pinnedFirst = html().querySelector('.vm')?.dataset.gid, stillAll = html().querySelectorAll('.vm').length;
-    delete h.states['sensor.my_cpu']; card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 800)); card._labMore = false;
+    delete h.states['sensor.my_cpu']; card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle(); card._labMore = false;
     return (all === 8 && only === '102,103' && cpu === 'sensor.my_cpu' && !more && pinnedFirst === '102' && stillAll === 8) || JSON.stringify({ all, only, cpu, more, pinnedFirst, stillAll });
   }); check('Home Lab: a picked CPU sensor is used; with automatic servers off only the picked ones are listed; on, pinned ones come first', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -767,9 +780,9 @@ try {
     const lr = c2.house.rooms.find(x => x.area === 'living_room'); if (!lr) return 'no living room';
     lr.light_fx = { ...(lr.light_fx || {}), 'light.living_room': 'tv' };
     if (!(lr.furniture || []).some(f => f.type === 'tv')) lr.furniture = [...(lr.furniture || []), { type: 'tv', x: 2, z: 1, facing: 'e', w: 1.4 }];
-    card.setConfig(c2); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 2500));
+    card.setConfig(c2); card.hass = { ...h, states: { ...h.states } }; await settle();
     const R = card._three.rooms.living_room, out = { glow: !!R?.tv, target: R?.tvT, on: h.states['light.living_room']?.state };
-    card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 2500));
+    card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle();
     return (out.glow && out.on === 'on' && out.target > 0) || JSON.stringify(out);
   }); check('TV backlight: a light set as the TV backlight gets its glow on the room\'s TV in 3D (no tv_glow needed)', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -787,10 +800,10 @@ try {
     const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config)), c2 = JSON.parse(JSON.stringify(cfg));
     const k = c2.house.rooms.find(x => x.area === 'kitchen'); if (!k) return 'no kitchen';
     k.lights = ['light.kitchen', 'light.office', 'light.living_room']; k.light_fx = { 'light.kitchen': 'pendant', 'light.office': 'pendant' }; k.light_place = { 'light.living_room': [9, 4] };
-    card.setConfig(c2); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 2500));
+    card.setConfig(c2); card.hass = { ...h, states: { ...h.states } }; await settle();
     const R = card._three?.rooms.kitchen, P = card._model.rooms.find(x => x.id === 'kitchen').places, tbl = card._model.furniture.find(f => f.room === 'kitchen' && f.type === 'table');
     const out = { built: R?.pd?.length, over: P.pendant?.[0].pts[0].join() === [tbl.x, tbl.z].join(), lit: R?.pd?.find(S => S.id === 'light.office')?.T > 0, lamp: R?.cl?.length, flush: R?.lamp.visible };
-    card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 2500));
+    card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle();
     return (out.built === 2 && out.over && out.lit && out.lamp === 1 && out.flush === false) || JSON.stringify(out);
   }); check('hanging lights: each built in 3D, the first over the table, lit with its light; a placed ceiling light replaces the flush lamp', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -897,16 +910,16 @@ try {
     const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), c0 = card._config;
     const side = () => R.querySelector('#car .carviz svg path.body')?.getAttribute('d') || '';
     const y = side(); out.colour = !!R.querySelector('#car .carviz stop[stop-color="#dc2626"]');
-    card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, model: 'tesla_model_3' } } }); await wait(1300); card._setTab('car'); await wait(150);
+    card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, model: 'tesla_model_3' } } }); await settle(); card._setTab('car'); await wait(150);
     out.sedan = !!y && !!side() && side() !== y && card._carM().body === 'sedan';
     const vis = id => { const e = R.getElementById(id); return !!e && e.style.display !== 'none'; };
     out.allOn = vis('vehicle') && vis('car');
     const cfg = o => card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, ...o } } });
-    cfg({ vehicle_card: false }); await wait(1300); card._setTab('car'); await wait(150); out.noVehicle = !vis('vehicle') && vis('car');
-    cfg({ charging_card: false }); await wait(1300); card._setTab('car'); await wait(150); out.noCharging = vis('vehicle') && !vis('car');
-    cfg({ trip_card: false }); await wait(1300); card._setTab('car'); await wait(150); out.noTrip = !vis('cartrip') && vis('vehicle');
-    cfg({ vehicle_card: false, charging_card: false, trip_card: false }); await wait(1300); out.noTab = !card._tabOn('car');
-    card.setConfig(c0); await wait(1300); card._setTab('car'); await wait(150);
+    cfg({ vehicle_card: false }); await settle(); card._setTab('car'); await wait(150); out.noVehicle = !vis('vehicle') && vis('car');
+    cfg({ charging_card: false }); await settle(); card._setTab('car'); await wait(150); out.noCharging = vis('vehicle') && !vis('car');
+    cfg({ trip_card: false }); await settle(); card._setTab('car'); await wait(150); out.noTrip = !vis('cartrip') && vis('vehicle');
+    cfg({ vehicle_card: false, charging_card: false, trip_card: false }); await settle(); out.noTab = !card._tabOn('car');
+    card.setConfig(c0); await settle(); card._setTab('car'); await wait(150);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Car tab: the Charging card draws the picked model from the side; each card has its own switch (all off: no Car tab)', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -943,12 +956,12 @@ try {
     // a plug-in hybrid: the fuel bar under the battery's; a petrol car: the fuel bar alone
     const h = card._hass._raw || card._hass, c0 = card._config, S = (id, state, a) => ({ entity_id: id, state, attributes: a, last_updated: new Date().toISOString(), last_changed: new Date().toISOString() });
     card.hass = { ...h, states: { ...h.states, 'sensor.x_fuel': S('sensor.x_fuel', '18', { unit_of_measurement: '%', friendly_name: 'Fuel level' }), 'sensor.x_fuel_range': S('sensor.x_fuel_range', '210', { unit_of_measurement: 'km', friendly_name: 'Fuel range' }) } };
-    card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, fuel: 'sensor.x_fuel', fuel_range: 'sensor.x_fuel_range' } } }); await wait(1300); card._setTab('car'); await wait(150);
+    card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...c0.panels.car, fuel: 'sensor.x_fuel', fuel_range: 'sensor.x_fuel_range' } } }); await settle(); card._setTab('car'); await wait(150);
     const bars = () => [...R.querySelectorAll('#vehicle .vbat')];
     out.phev = bars().length === 2 && bars()[1].classList.contains('small') && bars()[1].textContent.includes('18') && bars()[1].textContent.includes('Fuel range') && bars()[0].textContent.includes('64');
-    card.setConfig({ ...c0, panels: { ...c0.panels, car: { auto: false, name: 'Golf', model: 'generic_hatch', lock: 'lock.model_y_lock', fuel: 'sensor.x_fuel', fuel_range: 'sensor.x_fuel_range' } } }); await wait(1300); card._setTab('car'); await wait(150);
+    card.setConfig({ ...c0, panels: { ...c0.panels, car: { auto: false, name: 'Golf', model: 'generic_hatch', lock: 'lock.model_y_lock', fuel: 'sensor.x_fuel', fuel_range: 'sensor.x_fuel_range' } } }); await settle(); card._setTab('car'); await wait(150);
     out.ice = bars().length === 1 && bars()[0].classList.contains('fuel') && !bars()[0].classList.contains('small') && bars()[0].textContent.includes('210') && R.getElementById('car').style.display === 'none';
-    card.setConfig(c0); await wait(1300); card.hass = h; card._setTab('car'); await wait(150);
+    card.setConfig(c0); await settle(); card.hass = h; card._setTab('car'); await wait(150);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Car tab: start / stop charging, charge limit and current sliders, 12 V battery, service and software, fuel bars (hybrid, petrol)', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -982,14 +995,14 @@ try {
       const i = H.doors.findIndex(d => d.entity && !d.gate && !d.garage), j = H.doors.findIndex((d, k) => k !== i && !d.gate && !d.garage); if (i < 0 || j < 0) return { none: true };
       H.doors[i].style = 'sliding'; H.doors[j].style = 'glass'; const id = H.doors[i].entity;
       const h = window.hassObj; h.states[id] = { ...(h.states[id] || { entity_id: id, attributes: {} }), state: 'off' }; card.hass = { ...h, states: { ...h.states } };
-      card.setConfig(c); await new Promise(res => setTimeout(res, 1200));
+      card.setConfig(c); await settle({ still: true });
       const S = card._three.doors.find(D => D.d.id === id), G = card._three.doors.find(D => D.d.style === 'glass');
       const slider = () => { let x = 0; S.pivot.traverse(o => { if (o.isGroup && o !== S.pivot && o.parent?.parent === S.pivot) x = Math.min(x, o.position.x); }); return x; };
       const out = { styles: [card._model.doors.find(d => d.id === id)?.style, G?.d.style], slideRoll: !!S?.roll, slideAng: S?.ang, glassAng: G?.ang, shut: slider() };
-      h.states[id] = { ...h.states[id], state: 'on' }; card.hass = { ...h, states: { ...h.states } }; await new Promise(res => setTimeout(res, 2500));
+      h.states[id] = { ...h.states[id], state: 'on' }; card.hass = { ...h, states: { ...h.states } }; await settle({ still: true });
       out.open = slider(); out.rot = S.pivot.rotation.y;
       h.states[id] = { ...h.states[id], state: 'off' }; card.hass = { ...h, states: { ...h.states } };
-      card.setConfig(JSON.parse(keep)); await new Promise(res => setTimeout(res, 800));
+      card.setConfig(JSON.parse(keep)); await settle({ still: true });
       return out;
     });
     check('glass doors: a glass door swings; a sliding glass door slides its pane open (no swing) with its sensor', r.styles?.[0] === 'sliding' && r.styles[1] === 'glass' && r.slideRoll && r.slideAng === 0 && r.glassAng !== 0 && r.shut > -0.05 && r.open < -0.3 && r.rot === 0, JSON.stringify(r));
@@ -1119,7 +1132,7 @@ try {
     check('doors_timeline: aligned puts every bar on one scale, with the hour labels', r.lefts === 1 && r.axis === 1 && r.tl === r.items, JSON.stringify(r));
     { // doors_hours: 6 → the window is the last 6 hours: the opening 3 h ago is in it (now halfway along), and every count follows
       await mk('both', null); await p.evaluate(() => { const c = card._config; card.setConfig({ ...c, panels: { ...c.panels, security: { ...c.panels.security, doors_hours: 6 } } }); });
-      await p.waitForTimeout(600);
+      await p.evaluate(() => settle());
       const r6 = await p.evaluate(() => { const q = s => [...card.shadowRoot.querySelectorAll('#security ' + s)];
         const i = q('.dtl .dtrack i')[0], pos = parseFloat(i?.style.insetInlineStart);
         return { head: q('.dhead')[0]?.textContent.trim(), pos, marks: q('.dtl .dtrack i').length, items: card._doorItems().length }; });
@@ -1182,7 +1195,7 @@ try {
       const ago = m => (Date.now() - m * 60e3) / 1000;
       h.callWS = async m => m.type === 'history/history_during_period' ? Object.fromEntries(m.entity_ids.map(id => [id, [{ s: 'off', lu: ago(1440) }, { s: 'on', lu: ago(180) }, { s: 'off', lu: ago(179) }]])) : window.hassObj.callWS(m);
       const c2 = JSON.parse(JSON.stringify(cfg)); c2.panels = { ...(c2.panels || {}), energy: { ...(c2.panels?.energy || {}), consumers: [{ entity: 'sensor.ev_power' }] } };
-      card.hass = h; card.setConfig(c2); card.hass = h; await wait(600); // the config is read again: names it keeps (pumps, devices) come from these states
+      card.hass = h; card.setConfig(c2); card.hass = h; await settle(); // the config is read again: names it keeps (pumps, devices) come from these states
       for (const t of ['home', 'security', 'climate', 'energy', 'car', 'water', 'media', 'system']) { card._setTab(t); await wait(200); scan(`${mode} · ${t} tab`); }
       for (const k of ['lights', 'temps', 'weather', 'power', 'jflib:movies', 'jflib:shows']) { card._openInfo(k); await wait(250); scan(`${mode} · ${k} sheet`); card._closeSheet(); }
       // Security → Doors: the details view and the lists of openings (all, one door's, at night) carry door names
@@ -1192,16 +1205,16 @@ try {
       for (const room of Object.keys(card._three.rooms)) { card._select(room); await wait(120); scan(`${mode} · ${room} room`); }
       card._select(null);
     }
-    card.setConfig(cfg); card.hass = window.hassObj; card._setTab('home'); await wait(600);
+    card.setConfig(cfg); card.hass = window.hassObj; card._setTab('home'); await settle();
     return found.length ? found.join('; ') : true;
   }); check('markup in entity names and states is shown as text everywhere (no HTML injection)', r === true, r); }
   check('two rooms on the same area: each keeps its own label, none left empty in the corner', await p.evaluate(async () => {
     const T = customElements.get('t-card'), el = new T(), cfg = JSON.parse(JSON.stringify(card._config));
     cfg.house.rooms.push({ area: 'living_room', name: 'Living room corridor', rects: [[0, 14, 3, 16]] });
-    el.setConfig(cfg); card.remove(); document.body.appendChild(el); window.card = el; el.hass = window.hassObj; await new Promise(r => setTimeout(r, 900));
+    el.setConfig(cfg); card.remove(); document.body.appendChild(el); window.card = el; el.hass = window.hassObj; await settle();
     const L = [...el.shadowRoot.querySelectorAll('.lbl')], t = L.map(l => l.textContent);
     const ok = !L.some(l => !l.textContent.trim()) && t.some(x => x.includes('Living Room')) && t.some(x => x.includes('Living room corridor'));
-    el.remove(); const c = new T(); c.setConfig(JSON.parse(JSON.stringify(cfg)).house ? (cfg.house.rooms.pop(), cfg) : cfg); document.body.appendChild(c); window.card = c; c.hass = window.hassObj; await new Promise(r => setTimeout(r, 600)); return ok;
+    el.remove(); const c = new T(); c.setConfig(JSON.parse(JSON.stringify(cfg)).house ? (cfg.house.rooms.pop(), cfg) : cfg); document.body.appendChild(c); window.card = c; c.hass = window.hassObj; await settle(); return ok;
   }));
   await p.evaluate(() => card._setTab('home')); await p.waitForTimeout(200);
   const cfg0 = await p.evaluate(() => JSON.stringify(card._config));
@@ -1212,43 +1225,43 @@ try {
     const inp = card.shadowRoot.querySelector('#sheet [data-rename="input_boolean.guests"]'); if (!inp) return 'no rename row ' + before;
     inp.value = 'Visitors'; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
     const keep = window.__sweetHomeEditor; window.__sweetHomeEditor = { isConnected: true, applyExternal: c => { card.setConfig(c); } };
-    card.shadowRoot.querySelector('#sheet [data-act=rnsave]').click(); await new Promise(r => setTimeout(r, 1500)); window.__sweetHomeEditor = keep;
+    card.shadowRoot.querySelector('#sheet [data-act=rnsave]').click(); await settle(); window.__sweetHomeEditor = keep;
     const names = [...card.shadowRoot.querySelectorAll('#modes .tile span')].map(x => x.textContent); card.editMode = false;
     const ok = before[0] === 'mdi:account-multiple' && before[1] === 'mdi:motion-sensor-off' && before[2] === 'mdi:weather-night' && names.includes('Visitors'); if (!ok) console.log(JSON.stringify([before, names])); return ok;
   }));
   check('Look → automatic icons off: Home Assistant\'s icons', await p.evaluate(async () => {
     const h = window.hassObj; h.states['input_boolean.guests'] = { ...h.states['input_boolean.guests'], attributes: { ...h.states['input_boolean.guests'].attributes, icon: 'mdi:home-heart' } }; card.hass = { ...h, states: { ...h.states } };
-    card.setConfig({ ...JSON.parse(JSON.stringify(card._config)), smart_icons: false }); await new Promise(r => setTimeout(r, 1200));
+    card.setConfig({ ...JSON.parse(JSON.stringify(card._config)), smart_icons: false }); await settle();
     const off = card.shadowRoot.querySelector('#modes .tile ha-icon')?.getAttribute('icon');
-    card.setConfig({ ...JSON.parse(JSON.stringify(card._config)), smart_icons: true }); await new Promise(r => setTimeout(r, 1200));
+    card.setConfig({ ...JSON.parse(JSON.stringify(card._config)), smart_icons: true }); await settle();
     return off === 'mdi:home-heart' && card.shadowRoot.querySelector('#modes .tile ha-icon')?.getAttribute('icon') === 'mdi:account-multiple';
   }));
-  await p.evaluate(async c => { card.setConfig(JSON.parse(c)); await new Promise(r => setTimeout(r, 1200)); card._select('living_room'); await new Promise(r => setTimeout(r, 200)); }, cfg0);
+  await p.evaluate(async c => { card.setConfig(JSON.parse(c)); await settle(); card._select('living_room'); await new Promise(r => setTimeout(r, 200)); }, cfg0);
   check('typing in the editor: one rebuild after the last letter, and the 3D view is kept when the house did not change', await p.evaluate(async () => {
     const scene = card._three; let n = 0; const orig = card._rebuild.bind(card); card._rebuild = soft => { n++; return orig(soft); };
     for (const t of ['M', 'My', 'My ', 'My H', 'My Ho', 'My Hom', 'My Home']) { card.setConfig({ ...JSON.parse(card._cfgJSON), title: t }); await new Promise(r => setTimeout(r, 60)); }
-    await new Promise(r => setTimeout(r, 900)); card._rebuild = orig;
+    await settle(); card._rebuild = orig;
     return n === 1 && card._three === scene && card.shadowRoot.contains(scene.cv);
   }));
   check('changing the house rebuilds the 3D view once, from the same camera angle', await p.evaluate(async () => {
     const old = card._three; old.goal.theta = old.orbit.theta = 1.234; old.goal.radius = old.orbit.radius = 19;
     const c = JSON.parse(card._cfgJSON); c.house.wall_height = 1.2; card.setConfig(c); await new Promise(r => setTimeout(r, 400));
-    const waited = card._three === old; await new Promise(r => setTimeout(r, 2500));
-    const sc = card._three; c.house.wall_height = undefined; delete c.house.wall_height; card.setConfig(c); await new Promise(r => setTimeout(r, 2500));
+    const waited = card._three === old; await settle();
+    const sc = card._three; c.house.wall_height = undefined; delete c.house.wall_height; card.setConfig(c); await settle();
     return waited && sc && sc !== old && Math.abs(sc.goal.theta - 1.234) < 1e-6 && sc.goal.radius === 19;
   }));
   check('the header shows its house icon (and no stray text)', await p.evaluate(() => { const t = card.shadowRoot.querySelector('.title'); return t.querySelector('ha-icon')?.getAttribute('icon') === 'mdi:home-modern' && !t.querySelector('img') && !t.textContent.includes('%'); }));
   { const r = await p.evaluate(async () => {
-      const sc = card._three, c = JSON.parse(card._cfgJSON); c.default_view = { pc: 'top' }; c.default_floor = { pc: 1 }; card.setConfig(c); await new Promise(r => setTimeout(r, 700));
+      const sc = card._three, c = JSON.parse(card._cfgJSON); c.default_view = { pc: 'top' }; c.default_floor = { pc: 1 }; card.setConfig(c); await settle();
       const ok = card._three === sc && card._three.vmode === 'top' && card._level === 1; return ok || JSON.stringify({ same: card._three === sc, sc: !!sc, vmode: card._three?.vmode, level: card._level, lv: card._model?.levels?.length });
     });
     check('Look → start view and floor for computers: shown right away (no 3D rebuild)', r === true, r); }
   check('holding a floor button no longer sets a start floor (My view does)', await p.evaluate(async () => {
     localStorage.clear();
-    const press = async el => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, clientX: 5, clientY: 5, button: 0 })); await new Promise(r => setTimeout(r, 650)); el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true })); };
+    const press = async el => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, clientX: 5, clientY: 5, button: 0 })); await settle(); el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true })); };
     const btn = card.shadowRoot.querySelector('#lvls [data-level="0"]'); await press(btn);
     const none = !Object.keys(localStorage).some(k => /:(floor|myview)$/.test(k)) && !btn.dataset.lp;
-    const c = JSON.parse(card._cfgJSON); delete c.default_view; delete c.default_floor; card.setConfig(c); await new Promise(r => setTimeout(r, 700));
+    const c = JSON.parse(card._cfgJSON); delete c.default_view; delete c.default_floor; card.setConfig(c); await settle();
     return none;
   }));
   check('editor preview (Home Assistant makes a new card for each change): the new card takes over the same 3D view, no "Building your home"', await p.evaluate(async () => {
@@ -1259,7 +1272,7 @@ try {
     // the house changes: the old view stays on screen, then one new 3D view from the same angle
     sc.goal.theta = sc.orbit.theta = 0.777; const c2 = JSON.parse(el._cfgJSON); c2.house.wall_height = 1.2; const el2 = swap(c2); await new Promise(r => setTimeout(r, 200));
     const meanwhile = el2._three === sc && el2.shadowRoot.getElementById('loading').classList.contains('gone');
-    await new Promise(r => setTimeout(r, 3000)); const sc2 = el2._three;
+    await settle(); const sc2 = el2._three;
     const rebuilt = sc2 && sc2 !== sc && Math.abs(sc2.goal.theta - 0.777) < 1e-6;
     const c3 = JSON.parse(el2._cfgJSON); delete c3.house.wall_height; c3.title = c.title === 'Renamed' ? undefined : c.title; delete c3.title; const el3 = swap(c3); await new Promise(r => setTimeout(r, 3000)); el3.preview = false;
     return kept && meanwhile && rebuilt || JSON.stringify({ kept, meanwhile, rebuilt });
@@ -1282,15 +1295,15 @@ try {
   { const r = await p.evaluate(async () => {
     // the water tank's label: on the water (wet) or on the empty glass above it (dry), so it can be coloured to stay readable
     const h = card._hass._raw || card._hass, cfg0 = card._config, id = 'sensor.water_tank_level';
-    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), water: { ...(cfg0.panels?.water || {}), tank: id } } }); await new Promise(r => setTimeout(r, 900));
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), water: { ...(cfg0.panels?.water || {}), tank: id } } }); await settle();
     const lbl = lvl => { h.states[id] = { entity_id: id, state: String(lvl), attributes: {} }; card._hass = h; const t = document.createElement('template'); t.innerHTML = card._rWater(); return t.content.querySelector('.tank-lbl')?.className; };
     const full = lbl(80), low = lbl(30);
-    delete h.states[id]; card._hass = h; card.setConfig(cfg0); await new Promise(r => setTimeout(r, 900));
+    delete h.states[id]; card._hass = h; card.setConfig(cfg0); await settle();
     return (/\bwet\b/.test(full) && /\bdry\b/.test(low)) || JSON.stringify({ full, low });
   }); check('water tank: the level label knows whether it sits on the water or on the empty glass (readable in the light look)', r === true, r); }
   { const r = await p.evaluate(async () => {
     // the energy flow: a bubble glows only while power flows through it (grid / solar sensors picked in the config)
-    const cfg0 = card._config; card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { grid_power: 'sensor.grid_power', solar_power: 'sensor.solar_power' } } }); await new Promise(r => setTimeout(r, 900));
+    const cfg0 = card._config; card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { grid_power: 'sensor.grid_power', solar_power: 'sensor.solar_power' } } }); await settle();
     const h = card._hass._raw || card._hass, keep = { ...h.states }, out = {};
     const flow = (grid, solar) => {
       h.states = { ...keep, 'sensor.grid_power': { ...keep['sensor.grid_power'], state: String(grid) }, 'sensor.solar_power': { ...keep['sensor.solar_power'], state: String(solar) } };
@@ -1304,7 +1317,7 @@ try {
     out.exporting = sunny.sun && sunny.grid && sunny.exp && sunny.home;
     const idle = flow(0, 0);
     out.idle = !idle.sun && !idle.grid && !idle.home;
-    h.states = keep; card._hass = h; card.setConfig(cfg0); await new Promise(r => setTimeout(r, 900));
+    h.states = keep; card._hass = h; card.setConfig(cfg0); await settle();
     return Object.values(out).every(Boolean) || JSON.stringify({ ...out, night, sunny, idle });
   }); check('energy flow: a bubble glows only while power flows (no Solar glow at 0 W, Grid glows importing or exporting)', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -1321,13 +1334,13 @@ try {
     await card._ehLoad('t1', R); const d = card._ehCache.t1;
     out.hist = d?.so?.[10] === 1.5 && d.soTop === 'sensor.pv2' && asked[0].includes('sensor.pv3');
     await card._loadHistory(); out.chart = Math.round(card._hist?.solar?.[120] ?? -1) === 1500;
-    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { ...(cfg0.panels?.energy || {}), solar_energy: 'sensor.total' } } }); await new Promise(r => setTimeout(r, 900));
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { ...(cfg0.panels?.energy || {}), solar_energy: 'sensor.total' } } }); await settle();
     card._eprefs = { energy_sources: [{ type: 'solar', stat_energy_from: 'sensor.pv1' }] };
     card._stats = async m => { asked.push(m.statistic_ids); return Object.fromEntries(m.statistic_ids.map(id => [id, [{ start: +day0 + 3600e3 * 10, change: id === 'sensor.total' ? 2 : 0 }]])); };
     await card._ehLoad('t2', R); out.own = card._ehCache.t2?.so?.[10] === 2 && !asked.at(-1).includes('sensor.pv1');
     // live power: the solar power sensors added up
     const ws0 = h.callWS, prefs = { energy_sources: ['pv1', 'pv2', 'pv3'].map(k => ({ type: 'solar', stat_energy_from: `sensor.${k}`, stat_rate: `sensor.${k}_w` })) };
-    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await new Promise(r => setTimeout(r, 900));
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await settle();
     h.callWS = async m => m.type === 'energy/get_prefs' ? prefs : ws0(m); card._stats = async () => ({});
     h.states = { ...keep, 'sensor.pv1_w': { state: '0', attributes: {} }, 'sensor.pv2_w': { state: '800', attributes: {} }, 'sensor.pv3_w': { state: '450', attributes: {} } }; card._hass = h;
     await card._loadEPrefs(); out.live = card._solW() === 1250 && card._solId() === 'sensor.pv2_w';
@@ -1336,14 +1349,14 @@ try {
     card._spkHide = null; card._spkToggle('home'); card._spkHide = null;
     out.kept = card._spkHidden().has('home') && /class="off" data-act="spk" data-k="home"/.test(card._sparkSVG());
     card._spkToggle('home'); card._spkHide = null; out.back = !card._spkHidden().has('home');
-    card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card.setConfig(cfg0); await new Promise(r => setTimeout(r, 900));
+    card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card.setConfig(cfg0); await settle();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('energy: several solar sources are added up (history, today\'s chart, live power), solar_energy wins; hidden legend items stay hidden after a reload', r === true, r); }
   { const r = await p.evaluate(async () => {
     // a home with no solar: Grid → Home only (no Solar bubble, legend item, Power-sheet box or history box);
     // solar_power as a list: the sensors added up
     const cfg0 = card._config, h = card._hass._raw || card._hass, keep = { ...h.states }, out = {}, pr0 = card._eprefs, st0 = card._stats;
-    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { grid_power: 'sensor.grid_power' } } }); await new Promise(r => setTimeout(r, 900));
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { grid_power: 'sensor.grid_power' } } }); await settle();
     card._eprefs = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.gi' }] }] }; card._stats = async () => ({});
     const html = s => { const t = document.createElement('template'); t.innerHTML = s; return t.content; };
     const f = html(card._rEnergy());
@@ -1360,14 +1373,14 @@ try {
     out.hist = ks === 'Used,From Grid' || ks;
     card._ehLoad = l0; card._eh = eh0; sec.off = off0; sec.el.style.display = disp0; card._ehBody = null;
     // a home with solar (in Home Assistant's Energy settings) keeps the bubble
-    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await new Promise(r => setTimeout(r, 900));
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await settle();
     card._eprefs = { energy_sources: [{ type: 'solar', stat_energy_from: 'sensor.pv1' }] };
     out.withSolar = !!html(card._rEnergy()).querySelector('.n-sun') && !html(card._rEnergy()).querySelector('.nosun');
     // solar_power as a list
-    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { solar_power: ['sensor.sa', 'sensor.sb'] } } }); await new Promise(r => setTimeout(r, 900));
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { solar_power: ['sensor.sa', 'sensor.sb'] } } }); await settle();
     h.states = { ...keep, 'sensor.sa': { state: '300', attributes: {} }, 'sensor.sb': { state: '200', attributes: {} } }; card._hass = h;
     out.list = card._solW() === 500 && card._solId() === 'sensor.sa';
-    h.states = keep; card._hass = h; card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card._hist = null; card.setConfig(cfg0); await new Promise(r => setTimeout(r, 900));
+    h.states = keep; card._hass = h; card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card._hist = null; card.setConfig(cfg0); await settle();
     return Object.values(out).every(v => v === true) || JSON.stringify(out);
   }); check('energy: a home with no solar shows Grid → Home only (no Solar bubble, legend item or Power-sheet box); solar_power can be a list', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -1386,7 +1399,7 @@ try {
       'sensor.co2_fossil': { state: '40', attributes: { unit_of_measurement: '%' } } };
     h.states = { ...keep, ...Object.fromEntries(Object.entries(add).map(([id, x]) => [id, { entity_id: id, last_updated: new Date().toISOString(), ...x }])) };
     h.entities = { ...(ents0 || {}), 'sensor.bat_w': { entity_id: 'sensor.bat_w', device_id: 'BAT', platform: 'demo' }, 'sensor.bat_soc': { entity_id: 'sensor.bat_soc', device_id: 'BAT', platform: 'demo' }, 'sensor.co2_fossil': { entity_id: 'sensor.co2_fossil', platform: 'co2signal' } };
-    card._hass = h; card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await wait(900);
+    card._hass = h; card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await settle();
     const day0 = new Date(); day0.setHours(0, 0, 0, 0);
     const V = { 'sensor.gi': 2, 'sensor.go': 1, 'sensor.pv': 8, 'sensor.bo': 1, 'sensor.bi': 1, 'sensor.kitchen': 3, 'sensor.fridge': 1, 'sensor.gi_cost': 0.6, 'sensor.go_comp': 0.1, 'sensor.gas': 2, 'sensor.gas_cost': 1.5 };
     card._stats = async m => Object.fromEntries(m.statistic_ids.map(id => [id, id === 'sensor.co2_fossil' ? [{ start: +day0, mean: 50 }] : [{ start: m.period === 'hour' && +new Date(m.start_time) < +day0 ? +new Date(m.start_time) : +day0 + (m.period === '5minute' ? 0 : 0), change: m.period === '5minute' ? (V[id] || 0) / 12 : V[id] || 0 }]]));
@@ -1420,14 +1433,16 @@ try {
     tb()[2].click(); await wait(100); out.tabSolar = on() === 'gauges' || on();
     card._ehTab = null;
     // the Energy tab's parts switch off one by one
-    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { show: { battery: false, cost: false, flow: false } } } }); await wait(900); await card._loadEPrefs(); await card._loadETotals();
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { show: { battery: false, cost: false, flow: false } } } }); await settle(); await card._loadEPrefs(); await card._loadETotals();
     const g = html(card._rEnergy()); out.hidden = !g.querySelector('.flow') && !g.querySelector('.ecost') && !card._batShown();
     h.callWS = ws0; h.states = keep; h.entities = ents0; card._hass = h; card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card._ehBody = null; card._efc = null; card._eh = { p: 'day', off: 0, sel: null, bar: null };
-    card.setConfig(cfg0); await wait(900);
+    card.setConfig(cfg0); await settle();
     return Object.values(out).every(v => v === true) || JSON.stringify(out);
   }); check('energy: battery (bubble, level, flow, chart), costs, gauges, low-carbon, Compare, gas, devices inside another, the forecast from Energy settings, and parts switched off', r === true, r); }
   check('no page errors (card)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
+  if (part('extras')) {
 
   // a home with no rooms yet: say what to do; a panel switched off is hidden. Another card on the page keeps running
   // (it switches the shared model to its own house), as on a dashboard with two cards
@@ -1435,7 +1450,7 @@ try {
   { const r = await p.evaluate(async () => {
     const T = customElements.get('t-card'), el = new T(), other = new T(); other.setConfig(JSON.parse(JSON.stringify(card._config))); other.hass = window.hassObj; const iv = setInterval(() => other._renderLegend?.(), 5); setTimeout(() => clearInterval(iv), 1500);
     el.setConfig({ house: { rooms: [] }, panels: { security: false } }); card.remove(); document.body.appendChild(el); window.card = el;
-    el.hass = { ...window.hassObj, areas: {}, floors: {} }; await new Promise(r => setTimeout(r, 900));
+    el.hass = { ...window.hassObj, areas: {}, floors: {} }; await settle();
     const L = el.shadowRoot.getElementById('loading');
     const ok = L.classList.contains('noroom') && L.textContent.includes('No rooms yet') && !el.shadowRoot.getElementById('hint').classList.contains('show'); return ok || JSON.stringify({ cls: L.className, txt: L.textContent.slice(0, 80), hint: el.shadowRoot.getElementById('hint').className, three: !!el._three, shared: !!el._three?.card });
   }); check('no rooms yet: the 3D view says how to add them, no tap-a-room tip', r === true, r); }
@@ -1460,7 +1475,7 @@ try {
       rS.getElementById('view').appendChild(card); await wait(400);
       out.none = await as(kid, undefined) === '-';
       out.kid = await as(kid, 'non_admins') === 'HS'; out.admin = await as(admin, 'non_admins') === '-';
-      await wait(500); out.title = card.shadowRoot.querySelector('.title')?.dataset.lp === 'kiosk'; // after the redraw
+      await settle(); out.title = card.shadowRoot.querySelector('.title')?.dataset.lp === 'kiosk'; // after the redraw
       out.person = await as(kid, { others: 'none', users: { 'kids tablet': 'sidebar' } }) === 'SM'; // header shown: its menu button goes with the sidebar
       out.device = await as(kid, { devices: ['phone'] }) === '-'; // the test browser is a computer
       out.entity = await as(kid, { entity: 'input_boolean.nope' }) === '-';
@@ -1496,7 +1511,7 @@ try {
       const wait = ms => new Promise(r => setTimeout(r, ms)), R = card.shadowRoot, c0 = card._config, out = {};
       const chip = () => R.querySelector('#hdr .calchip'), shown = el => !!el && el.style.display !== 'none' && el.offsetParent !== null;
       const tabBtn = () => R.querySelector('#tabs .tb[data-tab=calendar]'), tabName = () => tabBtn()?.querySelector('.tl')?.textContent;
-      const set = async cal => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), calendar: cal } }); await wait(900); };
+      const set = async cal => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), calendar: cal } }); await settle(); };
       const C = () => R.getElementById('calendar'), T = () => R.getElementById('todo'), click = async (el, ms = 120) => { el.click(); await wait(ms); };
       // nothing picked: no badge, no tab, no tile, nothing fetched
       out.off = !chip() && !tabBtn() && !R.querySelector('#glance .gl[data-kind=cal],#glance .gl[data-kind=todo]') && !(window.api || []).some(x => x.startsWith('calendars/'));
@@ -1622,14 +1637,16 @@ try {
       await set({ mode: 'todo', entities: ['calendar.bins'], todo: ['todo.shopping'] });
       out.todoOnly = tabName() === 'To-do' && !chip() && C().style.display === 'none' && !R.querySelector('#glance .gl[data-kind=cal]');
       // the tab bar's order
-      card.setConfig({ ...c0, tab_order: ['system', 'calendar'], panels: { ...(c0.panels || {}), calendar: { entities: ['calendar.bins'] } } }); await wait(900);
+      card.setConfig({ ...c0, tab_order: ['system', 'calendar'], panels: { ...(c0.panels || {}), calendar: { entities: ['calendar.bins'] } } }); await settle();
       out.order = [...R.querySelectorAll('#tabs .tb')].map(b => b.dataset.tab).slice(0, 3).join() === 'system,calendar,home';
-      card.setConfig(c0); await wait(900);
+      card.setConfig(c0); await settle();
       out.offAgain = !chip() && !tabBtn();
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('calendar & to-do: own tab (name by mode, order), badge and tiles open it, month / week / day, hide a calendar, event details, add / delete, to-do tick / add / clear', r === true, r); }
   check('no page errors (calendar)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
+  if (part('editor')) {
 
   console.log('editor');
   p = await open('?config=demo&editor=1');
@@ -1720,12 +1737,12 @@ try {
   await p.evaluate(() => card.shadowRoot.querySelector('#alerts [data-act=exclude][data-id="sensor.door_sensor_battery"]').click());
   await p.waitForTimeout(300);
   check('hiding a device from Needs Attention goes into the config', await p.evaluate(() => JSON.stringify(editor._config.panels.attention) === '{"battery_exclude_devices":["ds1"]}'));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('the hidden device is gone from the list', await p.waitForFunction(() => { if (card._tab !== 'system') card._setTab('system'); const el = card.shadowRoot.querySelector('#alerts'); return card._tab === 'system' && el?._html !== undefined && card._model.E.alerts.batteryExcludeDevices.includes('ds1') && !el.querySelector('[data-id="sensor.door_sensor_battery"]'); }, null, { timeout: 10000, polling: 300 }).then(() => true, () => false));
   await p.evaluate(() => card._setTab('home'));
   await p.evaluate(() => editor._goLevel(1));
   check('first floor shows its own rooms', await p.evaluate(() => [...editor.querySelectorAll('[data-room] b')].map(b => b.textContent.trim()).join() === 'Office,Landing'));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('the card follows the editor', await p.evaluate(() => card._model.doors.length === 8));
   { // the Rooms step: progress strip, room cards with a status line, one toolbar row, the room panel (surface, outdoor, stairs, floor, ⋯ → Delete asks first)
     const keep = await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'shape'; editor._stool = 'rect'; editor._render(); return JSON.stringify(editor._config.house.rooms); });
@@ -1838,7 +1855,7 @@ try {
   check('renaming in the editor list: a name on this dashboard only', await p.evaluate(() => editor._config.house.rooms[0].names?.['light.living_room'] === 'Ceiling strip' && !(window.ws || []).some(m => m.type === 'config/entity_registry/update')));
   await p.evaluate(() => { const i = editor.querySelector('[data-rename="script.movie_night"]'); i.value = 'Cinema'; i.dispatchEvent(new Event('change')); });
   check('renaming an entity Home Assistant can\'t rename: a name in this card', await p.evaluate(() => editor._config.house.rooms[0].names?.['script.movie_night'] === 'Cinema'));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   await p.evaluate(() => card._select('living_room')); await p.waitForTimeout(200);
   check('the popup uses the card name', await p.evaluate(() => card.shadowRoot.getElementById('drawer').textContent.includes('Cinema')));
   await p.evaluate(() => { card.shadowRoot.querySelector('#drawer [data-act=names]').click(); });
@@ -1857,7 +1874,7 @@ try {
       D().querySelector(q(1, ids0[0])).click(); await wait(100);
       const ids1 = [...D().querySelectorAll(q(1))].map(b => b.dataset.id);
       out.moved = ids1[0] === ids0[1] && ids1[1] === ids0[0];
-      D().querySelector('[data-act=reorder]').click(); await wait(1500);
+      D().querySelector('[data-act=reorder]').click(); await settle();
       const order = editor._config.house.rooms[0].order || [];
       out.saved = order.indexOf(ids0[1]) >= 0 && order.indexOf(ids0[1]) < order.indexOf(ids0[0]);
       const html = D().innerHTML, at = id => html.indexOf(`data-id="${id}"`);
@@ -1878,7 +1895,7 @@ try {
       const ids1 = rows().map(x => x.dataset.ordid);
       out.moved = ids1.at(-1) === ids0[0] && ids1.length === ids0.length && !card._ordDrag;
       out.section = rows().at(-1).previousElementSibling?.dataset.ordk === k; // still inside its own section
-      D().querySelector('[data-act=reorder]').click(); await wait(1500);
+      D().querySelector('[data-act=reorder]').click(); await settle();
       const order = editor._config.house.rooms[0].order || [];
       out.saved = ids1.every((id, i) => i === 0 || order.indexOf(ids1[i - 1]) < order.indexOf(id));
       return Object.values(out).every(Boolean) || JSON.stringify(out);
@@ -1889,7 +1906,7 @@ try {
   await p.evaluate(() => { card.editMode = true; }); await p.waitForTimeout(200);
   await p.evaluate(() => card.shadowRoot.querySelector('.blbl [data-act=rnbadge]').click()); await p.waitForTimeout(100);
   await p.evaluate(() => { const i = card.shadowRoot.querySelector('#sheet [data-rename="badge:0"]'); i.value = 'Main entrance'; i.dispatchEvent(new Event('change', { bubbles: true })); card.shadowRoot.querySelector('#sheet [data-act=rnbsave]').click(); });
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('renaming a lock badge in 3D: saved on the badge, shown above it', await p.evaluate(() => editor._config.house.lock_badges[0].name === 'Main entrance' && card.shadowRoot.querySelector('.blbl').textContent.includes('Main entrance') && !(window.ws || []).some(m => m.type === 'config/entity_registry/update')));
   await p.evaluate(() => { card.editMode = false; });
   // renaming on the other panels (edit mode): a pencil on each panel, names for this dashboard only
@@ -1900,7 +1917,7 @@ try {
   const rid = await p.evaluate(() => card.shadowRoot.querySelector('#sheet [data-rename]')?.dataset.rename);
   check('the rename sheet lists what the panel shows', !!rid, rid);
   await p.evaluate(id => { const i = card.shadowRoot.querySelector(`#sheet [data-rename="${id}"]`); i.value = 'Panel Name'; i.dispatchEvent(new Event('change', { bubbles: true })); card.shadowRoot.querySelector('#sheet [data-act=rnsave]').click(); }, rid);
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('renaming on a panel: a dashboard name used on every panel, Home Assistant untouched', await p.evaluate(id => {
     const n = Object.assign({}, editor._config.names, ...editor._config.house.rooms.map(r => r.names || {}));
     return n[id] === 'Panel Name' && card._hass.states[id].attributes.friendly_name === 'Panel Name' && window.hassObj.states[id].attributes.friendly_name !== 'Panel Name' && !(window.ws || []).some(m => m.type === 'config/entity_registry/update');
@@ -1938,7 +1955,7 @@ try {
     c2.setConfig({ ...card._config, wall_fade: 'cutaway' }); const redraw = c2._houseJSON !== k0;
     // the live card redraws its house for the walls picked above: wait for that, so the next tests start on a settled card
     for (let i = 0; i < 100 && !(card._three && card._three !== sc0); i++) await new Promise(r => setTimeout(r, 150));
-    await card._three?.ready; await new Promise(r => setTimeout(r, 600));
+    await card._three?.ready; await settle();
     return (opts === 'off,fade,cutaway' && def === 'off' && cut === 'cutaway' && fade === true && off === undefined && !('wall_fade' in editor._config) && redraw) || JSON.stringify({ opts, def, cut, fade, off, redraw });
   }) === true);
   check('Look → Start on: My view saved for this computer only shows as My view (Only this computer); another choice forgets it', await p.evaluate(async () => {
@@ -1980,9 +1997,9 @@ try {
   check('People panel changes in the editor: the 3D house is kept (same scene and canvas, no full rebuild)', await p.evaluate(async () => {
     const sc = card._three, cv = sc?.cv, soft = []; const orig = card._rebuild.bind(card); card._rebuild = x => { soft.push(x); return orig(x); };
     const p0 = Object.keys(editor._hass.states).find(x => x.startsWith('person.'));
-    editor._config.persons = [p0]; editor._emit(); await new Promise(r => setTimeout(r, 700));
-    editor._config.people = { [p0]: { name: 'Test' } }; editor._emit(); await new Promise(r => setTimeout(r, 700));
-    delete editor._config.persons; delete editor._config.people; editor._emit(); await new Promise(r => setTimeout(r, 700)); card._rebuild = orig;
+    editor._config.persons = [p0]; editor._emit(); await settle();
+    editor._config.people = { [p0]: { name: 'Test' } }; editor._emit(); await settle();
+    delete editor._config.persons; delete editor._config.people; editor._emit(); await settle(); card._rebuild = orig;
     return soft.length >= 2 && soft.every(x => x === true) && card._three === sc && card._three.cv === cv && card.shadowRoot.contains(cv);
   }));
   check('media server: the TV to play on is picked in the editor and saved by its name (without the session number)', await p.evaluate(() => {
@@ -2186,13 +2203,13 @@ try {
     add('sensor.sonarr_upcoming', 'sonarr'); add('sensor.sonarr_shows', 'sonarr', '40'); add('sensor.sonarr_wanted', 'sonarr', '0'); add('calendar.sonarr', 'sonarr');
     add('sensor.radarr_movies', 'radarr', '12'); add('sensor.qbittorrent_download_speed', 'qbittorrent', '0');
     card._mcal = { at: Date.now(), items: [] };
-    const show = async ms => { const c = JSON.parse(JSON.stringify(cfg0)); c.panels = { ...(c.panels || {}), media_server: ms }; card.setConfig(c); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await new Promise(r => setTimeout(r, 800)); card._mcal = { at: Date.now(), items: [] }; return card._rMServer(); };
+    const show = async ms => { const c = JSON.parse(JSON.stringify(cfg0)); c.panels = { ...(c.panels || {}), media_server: ms }; card.setConfig(c); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await settle(); card._mcal = { at: Date.now(), items: [] }; return card._rMServer(); };
     const secs = html => [...html.matchAll(/class="dsec">([^<·]+)/g)].map(m => m[1].trim()).join(',');
     const out = {};
     const all = await show({}); out.all = secs(all);
     const some = await show({ sonarr: false, qbittorrent: false, jellyfin: false }); out.some = secs(some);
     out.noWanted = /data-kind="wanted"/.test(some) && /Movies/.test(some) && !/data-kind="jflib/.test(some); // Wanted stays for Radarr's missing movies
-    card.setConfig(cfg0); card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 500));
+    card.setConfig(cfg0); card.hass = { ...h, states: { ...h.states } }; await settle();
     return (out.all === 'Now Watching,Library,Coming Up,Downloads' && out.some === 'Library' && out.noWanted) || JSON.stringify(out);
   }); check('Media Server: Jellyfin / Sonarr / qBittorrent switched off hide Now Watching and Downloads (Wanted stays for Radarr)', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -2203,14 +2220,14 @@ try {
     h.states['media_player.plex_shield'].attributes = { friendly_name: 'Plex (Plex for Android (TV) - SHIELD)', media_title: 'Pilot', media_series_title: 'Severance', media_season: 1, media_episode: 1, media_duration: 3000, media_position: 600 };
     const jf = Object.keys(h.entities).filter(id => ['jellyfin', 'jellyha', 'sonarr', 'radarr'].includes(h.entities[id].platform)), saved = jf.map(id => [id, h.entities[id]]);
     for (const id of jf) delete h.entities[id]; // a Plex-only home
-    const show = async ms => { const c = JSON.parse(JSON.stringify(cfg0)); c.panels = { ...(c.panels || {}), media_server: ms }; card.setConfig(c); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await new Promise(r => setTimeout(r, 800)); card._mcal = { at: Date.now(), items: [] }; return card._rMServer(); };
+    const show = async ms => { const c = JSON.parse(JSON.stringify(cfg0)); c.panels = { ...(c.panels || {}), media_server: ms }; card.setConfig(c); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await settle(); card._mcal = { at: Date.now(), items: [] }; return card._rMServer(); };
     const html = await show({}), out = {};
     out.watching = /Severance/.test(html) && /S01E01 · Pilot/.test(html) && /Plex for Android \(TV\) - SHIELD/i.test(html) && !/>Plex \(/.test(html) && !/· Jellyfin|· Plex</.test(html);
     out.lib = /<b>120<\/b><span>Movies/.test(html) && /<b>35<\/b><span>Shows/.test(html) && !/data-kind="jflib/.test(html);
     out.pill = /1 watching/.test(html);
     const offH = await show({ plex: false }); out.off = !/Severance/.test(offH);
     for (const id of made) { delete h.states[id]; delete h.entities[id]; } for (const [id, e] of saved) h.entities[id] = e;
-    card.setConfig(cfg0); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await new Promise(r => setTimeout(r, 500));
+    card.setConfig(cfg0); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await settle();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Media Server with Plex only: Now Watching from Plex players, Shows / Movies counts from its library sensors, plex: false hides it', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -2223,13 +2240,13 @@ try {
     const ar = Object.keys(h.entities).filter(id => ['sonarr', 'radarr', 'jellyha'].includes(h.entities[id].platform)), saved = ar.map(id => [id, h.entities[id]]);
     for (const id of ar) delete h.entities[id]; // no Sonarr / Radarr: the counts would have come from Plex
     const c = JSON.parse(JSON.stringify(cfg0)); c.panels = { ...(c.panels || {}), media_server: { integration: 'jellyfin' } }; card.setConfig(c);
-    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await new Promise(r => setTimeout(r, 800)); card._mcal = { at: Date.now(), items: [] };
+    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await settle(); card._mcal = { at: Date.now(), items: [] };
     const html = card._rMServer(), out = {};
     out.both = /Andor/.test(html) && /Severance/.test(html) && /Living Room · Jellyfin ·/.test(html) && /Plex Web - Chrome · Plex ·/i.test(html) && /2 watching/.test(html);
     out.clients = /2 Jellyfin clients/.test(html);
     out.lib = /data-kind="jflib:movies"/.test(html) && !/<b>120<\/b>/.test(html) && !/<b>35<\/b>/.test(html); // Jellyfin's browser, not Plex's numbers
     for (const id of made) { delete h.states[id]; delete h.entities[id]; } for (const [id, e] of saved) h.entities[id] = e;
-    card.setConfig(cfg0); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await new Promise(r => setTimeout(r, 500));
+    card.setConfig(cfg0); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await settle();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Media Server with Jellyfin and Plex: one Now Watching list tagged by server, "N Jellyfin clients", Shows / Movies open Jellyfin without Plex counts', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -2250,7 +2267,7 @@ try {
       callWS: async m => m.type === 'config_entries/get' ? [{ entry_id: m.domain + '1', state: 'loaded' }] : h.callWS(m),
       callService: async (d, sv) => { calls.push(`${d}.${sv}`); const f = svc[`${d}.${sv}`]; return f ? { response: f() } : {}; } };
     card._arrE = null; card._wanted = null; card._rWanted = null; card._mq = null; card._mmeta = null;
-    card.hass = fake; card._rebuild(); await new Promise(r => setTimeout(r, 900));
+    card.hass = fake; card._rebuild(); await settle();
     card._mcal = { at: Date.now(), items: [] };
     // the Wanted tile counts Radarr's missing movies before the sheet was ever opened (background radarr.get_movies)
     card._rMServer(); await new Promise(r => setTimeout(r, 200));
@@ -2288,7 +2305,7 @@ try {
     out.noMvTab = !R.querySelector('#sheet .mtabs') && R.querySelectorAll('#sheet .wtg').length === 2;
     card._closeSheet();
     for (const id of ['sensor.sonarr_queue', 'sensor.radarr_queue']) { delete h.states[id]; delete h.entities[id]; }
-    card.setConfig(cfg0); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); card._wanted = null; card._mq = null; card._mmeta = null; card._arrE = null; await new Promise(r => setTimeout(r, 500));
+    card.setConfig(cfg0); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); card._wanted = null; card._mq = null; card._mmeta = null; card._arrE = null; await settle();
     return Object.values(out).every(Boolean) || JSON.stringify({ out, calls });
   }); check('Media Server: queue rows open the Download queue, Wanted counts Sonarr + Radarr; Shows / Movies tabs, empty ones hidden', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -2300,7 +2317,7 @@ try {
     add('sensor.qbittorrent_active_torrents', 'qbittorrent', '3', 'q1'); add('sensor.qbit_nas_active_torrents', 'qbittorrent', '4', 'q2');
     add('sensor.node_pve2_cpu_used', 'proxmoxve', '77', 'p1');
     const pveEnt = h.entities['sensor.node_pve_cpu_used']; h.entities['sensor.node_pve_cpu_used'] = { entity_id: 'sensor.node_pve_cpu_used', platform: 'proxmoxve', config_entry_id: 'p1' }; // as in Home Assistant: every node is Proxmox's
-    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); await new Promise(r => setTimeout(r, 900));
+    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); await settle();
     const ms = card._rMServer();
     out.movies = /<b>340<\/b><span>Movies/.test(ms);
     out.speed = /<b>4\.0<small>MB\/s/.test(ms);
@@ -2315,7 +2332,7 @@ try {
     card._setTab('home');
     for (const id of ['sensor.radarr_movies', 'sensor.radarr_4k_movies', 'sensor.qbittorrent_download_speed', 'sensor.qbit_nas_download_speed', 'sensor.qbittorrent_active_torrents', 'sensor.qbit_nas_active_torrents', 'sensor.node_pve2_cpu_used']) { delete h.states[id]; delete h.entities[id]; }
     if (pveEnt) h.entities['sensor.node_pve_cpu_used'] = pveEnt; else delete h.entities['sensor.node_pve_cpu_used'];
-    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); await new Promise(r => setTimeout(r, 900));
+    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); await settle();
     return Object.values(out).every(Boolean) || JSON.stringify({ ...out, ms: ms.slice(ms.indexOf('mlib'), ms.indexOf('mlib') + 600) });
   }); check('several instances: two Radarr servers and two qBittorrents add up; Home Lab switches between Proxmox nodes', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -2330,11 +2347,11 @@ try {
     const hass = { ...h, states: { ...h.states }, entities: { ...h.entities }, devices: { ...(h.devices || {}), qbdev: { id: 'qbdev', name: 'qBittorrent' } },
       services: { ...(h.services || {}), qbittorrent: { get_torrents: {} } },
       callService: async (d, sv, data, tgt, notify, resp) => { asked.push([d, sv, data, resp]); if (d === 'qbittorrent' && sv === 'get_torrents') return { response: { torrents: data.torrent_filter === 'active' ? { 'Ubuntu 24.04 ISO': T['Ubuntu 24.04 ISO'] } : T } }; return h.callService(d, sv, data, tgt, notify, resp); } };
-    card.hass = hass; card._rebuild(); await new Promise(r => setTimeout(r, 900));
+    card.hass = hass; card._rebuild(); await settle();
     card._setTab('media'); card._rerender('mserver'); await new Promise(r => setTimeout(r, 300));
     const R = card.shadowRoot, tile = R.querySelector('#mserver [data-kind="torrents"]'); out.tile = !!tile;
     out.tileCount = /^1\/ 3$/.test(tile?.querySelector('b')?.textContent || '') || tile?.querySelector('b')?.textContent; // from qBittorrent's own lists, like the sheet
-    tile?.click(); await new Promise(r => setTimeout(r, 600));
+    tile?.click(); await settle();
     const sh = () => R.querySelector('#sheet .sheet'), rows = () => [...sh().querySelectorAll('.qti')];
     out.asked = asked.some(a => a[1] === 'get_torrents' && a[2].device_id === 'qbdev' && a[2].torrent_filter === 'active' && a[3] === true) && asked.some(a => a[2]?.torrent_filter === 'all');
     out.active = card._info === 'torrents' && rows().length === 1 && rows()[0].textContent.includes('Ubuntu') && /62%/.test(rows()[0].textContent) && /13 min/.test(rows()[0].textContent);
@@ -2345,7 +2362,7 @@ try {
     out.noEta = !/2400|100 days/.test(rows()[2].textContent) && /1\.75/.test(rows()[2].textContent);
     card._closeSheet(); card._mTab = {};
     for (const id of ['sensor.qbittorrent_download_speed', 'sensor.qbittorrent_upload_speed', 'sensor.qbittorrent_active_torrents', 'sensor.qbittorrent_all_torrents']) { delete h.states[id]; delete h.entities[id]; }
-    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); await new Promise(r => setTimeout(r, 900)); card._qt = null;
+    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); await settle(); card._qt = null;
     return Object.values(out).every(Boolean) || JSON.stringify({ ...out, names });
   }); check('Active torrents opens the Torrents sheet: Active / All from qbittorrent.get_torrents, state, progress, time left, ratio; the tile counts from the same lists', r === true, r); }
   await p.evaluate(() => { const i = [...editor.querySelectorAll('ha-form input[name=entrances]')][0]; i.value = 'cover.garage_door'; i.dispatchEvent(new Event('change')); });
@@ -2370,7 +2387,7 @@ try {
     editor._config = { ...editor._config, panels: P0 }; editor._render();
     return Object.values(out).every(v => v === true) || JSON.stringify(out);
   }); check('editor: Calendar & To-do options grouped (the tab, Calendars, To-do lists), each box keeps the other\'s values', r === true, r); }
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('…the card shows the picked one and the older gate', await p.evaluate(() => { card._setTab('security'); return [...card.shadowRoot.querySelectorAll('#security [data-act=entrance]')].map(b => b.dataset.id).join() === 'cover.garage_door,switch.gate_relay'; }));
   await p.evaluate(() => card._setTab('home'));
   // open passages on curved and outdoor walls: drawn along the wall, cut in the plan and in 3D
@@ -2378,7 +2395,7 @@ try {
   const nOp = await p.evaluate(() => (editor._config.house.openings || []).length);
   for (const [a, c] of [[[-0.6, 6.0], [-0.6, 7.0]], [[2, 12.15], [3.4, 12.05]], [[10, 6], [10, 7]], [[2, 14], [4, 14]]]) await drag(a, c);
   check('drawing open passages on a curved room wall, a curved garden wall and outdoor railings', await p.evaluate(n => (editor._config.house.openings || []).length === n + 4, nOp));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('…each one opens the wall in the editor plan and in 3D', await p.evaluate(n => {
     const near = (walls, o, ox = 0, oz = 0) => { const x = (o[0] + o[2]) / 2 + ox, z = (o[1] + o[3]) / 2 + oz; return walls.some(w => (w[5] ?? 0) === 0 && (() => { const [x1, z1, x2, z2] = w, dx = x2 - x1, dz = z2 - z1, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / L)); return Math.hypot(x1 + t * dx - x, z1 + t * dz - z) < 0.15; })()); };
     const liv = card._model.rooms.find(r => r.id === 'living_room').rects[0], plan = editor._walls();
@@ -2394,14 +2411,14 @@ try {
   await openPanels();
   await p.evaluate(() => { const i = [...editor.querySelectorAll('ha-form input[name=entities]')].find(x => x.closest('details')?.textContent.includes('Batteries of phones')); i.value = 'sensor.ipad_battery_level,sensor.door_sensor_battery'; i.dispatchEvent(new Event('change')); });
   check('…picking batteries in the editor (Panels → Devices)', await p.evaluate(() => JSON.stringify(editor._config.panels.devices) === '{"entities":["sensor.ipad_battery_level","sensor.door_sensor_battery"]}'));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('…the card shows them: the iPad as before and the door sensor by its device name', await p.evaluate(() => { card._setTab('system'); const t = card.shadowRoot.getElementById('devices')?.textContent || ''; return t.includes('Mousa’s iPad') && t.includes('Door Sensor'); }));
   // a device's own name, icon, charging sensor and tracker (Panels → Devices)
   await p.evaluate(() => { editor._render(); const d = [...editor.querySelectorAll('details.sh-panel')].find(x => x.textContent.includes('Batteries of phones'));
     const n = [...d.querySelectorAll('ha-form input[name=name]')][1]; n.value = 'Front door'; n.dispatchEvent(new Event('change'));
     const c = [...d.querySelectorAll('ha-form input[name=charging]')][0]; c.value = 'sensor.ipad_battery_state'; c.dispatchEvent(new Event('change')); });
   check('…a device gets a name, and a text sensor as its charging state', await p.evaluate(() => JSON.stringify(editor._config.panels.devices.entities) === '[{"battery":"sensor.ipad_battery_level","charging_state":"sensor.ipad_battery_state"},{"battery":"sensor.door_sensor_battery","name":"Front door"}]'));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('…and the card shows the new name', await p.evaluate(() => { card._setTab('system'); return (card.shadowRoot.getElementById('devices')?.textContent || '').includes('Front door'); }));
   await p.evaluate(() => { const d = [...editor.querySelectorAll('details.sh-panel')].find(x => x.textContent.includes('Batteries of phones'));
     const n = [...d.querySelectorAll('ha-form input[name=name]')][1]; n.value = ''; n.dispatchEvent(new Event('change')); });
@@ -2463,7 +2480,7 @@ try {
     set('name', 'Areen phone'); set('entities', 'sensor.water_flow'); set('buttons', 'script.movie_night');
   });
   check('…set up in the editor (Panels → People)', await p.evaluate(() => JSON.stringify(editor._config.people) === '{"person.alex":{"name":"Areen phone","entities":["sensor.water_flow"],"buttons":["script.movie_night"]}}'));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('…the phone panel shows the name, the extra row and a button that runs the script', await p.evaluate(async () => {
     card._openInfo('phone:person.alex'); await new Promise(r => setTimeout(r, 100)); const sh = card.shadowRoot.getElementById('sheet'), t = sh.textContent;
     const ok = t.includes('Areen phone') && t.includes('Water Flow') && t.includes('30%') && sh.querySelector('.phbtn[data-id="script.movie_night"]')?.dataset.act === 'run'; card._closeSheet(); return ok;
@@ -2473,7 +2490,7 @@ try {
     const f = [...editor.querySelectorAll('details.sh-panel details.sh-panel')].find(x => x.textContent.includes('Alex'));
     const i = f.querySelector('ha-form input[name=buttons]'); i.value = 'button.ipad_ring_mod,button.ipad_location_update'; i.dispatchEvent(new Event('change'));
   });
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('phone buttons: "button" and the phone\'s name dropped, an icon from what they do', await p.evaluate(async () => {
     card._openInfo('phone:person.alex'); await new Promise(r => setTimeout(r, 100));
     const b = id => { const e = card.shadowRoot.querySelector(`#sheet .phbtn[data-id="${id}"]`); return e ? e.textContent.trim() + '|' + e.querySelector('ha-icon').getAttribute('icon') : ''; };
@@ -2486,7 +2503,7 @@ try {
     set('name', 'Ring Mode'); set('icon', 'mdi:bell-alert');
   });
   check('…a button gets a name and icon of its own in the editor', await p.evaluate(() => JSON.stringify(editor._config.people['person.alex'].buttons[0]) === '{"entity":"button.ipad_ring_mod","name":"Ring Mode","icon":"mdi:bell-alert"}'));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('…and the phone panel shows them', await p.evaluate(async () => { card._openInfo('phone:person.alex'); await new Promise(r => setTimeout(r, 100)); const e = card.shadowRoot.querySelector('#sheet .phbtn[data-id="button.ipad_ring_mod"]'); const ok = e?.textContent.trim() === 'Ring Mode' && e.querySelector('ha-icon').getAttribute('icon') === 'mdi:bell-alert'; card._closeSheet(); return ok; }));
   check('…in edit mode the phone panel has a pencil that lists its rows and buttons to rename', await p.evaluate(async () => {
     card.editMode = true; await new Promise(r => setTimeout(r, 150)); card._openInfo('phone:person.alex'); await new Promise(r => setTimeout(r, 100));
@@ -2498,7 +2515,7 @@ try {
     const f = [...editor.querySelectorAll('details.sh-panel details.sh-panel')].find(x => x.textContent.includes('Alex'));
     const i = f.querySelector('ha-form input[name=wifi]'); i.value = 'sensor.water_flow'; i.dispatchEvent(new Event('change'));
   });
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('…once one phone row is picked, only picked rows show (battery, place… are no longer found)', await p.evaluate(async () => {
     card._openInfo('phone:person.alex'); await new Promise(r => setTimeout(r, 100)); const t = card.shadowRoot.getElementById('sheet').textContent;
     const rows = [...card.shadowRoot.querySelectorAll('#sheet .mrow')].map(r => r.textContent); card._closeSheet();
@@ -2511,7 +2528,7 @@ try {
   check('the editor lists the mode buttons', await p.evaluate(() => [...editor.querySelectorAll('ha-form input[name=modes]')].some(i => i.value === 'input_boolean.guests,input_boolean.motion_stop,scene.good_night')));
   await p.evaluate(() => { const i = [...editor.querySelectorAll('ha-form input[name=modes]')][0]; i.value = 'input_boolean.motion_stop,scene.good_night'; i.dispatchEvent(new Event('change')); });
   check('…removing one keeps the others as they were', await p.evaluate(() => JSON.stringify(editor._config.modes) === '[{"entity":"input_boolean.motion_stop","icon":"mdi:motion-sensor-off"},"scene.good_night"]'));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('…and the card follows', await p.evaluate(() => card.shadowRoot.querySelectorAll('#modes .tile').length === 2));
   await p.evaluate(() => { editor._step = 'rooms'; editor._render(); });
   // gate sensors in the editor: a picker per gate, with the Frigate sensor suggested by name
@@ -2549,7 +2566,7 @@ try {
   check('the irrigation panel in the editor has a valves field', await p.evaluate(() => [...editor.querySelectorAll('ha-form input[name=zones]')].some(i => i.value === 'valve.garden,switch.drip_zone')));
   await p.evaluate(() => { const i = [...editor.querySelectorAll('ha-form input[name=zones]')][0]; i.value = 'valve.garden,switch.drip_zone,switch.well_pump'; i.dispatchEvent(new Event('change')); });
   check('adding a valve keeps the other zones as they were', await p.evaluate(() => JSON.stringify(editor._config.panels.irrigation.zones) === '[{"entity":"valve.garden","name":"Front lawn","duration":"sensor.water_flow"},"switch.drip_zone","switch.well_pump"]'));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('the card shows the added valve', await p.evaluate(() => { card._setTab('water'); return card.shadowRoot.querySelectorAll('#irrigation .valve').length === 3; }));
   await p.evaluate(() => { card._setTab('home'); editor._step = 'rooms'; editor._render(); });
   // options that used to be YAML only: a zone's name and watering time, a lock's kind, a gate's name and kind,
@@ -2586,7 +2603,7 @@ try {
     for (let i = 0; i < 5; i++) { editor._fsel = i; editor._render(); const b = editor.querySelector('[data-turn]'); if (!b) { out.push('no turn'); continue; } b.click(); out.push(JSON.stringify(editor._config.house.rooms[0].furniture[i])); }
     return out;
   }).then(o => { const ok = o[0].includes('"facing":"w"') && o[1].includes('"w":0.5') && o[2].includes('"axis":"z"') && o[2].includes('"w":1') && o[2].includes('"d":2') && o[3].includes('"w":0.8') && o[3].includes('"d":1.2') && o[4] === 'no turn'; if (!ok) console.log('      got', o); return ok; }));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('…the robot vacuum sits beside its dock on the side it faces', await p.evaluate(() => { const v = card._three.vacuums[0]; return !!v; }));
   check('Turn: stairs climb east, south, west, north and back to east (reverse from the second turn); written from their top end, they turn the same way', await p.evaluate(() => {
     const r = editor._config.house.rooms[0], seq = start => { r.furniture = [start]; editor._sel = 0; editor._mode = 'furniture'; editor._fsel = 0; const out = [];
@@ -2616,7 +2633,7 @@ try {
   check('a sofa has colours for its seat cushions and pillows, showing the 3D defaults', await p.evaluate(() => { const c = editor.querySelector('ha-form input[name=c_cushion]'), pl = editor.querySelector('ha-form input[name=c_pillow]'); return c?.value === '#64748b' && pl?.value === '#e2e8f0'; }));
   await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=c_cushion]'); i.value = '#7c3aed'; i.dispatchEvent(new Event('change')); });
   check('…changing the cushions writes only the cushions', await p.evaluate(() => { const f = editor._config.house.rooms[0].furniture[0]; return f.cushion === '#7c3aed' && f.pillow === undefined; }));
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('…and the 3D sofa uses it', await p.evaluate(() => card._model.furniture.find(f => f.type === 'sofa' && f.room === 'living_room')?.cushion === 0x7c3aed));
   // colour codes: typed in, copied from one piece and pasted onto another
   check('the sofa\'s colour codes are listed, the cushions with the new code', await p.evaluate(() => [...editor.querySelectorAll('.sh-cols [data-ci]')].map(i => i.value).join() === ',#7c3aed,#e2e8f0'));
@@ -2667,19 +2684,19 @@ try {
     const s2 = editor.querySelector('[data-wt]'); s2.value = 'half'; s2.dispatchEvent(new Event('change')); delete editor._config.house.extra_walls.at(-1).color; editor._emit(); editor._render();
     return ok || JSON.stringify(w);
   }) === true);
-  await p.waitForTimeout(1500);
+  await p.evaluate(() => settle());
   check('the card draws the new shapes', await p.evaluate(() => card._model.rooms.find(r => r.id === 'kitchen').poly.length > 8 && card._model.walls.some(w => w[4] === 'half' && w[0] !== w[2] && w[1] !== w[3])));
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const row = () => editor.querySelector('[data-seg=appearance]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();
     out.options = !!row() && [...row().querySelectorAll('[data-v]')].map(b => b.dataset.v).join() === 'dark,light,auto' && row().querySelector('.on').dataset.v === 'dark';
     pick('light');
-    await new Promise(r => setTimeout(r, 700)); out.light = editor._config.appearance === 'light' && card.getAttribute('look') === 'light';
+    await settle(); out.light = editor._config.appearance === 'light' && card.getAttribute('look') === 'light';
     const h = card._hass._raw || card._hass;
-    pick('auto'); await new Promise(r => setTimeout(r, 700));
+    pick('auto'); await settle();
     card.hass = { ...h, themes: { darkMode: true } }; out.autoDark = card.getAttribute('look') === 'dark';
     card.hass = { ...h, themes: { darkMode: false } }; out.autoLight = card.getAttribute('look') === 'light';
-    pick('dark'); await new Promise(r => setTimeout(r, 700));
+    pick('dark'); await settle();
     out.dark = editor._config.appearance === undefined && card.getAttribute('look') === 'dark';
     card.hass = h; editor._step = 'rooms'; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
@@ -2693,32 +2710,32 @@ try {
     const help = () => row().closest('label').querySelector('.hlp')?.textContent || '';
     out.help = help().startsWith('Classic:');
     out.classic = !card.hasAttribute('theme'); const was = bg();
-    pick('terracotta'); await new Promise(r => setTimeout(r, 700));
+    pick('terracotta'); await settle();
     out.helpFollows = help().startsWith('Terracotta:') && !help().includes('Winter');
     out.terra = editor._config.theme === 'terracotta' && card.getAttribute('theme') === 'terracotta' && bg() !== was;
     const dark = bg(); card.setConfig({ ...card._config, appearance: 'light' }); await new Promise(r => setTimeout(r, 300));
     out.light = card.getAttribute('look') === 'light' && card.getAttribute('theme') === 'terracotta' && bg() !== dark;
     card.setConfig({ ...card._config, appearance: undefined }); await new Promise(r => setTimeout(r, 300));
-    pick('winter'); await new Promise(r => setTimeout(r, 700));
+    pick('winter'); await settle();
     out.winter = editor._config.theme === 'winter' && card.getAttribute('theme') === 'winter' && bg() !== was && bg() !== dark
       && getComputedStyle(card.shadowRoot.querySelector('.card')).backgroundImage.includes('image/webp'); // the frost in the corners (the artwork)
     card.setConfig({ ...card._config, appearance: 'light' }); await new Promise(r => setTimeout(r, 300));
     out.winterLight = card.hasAttribute('wtone') && card.getAttribute('look') === 'dark' && card.getAttribute('theme') === 'winter'; // white text on a frosted sky: the dark look's styles under it
     card.setConfig({ ...card._config, appearance: undefined }); await new Promise(r => setTimeout(r, 300));
-    pick('frieren'); await new Promise(r => setTimeout(r, 700));
+    pick('frieren'); await settle();
     const fz = () => getComputedStyle(card.shadowRoot.querySelector('.card'));
     out.frieren = editor._config.theme === 'frieren' && card.getAttribute('theme') === 'frieren' && card.getAttribute('look') === 'dark'
       && fz().borderImageSource.includes('image/webp') && getComputedStyle(card.shadowRoot.querySelector('.ch h3')).fontFamily.includes('Marcellus'); // the gold frame (the artwork) and the serif titles
     const fdark = bg(); card.setConfig({ ...card._config, appearance: 'light' }); await new Promise(r => setTimeout(r, 300));
     out.frierenLight = card.getAttribute('look') === 'light' && card.getAttribute('theme') === 'frieren' && bg() !== fdark; // parchment cards
     card.setConfig({ ...card._config, appearance: undefined }); await new Promise(r => setTimeout(r, 300));
-    pick('carbon'); await new Promise(r => setTimeout(r, 700));
+    pick('carbon'); await settle();
     out.carbon = editor._config.theme === 'carbon' && card.getAttribute('theme') === 'carbon' && card.getAttribute('look') === 'dark'
       && bg() === 'rgb(28, 29, 34)' && fz().backdropFilter === 'none'; // matte graphite cards, not glass
     card.setConfig({ ...card._config, appearance: 'light' }); await new Promise(r => setTimeout(r, 300));
     out.carbonLight = card.getAttribute('look') === 'light' && card.getAttribute('theme') === 'carbon' && bg() === 'rgb(246, 247, 249)';
     card.setConfig({ ...card._config, appearance: undefined }); await new Promise(r => setTimeout(r, 300));
-    pick('classic'); await new Promise(r => setTimeout(r, 700));
+    pick('classic'); await settle();
     out.back = editor._config.theme === undefined && !card.hasAttribute('theme') && bg() === was;
     editor._step = 'rooms'; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
@@ -2883,14 +2900,14 @@ try {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const h = editor.querySelector('ha-form input[name=height]'); out.field = !!h && !editor.querySelector('ha-form select[name=start_tab]');
     h.value = '360'; h.dispatchEvent(new Event('change')); out.saved = editor._config.height === 360;
-    await new Promise(r => setTimeout(r, 900)); out.applied = Math.round(R.getElementById('viewport').getBoundingClientRect().height) === 360;
+    await settle(); out.applied = Math.round(R.getElementById('viewport').getBoundingClientRect().height) === 360;
     const h2 = editor.querySelector('ha-form input[name=height]'); h2.value = '0'; h2.dispatchEvent(new Event('change')); out.cleared = editor._config.height === undefined;
     out.listed = window.customCards.some(c => c.type === 'sweet-home-3d-card' && c.name === 'Sweet Home 3D');
     return Object.values(out).every(Boolean) || JSON.stringify({ ...out, vh, ch });
   }); check('Sweet Home 3D: fills its sections-grid size; the editor has Rooms and Look (with a height), no Panels', r === true, r); }
   { const r = await p.evaluate(async () => {
     const R = card.shadowRoot, out = {}, cfg0 = card._config, wait = ms => new Promise(r => setTimeout(r, ms));
-    const zoom = async room => { card.setConfig({ ...cfg0, room }); await wait(900); };
+    const zoom = async room => { card.setConfig({ ...cfg0, room }); await settle(); };
     await zoom('Office'); // by name, on the first floor
     out.byName = card._focus === 'office' && card._level === 1 && card._three.level === 1;
     out.noFloors = R.getElementById('lvls').style.display === 'none';
@@ -2901,7 +2918,7 @@ try {
     card._three.view('top'); out.top = at() && card._three.goal.phi < 0.1; card._three.view('reset'); out.reset = at();
     await zoom('kitchen'); out.byArea = card._focus === 'kitchen' && card._three.level === 0;
     await zoom('nowhere'); out.unknown = card._focus === null && R.getElementById('lvls').style.display !== 'none';
-    card.setConfig(cfg0); await wait(900); out.cleared = card._focus === null;
+    card.setConfig(cfg0); await settle(); out.cleared = card._focus === null;
     editor._step = 'look'; editor._render(); await wait(30);
     const sel = editor.querySelector('ha-form select[name=room]'), opts = sel ? [...sel.options].map(o => o.value) : [];
     out.picker = opts[0] === '' && opts.includes('kitchen') && opts.includes('Landing');
@@ -2955,6 +2972,8 @@ try {
   }); check('French: no translatable English text left on any tab', r === true, r); }
   check('no page errors (french)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
+  if (part('arabic')) {
 
   console.log('arabic');
   p = await open('?config=demo&lang=ar', { width: 1280, height: 900 });
@@ -2976,7 +2995,7 @@ try {
     const h = card._hass._raw || card._hass, add = (id, pl, v) => { h.states[id] = { entity_id: id, state: v, attributes: {} }; h.entities[id] = { entity_id: id, platform: pl }; };
     add('media_player.jellyfin_tv', 'jellyfin', 'idle'); add('sensor.sonarr_shows', 'sonarr', '4'); add('sensor.sonarr_wanted', 'sonarr', '1'); add('calendar.sonarr', 'sonarr', 'off');
     add('sensor.radarr_movies', 'radarr', '9'); add('sensor.qbittorrent_download_speed', 'qbittorrent', '0'); add('sensor.radarr_queue', 'radarr', '1');
-    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); await new Promise(r => setTimeout(r, 900));
+    card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card._rebuild(); await settle();
     card._mcal = { at: Date.now(), items: [] };
     const tpl = document.createElement('template'); tpl.innerHTML = card._rMServer();
     const w2 = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT);
@@ -3019,17 +3038,17 @@ try {
       // tapping a later tab in the bar, scrolled far down: it slides in like a swipe and the page goes back to the top of its cards
       window.scrollTo(0, document.documentElement.scrollHeight); await wait(100);
       out.scrolled = main.getBoundingClientRect().top < mt() - 50;
-      R.querySelector(`#tabs .tb[data-tab="${ids[2]}"]`).click(); await wait(600);
+      R.querySelector(`#tabs .tb[data-tab="${ids[2]}"]`).click(); await settle();
       out.tab = card._tab === ids[2];
       out.slide = R.querySelector(`.tab[data-tab="${ids[2]}"]`)?.classList.contains('from-next');
       out.top = Math.abs(main.getBoundingClientRect().top - mt()) < 3 || main.getBoundingClientRect().top >= mt() - 1;
       // an earlier tab slides in from the other side
       window.scrollTo(0, document.documentElement.scrollHeight); await wait(100);
-      R.querySelector(`#tabs .tb[data-tab="${ids[1]}"]`).click(); await wait(600);
+      R.querySelector(`#tabs .tb[data-tab="${ids[1]}"]`).click(); await settle();
       out.back = card._tab === ids[1] && R.querySelector(`.tab[data-tab="${ids[1]}"]`)?.classList.contains('from-prev') && main.getBoundingClientRect().top >= mt() - 1;
       // the open tab tapped again: just back to the top
       window.scrollTo(0, document.documentElement.scrollHeight); await wait(100);
-      R.querySelector(`#tabs .tb[data-tab="${ids[1]}"]`).click(); await wait(600);
+      R.querySelector(`#tabs .tb[data-tab="${ids[1]}"]`).click(); await settle();
       out.same = card._tab === ids[1] && main.getBoundingClientRect().top >= mt() - 1;
       card._setTab('home');
       return Object.values(out).every(Boolean) || JSON.stringify(out);
@@ -3149,7 +3168,7 @@ try {
       card.hass = { ...h, callWS: async m => m.type === 'history/history_during_period' && m.entity_ids.includes(a) ? {
         [a]: [{ s: 'on', lu: s(20 * 36e5) }, { s: 'unavailable', lu: s(3 * 36e5) }, { s: 'on', lu: s(2.5 * 36e5) }],
         [b]: [{ s: 'off', lu: s(20 * 36e5) }, { s: 'unavailable', lu: s(36e5) }] } : h.callWS(m) };
-      card._tl = null; card._setTab('system'); card._rerender('devlog'); await new Promise(r => setTimeout(r, 600));
+      card._tl = null; card._setTab('system'); card._rerender('devlog'); await settle();
       const R = () => card.shadowRoot.getElementById('devlog');
       out.shown = sec && !sec.off && R().style.display !== 'none';
       out.split = R().querySelectorAll('.tlline.split .tlr.off').length === 2 && R().querySelectorAll('.tlline.split .tlr.on').length === 1;
@@ -3185,7 +3204,7 @@ try {
         R().querySelector('.tlline').classList.add('auto'); out.narrowAuto = oneCol(); // as layout: auto draws it
         app.style.width = w; await new Promise(r => setTimeout(r, 100)); out.wideAuto = !oneCol(); R().querySelector('.tlline').classList.remove('auto'); }
       // as its own tab: Timeline | Stability ranking; tapping a device goes back to the timeline, following it
-      const c0 = card._config, cfg = async tl => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), timeline: tl } }); await new Promise(r => setTimeout(r, 1300)); card._setTab('system'); card._rerender('devlog'); await new Promise(r => setTimeout(r, 300)); };
+      const c0 = card._config, cfg = async tl => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), timeline: tl } }); await settle(); card._setTab('system'); card._rerender('devlog'); await new Promise(r => setTimeout(r, 300)); };
       await cfg({ ranking: 'tabs' });
       out.tabs = !!R().querySelector('.tlseg') && !!R().querySelector('.tlline') && !R().querySelector('.tlrks');
       R().querySelector('.tlseg [data-v=ranking]').click(); await new Promise(r => setTimeout(r, 300));
@@ -3221,22 +3240,22 @@ try {
       { const H0 = H._raw || H, dev = Object.keys(H0.devices || {})[0], pid = 'binary_sensor.nas_ping', sid = 'binary_sensor.all_devices_online';
         const HP = { ...H0, entities: { ...H0.entities, [pid]: { entity_id: pid, platform: 'device_pulse', device_id: dev, entity_category: 'diagnostic' }, [sid]: { entity_id: sid, platform: 'device_pulse' } },
           states: { ...H0.states, [pid]: { entity_id: pid, state: 'off', attributes: { tag: 'ping_status', host: '10.0.0.9', device_class: 'connectivity' } }, [sid]: { entity_id: sid, state: 'on', attributes: { device_class: 'connectivity' } } } };
-        card.setConfig(c0); await new Promise(r => setTimeout(r, 1300)); card.hass = HP; await new Promise(r => setTimeout(r, 100));
+        card.setConfig(c0); await settle(); card.hass = HP; await new Promise(r => setTimeout(r, 100));
         const g = card._tlGroups().find(x => x.ents.includes(pid));
         out.pulse = !!g && g.kind === 'pulse' && g.ents.length === 1 && !card._tlEnts().includes(sid) && card._tlSig(card._tlGroups()).split(',').includes(g.key);
         await cfg({ device_pulse: false }); card.hass = HP; await new Promise(r => setTimeout(r, 100)); out.pulseOff = !card._tlEnts().includes(pid);
         card.hass = H0; }
-      card.setConfig(c0); await new Promise(r => setTimeout(r, 1300));
+      card.setConfig(c0); await settle();
       card.hass = h; card._tl = null; card._tlFocus = null; card._tlView = null;
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('Online / Offline timeline: drops and returns from the history, tap to follow one device', r === true, r); }
   { const r = await p.evaluate(async () => {
       // a Home Assistant repair is counted on the System tab from the start, without opening the System tab first
       const h = card._hass._raw || card._hass;
-      card._setTab('home'); card.hass = h; card._repairs = null; card._repAt = 0; card._alertCount = null; card._rerender('tabs'); await new Promise(r => setTimeout(r, 500));
+      card._setTab('home'); card.hass = h; card._repairs = null; card._repAt = 0; card._alertCount = null; card._rerender('tabs'); await settle();
       const n0 = card._alertCount ?? 0;
       card.hass = { ...h, callWS: async m => m.type === 'repairs/list_issues' ? { issues: [{ issue_id: 'x_test', domain: 'demo', issue_domain: 'demo', translation_key: 'x_test', severity: 'warning', ignored: false }] } : h.callWS(m) };
-      card._repAt = 0; card._alertCount = null; card._rerender('tabs'); await new Promise(r => setTimeout(r, 500));
+      card._repAt = 0; card._alertCount = null; card._rerender('tabs'); await settle();
       const out = { home: card._tab === 'home', count: card._alertCount === n0 + 1,
         badge: Number(card.shadowRoot.querySelector('.tb[data-tab="system"] .bd')?.textContent || 0) === n0 + 1 };
       card.hass = h; card._repairs = null; card._repAt = Date.now(); card._alertCount = null; card._rerender('tabs');
@@ -3254,7 +3273,7 @@ try {
         callWS: async m => m.type === 'repairs/list_issues' ? { issues: [...issues] } : h.callWS(m),
         callService: async (d, sv, data) => { calls.push([d, sv, data]); if (d === 'repairs' && sv === 'create' && !issues.some(i => i.issue_id === 'user_' + data.issue_id)) issues.push({ issue_id: 'user_' + data.issue_id, domain: 'spook' }); } }); // Spook keeps what was raised
       const panels = { ...(c0.panels || {}), water: { ...(c0.panels?.water || {}), tank: 'sensor.x_tank_gone', quality: 'sensor.x_spook_knows', pumps: [light] } };
-      card.setConfig({ ...c0, panels: { ...panels, attention: false } }); await wait(1300); // always on, Needs Attention off too
+      card.setConfig({ ...c0, panels: { ...panels, attention: false } }); await settle(); // always on, Needs Attention off too
       card.hass = fake(false); await card._syncHaRepairs(); out.notAdmin = calls.length === 0;
       card.hass = fake(true, false); await card._syncHaRepairs(); out.noSpook = calls.length === 0;
       card.hass = fake(true); await card._syncHaRepairs(); // a missing entity: raised at once
@@ -3267,7 +3286,7 @@ try {
       out.removed = calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_3_test___switch__x_back') && calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_4_test___disabled') && calls.some(c => c[1] === 'remove' && c[2].issue_id === 'sweet_home_4_test___unavailable')
         && !calls.some(c => c[1] === 'remove' && /battery_low|dashboard_unknown/.test(c[2].issue_id));
       const n = calls.filter(c => c[1] === 'create').length; await card._syncHaRepairs(); out.once = calls.filter(c => c[1] === 'create').length === n; // not sent again while nothing changed
-      card.setConfig(c0); await wait(1300); card.hass = h;
+      card.setConfig(c0); await settle(); card.hass = h;
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('Report problems to Home Assistant Repairs: raised through Spook, cleared when back', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -3311,8 +3330,8 @@ try {
       // At a glance: a tile goes with its panel (switched off in the card editor), not only when its entities are missing
       const R = card.shadowRoot, c0 = card._config, wait = ms => new Promise(r => setTimeout(r, ms)), tiles = () => [...R.querySelectorAll('#glance .gl')].map(b => b.dataset.to);
       card._setTab('home'); await wait(200); const before = tiles();
-      card.setConfig({ ...c0, panels: { ...(c0.panels || {}), homelab: false, water: false, cameras: false, media: false } }); await wait(1300); card._setTab('home'); await wait(300);
-      const after = tiles(); card.setConfig(c0); await wait(1300);
+      card.setConfig({ ...c0, panels: { ...(c0.panels || {}), homelab: false, water: false, cameras: false, media: false } }); await settle(); card._setTab('home'); await wait(300);
+      const after = tiles(); card.setConfig(c0); await settle();
       const out = { had: ['lab', 'cams', 'media'].every(k => before.includes(k)), gone: !['lab', 'water', 'cams', 'media'].some(k => after.includes(k)), kept: after.includes('security') };
       return Object.values(out).every(Boolean) || JSON.stringify({ ...out, before, after });
     }); check('at a glance: switching a panel off in the card editor takes its tile away (Home Lab, Water, Cameras, TV)', r === true, r); }
@@ -3320,9 +3339,9 @@ try {
       // the Water tab is named after what it holds: Water & Garden (both), Water (no irrigation), Garden (irrigation only)
       const R = card.shadowRoot, c0 = card._config, wait = ms => new Promise(r => setTimeout(r, ms));
       const tab = () => { const b = R.querySelector('#tabs .tb[data-tab="water"]'), t = card._tabList().find(x => x[0] === 'water'); return t && b && [t[1], t[2], b.querySelector('.tl').textContent]; };
-      const cfg = async P => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), ...P } }); await wait(1300); card._setTab('home'); await wait(200); return tab(); };
+      const cfg = async P => { card.setConfig({ ...c0, panels: { ...(c0.panels || {}), ...P } }); await settle(); card._setTab('home'); await wait(200); return tab(); };
       const both = await cfg({}), water = await cfg({ irrigation: false }), garden = await cfg({ water: false }), none = await cfg({ water: false, irrigation: false });
-      card.setConfig(c0); await wait(1300);
+      card.setConfig(c0); await settle();
       const out = { both: both?.[0] === 'Water & Garden', water: water?.[0] === 'Water' && water[1] === 'mdi:water', garden: garden?.[0] === 'Garden' && garden[1] === 'mdi:sprinkler-variant', none: !none,
         labels: new Set([both?.[2], water?.[2], garden?.[2]]).size === 3 };
       return Object.values(out).every(Boolean) || JSON.stringify({ out, both, water, garden, none });
@@ -3331,15 +3350,17 @@ try {
       // header chips: header_chips picks them; a chip also goes with its panel (doors / locks / alarm with Security…)
       const R = card.shadowRoot, c0 = card._config, wait = ms => new Promise(r => setTimeout(r, ms));
       const kinds = () => { const h = R.getElementById('hdr'); return { weather: !!h.querySelector('[data-kind=weather]'), lights: !!h.querySelector('[data-kind=lights]'), temps: !!h.querySelector('[data-kind=temps]'), people: !!h.querySelector('.persons'), doors: !!h.querySelector('.chip [icon^="mdi:door"]') || /door/i.test([...h.querySelectorAll('.chip')].map(c => c.innerHTML).join()) }; };
-      const cfg = async c => { card.setConfig({ ...c0, ...c }); await wait(1300); card._setTab('home'); await wait(200); return kinds(); };
+      const cfg = async c => { card.setConfig({ ...c0, ...c }); await settle(); card._setTab('home'); await wait(200); return kinds(); };
       const all = await cfg({}), some = await cfg({ header_chips: ['lights'] }), off = await cfg({ panels: { ...(c0.panels || {}), security: false, climate: false } });
-      card.setConfig(c0); await wait(1300);
+      card.setConfig(c0); await settle();
       const out = { all: all.weather && all.lights && all.temps && all.people && all.doors, some: some.lights && !some.weather && !some.people && !some.doors && !some.temps, off: !off.doors && !off.temps && off.weather && off.lights };
       return Object.values(out).every(Boolean) || JSON.stringify({ out, all, some, off });
     }); check('header chips: header_chips picks them, and a chip goes with its panel switched off', r === true, r); }
   check('no Zigbee button on the 3D view without Zigbee devices', await p.evaluate(() => !card.shadowRoot.querySelector('#modeSeg [data-mode=zigbee]')));
   check('no page errors (arabic)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
+  if (part('zigbee')) {
   // Zigbee (System tab): a made-up Zigbee2MQTT network (?zigbee=1) and a fake MQTT feed (window.mqttSend)
   console.log('zigbee');
   p = await open('?zigbee=1');
@@ -3637,7 +3658,7 @@ try {
   { const r = await p.evaluate(async () => {
       // the 3D view's modes (view_modes), each tab's card order (card_order), and the wide Zigbee sheet on a desktop
       const R = card.shadowRoot, wait = ms => new Promise(r => setTimeout(r, ms)), c0 = card._config, out = {};
-      const cfg = async c => { card.setConfig({ ...c0, ...c }); await wait(1300); };
+      const cfg = async c => { card.setConfig({ ...c0, ...c }); await settle(); };
       await cfg({ view_modes: ['climate', 'zigbee'] }); card._setTab('home'); await wait(200);
       out.modes = [...R.querySelectorAll('#modeSeg button')].map(b => b.dataset.mode).join() === 'climate,zigbee' && card._mode === 'climate' && card._three.mode === 'climate' && !R.getElementById('modeSeg').hidden;
       await cfg({ view_modes: ['presence'] }); out.one = R.getElementById('modeSeg').hidden && getComputedStyle(R.getElementById('modeSeg')).display === 'none' && card._mode === 'presence' && !R.getElementById('legend').hidden;
@@ -3658,7 +3679,7 @@ try {
       // that can't be made says so; panels.glance: false hides At a glance, panels.cards: false hides your own cards
       const R = card.shadowRoot, wait = ms => new Promise(r => setTimeout(r, ms)), c0 = card._config, out = {};
       if (!customElements.get('test-own-card')) customElements.define('test-own-card', class extends HTMLElement { setConfig(c) { this.textContent = c.text; } set hass(h) { this._h = h; } });
-      const cfg = async c => { card.setConfig({ ...c0, ...c }); await wait(1300); };
+      const cfg = async c => { card.setConfig({ ...c0, ...c }); await settle(); };
       const mine = { type: 'custom:test-own-card', text: 'Mine' };
       await cfg({ cards: [mine, { type: 'custom:not-a-card' }], card_order: { home: ['card1', 'glance'] } }); card._setTab('home'); await wait(200);
       const el = R.querySelector('#card1 test-own-card');
@@ -3687,7 +3708,7 @@ try {
       // the dashboard behind the popup doesn't fold)
       { const real = window.__sweetHomeEditor, dlg = document.createElement('test-dialog'), fake = document.createElement('div'); dlg.appendChild(fake); document.body.appendChild(dlg);
         fake._step = 'panels'; window.__sweetHomeEditor = fake; window.__sweetHomeFocus = { tab: 'media', at: Date.now() };
-        const pv = document.createElement('sweet-home-card'); pv.setConfig({ ...c0, cards: [{ tab: 'media', card: mine }] }); dlg.appendChild(pv); pv.hass = card._hass._raw || card._hass; await wait(1500);
+        const pv = document.createElement('sweet-home-card'); pv.setConfig({ ...c0, cards: [{ tab: 'media', card: mine }] }); dlg.appendChild(pv); pv.hass = card._hass._raw || card._hass; await settle();
         out.fold = pv.hasAttribute('fold3d') && getComputedStyle(pv.shadowRoot.getElementById('viewport')).display === 'none' && getComputedStyle(pv.shadowRoot.querySelector('.foldnote')).display !== 'none' && !card.hasAttribute('fold3d');
         out.focusTab = pv._tab === 'media' && !window.__sweetHomeFocus;
         fake._step = 'rooms'; window.dispatchEvent(new Event('sweet-home-editor')); await wait(100);
@@ -3796,7 +3817,8 @@ try {
     }); check('view only: locked tabs and cards open but need the PIN, locked / allowed devices, the 3D view, pop-ups keep their card, the rest works, selectors ask first', r === true, r); }
   check('no page errors (zigbee map)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
 } finally { await browser.close(); server.close(); }
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
-console.log('\nall browser tests passed');
+console.log(want.length ? `\nbrowser tests passed (${want.join(', ')})` : '\nall browser tests passed');

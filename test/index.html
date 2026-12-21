@@ -224,5 +224,13 @@ if (new URLSearchParams(location.search).get('editor')) {
   window.editor = ed;
 }
 document.body.appendChild(el); el.hass = hass;
+// The tests wait with settle() instead of fixed pauses: until the card has no rebuild, redraw or 3D view to come
+// (`still`: and the 3D camera has stopped moving), for a few checks in a row
+window.settle = async ({ still = false, ms = 15000 } = {}) => {
+  const t0 = performance.now(); let calm = 0;
+  const idle = () => { const c = window.card; return !!c && c._built && !!c._three && !c._rbT && !c._raf && !c._updT && (!still || !c._three._busy); };
+  while (performance.now() - t0 < ms) { calm = idle() ? calm + 1 : 0; if (calm >= 3) return true; await new Promise(r => setTimeout(r, 20)); }
+  return false;
+};
 window.ready = true;
 </script></body>
