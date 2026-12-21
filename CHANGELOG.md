@@ -6,6 +6,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+
+### Changed
+
+### Added
+
+## v0.6.86-beta.2 — 2026-12-21
+
+### Fixed
 - Energy: devices Home Assistant marks as inside another (a fridge on a metered kitchen circuit) show under it, indented, and are counted once: the devices no longer add up to more than the home used, and Untracked shows again.
 - Energy: grid energy from every tariff in Home Assistant's Energy settings (peak / off-peak) is added up; only the first was read.
 
