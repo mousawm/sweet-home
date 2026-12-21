@@ -242,6 +242,27 @@ test('a panel with several fields: pick any and only what you picked shows; pick
   assert.deepEqual([own.locks.length, own.doors.length, own.alarm, own.cameras.length, own.irrigation.valves.length, own.media.tv], [0, 0, null, 1, 0, null]);
   assert.ok(buildModel({ panels: { security: { gate: { relay: 'switch.g' } } } }, h).E.locks.length, 'the older gate alone still finds the rest');
 });
+test('Media: several TVs, one tab each: found, named after their room or area, kept out of Music', () => {
+  const h = { ...hass, states: { ...hass.states, 'media_player.lr_tv': st('playing', { device_class: 'tv', friendly_name: 'Samsung Q80' }), 'media_player.bed_tv': st('off', { device_class: 'tv', friendly_name: 'Bedroom TV' }),
+    'media_player.kids': st('idle', { friendly_name: 'Kids Shield' }), 'media_player.sonos': st('idle', { device_class: 'speaker' }) },
+    entities: { ...hass.entities, 'media_player.lr_tv': { area_id: 'living' }, 'media_player.bed_tv': { area_id: 'bed' }, 'media_player.sonos': { area_id: 'living', platform: 'sonos' } } };
+  const auto = buildModel({}, h).E.media;
+  assert.deepEqual(auto.tvs.map(x => [x.id, x.name]), [['media_player.lr_tv', 'Living Room'], ['media_player.bed_tv', 'Bedroom']], 'every TV, named after its area');
+  assert.equal(auto.tv, 'media_player.lr_tv', 'the first stays E.media.tv');
+  assert.ok(!buildModel({}, h).E.music.players.some(id => id.endsWith('_tv')), 'TVs are not music players');
+  // a TV piece placed in the 3D house brings its player in and names it after its room
+  const house = { rooms: [{ name: 'Play Room', rects: [[0, 0, 4, 4]], furniture: [{ type: 'tv', from: [1, 3.8], to: [2.5, 3.9], entity: 'media_player.kids' }] }] };
+  const withPiece = buildModel({ house }, h).E.media.tvs;
+  assert.deepEqual(withPiece.find(x => x.id === 'media_player.kids')?.name, 'Play Room');
+  // picked: a single entity (as before), a list, or {entity, name}
+  assert.deepEqual(buildModel({ panels: { media: { player: 'media_player.bed_tv' } } }, h).E.media.tvs.map(x => x.id), ['media_player.bed_tv']);
+  const own = buildModel({ panels: { media: { player: ['media_player.kids', { entity: 'media_player.lr_tv', name: 'Big TV' }, 'media_player.kids', 'light.living'] } } }, h).E.media;
+  assert.deepEqual(own.tvs.map(x => [x.id, x.name]), [['media_player.kids', 'Kids Shield'], ['media_player.lr_tv', 'Big TV']], 'in order, no repeats, only players; own names win');
+  assert.ok(!buildModel({ panels: { media: { player: ['media_player.sonos'] } } }, h).E.music.players.includes('media_player.sonos'), 'a speaker picked as a TV leaves Music');
+  // two TVs in one area: their own names tell them apart
+  const two = { ...h, entities: { ...h.entities, 'media_player.bed_tv': { area_id: 'living' } } };
+  assert.deepEqual(buildModel({}, two).E.media.tvs.map(x => x.name), ['Samsung Q80', 'Bedroom TV']);
+});
 test('Media: several screen times, each with its own name (the first from the panel\'s own fields)', () => {
   const S = media => buildModel({ panels: { media } }, hass).E.media.screens;
   assert.deepEqual(S({}), [], 'none set: no screen time');

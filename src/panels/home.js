@@ -119,7 +119,8 @@ export class HomePanels {
     if (this.carCharging()) { glow.car = '#34d399'; say.car = tr('Charging'); }
     { const C = E.car, n = (this.v(C.lock) === 'unlocked' ? 1 : 0) + this._carOpen().list.length; if (n && !this._secOff('vehicle')) { badge.car = n; say.car = tr('{0} open / unlocked', n); } }
     const tank = this.n(E.water.tank); if (tank != null && tank < 25) { badge.water = '!'; say.water = tr('Water tank low'); }
-    if (this.v(E.media.tv) === 'playing' || E.music.players.some(id => this.v(id) === 'playing')) { glow.media = '#f472b6'; say.media = tr('Playing'); }
+    { const tvs = (E.media.tvs || []).filter(x => this.v(x.id) === 'playing').length; // every TV counts, and how many play
+      if (tvs || E.music.players.some(id => this.v(id) === 'playing')) { glow.media = '#f472b6'; say.media = tvs > 1 ? tr('{0} TVs playing', tvs) : tr('Playing'); if (tvs > 1) badge.media = tvs; } }
     const today = this._calToday(); if (today) { badge.calendar = today; say.calendar = tr(today === 1 ? '1 event today' : '{0} events today', today); } // a calm counter: something is on today
     if (this._alertCount == null) this._alertCount = this._alertSections().reduce((n, x) => n + x[3].length, 0);
     if (E.lab.status && this.s(E.lab.status) && !this.on(E.lab.status)) { badge.system = '!'; say.system = tr('Offline'); }
@@ -127,7 +128,7 @@ export class HomePanels {
     return this._tabList().map(([k, n, i]) => {
       const name = esc(tr(n) + (say[k] ? ' · ' + say[k] : ''));
       return `<button class="tb${this._tab === k ? ' on' : ''}${glow[k] ? ' glow' : ''}" data-act="tab" data-tab="${k}" role="tab" aria-selected="${this._tab === k}" aria-label="${name}" title="${name}"${glow[k] ? ` style="--g:${glow[k]}"` : ''}>
-      <span class="ti">${ic(i)}${badge[k] != null ? `<i class="bd ${k === 'calendar' ? 'info' : 'warn'}" aria-hidden="true">${badge[k]}</i>` : ''}</span><span class="tl">${tr(n)}</span></button>`;
+      <span class="ti">${ic(i)}${badge[k] != null ? `<i class="bd ${k === 'calendar' || k === 'media' ? 'info' : 'warn'}" aria-hidden="true">${badge[k]}</i>` : ''}</span><span class="tl">${tr(n)}</span></button>`;
     }).join('');
   }
 
@@ -141,7 +142,7 @@ export class HomePanels {
     const tank = this.n(E.water.tank);
     const ch = this.carCharging(), soc = this.n(E.car.battery) ?? (this.s(E.car.fuel)?.attributes.unit_of_measurement === '%' ? this.n(E.car.fuel) : null);
     const det = E.cameras.filter(c => this.on(c.person)).length;
-    const tv = this.s(E.media.tv);
+    const tv = this.s(this._tvSel()); // the TV that plays (or the one picked), as on the Media card
     const cpu = this.n(E.lab.cpu);
     // each tile opens its tab and scrolls to the card it summarises (data-to = that card's id)
     const tile = (tab, icon, color, label, value, sub, to = tab) => `<button class="gl" data-act="tab" data-tab="${tab}" data-to="${to}" style="--c:${color}">

@@ -1237,7 +1237,24 @@ export function buildModel(cfg = {}, hass) {
   const forecast = { today: fs(/energy_production_today$/), remaining: fs(/energy_production_today_remaining$/), tomorrow: fs(/energy_production_tomorrow$/), peak: fs(/power_highest_peak_time_today$/) };
 
   const media = P.media || {};
-  const tvPlayer = media.player || (given(media, ['speakers']) ? null : first('media_player', id => R.dc(id) === 'tv')) || null;
+  // the TVs (Media card, one tab each): `player` (one entity_id, a list, or {entity, name} items) wins; not set (and no
+  // speakers picked): every media_player Home Assistant calls a TV, then the players linked to TV pieces placed in the 3D house
+  // (not the automatic ones, which take any player in the room).
+  // Each gets a short name for its tab: its own `name`, else the room its TV piece stands in, else its area, else its name.
+  const tvs = (() => {
+    const own = arr(media.player).map(x => (typeof x === 'string' ? { id: x } : x && typeof x === 'object' ? { id: x.entity || x.id, name: x.name } : null))
+      .filter(x => typeof x?.id === 'string' && x.id.startsWith('media_player.'));
+    const L = own.length ? own : given(media, ['speakers']) ? [] : [
+      ...Object.keys(states).filter(id => id.startsWith('media_player.') && R.visible(id) && R.dc(id) === 'tv'),
+      ...furniture.filter(f => f.type === 'tv' && f.src).map(f => furnEntities(f).find(e => e.startsWith('media_player.'))).filter(id => id && states[id]),
+    ].map(id => ({ id }));
+    const seen = new Set(), out = L.filter(x => !seen.has(x.id) && seen.add(x.id));
+    const roomOf = id => { const f = furniture.find(f => f.type === 'tv' && furnEntities(f).includes(id)); return (f && rooms.find(r => r.id === f.room)?.name) || R.areas[R.areaOf(id)]?.name || null; };
+    const named = out.map(x => ({ id: x.id, name: x.name || roomOf(x.id) || R.name(x.id) }));
+    // two TVs in one room: their own names tell them apart
+    return named.map(x => (named.filter(y => y.name === x.name).length > 1 && !out.find(o => o.id === x.id).name ? { ...x, name: R.name(x.id) } : x));
+  })();
+  const tvPlayer = tvs[0]?.id || null;
   const W2 = P.water || {};
   const IR = P.irrigation || {};
   const irrGiven = IR.zones ?? IR.valves;
@@ -1299,7 +1316,7 @@ export function buildModel(cfg = {}, hass) {
     if (P.music === false) return [];
     if (arr(MU.players).length) return arr(MU.players).filter(id => typeof id === 'string' && id.startsWith('media_player.'));
     const MUSIC = /^(music_assistant|mass|spotify|sonos|squeezebox|linkplay|bluesound|heos|yamaha_musiccast|bose|soundtouch|mpd|volumio|snapcast|forked_daapd|owntone|ytube_music_player|alexa_media|frontier_silicon|openhome|arcam_fmj|denonavr|onkyo|russound_rio|naim|wiim|cambridge_audio|bang_olufsen|devialet|apple_tv|cast|dlna_dmr|pandora|slimproto)$/;
-    const all = Object.keys(states).filter(id => id.startsWith('media_player.') && R.visible(id) && R.dc(id) !== 'tv' && id !== tvPlayer);
+    const all = Object.keys(states).filter(id => id.startsWith('media_player.') && R.visible(id) && R.dc(id) !== 'tv' && !tvs.some(x => x.id === id));
     const ma = all.filter(id => /^(music_assistant|mass)$/.test(R.platform(id) || ''));
     if (ma.length) return [...ma, ...all.filter(id => R.platform(id) === 'spotify')];
     // a Cast device counts only as a speaker (a Chromecast on a TV is a TV); apple_tv only for HomePods
@@ -1385,7 +1402,7 @@ export function buildModel(cfg = {}, hass) {
     car: carEntities(),
     cameras: camList,
     media: {
-      tv: tvPlayer, shield: null, echoes: arr(media.speakers),
+      tv: tvPlayer, tvs, shield: null, echoes: arr(media.speakers),
       ytTimer: media.watch_timer || null, ytLimit: media.watch_limit || null, ytSelect: media.limit_select || null,
       ytBlock: media.block_switch || null, ytForce: media.unblock_switch || null,
       // screen time, one box each: the fields above (named with watch_name / watch_icon), then `screen_time`: a list of
