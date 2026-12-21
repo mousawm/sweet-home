@@ -11,6 +11,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 - Media: several TVs. The Media card shows a tab for each TV (room name, a dot and Playing / Paused / Off). It opens on the TV that's playing, otherwise the last one you picked on this device, and tapping a TV in the 3D house selects it there too. The Media tab glows while any TV plays and counts them when it's more than one. Pick the TVs in the card editor under Tabs & panels → Media → TVs; left empty, every TV is found on its own.
+- Media, good to know: with no TVs picked, the card now also counts the players linked to TV pieces you placed in the 3D house. If one of them is a box next to your TV (a Shield, an Apple TV…), it gets its own tab; to keep a single TV, pick it under Tabs & panels → Media → TVs.
 
 ## v0.6.86-beta.4 — 2026-12-21
 
