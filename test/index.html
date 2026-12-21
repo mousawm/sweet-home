@@ -232,5 +232,7 @@ window.settle = async ({ still = false, ms = 15000 } = {}) => {
   while (performance.now() - t0 < ms) { calm = idle() ? calm + 1 : 0; if (calm >= 3) return true; await new Promise(r => setTimeout(r, 20)); }
   return false;
 };
+// until(f): waits until f() is true (a 3D piece reached where it goes…), at most `ms`; true if it got there
+window.until = async (f, ms = 8000) => { const t0 = performance.now(); while (!f()) { if (performance.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 50)); } return true; };
 window.ready = true;
 </script></body>
