@@ -105,9 +105,11 @@ try {
     room.furniture.push({ type: 'curtain', from: [3, 0], to: [5, 0], entity: id }); card.setConfig(c);
     for (let i = 0; i < 60 && !card._three?.blinds?.some(B => B.curtain && B.entity === id); i++) await wait(100);
     const B = card._three?.blinds?.find(x => x.curtain && x.entity === id); if (!B) return 'no curtain in 3D';
-    await settle({ still: true }); const open = B.parts[0].scale.x;
+    // the curtain itself done moving: the card can be idle a frame before the 3D view starts the slide (a slow machine)
+    const slid = async want => { await settle({ still: true }); for (let i = 0; i < 100 && (B.t !== want || Math.abs(B.t - B.c) > 0.003); i++) await wait(50); };
+    await slid(0.15); const open = B.parts[0].scale.x;
     h.states[id] = { ...h.states[id], state: 'closed', attributes: { ...h.states[id].attributes, current_position: 0 } }; card.hass = { ...h, states: { ...h.states } };
-    await settle({ still: true }); const closed = B.parts[0].scale.x;
+    await slid(1); const closed = B.parts[0].scale.x;
     if (!(B.parts.length === 2 && open < B.each * 0.3 && closed > B.each * 0.9)) return { open, closed, each: B.each, n: B.parts.length };
     card._select('living_room'); await wait(300);
     const D = card.shadowRoot.querySelector('#drawer'), sl = D.querySelector(`input[data-pos="${id}"]`), stop = D.querySelector(`[data-act=posstop][data-id="${id}"]`);
