@@ -6,6 +6,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+
+### Changed
+
+### Added
+
+## v0.6.86-beta.3 — 2026-12-21
+
+### Fixed
 - Card editor, Energy: *Month and Year from Home Assistant's Energy data* is back with *Use Home Assistant's Energy settings* on; turned off, it shows the Month / Year total sensors to pick (they were only reachable with the switch off).
 - Energy: the cost shows under Month and Year also when they come from your own total sensors.
 
