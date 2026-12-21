@@ -1385,6 +1385,16 @@ try {
     out.gas = /Gas/.test(E2.querySelector('.gwt')?.textContent || '') && E2.querySelectorAll('.gwt .gwb i').length === 24;
     const rows = [...E2.querySelectorAll('.cons .ehrow')];
     out.nested = rows[0]?.dataset.id === 'sensor.kitchen' && rows[1]?.dataset.id === 'sensor.fridge' && rows[1].classList.contains('sub') && !E2.querySelector('.ehrow.untr') === false || rows.map(r => r.dataset.id + (r.classList.contains('sub') ? '>' : '')).join();
+    // a phone: a tab row under the date (Summary, Cost, Solar), one panel at a time; on a wide card, hidden, every panel shown.
+    // Net Imported: only the net and its bar (imported and exported are the totals above it)
+    const tb = () => [...card.shadowRoot.querySelectorAll('#ehist .ehtabs button')];
+    out.tabs = tb().map(x => x.textContent + (x.classList.contains('on') ? '*' : '')).join() === 'Summary*,Cost,Solar' && getComputedStyle(card.shadowRoot.querySelector('#ehist .ehtabs')).display === 'none'
+      && getComputedStyle(card.shadowRoot.querySelector('#ehist .ehcost')).display !== 'none' && !card.shadowRoot.querySelector('#ehist .ehbal-l') || tb().map(x => x.textContent).join();
+    tb()[1].click(); await wait(100);
+    const on = () => [...card.shadowRoot.querySelectorAll('#ehist .ehpn.on')].map(x => x.className.split(' ')[0]).join();
+    out.tabCost = card._ehTab === 'cost' && on() === 'ehcost' && tb()[1].getAttribute('aria-selected') === 'true' || on();
+    tb()[2].click(); await wait(100); out.tabSolar = on() === 'gauges' || on();
+    card._ehTab = null;
     // the Energy tab's parts switch off one by one
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { show: { battery: false, cost: false, flow: false } } } }); await wait(900); await card._loadEPrefs(); await card._loadETotals();
     const g = html(card._rEnergy()); out.hidden = !g.querySelector('.flow') && !g.querySelector('.ecost') && !card._batShown();

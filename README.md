@@ -505,6 +505,7 @@ listed below).
   - **Battery**: a Battery bubble under the flow (power, charging or discharging, charge level with a bar), Solar → Battery, Grid → Battery and Battery → Home lines, and the battery in today's power chart (above zero: what the home used; below zero: into the battery, then exported). Home = grid + solar + battery out − battery in. Several batteries are added up
   - **Costs** (with prices set): the cost under Today / Month / Year, and in Energy History the grid cost, export income, net cost and what solar saved (solar used at home × the import price), in Home Assistant's currency
   - **Gauges** in Energy History (with solar or a battery): self-sufficiency (the share of use not from the grid) and solar used at home (the share not exported); **Low-carbon** with the Electricity Maps (CO2 Signal) integration
+  - **On a phone** (a card under 560 px wide), Energy History shows a tab row under the date, *Summary* (the totals and Net Imported) · *Cost* · *Solar* (the gauges), one panel at a time; the chart and devices stay below. A tab shows only when its part has data
   - **Compare** (Energy History): the period before drawn as faded bars behind, and the change in use over the same days (hours) as the period so far
   - **Gas & water**: tiles in Energy History with the period's total, cost, change vs the period before, litres a day (water) and small bars
   - A home with no solar shows the Energy card as Grid → Home only: no Solar bubble, legend item or history box

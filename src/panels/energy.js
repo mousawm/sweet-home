@@ -430,6 +430,12 @@ export class EnergyPanels {
     const d = this._ehCur; if (!d?.dev) return [];
     return this._eDevs().map(x => x.stat).filter(id => d.dev[id]).map(id => [id, d.dev[id].reduce((a, b) => a + b, 0)]).filter(x => x[1] > 0.01).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
   }
+  // Energy History's tab row (shown on a phone only): one per panel the period has, the picked one on
+  _ehTabsHTML() {
+    const T = this._ehTabs; if (!T) return '';
+    const on = T.some(x => x[0] === this._ehTab) ? this._ehTab : 'sum';
+    return `<div class="seg ehtabs" role="tablist" aria-label="${tr('Energy History')}">${T.map(([k, n]) => `<button role="tab" class="${k === on ? 'on' : ''}" aria-selected="${k === on}" data-act="ehtab" data-t="${k}">${esc(n)}</button>`).join('')}</div>`;
+  }
   _rEHist() {
     this._eh = this._eh || { p: 'day', off: 0, sel: null, bar: null };
     this._ehCache = this._ehCache || {};
@@ -455,8 +461,9 @@ export class EnergyPanels {
       : `<div class="ehnav"><button class="ibtn" data-act="ehnav" data-d="-1" aria-label="${tr("Previous")}">${ic('mdi:chevron-left')}</button>
         <div class="ehlbl"><b>${esc(R.label)}</b>${off < 0 ? `<button class="ehnow" data-act="ehnow">${ic('mdi:calendar-today')}${tr(back)}</button>` : R.sub ? `<small>${esc(R.sub)}</small>` : ''}</div>
         <button class="ibtn" data-act="ehnav" data-d="1" aria-label="${tr("Next")}" ${off >= 0 ? 'disabled' : ''}>${ic('mdi:chevron-right')}</button></div>`;
-    const head = `<div class="ch">${ic('mdi:chart-bar-stacked')}<h3>${tr("Energy History")}</h3><span class="pill" style="--c:#fbbf24">kWh</span></div>
-      <div class="ehtop"><div class="seg ehseg${SH.compare ? ' six' : ''}">${seg}</div>${nav}</div>`;
+    // the header; its tab row follows the period drawn last (built after the body, so a new period's tabs show at once)
+    const head = () => `<div class="ch">${ic('mdi:chart-bar-stacked')}<h3>${tr("Energy History")}</h3><span class="pill" style="--c:#fbbf24">kWh</span></div>
+      <div class="ehtop"><div class="seg ehseg${SH.compare ? ' six' : ''}">${seg}</div>${nav}${this._ehTabsHTML()}</div>`;
     // while loading: keep the card's size — the last period's content stays, dimmed, under a spinner;
     // the first time there is nothing yet, a same-sized skeleton is shown instead
     if (!d || d.loading) {
@@ -465,9 +472,9 @@ export class EnergyPanels {
         <div class="ehchart skel">${Array.from({ length: 16 }, (_, i) => `<i style="height:${25 + ((i * 37) % 60)}%"></i>`).join('')}</div>
         <div class="ehlg"><span class="skl" style="width:70%;height:22px"></span></div>
         <div class="dsec">${tr("Devices")}</div><div class="cons">${'<div class="crow ehrow skrow"><span class="skl" style="width:16px;height:16px"></span><span class="skl"></span><span class="skl" style="height:6px"></span><span class="skl"></span><span class="skl"></span></div>'.repeat(7)}</div>`;
-      return head + `<div class="ehwrap ehbusy">${this._ehBody || sk}<div class="ehspin">${ic('mdi:loading', 'spin')}<span>${tr("Loading")} ${esc((p === 'day' || p === 'week') && off >= -1 ? R.label.toLowerCase() : R.label)}…</span></div></div>`;
+      return head() + `<div class="ehwrap ehbusy">${this._ehBody || sk}<div class="ehspin">${ic('mdi:loading', 'spin')}<span>${tr("Loading")} ${esc((p === 'day' || p === 'week') && off >= -1 ? R.label.toLowerCase() : R.label)}…</span></div></div>`;
     }
-    if (d.error) return head + `<div class="sk-empty eh-msg">${tr("Couldn't load energy history")}</div>`;
+    if (d.error) return head() + `<div class="sk-empty eh-msg">${tr("Couldn't load energy history")}</div>`;
     const b = this._eh.bar != null && this._eh.bar < R.n ? this._eh.bar : null;
     const sum = a => a.reduce((x, y) => x + y, 0);
     // a grid-only home: no Solar box; no Exported box either unless it has an export meter
@@ -521,7 +528,7 @@ export class EnergyPanels {
     const C = SH.cost ? d.cost : null, giT = sum(d.gi), goT = sum(d.go), soT = sum(d.so);
     const costRow = !C ? '' : (() => {
       const netC = C.in - (C.out || 0), price = giT > 0.01 ? C.in / giT : null, saved = price != null && soT > 0.01 ? Math.max(0, soT - goT) * price : null;
-      return `<div class="ehcost${C.out != null ? '' : ' two'}">
+      return `<div class="ehcost${C.out != null ? '' : ' two'} ehpn">
         <div data-act="more" data-id="${H.costIn[0] || H.gridIn || ''}"><span>${tr('Grid cost')}</span><b class="red">${this._money(C.in)}</b></div>
         ${C.out != null ? `<div data-act="more" data-id="${H.costOut[0] || H.gridOut || ''}"><span>${tr('Export income')}</span><b class="green">${this._money(-C.out)}</b></div>` : ''}
         <div><span>${tr('Net cost')}</span><b class="amber">${this._money(netC)}</b>${saved != null && saved > 0.005 ? `<em>${tr('{0} saved by solar', this._money(saved))}</em>` : ''}</div></div>`;
@@ -535,7 +542,11 @@ export class EnergyPanels {
       ...(SH.gauges && sun && G.solar != null ? [ring(G.solar, '#fbbf24', tr('Solar used at home'), tr('not exported'))] : []),
       ...(SH.low_carbon && d.low ? [ring(d.low.pct, '#34d399', tr('Low-carbon'), tr('{0} of {1}', kwh(d.low.low), kU(used)), this._co2Id())] : []),
     ];
-    const gaugeRow = gs.length ? `<div class="gauges">${gs.join('')}</div>` : '';
+    // on a phone, one panel at a time under the date: Summary (totals, net grid), Cost, Solar (the gauges)
+    const tabs = [['sum', tr('Summary')], ...(costRow ? [['cost', tr('Cost')]] : []), ...(gs.length ? [['solar', tr(sun ? 'Solar' : gs.length === 1 && d.low && SH.low_carbon ? 'Low-carbon' : 'Self-sufficiency')]] : [])];
+    this._ehTabs = tabs.length > 1 ? tabs : null;
+    const tab = this._ehTabs?.some(x => x[0] === this._ehTab) ? this._ehTab : 'sum', pn = k => `ehpn${k === tab ? ' on' : ''}`;
+    const gaugeRow = gs.length ? `<div class="gauges ${pn('solar')}">${gs.join('')}</div>` : '';
     // Compare: up or down, over the same days (hours) as the period so far
     const cmpLine = !P ? '' : (() => {
       const CS = compareSum(d.home, P.home, upto), dn = CS.pct != null && CS.pct < 0;
@@ -554,20 +565,19 @@ export class EnergyPanels {
         <div class="gwb">${M.a.map(v => `<i style="height:${v > 0 ? Math.max(4, v / mxx * 100).toFixed(0) : 0}%"></i>`).join('')}</div></div>`;
     }).join('');
     this._ehBody = `
-      <div class="kpis ${['', 'one', 'two', '', 'four'][2 + !!sun + !!showOut]} eh4">
+      <div class="kpis ${['', 'one', 'two', '', 'four'][2 + !!sun + !!showOut]} eh4 ${pn('sum')}">
         <div data-act="more" data-id="${E.energy.current}"><span>${tr("Used")}</span><b>${kU(used)}</b></div>
         <div data-act="more" data-id="${H.gridIn}"><span>${tr("From Grid")}</span><b>${kU(giT)}</b></div>
         ${sun ? `<div data-act="more" data-id="${d.soTop || H.solar[0] || ''}"><span>${tr("Solar")}</span><b class="amber">${kU(soT)}</b></div>` : ''}
         ${showOut ? `<div data-act="more" data-id="${H.gridOut}"><span>${tr("Exported")}</span><b class="green">${kU(goT)}</b></div>` : ''}
       </div>
-      ${costRow}
+      ${tab === 'cost' ? costRow.replace('ehpn"', 'ehpn on"') : costRow}
       ${gaugeRow}
       ${(() => { // grid balance, as HA's "Grid energy balance": imported − exported
         const gi = giT, go = goT, net = gi - go, exp = net < 0, tot = Math.max(0.01, gi + go);
-        return `<div class="ehbal ${exp ? 'exp' : 'imp'}" data-act="more" data-id="${exp ? H.gridOut : H.gridIn}">
+        return `<div class="ehbal ${exp ? 'exp' : 'imp'} ${pn('sum')}" data-act="more" data-id="${exp ? H.gridOut : H.gridIn}" title="${esc(`${tr("Imported")} ${kwh(gi)} kWh · ${tr("Exported")} ${kwh(go)} kWh`)}">
           <div class="ehbal-t">${ic(exp ? 'mdi:transmission-tower-export' : 'mdi:transmission-tower-import')}<span>${exp ? tr("Net Exported") : tr("Net Imported")}</span><b>${kwh(Math.abs(net))}<small>kWh</small></b></div>
-          <div class="ehbal-bar"><i class="in" style="width:${(gi / tot * 100).toFixed(1)}%"></i><i class="out" style="width:${(go / tot * 100).toFixed(1)}%"></i></div>
-          <div class="ehbal-l"><span>${ic('mdi:arrow-down')}${tr("Imported")} ${kU(gi)}</span><span>${tr("Exported")} ${kU(go)}${ic('mdi:arrow-up')}</span></div></div>`;
+          <div class="ehbal-bar"><i class="in" style="width:${(gi / tot * 100).toFixed(1)}%"></i><i class="out" style="width:${(go / tot * 100).toFixed(1)}%"></i></div></div>`;
       })()}
       ${cmpLine}
       <div class="ehchart"><div class="ehy">${yl}</div><svg viewBox="0 0 ${R.n * bw} 100" preserveAspectRatio="none">
@@ -577,7 +587,7 @@ export class EnergyPanels {
       ${gw ? `<div class="gws">${gw}</div>` : ''}
       ${SH.devices ? `${dhead}
       <div class="cons">${rows || `<div class="sk-empty">${tr("No device data for this period")}</div>`}</div>` : ''}`;
-    return head + `<div class="ehwrap">${this._ehBody}</div>`;
+    return head() + `<div class="ehwrap">${this._ehBody}</div>`;
   }
   // Power chart under the live flow (Energy tab): today from midnight in 5-minute steps.
   // Above zero: solar used at home (amber), battery out (teal) and grid import (blue), their top = home use (dashed line);

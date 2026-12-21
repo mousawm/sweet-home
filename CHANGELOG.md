@@ -10,6 +10,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Energy: the cost shows under Month and Year also when they come from your own total sensors.
 
 ### Changed
+- Energy History on a phone: a tab row under the date (Summary · Cost · Solar) shows one panel at a time, so the card is much shorter; the chart and devices stay below. Wider cards show everything, as before.
+- Energy History: Net Imported shows only the net and its bar (imported and exported are the totals just above it).
 - Energy History: on a phone, Custom and Compare show as icons only, so Day, Week, Month and Year keep their full names.
 - Energy: a dashboard that names its own sensors (e.g. `grid_power`) and never set the new *Use Home Assistant's Energy settings* switch takes everything else from Home Assistant's Energy settings again (Energy History, solar, battery, costs…), its own sensors used in their place, as before v0.6.86-beta.2. Only what you pick is used only with the switch turned off in the card editor (`energy_settings: false`).
 
