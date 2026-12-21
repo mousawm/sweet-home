@@ -89,7 +89,7 @@ export class HomePanels {
     const open = E.doors.filter(d => this.doorOpen(d));
     const unlocked = E.locks.filter(l => this.v(l.id) === 'unlocked');
     const lit = ROOMS.reduce((n, r) => n + (r.lights || []).filter(l => this.v(l) === 'on').length, 0);
-    const grid = this.n(E.energy.grid) ?? 0, solar = this.n(E.energy.solar) ?? 0;
+    const grid = this.n(E.energy.grid) ?? 0, solar = this._solW() ?? 0;
     const temps = ROOMS.filter(r => r.temp && !r.outdoor).map(r => this.n(r.temp)).filter(x => x != null);
     const avg = temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null;
     // the chips picked in Look → Header chips (all by default); a chip also goes with its panel switched off in Panels:
@@ -105,7 +105,7 @@ export class HomePanels {
       ${show('locks') && unlocked.length ? `<div class="chip warn">${ic('mdi:lock-open-variant')}<span>${tr('{0} unlocked', unlocked.map(l => l.name).join(', '))}</span></div>` : ''}
       ${show('lights') && lit ? `<div class="chip" style="--c:${lit ? '#fbbf24' : '#94a3b8'}" data-act="info" data-kind="lights">${ic(lit ? 'mdi:lightbulb-on' : 'mdi:lightbulb-outline')}<span>${lit === 1 ? tr('1 light on') : tr('{0} lights on', lit)}</span></div>` : ''}
       ${!show('temperature') || avg == null ? '' : `<div class="chip" style="--c:${avg != null ? rgb(tempRGB(avg)) : '#94a3b8'}" data-act="info" data-kind="temps">${ic('mdi:home-thermometer')}<span>${avg != null ? tr('{0}° inside', avg.toFixed(1)) : '—'}</span></div>`}
-      ${!show('power') || !(E.energy.grid || E.energy.solar) ? '' : `<div class="chip" data-act="info" data-kind="power" data-id="${E.energy.grid || E.energy.solar}"${E.energy.solar && E.energy.grid ? ` data-id2="${E.energy.solar}"` : ''} style="--c:#fbbf24">${ic('mdi:flash')}<span>${tr('{0} now', fmtW(grid + solar).replace(/<\/?small>/g, ''))}</span></div>`}
+      ${!show('power') || !(E.energy.grid || E.energy.solar) ? '' : `<div class="chip" data-act="info" data-kind="power" data-id="${E.energy.grid || E.energy.solar}"${E.energy.solar && E.energy.grid ? ` data-id2="${this._solId() || E.energy.solar}"` : ''} style="--c:#fbbf24">${ic('mdi:flash')}<span>${tr('{0} now', fmtW(grid + solar).replace(/<\/?small>/g, ''))}</span></div>`}
       ${show('people') ? `<div class="persons">${persons}</div>` : ''}`;
   }
 
@@ -138,7 +138,7 @@ export class HomePanels {
     const temps = ROOMS.filter(r => r.temp && !r.outdoor).map(r => this.n(r.temp)).filter(x => x != null);
     const avg = temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null;
     const acOn = E.acs.filter(a => this.climOn(a.id)).length;
-    const home = Math.max(0, (this.n(E.energy.grid) ?? 0) + Math.max(0, this.n(E.energy.solar) ?? 0));
+    const home = Math.max(0, (this.n(E.energy.grid) ?? 0) + (this._solW() ?? 0));
     const tank = this.n(E.water.tank);
     const ch = this.carCharging(), soc = this.n(E.car.battery) ?? (this.s(E.car.fuel)?.attributes.unit_of_measurement === '%' ? this.n(E.car.fuel) : null);
     const det = E.cameras.filter(c => this.on(c.person)).length;

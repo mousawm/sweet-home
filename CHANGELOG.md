@@ -6,10 +6,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Energy: with several solar sources in Home Assistant's Energy settings (inverters, strings, battery PV inputs), Energy History, today's power chart and the live solar power now add them all up, as Home Assistant's Energy dashboard does. Only the first was read, so a source that reads 0 hid all solar.
 
 ### Changed
+- Energy: lines hidden on today's power chart (tap Solar, Grid, Exported or Home in its legend) stay hidden on that device after a reload.
 
 ### Added
+- Energy: `solar_energy` (card editor: Tabs & panels → Energy) picks the solar energy meter, or several, for Energy History and today's power chart, in place of Home Assistant's Energy settings.
 
 ## v0.6.85 — 2026-12-20
 

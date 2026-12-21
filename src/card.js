@@ -1248,7 +1248,7 @@ export class SweetHomeCard extends HTMLElement {
         this._eh = { ...this._eh, sel: [...set] }; this._rerender('ehist'); break;
       }
       case 'ehreset': this._eh = { ...this._eh, sel: null }; this._rerender('ehist'); break;
-      case 'spk': { const k = t.dataset.k, h = this._spkHide || (this._spkHide = new Set()); h.has(k) ? h.delete(k) : h.add(k); this._spkPaint(); break; }
+      case 'spk': this._spkToggle(t.dataset.k); break;
       case 'tlfocus': this._tlFocus = t.dataset.k && this._tlFocus !== t.dataset.k ? t.dataset.k : null; if (t.dataset.view && this._tlFocus && E.timeline.ranking === 'tabs') this._tlView = t.dataset.view; this._rerender('devlog'); break; // follow one device (the others dim)
       case 'tlview': this._tlView = t.dataset.v; this._rerender('devlog'); break; // Timeline | Stability ranking
       case 'tlrkmore': this._tlRkOpen = !this._tlRkOpen; this._rerender('devlog'); break;

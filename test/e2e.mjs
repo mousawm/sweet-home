@@ -1278,6 +1278,38 @@ try {
     h.states = keep; card._hass = h; card.setConfig(cfg0); await new Promise(r => setTimeout(r, 900));
     return Object.values(out).every(Boolean) || JSON.stringify({ ...out, night, sunny, idle });
   }); check('energy flow: a bubble glows only while power flows (no Solar glow at 0 W, Grid glows importing or exporting)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // several solar sources in HA's Energy settings (PV1 reads 0): history, today's chart and live power add them all up;
+    // solar_energy in the card wins. Hidden power-chart legend items stay hidden after a reload (kept on this device)
+    const cfg0 = card._config, h = card._hass._raw || card._hass, keep = { ...h.states }, out = {};
+    const pr0 = card._eprefs, st0 = card._stats;
+    card._eprefs = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.gi' }], flow_to: [{ stat_energy_to: 'sensor.go' }] },
+      { type: 'solar', stat_energy_from: 'sensor.pv1', stat_rate: 'sensor.pv1_w' }, { type: 'solar', stat_energy_from: 'sensor.pv2', stat_rate: 'sensor.pv2_w' }, { type: 'solar', stat_energy_from: 'sensor.pv3', stat_rate: 'sensor.pv3_w' }] };
+    const day0 = new Date(); day0.setHours(0, 0, 0, 0); const asked = [];
+    card._stats = async m => { asked.push(m.statistic_ids); const v = { 'sensor.gi': 0.5, 'sensor.go': 0.1, 'sensor.pv1': 0, 'sensor.pv2': 1, 'sensor.pv3': 0.5 };
+      return Object.fromEntries(m.statistic_ids.map(id => [id, [{ start: +day0 + 3600e3 * 10, change: m.period === '5minute' ? v[id] / 12 : v[id] }]])); };
+    const R = { s: day0, e: new Date(+day0 + 864e5), n: 24, period: 'hour', idx: t => t.getHours() };
+    await card._ehLoad('t1', R); const d = card._ehCache.t1;
+    out.hist = d?.so?.[10] === 1.5 && d.soTop === 'sensor.pv2' && asked[0].includes('sensor.pv3');
+    await card._loadHistory(); out.chart = Math.round(card._hist?.solar?.[120] ?? -1) === 1500;
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { ...(cfg0.panels?.energy || {}), solar_energy: 'sensor.total' } } }); await new Promise(r => setTimeout(r, 900));
+    card._eprefs = { energy_sources: [{ type: 'solar', stat_energy_from: 'sensor.pv1' }] };
+    card._stats = async m => { asked.push(m.statistic_ids); return Object.fromEntries(m.statistic_ids.map(id => [id, [{ start: +day0 + 3600e3 * 10, change: id === 'sensor.total' ? 2 : 0 }]])); };
+    await card._ehLoad('t2', R); out.own = card._ehCache.t2?.so?.[10] === 2 && !asked.at(-1).includes('sensor.pv1');
+    // live power: the solar power sensors added up
+    const ws0 = h.callWS, prefs = { energy_sources: ['pv1', 'pv2', 'pv3'].map(k => ({ type: 'solar', stat_energy_from: `sensor.${k}`, stat_rate: `sensor.${k}_w` })) };
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await new Promise(r => setTimeout(r, 900));
+    h.callWS = async m => m.type === 'energy/get_prefs' ? prefs : ws0(m); card._stats = async () => ({});
+    h.states = { ...keep, 'sensor.pv1_w': { state: '0', attributes: {} }, 'sensor.pv2_w': { state: '800', attributes: {} }, 'sensor.pv3_w': { state: '450', attributes: {} } }; card._hass = h;
+    await card._loadEPrefs(); out.live = card._solW() === 1250 && card._solId() === 'sensor.pv2_w';
+    h.callWS = ws0; h.states = keep; card._hass = h;
+    // legend: hide Home, "reload" (forget the in-memory set), still hidden; show it again
+    card._spkHide = null; card._spkToggle('home'); card._spkHide = null;
+    out.kept = card._spkHidden().has('home') && /class="off" data-act="spk" data-k="home"/.test(card._sparkSVG());
+    card._spkToggle('home'); card._spkHide = null; out.back = !card._spkHidden().has('home');
+    card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card.setConfig(cfg0); await new Promise(r => setTimeout(r, 900));
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('energy: several solar sources are added up (history, today\'s chart, live power), solar_energy wins; hidden legend items stay hidden after a reload', r === true, r); }
   check('no page errors (card)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
