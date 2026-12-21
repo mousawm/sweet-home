@@ -1417,7 +1417,12 @@ export class SweetHomeCard extends HTMLElement {
   // a tap on a furniture piece that has entities: open its room with the piece at the top of the popup
   _selectFurn(idx) {
     const f = FURN[idx]; if (!f || !f.entities?.length) return;
-    if (f.type === 'tv') { const id = f.entities.find(e => (E.media.tvs || []).some(x => x.id === e)); if (id) this._tvPick(id, false); } // the Media card shows that TV
+    // a TV linked to one of the Media card's TVs: the Media tab opens on that TV (the room panel stays for the 3D-only card,
+    // or when the Media card is off)
+    if (f.type === 'tv') {
+      const id = f.entities.find(e => (E.media.tvs || []).some(x => x.id === e));
+      if (id) { this._tvPick(id, false); if (!this.constructor.SOLO && !this._secOff('media') && this._tabList().some(x => x[0] === 'media')) { this._setTab('media'); this._goCard('media'); return; } }
+    }
     if (!f.room || !ROOM[f.room]) { this.more(f.entities[0]); return; }
     this._fsel = idx;
     if (this._sel === f.room) { this._rerender('drawer'); this.$('drawer').scrollTop = 0; } else this._select(f.room, true);

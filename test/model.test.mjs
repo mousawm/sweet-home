@@ -263,10 +263,16 @@ test('Media: several TVs, one tab each: found, named after their room or area, k
   const two = { ...h, entities: { ...h.entities, 'media_player.bed_tv': { area_id: 'living' } } };
   assert.deepEqual(buildModel({}, two).E.media.tvs.map(x => x.name), ['Samsung Q80', 'Bedroom TV']);
 });
+test('Media: screen times and buttons can belong to a TV (tv / watch_tv)', () => {
+  const m = buildModel({ panels: { media: { player: ['media_player.a', 'media_player.b'], watch_timer: 'sensor.w0', watch_tv: 'media_player.a', screen_time: [{ watch_timer: 'sensor.w1', tv: 'media_player.b' }, { watch_timer: 'sensor.w2' }],
+    buttons: ['switch.x', { entity: 'script.y', tv: 'media_player.b' }] } } }, hass).E.media;
+  assert.deepEqual(m.screens.map(x => x.tvs), [['media_player.a'], ['media_player.b'], []]);
+  assert.deepEqual(m.buttons.map(b => b.tvs), [[], ['media_player.b']]);
+});
 test('Media: several screen times, each with its own name (the first from the panel\'s own fields)', () => {
   const S = media => buildModel({ panels: { media } }, hass).E.media.screens;
   assert.deepEqual(S({}), [], 'none set: no screen time');
-  assert.deepEqual(S({ watch_timer: 'sensor.a', watch_limit: 'sensor.al' }), [{ name: null, icon: null, timer: 'sensor.a', limit: 'sensor.al', block: null, force: null, selects: [] }]);
+  assert.deepEqual(S({ watch_timer: 'sensor.a', watch_limit: 'sensor.al' }), [{ name: null, icon: null, timer: 'sensor.a', limit: 'sensor.al', block: null, force: null, selects: [], tvs: [] }]);
   const two = S({ watch_timer: 'sensor.a', watch_name: ' Living room TV ', screen_time: [{ name: 'Sara', icon: 'mdi:human-child', watch_timer: 'sensor.b', limit_select: 'select.b', block_switch: 'switch.b' }, {}, { name: 'No timer' }] });
   assert.deepEqual(two.map(x => [x.name, x.icon, x.timer, x.selects.map(o => o.id).join(), x.block]), [['Living room TV', null, 'sensor.a', '', null], ['Sara', 'mdi:human-child', 'sensor.b', 'select.b', 'switch.b']]);
   // more pickers in the same box: the Daily limit picker first, then each one with its own name and icon (else none)
@@ -1312,7 +1318,7 @@ test("christmas: the cards' pictures (garland, hat, wreath, pine and holly corne
 
 test('Media buttons: an entity id or {entity, name, icon}; empty entries dropped', () => {
   const m = buildModel({ panels: { media: { buttons: ['switch.kettle', { entity: 'script.movie', name: 'Movie night', icon: 'mdi:popcorn' }, { entity: 'button.gate', presses: 2 }, { name: 'no entity' }, null] } } }, hass);
-  assert.deepEqual(m.E.media.buttons, [{ id: 'switch.kettle', confirm: false }, { id: 'script.movie', name: 'Movie night', icon: 'mdi:popcorn', confirm: false }, { id: 'button.gate', name: null, icon: null, confirm: true }]);
+  assert.deepEqual(m.E.media.buttons, [{ id: 'switch.kettle', confirm: false, tvs: [] }, { id: 'script.movie', name: 'Movie night', icon: 'mdi:popcorn', confirm: false, tvs: [] }, { id: 'button.gate', name: null, icon: null, confirm: true, tvs: [] }]);
   assert.deepEqual(buildModel({}, hass).E.media.buttons, []);
 });
 

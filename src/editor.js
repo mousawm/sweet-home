@@ -2026,13 +2026,13 @@ class SweetHomeCardEditor extends HTMLElement {
       const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
       row.innerHTML = `<span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
       row.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] },
-        { name: 'presses', selector: sel([['1', 'One press'], ['2', 'Two presses (tap again to confirm)']]) }],
-        { name: o.name || '', icon: o.icon || '', presses: String(Number(o.presses) === 2 ? 2 : 1) }, (v, typing) => {
+        { name: 'presses', selector: sel([['1', 'One press'], ['2', 'Two presses (tap again to confirm)']]) }, { name: 'tv', selector: { entity: { domain: 'media_player' } } }],
+        { name: o.name || '', icon: o.icon || '', presses: String(Number(o.presses) === 2 ? 2 : 1), tv: typeof o.tv === 'string' ? o.tv : '' }, (v, typing) => {
           const x = M.buttons[i], obj = { ...(typeof x === 'object' && x ? x : {}), entity: id };
-          for (const kk of ['name', 'icon']) { if (v[kk]) obj[kk] = v[kk]; else delete obj[kk]; }
+          for (const kk of ['name', 'icon', 'tv']) { if (v[kk]) obj[kk] = v[kk]; else delete obj[kk]; }
           if (String(v.presses) === '2') obj.presses = 2; else delete obj.presses;
           M.buttons[i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
-        }, { name: 'Name (empty: the entity’s name)', icon: 'Icon (empty: the entity’s icon)', presses: 'To use it' }, true));
+        }, { name: 'Name (empty: the entity’s name)', icon: 'Icon (empty: the entity’s icon)', presses: 'To use it', tv: 'Show on this TV’s tab only (empty: every TV)' }, true));
       box.appendChild(row);
     });
   }
@@ -2049,16 +2049,17 @@ class SweetHomeCardEditor extends HTMLElement {
       + `<div class="sh-hint" style="margin:6px 0 0">${t('Times can be H:MM:SS, a duration sensor (hours, minutes), or a number helper in minutes. Leave the daily limit empty to read it from the limit picker (e.g. “1 hour”).')}</div></div>`;
     det.appendChild(box);
     const nameIcon = [{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }];
-    const labels = { name: 'Name (e.g. Living room TV, Sara)', icon: 'Icon (empty: YouTube)', watch_timer: 'Watched today', watch_limit: 'Daily limit (empty: from the picker)', limit_select: 'Daily limit picker', block_switch: 'Block switch', unblock_switch: 'Force Unblock switch' };
+    const tvField = { name: 'tv', selector: { entity: { domain: 'media_player' } } }; // the TV it belongs to: its row shows on that TV's tab only, with a dot on the tab when time runs low
+    const labels = { name: 'Name (e.g. Living room TV, Sara)', icon: 'Icon (empty: YouTube)', watch_timer: 'Watched today', watch_limit: 'Daily limit (empty: from the picker)', limit_select: 'Daily limit picker', block_switch: 'Block switch', unblock_switch: 'Force Unblock switch', tv: 'TV it belongs to (empty: shown on every TV)' };
     const ents = [['watch_timer', ['sensor', 'input_text', 'input_datetime', 'input_number', 'number']], ['watch_limit', ['sensor', 'input_text', 'input_datetime', 'input_number', 'number']], ['limit_select', ['select', 'input_select']], ['block_switch', ['switch', 'input_boolean']], ['unblock_switch', ['switch', 'input_boolean']]]
       .map(([name, domain]) => ({ name, selector: { entity: { domain } } }));
-    const keys = ['name', 'icon', ...ents.map(x => x.name)];
+    const keys = ['name', 'icon', 'tv', ...ents.map(x => x.name)];
     if (cur().watch_timer) { // the one picked above
       const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
       row.innerHTML = `<span class="nm">${t('Screen time {0}', 1)}<small>${esc(cur().watch_timer)}</small></span>`;
-      row.appendChild(this._form(nameIcon, { name: cur().watch_name || '', icon: cur().watch_icon || '' }, (v, typing) => {
+      row.appendChild(this._form([...nameIcon, tvField], { name: cur().watch_name || '', icon: cur().watch_icon || '', tv: typeof cur().watch_tv === 'string' ? cur().watch_tv : '' }, (v, typing) => {
         const m = { ...cur() };
-        for (const [k, kk] of [['name', 'watch_name'], ['icon', 'watch_icon']]) { const x = String(v[k] || '').trim(); if (x) m[kk] = x; else delete m[kk]; }
+        for (const [k, kk] of [['name', 'watch_name'], ['icon', 'watch_icon'], ['tv', 'watch_tv']]) { const x = String(v[k] || '').trim(); if (x) m[kk] = x; else delete m[kk]; }
         save(m, false);
       }, labels, true));
       this._stPickers(row, cur().limit_selects, (L, redraw) => { const m = { ...cur() }; if (L.length) m.limit_selects = L; else delete m.limit_selects; save(m, redraw); });
@@ -2071,7 +2072,7 @@ class SweetHomeCardEditor extends HTMLElement {
       row.innerHTML = `<div class="sh-subrow"><span class="nm">${esc(o.name || t('Screen time {0}', first + i))}${o.watch_timer ? `<small>${esc(o.watch_timer)}</small>` : ''}</span>`
         + `<button class="sh-btn" data-st-del="${i}"><ha-icon icon="mdi:delete-outline"></ha-icon>${esc(t('Remove'))}</button></div>`;
       row.querySelector('[data-st-del]').addEventListener('click', ev => { ev.preventDefault(); const m = { ...cur() }, L = arr(m.screen_time).filter((x, j) => j !== i); if (L.length) m.screen_time = L; else delete m.screen_time; save(m, true); });
-      row.appendChild(this._form([...nameIcon, ...ents], Object.fromEntries(keys.map(k => [k, o[k] || ''])), (v, typing) => {
+      row.appendChild(this._form([...nameIcon, tvField, ...ents], Object.fromEntries(keys.map(k => [k, typeof o[k] === 'string' ? o[k] : ''])), (v, typing) => {
         const m = { ...cur() }, L = arr(m.screen_time).slice(), n = { ...(typeof L[i] === 'object' && L[i] ? L[i] : {}) }; // its pickers (limit_selects) stay
         for (const k of keys) { const x = String(v[k] || '').trim(); if (x) n[k] = x; else delete n[k]; }
         L[i] = n; m.screen_time = L; save(m, false);
@@ -2646,7 +2647,7 @@ class SweetHomeCardEditor extends HTMLElement {
           const data = { ...cur };
           if (k === 'water' && cur.pumps) data.pumps = arr(cur.pumps).map(entityId).filter(Boolean);
           if (k === 'media' && cur.buttons) data.buttons = arr(cur.buttons).map(entityId).filter(Boolean);
-          if (k === 'media') { delete data.screen_time; delete data.watch_name; delete data.watch_icon; delete data.limit_selects; } // their own forms (Screen time)
+          if (k === 'media') { delete data.screen_time; delete data.watch_name; delete data.watch_icon; delete data.watch_tv; delete data.limit_selects; } // their own forms (Screen time)
           if (k === 'water' && cur.entities) data.entities = arr(cur.entities).map(entityId).filter(Boolean);
           if (k === 'security' && cur.entrances) data.entrances = arr(cur.entrances).map(entityId).filter(Boolean);
           if (k === 'security' && cur.locks) data.locks = arr(cur.locks).map(entityId).filter(Boolean);
@@ -2789,7 +2790,7 @@ class SweetHomeCardEditor extends HTMLElement {
                 if (was !== (vv !== false)) { set(k, next); this._render(); return; }
                 continue;
               }
-              if (k === 'media' && ['screen_time', 'watch_name', 'watch_icon', 'limit_selects'].includes(kk)) continue; // kept by Screen time below (_screenTimeOptions), not this form
+              if (k === 'media' && ['screen_time', 'watch_name', 'watch_icon', 'watch_tv', 'limit_selects'].includes(kk)) continue; // kept by Screen time below (_screenTimeOptions), not this form
               if (k === 'media' && kk === 'watch_timer' && !vv !== !next.watch_timer) { // the first screen time's name row comes or goes at once
                 if (vv) next[kk] = vv; else delete next[kk]; set(k, next); this._render(); return;
               }
