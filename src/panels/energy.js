@@ -198,7 +198,7 @@ export class EnergyPanels {
   // later and moving every tab along (and a Start tab of Energy opening on Home).
   _eOnSoon() {
     if (this._config?.panels?.energy === false) return false;
-    if (E.energy.grid || E.energy.solar || E.energy.batteries?.length || E.ehist.gridIn || (E.energy.mode === 'own' && this._eSrc().gridIn)) return true;
+    if (E.energy.grid || E.energy.solar || E.energy.batteries?.length || E.ehist.gridIn || (E.energy.mode !== 'ha' && this._eSrc().gridIn)) return true;
     try { return localStorage.getItem('sweet-home-energy-tab') === '1'; } catch (e) { return false; }
   }
   async _loadEPrefs() {

@@ -1427,7 +1427,16 @@ test('Energy: the data source switch (energy_settings); a card that names its ow
   assert.equal(energyMode({}), 'ha');
   assert.equal(energyMode(null), 'ha');
   assert.equal(energyMode({ current: 'sensor.a', exclude: ['sensor.b'], battery_level: 'sensor.c', devices: [{ entity: 'sensor.d', name: 'D' }] }), 'ha', 'what HA can\'t hold, and names for devices, keep HA');
-  assert.equal(energyMode({ grid_power: 'sensor.g' }), 'own');
+  assert.equal(energyMode({ grid_power: 'sensor.g' }), 'fill', 'sensors named, switch not set: HA, with them in its place');
+  assert.equal(energyMode({ grid_power: 'sensor.g', energy_settings: false }), 'own');
+  { // fill: each sensor picked in the card in HA's place, the rest (solar, battery, gas…) from HA
+    const P = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.gi', stat_cost: 'sensor.gi_cost' }], power: [{ stat_rate: 'sensor.grid_w' }] },
+      { type: 'solar', stat_energy_from: 'sensor.pv', stat_rate: 'sensor.pv_w' }, { type: 'battery', stat_energy_from: 'sensor.bo', stat_energy_to: 'sensor.bi' }] };
+    const F = energySources(P, { grid_power: 'sensor.mine_w', solar_energy: 'sensor.pv_total' });
+    assert.deepEqual([F.mode, F.gridRate, F.gridIn, F.solar, F.solarRates, F.batOut, F.costIn], ['fill', 'sensor.mine_w', 'sensor.gi', ['sensor.pv_total'], ['sensor.pv_w'], ['sensor.bo'], ['sensor.gi_cost']]);
+    const F2 = energySources(P, { grid_import: 'sensor.my_in', price: 0.25 });
+    assert.deepEqual([F2.gridIns, F2.costIn, F2.price, F2.priced, F2.solar], [['sensor.my_in'], [], 0.25, true, ['sensor.pv']], 'a picked price replaces HA\'s costs');
+  }
   assert.equal(energyMode({ solar_power: [] }), 'ha', 'an empty list is nothing picked');
   assert.equal(energyMode({ grid_power: 'sensor.g', energy_settings: true }), 'ha', 'the switch wins');
   assert.equal(energyMode({ energy_settings: false }), 'ha', 'off with no sensor picked: nothing to read, HA\'s Energy settings');

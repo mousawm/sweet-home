@@ -8,6 +8,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- Energy: a dashboard that names its own sensors (e.g. `grid_power`) and never set the new *Use Home Assistant's Energy settings* switch takes everything else from Home Assistant's Energy settings again (Energy History, solar, battery, costs…), its own sensors used in their place, as before v0.6.86-beta.2. Only what you pick is used only with the switch turned off in the card editor (`energy_settings: false`).
 
 ### Added
 

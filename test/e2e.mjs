@@ -1980,6 +1980,9 @@ try {
     out.picked = editor._config.panels.energy.grid_power === 'sensor.grid_power' && /1 of 4/.test(det().querySelector('.sh-eg[data-eg=grid] summary').textContent);
     src().checked = true; src().dispatchEvent(new Event('change')); await wait(50);
     out.backOn = editor._config.panels.energy.energy_settings === true && src().checked && editor._config.panels.energy.grid_power === 'sensor.grid_power';
+    // a dashboard that names its own sensors without the switch: on, its sensors listed as used in HA's place
+    editor._config.panels.energy = { grid_power: 'sensor.grid_power' }; editor._emit(); editor._render(); await wait(50); det().open = true; await wait(50);
+    out.fill = src().checked && !!det().querySelector('.sh-efound') && has('grid_power') && !has('grid_import') && /in place of/.test(det().textContent);
     if (en0) editor._config.panels.energy = en0; else delete editor._config.panels.energy; editor._emit(); editor._render(); await wait(50);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('editor, Energy: the data source switch (Home Assistant\'s Energy settings or your own sensors, grouped), Month / Year, and one switch per part of the Energy tab', r === true, r); }

@@ -10,7 +10,7 @@
  */
 import { configEntities, brokenEntities } from './repairs.js';
 import { CAR_MODELS } from './car.js';
-import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel } from './energysrc.js';
+import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel, OWN_KEYS } from './energysrc.js';
 import { xmasMode } from './christmas.js';
 import { myViewOk, angleOk, devType, ownView, forgetOwn, saveUserView } from './myview.js';
 import { t, setLang, isRTL } from './i18n.js';
@@ -1839,7 +1839,8 @@ class SweetHomeCardEditor extends HTMLElement {
   // listed, and only what HA can't hold is asked: Current, Meters to leave out, Battery level) or only the sensors picked
   // here (off: grouped by Grid, Solar, Battery, Devices, Gas & water) — then one switch per part of the Energy tab
   _energyForms(det, cur, set) {
-    const ha = cur.energy_settings !== false && energyMode(cur) === 'ha', st = this._hass.states; // just switched off: off, so sensors can be picked
+    // just switched off: off, so sensors can be picked. 'fill' (the switch not set, sensors named): on, with those sensors in HA's place
+    const mode = cur.energy_settings === false ? 'own' : energyMode(cur), ha = mode !== 'own', st = this._hass.states;
     const save = o => { set('energy', Object.keys(o).length ? o : undefined); };
     const now = () => ({ ...(typeof this._config.panels?.energy === 'object' && this._config.panels.energy ? this._config.panels.energy : {}) }); // as it is now (a field may have changed since this was drawn)
     const box = (cls, html) => { const b = document.createElement('div'); b.className = cls; if (html) b.innerHTML = html; det.appendChild(b); return b; };
@@ -1909,6 +1910,11 @@ class SweetHomeCardEditor extends HTMLElement {
           ['mdi:leaf', 'Electricity Maps', co2 ? t('low-carbon share') : null],
         ];
         for (const [icon, name, detail] of rows) fb.insertAdjacentHTML('beforeend', `<div class="sh-intr ${detail ? 'ok' : 'no'}"><ha-icon icon="${icon}"></ha-icon><span><b>${esc(t(name))}</b><small>${esc(detail || t(name === 'Electricity Maps' ? 'Not found: add the Electricity Maps integration' : 'Not set in Energy settings'))}</small></span><ha-icon icon="${detail ? 'mdi:check-circle' : 'mdi:information-outline'}"></ha-icon></div>`);
+      }
+      if (mode === 'fill') { // sensors named in the card before the switch: each is used in place of Home Assistant's
+        head('Your own sensors, used in place of Home Assistant’s');
+        form(OWN_KEYS.filter(k => arr(cur[k]).filter(x => x !== '' && x != null).length));
+        box('sh-hint', esc(t('Everything else comes from Home Assistant’s Energy settings. Switch off to use only your own sensors.')));
       }
       head('Not in Home Assistant’s Energy settings');
       form(['current', 'exclude', 'battery_level', 'stored_sensor', 'extra']);
