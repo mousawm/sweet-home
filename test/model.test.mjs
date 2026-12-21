@@ -8,7 +8,7 @@ import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLev
 import { carSide } from '../src/carart.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
-import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel } from '../src/energysrc.js';
+import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
@@ -1488,6 +1488,17 @@ test('Energy: the power split (battery charges from spare solar first), nested d
   assert.deepEqual(compareSum([1, 2, 3, 4], [2, 2, 2, 2], 1), { cur: 3, prev: 4, pct: -25 }, 'the same days only');
   assert.equal(costFromPrice({ 0: 2, 3600000: 1 }, { 0: 0.3 }, 0.1), 0.7);
   assert.equal(costFromPrice({ 0: 2 }, {}, null), null);
+  // Month's start day: this month's, or last month's while it is still ahead; a short month starts on its last day
+  const ms = (y, m, d, day) => { const r = monthStart(new Date(y, m, d, 12), day); return [r.getFullYear(), r.getMonth(), r.getDate(), r.getHours()]; };
+  assert.deepEqual(ms(2026, 11, 21, 1), [2026, 11, 1, 0], 'the 1st (default)');
+  assert.deepEqual(ms(2026, 11, 21, undefined), [2026, 11, 1, 0], 'not set: the 1st');
+  assert.deepEqual(ms(2026, 11, 21, 15), [2026, 11, 15, 0], 'the 15th, passed this month');
+  assert.deepEqual(ms(2026, 11, 15, 15), [2026, 11, 15, 0], 'on the day itself');
+  assert.deepEqual(ms(2026, 11, 10, 15), [2026, 10, 15, 0], 'before the 15th: last month\'s');
+  assert.deepEqual(ms(2027, 0, 5, 15), [2026, 11, 15, 0], 'across the new year');
+  assert.deepEqual(ms(2026, 2, 10, 31), [2026, 1, 28, 0], '31 in February: its last day');
+  assert.deepEqual(ms(2026, 3, 30, 31), [2026, 3, 30, 0], '31 in April: the 30th');
+  assert.deepEqual(ms(2026, 4, 1, 99), [2026, 3, 30, 0], 'out of range: 31');
 });
 
 test('Energy: the solar forecasts of HA\'s Energy settings added up; the battery level found on its device', () => {

@@ -4,7 +4,7 @@ import { t as tr } from '../i18n.js';
 import { E, tc, esc, ic, clamp, skl, skPill, pretty, fmtW, bidi } from '../core.js';
 import { pickGrid, stepMonth, pickMonths, pickYears } from '../daterange.js';
 import { firstWeekday } from '../calendar.js';
-import { energySources, sumSeries, spkHideRead, spkHideWrite, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel } from '../energysrc.js';
+import { energySources, sumSeries, spkHideRead, spkHideWrite, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../energysrc.js';
 import { devGet, devSet } from '../myview.js';
 
 const BAT_C = '#2dd4bf'; // the battery's colour (flow, chart, gauges)
@@ -309,10 +309,10 @@ export class EnergyPanels {
   async _loadETotals() {
     if (!this._hass || this._etotBusy) return; this._etotBusy = true;
     try {
-      const S = this._eSrc(), now = new Date(), y0 = new Date(now.getFullYear(), 0, 1), m0 = new Date(now.getFullYear(), now.getMonth(), 1), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const S = this._eSrc(), now = new Date(), y0 = new Date(now.getFullYear(), 0, 1), m0 = monthStart(now, E.energy.monthStartDay), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const ids = [...S.gridIns, ...S.gridOuts], cids = [...S.costIn, ...S.costOut], pid = this._priceId();
       const q = (start, period, list, types = ['change']) => this._stats({ type: 'recorder/statistics_during_period', start_time: start.toISOString(), end_time: now.toISOString(), statistic_ids: list.filter(Boolean), period, types, units: { energy: 'kWh' } });
-      const r = await q(y0, 'hour', [...ids, ...cids]);
+      const from0 = m0 < y0 ? m0 : y0, r = await q(from0, 'hour', [...ids, ...cids]); // a Month from last December reads from there
       // hourly rows lag up to an hour: add the 5-minute rows after the last compiled hour so Today stays live
       const ts = row => typeof row.start === 'number' ? row.start : Date.parse(row.start);
       const lastH = Math.max(0, ...ids.flatMap(id => (r[id] || []).map(ts))) + 3600e3;
@@ -326,30 +326,33 @@ export class EnergyPanels {
       let cost = null;
       if (cids.length) { const cl = [...S.costIn.map(id => [id, 1]), ...S.costOut.map(id => [id, -1])]; cost = from => sumOf(cl, from, 0); }
       else if (S.priced) {
-        const pr = pid ? await q(y0, 'hour', [pid], ['mean']).catch(() => ({})) : {}, byH = {}; for (const row of pr[pid] || []) if (row.mean != null) byH[ts(row)] = row.mean;
+        const pr = pid ? await q(from0, 'hour', [pid], ['mean']).catch(() => ({})) : {}, byH = {}; for (const row of pr[pid] || []) if (row.mean != null) byH[ts(row)] = row.mean;
         const pNow = this._priceNow();
         cost = from => { const gi = {}; for (const id of S.gridIns) { for (const row of r[id] || []) { const c = row.change || 0; if (c > 0 && c <= 25 && ts(row) >= +from) gi[ts(row)] = (gi[ts(row)] || 0) + c; }
           for (const row of r5[id] || []) { const c = row.change || 0; if (c > 0 && c <= 5 && ts(row) >= Math.max(+from, lastH)) { const h = Math.floor(ts(row) / 3600e3) * 3600e3; gi[h] = (gi[h] || 0) + c; } } }
           return costFromPrice(gi, byH, pNow); };
       }
-      this._etot = { d: tot(d0), m: tot(m0), y: tot(y0), cd: cost?.(d0), cm: cost?.(m0), cy: cost?.(y0), at: Date.now() };
+      this._etot = { m0: +m0, d: tot(d0), m: tot(m0), y: tot(y0), cd: cost?.(d0), cm: cost?.(m0), cy: cost?.(y0), at: Date.now() };
     } catch (e) { console.warn('sweet-home energy totals', e); }
     this._etotBusy = false; this._rerender('energy', 'glance');
     this._loadForecast();
     if (this._info === 'power') this._renderInfo();
   }
   // Energy card + Power popup totals: Today, Month and Year from Home Assistant's Energy statistics (net grid, like
-  // Energy History) with their cost under them; Month / Year from the user's own sensors only with energy_dashboard_totals
+  // Energy History) with their cost under them (from HA's statistics, also when Month / Year are the user's own sensors);
+  // Month / Year from the user's own sensors only with energy_dashboard_totals
   // off. Stored = stored_sensor
   _eCardKpis() {
     const S = this._eSrc(), T = this._etot || {}, g = v => v != null && v < 0 ? 'green' : '';
     const tpl = (id, k, dp) => id ? `<b class="${g(this.n(id))}">${this.f(id, dp)}</b>` : `<b class="${g(T[k])}">${this._eKwh(k, dp)}</b>`;
     const cost = k => (E.energy.show.cost && T['c' + k] != null ? `<em class="ecost">${this._money(T['c' + k])}</em>` : '');
+    // Month from a start day other than the 1st: the date it counts from, under it
+    const from = E.energy.monthStartDay > 1 && T.m0 && !E.energy.monthly ? `<small class="efrom">${esc(tr('from {0}', new Date(T.m0).toLocaleDateString(this._hass?.locale?.language || 'en', { day: 'numeric', month: 'short' })))}</small>` : '';
     const st = this.s(E.energy.stored) ? E.energy.stored : null; // Stored: only with a stored-energy sensor that exists
     return `<div class="kpis ${st ? 'four e4' : ''}">
           <div data-act="more" data-id="${S.gridIn}" data-id2="${S.gridOut}"><span>${tr("Today")}</span><b class="${g(T.d)}">${this._eKwh('d', 2)}</b>${cost('d')}</div>
-          <div data-act="more" data-id="${E.energy.monthly || S.gridIn}"><span>${tr("Month")}</span>${tpl(E.energy.monthly, 'm', 1)}${E.energy.monthly ? '' : cost('m')}</div>
-          <div data-act="more" data-id="${E.energy.yearly || S.gridIn}"><span>${tr("Year")}</span>${tpl(E.energy.yearly, 'y', 0)}${E.energy.yearly ? '' : cost('y')}</div>
+          <div data-act="more" data-id="${E.energy.monthly || S.gridIn}"><span>${tr("Month")}</span>${tpl(E.energy.monthly, 'm', 1)}${cost('m')}${from}</div>
+          <div data-act="more" data-id="${E.energy.yearly || S.gridIn}"><span>${tr("Year")}</span>${tpl(E.energy.yearly, 'y', 0)}${cost('y')}</div>
           ${st ? `<div data-act="more" data-id="${st}"><span>${tr("Stored")}</span><b class="${g(this.n(st))}">${this.f(st, 0)}</b></div>` : ''}
         </div>`;
   }
@@ -438,8 +441,8 @@ export class EnergyPanels {
     const lang = this._hass?.locale?.language || 'en', fd = (x, o) => x.toLocaleDateString(lang, o);
     const kwh = v => v == null ? '—' : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
     const kU = v => v == null ? '—' : bidi(`${kwh(v)}<small>kWh</small>`); // a number with its small grey unit
-    const seg = ['day', 'week', 'month', 'year', 'custom'].map(k => `<button class="${p === k ? 'on' : ''}" data-act="ehp" data-p="${k}">${k === 'custom' ? ic('mdi:calendar-range') : ''}<span>${tr(tc(k))}</span></button>`).join('')
-      + (SH.compare ? `<button class="ehcmp${cmpOn ? ' on' : ''}" data-act="ehcmp" aria-pressed="${cmpOn}" title="${tr('Compare with the previous period')}">${ic('mdi:compare-horizontal')}<span>${tr('Compare')}</span></button>` : '');
+    const seg = ['day', 'week', 'month', 'year', 'custom'].map(k => `<button class="${p === k ? 'on' : ''}${k === 'custom' ? ' ehcust' : ''}" data-act="ehp" data-p="${k}"${k === 'custom' ? ` title="${tr(tc(k))}" aria-label="${tr(tc(k))}"` : ''}>${k === 'custom' ? ic('mdi:calendar-range') : ''}<span>${tr(tc(k))}</span></button>`).join('')
+      + (SH.compare ? `<button class="ehcmp${cmpOn ? ' on' : ''}" data-act="ehcmp" aria-pressed="${cmpOn}" title="${tr('Compare with the previous period')}" aria-label="${tr('Compare')}">${ic('mdi:compare-horizontal')}<span>${tr('Compare')}</span></button>` : '');
     // the period: ‹ label › with the dates (or a way back to the current one) under it; custom: two dates and quick picks
     const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
     const today = ymd(new Date()), back = { day: 'Today', week: 'This Week', month: 'This Month', year: 'This Year' }[p];

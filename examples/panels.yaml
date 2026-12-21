@@ -15,6 +15,7 @@ panels:
     current: sensor.home_current   # shown next to Home on the power flow
     battery_level: sensor.home_battery_soc # empty: found on the battery's device
     energy_dashboard_totals: false # use your own Month / Year sensors instead of HA's Energy data
+    month_start_day: 15            # Month's cost (and Month itself without month_sensor) counts from the 15th to the 15th (default: the 1st)
     month_sensor: sensor.energy_this_month
     year_sensor: sensor.energy_this_year
     exclude: [sensor.ev_charger_energy]

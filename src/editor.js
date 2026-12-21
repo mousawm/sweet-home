@@ -1871,21 +1871,23 @@ class SweetHomeCardEditor extends HTMLElement {
       devices: 'Devices: energy meters (kWh)', consumers: 'Devices: power now (W)', gas_meter: 'Gas meter', water_meter: 'Water meter',
       current: 'Current (shown next to Home)', exclude: 'Meters to leave out (e.g. a charger that is not behind the house meter)',
       stored_sensor: 'Energy stored (shown as Stored on the Energy card; empty: not shown)', extra: 'More rows on the Energy card',
-      energy_dashboard_totals: 'Month and Year from the energy meters’ statistics (like Energy History); off: pick your own sensors', month_sensor: 'Month total sensor', year_sensor: 'Year total sensor' };
+      energy_dashboard_totals: ha ? 'Month and Year from Home Assistant’s Energy data (like Energy History); off: pick your own sensors' : 'Month and Year from the energy meters’ statistics (like Energy History); off: pick your own sensors', month_sensor: 'Month total sensor', year_sensor: 'Year total sensor',
+      month_start_day: 'Month starts on day (e.g. 15: from the 15th to the 15th of next month; a shorter month starts on its last day)' };
     const ent = (dc, multiple, domain = 'sensor') => ({ entity: { domain, ...(dc ? { device_class: dc } : {}), ...(multiple ? { multiple: true } : {}) } });
     const FIELDS = { grid_power: ent('power'), grid_import: ent('energy'), grid_export: ent('energy'), price: ent(null, false, ['sensor', 'input_number', 'number']),
       solar_power: ent('power', true), solar_energy: ent('energy', true), battery_power: ent('power', true), battery_energy_in: ent('energy', true), battery_energy_out: ent('energy', true),
       battery_level: ent('battery'), devices: ent('energy', true), consumers: ent('power', true), gas_meter: ent(null), water_meter: ent(null),
-      current: ent('current'), exclude: ent(null, true), stored_sensor: ent(null), extra: ent(null, true), energy_dashboard_totals: { boolean: {} }, month_sensor: ent(null), year_sensor: ent(null) };
+      current: ent('current'), exclude: ent(null, true), stored_sensor: ent(null), extra: ent(null, true), energy_dashboard_totals: { boolean: {} }, month_sensor: ent(null), year_sensor: ent(null), month_start_day: { number: { min: 1, max: 31, step: 1, mode: 'box' } } };
     const MULTI = ['solar_power', 'solar_energy', 'battery_power', 'battery_energy_in', 'battery_energy_out', 'devices', 'consumers', 'exclude', 'extra'];
     const KEEP = ['devices', 'consumers', 'extra']; // a row written as {entity, name, icon…} keeps them
-    const val = (k) => k === 'energy_dashboard_totals' ? cur[k] !== false : MULTI.includes(k) ? arr(cur[k]).map(entityId).filter(Boolean) : cur[k] ?? '';
+    const val = (k) => k === 'energy_dashboard_totals' ? cur[k] !== false : k === 'month_start_day' ? Number(cur[k]) || 1 : MULTI.includes(k) ? arr(cur[k]).map(entityId).filter(Boolean) : cur[k] ?? '';
     const form = (names, el) => {
       const f = this._form(names.map(name => ({ name, selector: FIELDS[name] })), Object.fromEntries(names.map(k => [k, val(k)])), v => {
         const next = now();
         let redraw = false;
         for (const [k, vv] of Object.entries(v)) {
           if (k === 'energy_dashboard_totals') { const was = next[k] !== false; if (vv === false) next[k] = false; else delete next[k]; if (was !== (vv !== false)) redraw = true; continue; }
+          if (k === 'month_start_day') { const d = Math.round(Number(vv)); if (d >= 2 && d <= 31) next[k] = d; else delete next[k]; continue; } // the 1st: the default, not stored
           let x = vv;
           if (KEEP.includes(k)) x = arr(vv).map(id => arr(next[k]).find(o => typeof o === 'object' && entityId(o) === id) || id);
           if (x === '' || x == null || (Array.isArray(x) && !x.length)) delete next[k]; else next[k] = x;
@@ -1917,7 +1919,8 @@ class SweetHomeCardEditor extends HTMLElement {
         box('sh-hint', esc(t('Everything else comes from Home Assistant’s Energy settings. Switch off to use only your own sensors.')));
       }
       head('Not in Home Assistant’s Energy settings');
-      form(['current', 'exclude', 'battery_level', 'stored_sensor', 'extra']);
+      // Month / Year: Home Assistant's Energy statistics (on by default), else your own total sensors
+      form(['current', 'exclude', 'battery_level', 'stored_sensor', 'extra', 'energy_dashboard_totals', ...(cur.energy_dashboard_totals === false ? ['month_sensor', 'year_sensor'] : []), 'month_start_day']);
       if (!cur.battery_level && lvlFound) box('sh-hint', esc(t('Battery level found: {0}', lvlFound)));
     } else {
       // your own sensors, grouped; a group opens with a tap (Grid opens by itself)
@@ -1926,8 +1929,9 @@ class SweetHomeCardEditor extends HTMLElement {
       for (const [key, title, icon, names] of [['grid', 'Grid', 'mdi:transmission-tower', ['grid_power', 'grid_import', 'grid_export', 'price']], ['solar', 'Solar', 'mdi:solar-panel-large', ['solar_power', 'solar_energy']],
         ['battery', 'Battery', 'mdi:home-battery', ['battery_power', 'battery_energy_in', 'battery_energy_out', 'battery_level']], ['devices', 'Devices', 'mdi:power-plug', ['devices', 'consumers']],
         ['gas', 'Gas & water', 'mdi:fire', ['gas_meter', 'water_meter']],
-        ['more', 'More', 'mdi:dots-horizontal', ['current', 'exclude', 'stored_sensor', 'extra', 'energy_dashboard_totals', ...(cur.energy_dashboard_totals === false ? ['month_sensor', 'year_sensor'] : [])]]]) {
-        const of = names.filter(k => k !== 'energy_dashboard_totals').length, count = o => names.filter(k => k !== 'energy_dashboard_totals' && arr(o[k]).filter(x => x !== '' && x != null).length).length;
+        ['more', 'More', 'mdi:dots-horizontal', ['current', 'exclude', 'stored_sensor', 'extra', 'energy_dashboard_totals', ...(cur.energy_dashboard_totals === false ? ['month_sensor', 'year_sensor'] : []), 'month_start_day']]]) {
+        const SET = k => !['energy_dashboard_totals', 'month_start_day'].includes(k); // settings, not sensors: not counted
+        const of = names.filter(SET).length, count = o => names.filter(k => SET(k) && arr(o[k]).filter(x => x !== '' && x != null).length).length;
         const d = document.createElement('details'); d.className = 'sh-eg'; d.dataset.eg = key; d.open = open.has(key);
         d.innerHTML = `<summary><ha-icon icon="${icon}"></ha-icon><span>${esc(t(title))}</span><small>${esc(t('{0} of {1} set', count(cur), of))}</small></summary>`;
         d._count = o => { d.querySelector('summary small').textContent = t('{0} of {1} set', count(o), of); };

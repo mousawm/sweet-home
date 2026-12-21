@@ -171,6 +171,13 @@ export const forecastSum = (fc, entries, now = new Date()) => {
 
 // a period's grid cost from a price (own sensors): each hour's import × that hour's price (its statistics' mean); hours
 // without one use `now` (the price sensor's state, or a fixed number)
+// Month's start: the given day (1–31) of this month, or of last month while that day is still ahead; a month shorter
+// than the day starts on its last day (31 → 30 Apr, 28 / 29 Feb)
+export const monthStart = (now, day = 1) => {
+  const d = Math.min(31, Math.max(1, Math.round(Number(day)) || 1)), at = (y, m) => new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate()));
+  const c = at(now.getFullYear(), now.getMonth());
+  return c > now ? at(now.getFullYear(), now.getMonth() - 1) : c;
+};
 export const costFromPrice = (giByHour, priceByHour, now) => {
   let c = 0, any = false;
   for (const [h, kwh] of Object.entries(giByHour)) { const p = priceByHour[h] ?? now; if (p == null || !isFinite(p)) continue; c += kwh * p; any = true; }

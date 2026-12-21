@@ -888,7 +888,7 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .n-bat span em{font-style:normal;color:#2dd4bf;font-weight:600}.batbar{display:block;width:54px;height:4px;margin-top:4px;border-radius:2px;background:rgba(var(--ink),.1);overflow:hidden}.batbar i{display:block;height:100%;background:#2dd4bf;border-radius:2px}
 .fl.act.bat{stroke:#2dd4bf;filter:drop-shadow(0 0 4px #2dd4bf)}
 .pwbig.four{grid-template-columns:repeat(2,1fr)}
-.kpis em.ecost{color:var(--amber);font-weight:600;margin-top:1px;white-space:nowrap}
+.kpis em.ecost{color:var(--amber);font-weight:600;margin-top:1px;white-space:nowrap}.kpis small.efrom{font-size:10px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ehcost{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 8px}.ehcost.two{grid-template-columns:repeat(2,1fr)}
 .ehcost>div{padding:9px 10px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
 .ehcost>div[data-act]{cursor:pointer}.ehcost span{font-size:10.5px;color:var(--mu)}.ehcost b{font-size:15px;font-weight:700;white-space:nowrap}.ehcost b.red{color:#f87171}.ehcost b.green{color:var(--green)}.ehcost b.amber{color:var(--amber)}
@@ -899,6 +899,7 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .gauge>b{position:absolute;top:30px;left:0;right:0;font-size:14px;font-weight:700}.gauge>b small{font-size:9px}
 .gauge>span{font-size:11.5px;font-weight:600;margin-top:-6px}.gauge>small{font-size:10px;color:var(--mu);margin:1px 0 0;opacity:1;line-height:1.25}
 .seg.ehseg.six{grid-template-columns:repeat(6,1fr)}.seg.ehseg button.ehcmp.on{color:var(--teal)}
+@container app (max-width:560px){.ehtop .ehseg{grid-template-columns:repeat(4,1fr) 44px}.ehtop .ehseg.six{grid-template-columns:repeat(4,1fr) 44px 44px}.ehseg button.ehcust span,.ehseg button.ehcmp span{display:none}.ehseg button.ehcust ha-icon,.ehseg button.ehcmp ha-icon{--mdc-icon-size:18px}}
 .ehprev{fill:rgba(var(--ink),.05);stroke:rgba(var(--ink),.38);stroke-width:1;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}.ehlg .lg i.prev{background:rgba(var(--ink),.06);border:1px dashed rgba(var(--ink),.45)}
 .ehcmpl{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:0 0 10px;padding:9px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);font-size:12px;color:var(--mu)}
 .ehcmpl ha-icon{--mdc-icon-size:18px}.ehcmpl strong{font-size:17px;font-weight:700}.ehcmpl span b{color:var(--tx)}
