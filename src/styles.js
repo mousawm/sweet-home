@@ -858,7 +858,7 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .ehdh i{font-style:normal}.ehdh i.green{color:var(--green)}.ehdh i.blue{color:#60a5fa}
 .ehx0{display:inline-flex;align-items:center;gap:4px;flex:none;padding:5px 10px;border-radius:999px;border:1px solid rgba(45,212,191,.45);background:transparent;color:var(--teal);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}.ehx0 ha-icon{--mdc-icon-size:14px}
 .crow.ehrow.zero{opacity:.5}
-.kpis.four{grid-template-columns:repeat(4,1fr)}.kpis.one{grid-template-columns:1fr}.kpis b.amber{color:var(--amber)}.kpis b.green{color:var(--green)}
+.kpis.four{grid-template-columns:repeat(4,1fr)}.kpis.two,.pwbig.two{grid-template-columns:repeat(2,1fr)}.nosun .n-grid,.nosun .n-home{top:0}.nosun .n-dev{top:116px}.kpis.one{grid-template-columns:1fr}.kpis b.amber{color:var(--amber)}.kpis b.green{color:var(--green)}
 .ehchart{position:relative;padding-left:30px;margin-top:8px}.ehchart svg{display:block;width:100%;height:150px;overflow:visible}
 .ehchart .gl{stroke:rgba(var(--ink),.08);stroke-width:1;vector-effect:non-scaling-stroke}
 .ehchart .hit{fill:transparent;cursor:pointer}.ehchart g.sel rect:not(.hit){filter:brightness(1.35)}.ehchart g.sel .hit{fill:rgba(var(--ink),.07)}.ehchart g.dim rect:not(.hit){opacity:.4}

@@ -8,6 +8,7 @@ import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLev
 import { carSide } from '../src/carart.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
+import { energySources, sumSeries, spkHideRead, spkHideWrite } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
@@ -1403,6 +1404,31 @@ test('Date range picker: taps, the month drawn with the range', () => {
   assert.deepEqual(W[1].map(x => x.cls), ['in', 'in', 'in', 'in', 'end', '', '']);
   assert.ok(W[3][0].today && W[3][1].future && !W[3][0].future);
   assert.equal(pickGrid('2026-12-01', { s: '2026-12-05', e: null }, '2026-12-19', 6)[1][0].cls, 'start end', 'one day: round');
+});
+
+test("Energy: every solar source is read (added up), or the card's own solar_energy", () => {
+  const prefs = { energy_sources: [
+    { type: 'grid', flow_from: [{ stat_energy_from: 'sensor.grid_in' }], flow_to: [{ stat_energy_to: 'sensor.grid_out' }] },
+    { type: 'solar', stat_energy_from: 'sensor.pv1', stat_rate: 'sensor.pv1_w' }, { type: 'solar', stat_energy_from: 'sensor.pv2', stat_rate: 'sensor.pv2_w' },
+    { type: 'solar', stat_energy_from: 'sensor.pv3' }, { type: 'solar', stat_energy_from: 'sensor.pv2' }, { type: 'battery', stat_energy_from: 'sensor.bat' }] };
+  const S = energySources(prefs);
+  assert.deepEqual([S.gridIn, S.gridOut], ['sensor.grid_in', 'sensor.grid_out']);
+  assert.deepEqual(S.solar, ['sensor.pv1', 'sensor.pv2', 'sensor.pv3'], 'all solar sources, once each, no battery');
+  assert.deepEqual(S.solarRates, ['sensor.pv1_w', 'sensor.pv2_w']);
+  assert.deepEqual(energySources(prefs, { solar_energy: 'sensor.pv_total' }).solar, ['sensor.pv_total'], 'solar_energy wins');
+  assert.deepEqual(energySources(prefs, { solar_energy: ['sensor.a', 'sensor.b'] }).solar, ['sensor.a', 'sensor.b']);
+  assert.deepEqual(energySources(null, {}, { gridIn: 'sensor.x', solar: 'sensor.s' }), { gridIn: 'sensor.x', gridOut: null, solar: ['sensor.s'], solarRates: [] }, "no Energy settings: the card's fallback");
+  assert.deepEqual(energySources(null).solar, []);
+  assert.deepEqual(sumSeries([[0, 1, null, null], [2, null, 3, null], [0, 0, 1, null]]), [2, 1, 4, null]);
+  assert.deepEqual(sumSeries([]), []);
+});
+
+test("Energy: the power chart's hidden legend items are kept as text", () => {
+  const h = spkHideRead('home,export,nonsense');
+  assert.deepEqual([...h].sort(), ['export', 'home']);
+  assert.equal(spkHideWrite(h), 'export,home');
+  assert.equal(spkHideWrite(new Set()), null, 'nothing hidden: nothing kept');
+  assert.equal(spkHideRead(null).size, 0);
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
