@@ -459,8 +459,8 @@ export class MediaPanels {
   // the Media card's own buttons (panels.media.buttons): a tile each, with the name and icon given in the editor (else the
   // entity's). A switch, light or fan turns on / off (lit while on); a button is pressed; a script or scene runs.
   // Set to two presses (data-confirm), the first tap only asks to tap again (turning off stays one tap), as the pumps.
-  _mediaButtons() {
-    const list = E.media.buttons.filter(b => this.s(b.id)); if (!list.length) return '';
+  _mediaButtons(tv) {
+    const list = E.media.buttons.filter(b => this.s(b.id) && this._forTv(b.tvs, tv)); if (!list.length) return '';
     return `<div class="tiles mbtns">${list.map(b => {
       const st = this.s(b.id), d = b.id.split('.')[0], a = st.attributes;
       const act = d === 'button' || d === 'input_button' ? 'press' : d === 'script' || d === 'scene' ? 'run' : 'toggle', on = act === 'toggle' && this.on(b.id);
@@ -487,13 +487,14 @@ export class MediaPanels {
     return { used, lim, st, name, col, pill, detail, face, has };
   }
   // the Screen time section: a heading with what needs a look (blocked, almost out), then one row per screen time
-  _stRows() {
-    const L = E.media.screens; if (!L.length) return '';
+  // tv: the TV shown on the card; a screen time linked to another TV is left out (its index k stays the one in the list)
+  _stRows(tv) {
+    const L = E.media.screens, K = L.map((x, k) => k).filter(k => this._forTv(L[k].tvs, tv)); if (!K.length) return '';
     const I = L.map(x => this._stInfo(x, L.length > 1));
-    const nb = I.filter(i => i.st.kind === 'blocked').length, nl = I.filter(i => ['low', 'over'].includes(i.st.kind)).length;
+    const nb = K.filter(k => I[k].st.kind === 'blocked').length, nl = K.filter(k => ['low', 'over'].includes(I[k].st.kind)).length;
     const sum = [nb ? tr('{0} blocked', nb) : '', nl ? tr('{0} almost out', nl) : ''].filter(Boolean).join(' · ');
     return `<div class="yt"><div class="ysh"><b>${tr('Screen time')}</b>${sum ? `<span>${esc(sum)}</span>` : ''}</div>
-      ${L.map((x, k) => { const i = I[k]; return `<button class="yrow ${i.st.kind}" data-act="stopen" data-k="${k}" data-id="${x.timer}" style="--c:${i.col}">
+      ${K.map(k => { const x = L[k], i = I[k]; return `<button class="yrow ${i.st.kind}" data-act="stopen" data-k="${k}" data-id="${x.timer}" style="--c:${i.col}">
         <span class="yav">${i.face}</span>
         <span class="ymid"><span class="ytop"><b>${esc(i.name)}</b><em>${esc(i.detail)}</em></span><span class="bar"><i style="width:${i.st.pct.toFixed(1)}%"></i></span></span>
         ${i.pill ? `<span class="pill">${i.pill}</span>` : ''}${ic('mdi:chevron-right', 'ychev')}</button>`; }).join('')}
@@ -528,12 +529,21 @@ export class MediaPanels {
     const v = t => this.v(t.id), last = devGet('tv');
     return (L.find(t => v(t) === 'playing') || L.find(t => v(t) === 'paused') || (has(last) && L.find(t => t.id === last)) || L[0])?.id || E.media.tv;
   }
+  // something linked to TVs (a screen time, a button) shows on the tab of the TV shown: linked to none, or to TVs the card
+  // doesn't have, it shows on every tab
+  _forTv(tvs, tv) { return !tvs?.length || tvs.includes(tv) || !tvs.some(id => (E.media.tvs || []).some(t => t.id === id)); }
+  // a TV's screen time, for the dot on its tab: 'out' (blocked or time is up), 'low' (almost out) or ''
+  _tvSt(id) {
+    const ks = E.media.screens.filter(x => x.tvs?.includes(id)).map(x => this._stInfo(x, true).st.kind);
+    return ks.some(k => k === 'blocked' || k === 'over') ? 'out' : ks.includes('low') ? 'low' : '';
+  }
   _tvPick(id, keep = true) { this._tvId = id; if (keep) devSet('tv', id); this._rerender('media'); }
   _tvTabs(sel) {
     const L = this._tvList(); if (L.length < 2) return '';
     const dot = v => (v === 'playing' ? 'play' : v === 'paused' ? 'pause' : BAD.includes(v) || ['off', 'standby'].includes(v) ? 'off' : 'idle');
     return `<div class="tvt${L.length > 4 ? ' many' : ''}" role="tablist" aria-label="${tr('TVs')}">${L.map(t => { const v = this.v(t.id), on = t.id === sel;
-      return `<button class="${on ? 'on' : ''} ${dot(v)}" role="tab" aria-selected="${on}" data-act="tvsel" data-id="${esc(t.id)}" title="${esc(t.name)}"><b><i aria-hidden="true"></i><span>${esc(t.name)}</span></b><em>${esc(v ? tr(pretty(v)) : '—')}</em></button>`; }).join('')}</div>`;
+      const st = this._tvSt(t.id), say = st === 'out' ? tr('Screen time is up') : st === 'low' ? tr('Screen time almost out') : '';
+      return `<button class="${on ? 'on' : ''} ${dot(v)}" role="tab" aria-selected="${on}" data-act="tvsel" data-id="${esc(t.id)}" title="${esc(t.name + (say ? ' · ' + say : ''))}"><b><i aria-hidden="true"></i><span>${esc(t.name)}</span>${st ? `<u class="std ${st}" aria-label="${esc(say)}"></u>` : ''}</b><em>${esc(v ? tr(pretty(v)) : '—')}</em></button>`; }).join('')}</div>`;
   }
   _rMedia() {
     const M = { ...E.media, tv: this._tvSel() }; const tv = this.s(M.tv);
@@ -544,7 +554,7 @@ export class MediaPanels {
     const title = a.media_title || a.app_name || tc(a.friendly_name || 'TV');
     const sub = [a.media_artist, a.app_name].filter(x => x && x !== (a.media_title || a.app_name)).join(' · ') || tc(a.friendly_name || 'TV');
     const btn = (svc, icon, label, big = false) => `<button class="ibtn${big ? ' big' : ''}" data-act="media" data-svc="${svc}" data-id="${M.tv}" aria-label="${tr(label)}">${ic(icon)}</button>`;
-    const btns = this._mediaButtons();
+    const btns = this._mediaButtons(M.tv);
     const pill = L.length > 1 ? (nPlay ? tr('{0} of {1} playing', nPlay, L.length) : tr('{0} TVs', L.length)) : tv?.state ? tr(pretty(tv.state)) : '—';
     return `<div class="ch">${ic('mdi:television-classic')}<h3>${tr("Media")}</h3><span class="pill" style="--c:${(L.length > 1 ? nPlay : playing) ? '#f472b6' : '#94a3b8'}">${esc(pill)}</span></div>
       ${this._tvTabs(M.tv)}
@@ -555,7 +565,7 @@ export class MediaPanels {
       </div>
       ${a.volume_level != null ? `<div class="mvol"><button class="ibtn ${a.is_volume_muted ? 'on' : ''}" data-act="mus" data-op="mute" data-id="${M.tv}" aria-label="${tr(a.is_volume_muted ? 'Unmute' : 'Mute')}">${ic(a.is_volume_muted ? 'mdi:volume-off' : 'mdi:volume-high')}</button>${this.slider(M.tv, 'vol', Math.max(1, Math.round(a.volume_level * 100)), '#f472b6')}</div>` : ''}
       <div class="picks col">${this.pickChip(M.tv, 'source', 'Source', 'mdi:import')}</div>
-      ${this._stRows()}
+      ${this._stRows(M.tv)}
       ${btns ? `<div class="ysh"><b>${tr('Quick actions')}</b></div>${btns}` : ''}
 `;
   }

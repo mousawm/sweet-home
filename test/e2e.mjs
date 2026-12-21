@@ -105,9 +105,11 @@ try {
     room.furniture.push({ type: 'curtain', from: [3, 0], to: [5, 0], entity: id }); card.setConfig(c);
     for (let i = 0; i < 60 && !card._three?.blinds?.some(B => B.curtain && B.entity === id); i++) await wait(100);
     const B = card._three?.blinds?.find(x => x.curtain && x.entity === id); if (!B) return 'no curtain in 3D';
-    await settle({ still: true }); const open = B.parts[0].scale.x;
+    // the curtain itself done moving: the card can be idle a frame before the 3D view starts the slide (a slow machine)
+    const slid = async want => { await settle({ still: true }); for (let i = 0; i < 100 && (B.t !== want || Math.abs(B.t - B.c) > 0.003); i++) await wait(50); };
+    await slid(0.15); const open = B.parts[0].scale.x;
     h.states[id] = { ...h.states[id], state: 'closed', attributes: { ...h.states[id].attributes, current_position: 0 } }; card.hass = { ...h, states: { ...h.states } };
-    await settle({ still: true }); const closed = B.parts[0].scale.x;
+    await slid(1); const closed = B.parts[0].scale.x;
     if (!(B.parts.length === 2 && open < B.each * 0.3 && closed > B.each * 0.9)) return { open, closed, each: B.each, n: B.parts.length };
     card._select('living_room'); await wait(300);
     const D = card.shadowRoot.querySelector('#drawer'), sl = D.querySelector(`input[data-pos="${id}"]`), stop = D.querySelector(`[data-act=posstop][data-id="${id}"]`);
@@ -190,6 +192,7 @@ try {
     r.plugs = keep; icons();
     return fan.includes('mdi:fan') && !fan.includes('mdi:battery-charging') && chg.includes('mdi:battery-charging') && plain || JSON.stringify({ fan, chg, plain });
   }); check('room badge: a fan plug that is on shows a plain fan icon (no tile), not a charging battery; only a charger shows the battery', r === true, r); }
+  await p.waitForFunction(() => card._three?.chargers?.[0]?.parts[0].visible, null, { timeout: 8000 }).catch(() => {}); // the house rebuilt just before: wait for its 3D view
   check('bedside table: the phone shows while its charger plug draws power (power sensor found from the plug)', await p.evaluate(() => card._model.furniture.find(f => f.type === 'nightstand' && f.plug)?.power === 'sensor.phone_charger_power' && card._three.chargers[0].parts[0].visible));
   await p.evaluate(() => { const h = window.hassObj; h.states['sensor.phone_charger_power'] = { ...h.states['sensor.phone_charger_power'], state: '0.2' }; card.hass = { ...h, states: { ...h.states } }; });
   check('…and is gone once it stops charging', await p.waitForFunction(() => !card._three.chargers[0].parts[0].visible, null, { timeout: 5000 }).then(() => true, () => false));
@@ -439,9 +442,11 @@ try {
     check('My view for this device is kept in Home Assistant too: back after the browser\'s cache is cleared (the view turns to it unless moved by hand); Back to automatic forgets it there', Object.values(r).every(Boolean), JSON.stringify(r));
   }
   { const r = await p.evaluate(async () => {
-    const R = card.shadowRoot, wait = ms => new Promise(res => setTimeout(res, ms)), d = R.getElementById('drawer');
+    const R = card.shadowRoot, wait = ms => new Promise(res => setTimeout(res, ms));
+    await settle(); // the test before changed the settings: its rebuild first (it would close the room again)
     if (card._info) { card._closeSheet(); await wait(300); }
-    card._select('living_room'); await wait(600);
+    card._select('living_room'); await until(() => R.getElementById('drawer').classList.contains('open'));
+    const d = R.getElementById('drawer'); await until(() => Math.abs(new DOMMatrix(getComputedStyle(d).transform).m41) < 1); // slid in
     const dr = d.getBoundingClientRect(), lbl = [...R.querySelectorAll('.lbl')].find(el => el.style.display !== 'none' && !el.classList.contains('dim'));
     // a label moved under the panel, as the 3D view's labels are when the house sits behind it
     const lr = R.getElementById('labels').getBoundingClientRect(), was = lbl.style.transform; lbl.style.transform = `translate(${dr.left - lr.left + 20}px,${dr.top - lr.top + 80}px)`;
@@ -627,6 +632,39 @@ try {
       picked: { shown: 'media_player.t_kids', kept: 'media_player.t_kids', sel: 'media_player.t_kids' }, acts: 'media_player.t_kids', stays: 'media_player.t_kids', badge: '2', lastPicked: 'media_player.t_kids', one: 0 });
     return got === want || got;
   }); check('media, several TVs: a tab each; opens on the playing TV, a tapped tab is kept and its controls act on it; the Media tab counts the TVs playing', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Media, several TVs: a screen time or a button linked to a TV shows on its tab only (unlinked: on every tab); a TV
+    // whose screen time is almost out (or up / blocked) has a dot on its tab
+    const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), wait = ms => new Promise(r => setTimeout(r, ms)), put = (id, state, a = {}) => { h.states[id] = { entity_id: id, state, attributes: a }; };
+    put('media_player.u_one', 'playing', { friendly_name: 'One' }); put('media_player.u_two', 'off', { friendly_name: 'Two' });
+    put('sensor.u_all', '0:10:00'); put('sensor.u_kids', '0:55:00'); put('sensor.u_kids_lim', '1:00:00'); put('switch.u_amp', 'off', { friendly_name: 'Amp' }); put('script.u_kids', 'off', { friendly_name: 'Kids mode' });
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { player: ['media_player.u_one', 'media_player.u_two'], watch_timer: 'sensor.u_all', watch_name: 'Everyone',
+      screen_time: [{ name: 'Kids', watch_timer: 'sensor.u_kids', watch_limit: 'sensor.u_kids_lim', tv: 'media_player.u_two' }], buttons: ['switch.u_amp', { entity: 'script.u_kids', tv: 'media_player.u_two' }] } } });
+    card._tvId = null; card.hass = { ...h, states: { ...h.states } }; await settle();
+    const read = () => { const t = document.createElement('template'); t.innerHTML = card._rMedia(); return { rows: [...t.content.querySelectorAll('.yrow .ytop b')].map(b => b.textContent).join(),
+      ks: [...t.content.querySelectorAll('.yrow')].map(b => b.dataset.k).join(), btns: [...t.content.querySelectorAll('.mbtns .tile')].map(b => b.dataset.id).join(),
+      dots: [...t.content.querySelectorAll('.tvt button')].map(b => b.querySelector('.std')?.className || '').join('|') }; };
+    const one = read(); card._tvId = 'media_player.u_two'; const two = read();
+    for (const id of ['media_player.u_one', 'media_player.u_two', 'sensor.u_all', 'sensor.u_kids', 'sensor.u_kids_lim', 'switch.u_amp', 'script.u_kids']) delete h.states[id];
+    card.setConfig(cfg0); card._tvId = null; card.hass = { ...h, states: { ...h.states } }; await settle();
+    const got = JSON.stringify({ one, two });
+    const want = JSON.stringify({ one: { rows: 'Everyone', ks: '0', btns: 'switch.u_amp', dots: '|std low' }, two: { rows: 'Everyone,Kids', ks: '0,1', btns: 'switch.u_amp,script.u_kids', dots: '|std low' } });
+    return got === want || got;
+  }); check('media, several TVs: screen times and buttons linked to a TV show on its tab only; a TV almost out of screen time has a dot on its tab', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // a TV piece in the 3D house linked to one of the Media card's TVs: a tap opens the Media tab on that TV (no room panel)
+    const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), wait = ms => new Promise(r => setTimeout(r, ms)), put = (id, state, a = {}) => { h.states[id] = { entity_id: id, state, attributes: a }; };
+    put('media_player.v_one', 'playing', { friendly_name: 'One' }); put('media_player.v_two', 'off', { friendly_name: 'Two' });
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), player: ['media_player.v_one', 'media_player.v_two'] } } });
+    const tab0 = card._tab; card._setTab('home'); card._tvId = null; card.hass = { ...h, states: { ...h.states } }; await settle();
+    const FURN = card._model.furniture; FURN.push({ type: 'tv', room: card._model.rooms[0]?.id, entities: ['media_player.v_two'] }); const i = FURN.length - 1; // a TV piece, for this check
+    card._selectFurn(i); await wait(100);
+    const out = { tab: card._tab, tv: card._tvSel(), shown: card.shadowRoot.querySelector('#media .tvt button.on')?.dataset.id, room: card._sel || null };
+    FURN.pop(); for (const id of ['media_player.v_one', 'media_player.v_two']) delete h.states[id];
+    card.setConfig(cfg0); card._tvId = null; card._setTab(tab0); card.hass = { ...h, states: { ...h.states } }; await settle();
+    const got = JSON.stringify(out);
+    return got === JSON.stringify({ tab: 'media', tv: 'media_player.v_two', shown: 'media_player.v_two', room: null }) || got;
+  }); check('a TV piece linked to one of the Media card\'s TVs: a tap in 3D opens the Media tab on that TV', r === true, r); }
   check('no page errors (card, part 1)', !p.errors.length, p.errors.join(' | '));
   await p.close();
   }
@@ -999,7 +1037,7 @@ try {
       const S = card._three.doors.find(D => D.d.id === id), G = card._three.doors.find(D => D.d.style === 'glass');
       const slider = () => { let x = 0; S.pivot.traverse(o => { if (o.isGroup && o !== S.pivot && o.parent?.parent === S.pivot) x = Math.min(x, o.position.x); }); return x; };
       const out = { styles: [card._model.doors.find(d => d.id === id)?.style, G?.d.style], slideRoll: !!S?.roll, slideAng: S?.ang, glassAng: G?.ang, shut: slider() };
-      h.states[id] = { ...h.states[id], state: 'on' }; card.hass = { ...h, states: { ...h.states } }; await settle({ still: true });
+      h.states[id] = { ...h.states[id], state: 'on' }; card.hass = { ...h, states: { ...h.states } }; await until(() => slider() < -0.3);
       out.open = slider(); out.rot = S.pivot.rotation.y;
       h.states[id] = { ...h.states[id], state: 'off' }; card.hass = { ...h, states: { ...h.states } };
       card.setConfig(JSON.parse(keep)); await settle({ still: true });

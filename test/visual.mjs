@@ -19,6 +19,11 @@ const server = createServer(async (req, res) => {
 }).listen(0);
 const base = `http://127.0.0.1:${server.address().port}/test/`;
 
+// VISUAL_PARTS=house,plan runs only those parts (CI runs them as parallel jobs); left out, every part runs
+const PARTS = ['house', 'plan', 'light', 'themes', 'ha-theme', 'lite', 'zoom'];
+const want = (process.env.VISUAL_PARTS || '').split(',').map(s => s.trim()).filter(Boolean);
+for (const w of want) if (!PARTS.includes(w)) { console.error(`unknown part "${w}" (parts: ${PARTS.join(', ')})`); process.exit(1); }
+const part = name => !want.length || want.includes(name);
 let failed = 0;
 const check = (name, ok, info = '') => { if (ok) console.log('  ok  ', name); else { failed++; console.log('  FAIL', name, info); } };
 // software WebGL (SwiftShader): the same picture on any machine, with or without a GPU
@@ -55,8 +60,10 @@ const setLights = (p, on) => p.evaluate(async on => {
 }, on);
 
 try {
+  let p;
+  if (part('house')) {
   console.log('3D view (full card)');
-  let p = await open('?config=demo', { width: 1400, height: 1000 });
+  p = await open('?config=demo', { width: 1400, height: 1000 });
   const vp = await rectOf(p, '#viewport');
   // a slow machine (CI) can still be building the house and loading its textures: give it up to 10 s to draw
   let house = await pixels(p, vp);
@@ -103,6 +110,16 @@ try {
     // the warm light a room has, and a blue pool barely brightens the floor
     await p.evaluate(async orig => { const h = card._hass._raw || card._hass; card.hass = { ...h, states: JSON.parse(orig) }; await new Promise(r => setTimeout(r, 300)); }, orig);
     await setLights(p, true); for (let i = 0; i < 40 && await settled() > 0.01; i++) await p.waitForTimeout(250); }
+  check('no page errors (3D view)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+  }
+  if (part('plan')) {
+  console.log('3D view: plan, light pools, lost context');
+  p = await open('?config=demo', { width: 1400, height: 1000 });
+  const vp = await rectOf(p, '#viewport');
+  let house = await pixels(p, vp);
+  for (let i = 0; i < 20 && house.colours <= 150; i++) { await p.waitForTimeout(500); house = await pixels(p, vp); }
+  await setLights(p, true); const lit = await pixels(p, vp); // the lit 3D view, compared with the plan below
   await p.evaluate(() => card._three.view('top')); await p.waitForTimeout(2500);
   // the camera may still be gliding to the plan on a slow machine (CI): put it there, so the spots measured stay put
   await p.evaluate(async () => { const t = card._three, g = t.goal; Object.assign(t.orbit, { theta: g.theta, phi: g.phi, radius: g.radius }); t.orbit.target.copy(g.target); t._dirty = true; await new Promise(r => setTimeout(r, 600)); });
@@ -142,7 +159,9 @@ try {
     check('a lost WebGL context: the 3D view is built again, one step lighter (no shadows), and drawn', old === true && renewed && back.colours > 150, JSON.stringify({ old, renewed, back })); }
   check('no page errors (3D view)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
 
+  if (part('light')) {
   console.log('full card: light look');
   p = await open('?config=demo', { width: 1400, height: 1000 });
   await p.evaluate(() => card.setConfig({ ...card._config, appearance: 'light' })); await p.waitForTimeout(1500);
@@ -161,7 +180,9 @@ try {
   { const page = await pixels(p, { x: 0, y: 0, width: 1400, height: 20 }); check('dark look (the default) is unchanged: a dark page', page.lum < 60, JSON.stringify(page)); }
   check('no page errors (light look)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
 
+  if (part('themes')) {
   console.log('Sweet Home 3D: theme');
   for (const [name, dark, card, text] of [['light theme', false, [255, 255, 255], [33, 33, 33]], ['dark theme', true, [28, 28, 28], [225, 225, 225]]]) {
     p = await open('?config=demo&card=3d');
@@ -186,7 +207,9 @@ try {
     check(`no page errors (${name})`, !p.errors.length, p.errors.join(' | '));
     await p.close();
   }
+  }
 
+  if (part('ha-theme')) {
   console.log('Home Assistant theme (full card)');
   { // a spooky Home Assistant theme around the card: the cards in its card colour, the selected tab in its orange accent
     p = await open('?config=demo', { width: 1400, height: 1000 });
@@ -208,7 +231,9 @@ try {
     check('no page errors (Home Assistant theme)', !p.errors.length, p.errors.join(' | '));
     await p.close();
   }
+  }
 
+  if (part('lite')) {
   console.log('light graphics steps');
   for (const step of ['1', '2']) {
     const q = await browser.newPage({ viewport: { width: 1100, height: 700 }, deviceScaleFactor: 1 }); q.errors = []; q.on('pageerror', e => q.errors.push(e.message));
@@ -220,7 +245,9 @@ try {
     check(`light graphics step ${step}: ${step === '1' ? 'no shadows, edges still smoothed' : 'no shadows, no edge smoothing'}, and the house is drawn`, want && pic.colours > 150 && !q.errors.length, JSON.stringify({ st, pic, errors: q.errors }));
     await q.close();
   }
+  }
 
+  if (part('zoom')) {
   console.log('Sweet Home 3D: room zoom');
   p = await open('?config=demo&card=3d');
   await p.evaluate(() => { card.style.cssText = 'display:block;height:560px'; card.layout = 'grid'; }); await p.waitForTimeout(1500);
@@ -230,7 +257,8 @@ try {
   check('zooming on a room changes the picture (the camera moved in)', Math.abs(zoomed.lum - whole.lum) > 3 || Math.abs(zoomed.colours - whole.colours) > 40, JSON.stringify({ whole, zoomed }));
   check('no page errors (room zoom)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+  }
 } finally { await browser.close(); server.close(); }
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
-console.log('\nall visual tests passed');
+console.log(want.length ? `\nvisual tests passed (${want.join(', ')})` : '\nall visual tests passed');

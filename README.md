@@ -590,10 +590,13 @@ listed below).
 - **media**:
   - `player`: the TV, or several TVs (a list of `media_player` entities, or `{entity, name}` items). With more than one,
     the Media card gets a tab per TV, named after the room its TV piece stands in (else its area; `name` sets your own).
-    It opens on the TV that's playing, otherwise the one last picked on this device; tapping a TV in the 3D house selects
-    it there too. The Media tab glows while any TV plays and shows how many when it's more than one. Not set: every
+    It opens on the TV that's playing, otherwise the one last picked on this device; tapping a TV in the 3D house that's
+    linked to one of them opens the Media tab on it. The Media tab glows while any TV plays and shows how many when it's more than one. Not set: every
     `media_player` Home Assistant calls a TV, plus the players linked to the TV pieces you placed. Card editor: Tabs &
     panels → Media → TVs.
+  - With several TVs, a screen time (`tv`, or `watch_tv` for the first one) and a button (`tv`) can belong to one TV: they
+    show on its tab only (none set: on every tab), and the tab gets an orange dot when its screen time is almost out (red:
+    time is up or blocked). Card editor: the TV field on each screen time and each button.
   - `speakers`
 - **music** (the **Music** card on the Media tab; card editor → Tabs & panels → Music): `players`, the `media_player` entities to
   show. Not set: your Music Assistant players (and Spotify), else the speakers found from Sonos, Cast, HomePod, Squeezebox,

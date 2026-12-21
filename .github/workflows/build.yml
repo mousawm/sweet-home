@@ -24,8 +24,14 @@ jobs:
       - run: node test/e2e.mjs
         env:
           E2E_PARTS: ${{ matrix.parts }}
+  # The visual tests (real WebGL drawn in software: slow on CI), split the same way (test/visual.mjs, VISUAL_PARTS)
   visual:
+    name: visual (${{ matrix.parts }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        parts: [house, plan, light, 'themes,ha-theme', 'lite,zoom']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,7 +41,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run test:visual
+      - run: node test/visual.mjs
+        env:
+          VISUAL_PARTS: ${{ matrix.parts }}
   # The check main requires: passes only once every browser part and the visual tests have passed
   build:
     needs: [browser, visual]

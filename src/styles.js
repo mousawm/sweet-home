@@ -1315,6 +1315,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .tvt button.play i{background:#f472b6;box-shadow:0 0 8px #f472b6}
 .tvt button.pause i{background:var(--amber)}
 .tvt button.off i{background:color-mix(in srgb,var(--mu) 55%,transparent)}
+.tvt button .std{flex:none;width:8px;height:8px;border-radius:50%;text-decoration:none;background:#fb923c;box-shadow:0 0 0 2px color-mix(in srgb,#fb923c 30%,transparent)}
+.tvt button .std.out{background:#fb7185;box-shadow:0 0 0 2px color-mix(in srgb,#fb7185 30%,transparent)}
 .tvt button.on{background:color-mix(in srgb,#f472b6 16%,var(--panel2));box-shadow:inset 0 0 0 1px color-mix(in srgb,#f472b6 40%,transparent)}
 .mnp{position:relative;display:flex;gap:16px;align-items:center;padding:14px;border-radius:20px;overflow:hidden;isolation:isolate;border:1px solid var(--line);margin-bottom:12px;background:linear-gradient(120deg,rgba(139,92,246,.22),rgba(236,72,153,.12))}
 .mnp::before{content:"";position:absolute;inset:-30px;z-index:-1;background:var(--art,none) center/cover;filter:blur(28px) saturate(140%);opacity:.55}

@@ -597,6 +597,8 @@ const AR = {
   // Media: several TVs, one tab each
   'TVs': 'أجهزة التلفاز', '{0} of {1} playing': '{0} من {1} قيد التشغيل', '{0} TVs': '{0} أجهزة تلفاز', '{0} TVs playing': '{0} أجهزة تلفاز تعمل',
   'TVs (one tab each; empty: every TV found)': 'أجهزة التلفاز (تبويب لكل جهاز؛ فارغ: كل جهاز تلفاز يُعثر عليه)',
+  'Screen time is up': 'انتهى وقت الشاشة', 'Screen time almost out': 'وقت الشاشة على وشك الانتهاء', 'TV it belongs to (empty: shown on every TV)': 'جهاز التلفاز التابع له (فارغ: يظهر مع كل الأجهزة)',
+  'Show on this TV’s tab only (empty: every TV)': 'إظهاره في تبويب هذا التلفاز فقط (فارغ: كل الأجهزة)',
 };
 const FR = {
   'Shows and Movies count': 'Nombre de séries et de films', 'All in {0}, unreleased included': 'Tout dans {0}, non sortis compris', 'Only what is in {0}': 'Seulement ce qui est dans {0}', 'In {0} / all in {1}': 'Dans {0} / tout dans {1}', 'Only downloaded movies': 'Seulement les films téléchargés', 'Downloaded / all movies': 'Téléchargés / tous les films',
@@ -1193,6 +1195,8 @@ const FR = {
   // Media: several TVs, one tab each
   'TVs': 'Téléviseurs', '{0} of {1} playing': '{0} sur {1} en lecture', '{0} TVs': '{0} téléviseurs', '{0} TVs playing': '{0} téléviseurs en lecture',
   'TVs (one tab each; empty: every TV found)': 'Téléviseurs (un onglet chacun ; vide : tous ceux trouvés)',
+  'Screen time is up': 'Temps d’écran écoulé', 'Screen time almost out': 'Temps d’écran presque écoulé', 'TV it belongs to (empty: shown on every TV)': 'Téléviseur concerné (vide : affiché sur tous)',
+  'Show on this TV’s tab only (empty: every TV)': 'Afficher seulement sur l’onglet de ce téléviseur (vide : tous)',
 };
 export const DICTS = { ar: AR, fr: FR };
 let DICT = null, LANG = 'en';
