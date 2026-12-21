@@ -521,7 +521,7 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('modes'), deps: all(E.modes.map(m => m[0]), kioskTile(this._config?.kiosk)), render: () => this._rModes() },
       { el: $('drawer'), deps: all(roomEnts, acEnts, E.media.tv), render: () => this._rDrawer() },
       { el: $('tvlight'), deps: all(E.tvLight.light, E.tvLight.selects.map(s => s[0]), E.media.echoes), render: () => this._rTvLight() },
-      { el: $('energy'), deps: all(E.energy.grid, E.energy.solar, E.energy.current, E.energy.daily, E.energy.monthly, E.energy.yearly, E.energy.imported, E.energy.exported, E.energy.produced, E.energy.dad, E.energy.stored, E.energy.consumers.map(c => c[0]), Object.values(E.forecast)), render: () => this._rEnergy(), after: el => this._afterEnergy(el) },
+      { el: $('energy'), deps: all(E.energy.grid, E.energy.solar, E.energy.current, E.energy.daily, E.energy.monthly, E.energy.yearly, E.energy.imported, E.energy.exported, E.energy.produced, E.energy.dad, E.energy.stored, E.energy.solars, E.energy.batteries, E.energy.batteryLevel, E.energy.consumers.map(c => c[0]), Object.values(E.forecast)), render: () => this._rEnergy(), after: el => this._afterEnergy(el) },
       { el: $('ehist'), deps: [], render: () => this._rEHist() },
       { el: $('alerts'), deps: [], render: () => this._rAlerts() },
       // Online / Offline timeline (panels/timeline.js): redrawn when a watched entity changes (a device going offline reloads its history)
@@ -1215,6 +1215,7 @@ export class SweetHomeCard extends HTMLElement {
       case 'jfqc': this._jfQcDone = true; break;
       case 'mtab': this._mTab = { ...(this._mTab || {}), [t.dataset.s]: t.dataset.k }; this._renderInfo(); { const sh = this.$('sheet')?.querySelector('.sheet'); if (sh) sh.scrollTop = 0; } break;
       case 'jfseason': this._jfSeason = { ...(this._jfSeason || {}), [t.dataset.show]: Number(t.dataset.i) }; this._renderInfo(); break;
+      case 'ehcmp': this._eh = { ...this._eh, cmp: !this._eh?.cmp }; this._rerender('ehist'); break; // Compare with the previous period
       case 'ehp': this._eh = { ...this._eh, p: t.dataset.p, off: 0, bar: null }; if (t.dataset.p === 'custom' && !this._eh.cs) this._ehDays(7); this._rerender('ehist'); break;
       // Energy History → Custom: the range picker (daterange.js): open it on the range shown, a day tapped, a month, Select;
       // and ‹ › beside the range: the same length before / after it

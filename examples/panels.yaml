@@ -11,13 +11,26 @@ panels:
         person: binary_sensor.driveway_person_occupancy
   climate:
     entities: [climate.bedroom, climate.living_room]
-  energy:                       # live power comes from HA's Energy settings unless set here
+  energy:                       # everything comes from HA's Energy settings (energy_settings: false: only your own sensors)
     current: sensor.home_current   # shown next to Home on the power flow
+    battery_level: sensor.home_battery_soc # empty: found on the battery's device
     energy_dashboard_totals: false # use your own Month / Year sensors instead of HA's Energy data
     month_sensor: sensor.energy_this_month
     year_sensor: sensor.energy_this_year
-    # solar_forecast: false       # hide the Solar Forecast box (Forecast.Solar)
     exclude: [sensor.ev_charger_energy]
+    show: { cost: false }        # parts of the Energy tab to hide: flow, chart, battery, cost, gauges, compare, gas_water, low_carbon, forecast, devices
+    # energy_settings: false     # your own sensors only:
+    # grid_power: sensor.grid_power
+    # grid_import: sensor.grid_import_kwh
+    # grid_export: sensor.grid_export_kwh
+    # price: sensor.electricity_price
+    # solar_power: [sensor.pv1_power, sensor.pv2_power]
+    # solar_energy: [sensor.pv1_energy, sensor.pv2_energy]
+    # battery_power: sensor.battery_power      # + discharging, − charging
+    # battery_energy_in: sensor.battery_charged
+    # battery_energy_out: sensor.battery_discharged
+    # gas_meter: sensor.gas_meter
+    # water_meter: sensor.water_meter
   water:
     tank: sensor.water_tank_level
     pumps:

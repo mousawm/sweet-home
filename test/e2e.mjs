@@ -801,7 +801,7 @@ try {
     card._ehCache = {}; card._eh = { p: 'day', off: 0, sel: null, bar: null }; card._setTab('energy'); card._rerender('ehist'); await new Promise(r => setTimeout(r, 50));
     const E = () => R.getElementById('ehist'), rows = () => [...E().querySelectorAll('.cons .ehrow:not(.untr)')].map(x => x.querySelector('span').textContent + '=' + x.querySelector('b bdi').firstChild.textContent).join();
     out.unit = [...E().querySelectorAll('.cons .ehrow b, .kpis.eh4 b')].every(b => b.querySelector('small')?.textContent === 'kWh');
-    out.seg = [...E().querySelectorAll('.ehseg button')].map(b => b.dataset.p).join() === 'day,week,month,year,custom';
+    out.seg = [...E().querySelectorAll('.ehseg button[data-p]')].map(b => b.dataset.p).join() === 'day,week,month,year,custom' && !!E().querySelector('.ehseg button[data-act=ehcmp]');
     out.sub = !!E().querySelector('.ehlbl small') && !E().querySelector('.ehnow');
     out.whole = rows() === 'Heater=4.60,Server=3.20' && !E().querySelector('.ehread');
     E().querySelector('.hit[data-i="3"]').dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); await new Promise(r => setTimeout(r, 50));
@@ -1330,7 +1330,8 @@ try {
     const ks = [...card.shadowRoot.getElementById('ehist').querySelectorAll('.eh4 > div span')].map(x => x.textContent).join();
     out.hist = ks === 'Used,From Grid' || ks;
     card._ehLoad = l0; card._eh = eh0; sec.off = off0; sec.el.style.display = disp0; card._ehBody = null;
-    // a home with solar keeps the bubble
+    // a home with solar (in Home Assistant's Energy settings) keeps the bubble
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await new Promise(r => setTimeout(r, 900));
     card._eprefs = { energy_sources: [{ type: 'solar', stat_energy_from: 'sensor.pv1' }] };
     out.withSolar = !!html(card._rEnergy()).querySelector('.n-sun') && !html(card._rEnergy()).querySelector('.nosun');
     // solar_power as a list
@@ -1340,6 +1341,52 @@ try {
     h.states = keep; card._hass = h; card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card._hist = null; card.setConfig(cfg0); await new Promise(r => setTimeout(r, 900));
     return Object.values(out).every(v => v === true) || JSON.stringify(out);
   }); check('energy: a home with no solar shows Grid → Home only (no Solar bubble, legend item or Power-sheet box); solar_power can be a list', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // a home battery, costs, gauges, nested devices, Compare, gas & water, low-carbon and the forecast from Energy settings
+    const cfg0 = card._config, h = card._hass._raw || card._hass, keep = { ...h.states }, ents0 = h.entities, out = {}, pr0 = card._eprefs, st0 = card._stats, ws0 = h.callWS;
+    const wait = ms => new Promise(r => setTimeout(r, ms)), html = s => { const t = document.createElement('template'); t.innerHTML = s; return t.content; };
+    const prefs = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.gi', stat_cost: 'sensor.gi_cost' }], flow_to: [{ stat_energy_to: 'sensor.go', stat_compensation: 'sensor.go_comp' }], power: [{ stat_rate: 'sensor.grid_w' }] },
+      { type: 'solar', stat_energy_from: 'sensor.pv', stat_rate: 'sensor.pv_w', config_entry_solar_forecast: ['fc1'] },
+      { type: 'battery', stat_energy_from: 'sensor.bo', stat_energy_to: 'sensor.bi', stat_rate: 'sensor.bat_w' },
+      { type: 'gas', stat_energy_from: 'sensor.gas', stat_cost: 'sensor.gas_cost' }],
+      device_consumption: [{ stat_consumption: 'sensor.kitchen', name: 'Kitchen circuit' }, { stat_consumption: 'sensor.fridge', name: 'Fridge', included_in_stat: 'sensor.kitchen' }] };
+    const hr = new Date(); hr.setMinutes(0, 0, 0);
+    h.callWS = async m => m.type === 'energy/get_prefs' ? prefs : m.type === 'energy/info' ? { cost_sensors: {} } : m.type === 'energy/solar_forecast' ? { fc1: { wh_hours: { [new Date(+hr + 3600e3).toISOString()]: 2500 } } } : m.type === 'config_entries/get' ? [{ entry_id: 'fc1', title: 'South roof' }] : ws0(m);
+    const add = { 'sensor.grid_w': { state: '350', attributes: {} }, 'sensor.pv_w': { state: '3200', attributes: {} }, 'sensor.bat_w': { state: '-1400', attributes: {} },
+      'sensor.bat_soc': { state: '82', attributes: { device_class: 'battery', unit_of_measurement: '%' } }, 'sensor.gas': { state: '1', attributes: { unit_of_measurement: 'm³' } },
+      'sensor.co2_fossil': { state: '40', attributes: { unit_of_measurement: '%' } } };
+    h.states = { ...keep, ...Object.fromEntries(Object.entries(add).map(([id, x]) => [id, { entity_id: id, last_updated: new Date().toISOString(), ...x }])) };
+    h.entities = { ...(ents0 || {}), 'sensor.bat_w': { entity_id: 'sensor.bat_w', device_id: 'BAT', platform: 'demo' }, 'sensor.bat_soc': { entity_id: 'sensor.bat_soc', device_id: 'BAT', platform: 'demo' }, 'sensor.co2_fossil': { entity_id: 'sensor.co2_fossil', platform: 'co2signal' } };
+    card._hass = h; card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await wait(900);
+    const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    const V = { 'sensor.gi': 2, 'sensor.go': 1, 'sensor.pv': 8, 'sensor.bo': 1, 'sensor.bi': 1, 'sensor.kitchen': 3, 'sensor.fridge': 1, 'sensor.gi_cost': 0.6, 'sensor.go_comp': 0.1, 'sensor.gas': 2, 'sensor.gas_cost': 1.5 };
+    card._stats = async m => Object.fromEntries(m.statistic_ids.map(id => [id, id === 'sensor.co2_fossil' ? [{ start: +day0, mean: 50 }] : [{ start: m.period === 'hour' && +new Date(m.start_time) < +day0 ? +new Date(m.start_time) : +day0 + (m.period === '5minute' ? 0 : 0), change: m.period === '5minute' ? (V[id] || 0) / 12 : V[id] || 0 }]]));
+    await card._loadEPrefs(); await wait(300); await card._loadETotals(); await card._loadHistory(); await card._loadForecast(true);
+    const f = html(card._rEnergy());
+    out.bubble = !!f.querySelector('.n-bat.on') && /82 %/.test(f.querySelector('.n-bat').textContent) && !!f.querySelector('.n-bat .batbar') && /charging/.test(f.querySelector('.n-bat').textContent);
+    out.flowLine = !!f.querySelector('path.bat.act'); out.home = card._homeW() === 2150;
+    out.pill = /Charging battery/.test(f.querySelector('.ch .pill').textContent);
+    out.cost = !!f.querySelector('.kpis em.ecost');
+    out.legend = [...f.querySelectorAll('.sk-lg button')].map(b => b.dataset.k).includes('battery');
+    out.forecast = /2\.5 kWh/.test(f.querySelector('.fc')?.textContent || '') && /South roof/.test(f.querySelector('.fc .fcsrc')?.textContent || '');
+    // Energy History, today, with Compare on
+    const sec = card._sections.find(x => x.el.id === 'ehist'); sec.off = false; sec.el.style.display = '';
+    card._ehCache = {}; card._ehBody = null; card._eh = { p: 'day', off: 0, sel: null, bar: null, cmp: true }; card._setTab('energy'); card._rerender('ehist');
+    for (let i = 0; i < 30 && !card.shadowRoot.querySelector('#ehist .gauges'); i++) await wait(100);
+    const E2 = card.shadowRoot.getElementById('ehist');
+    out.costRow = E2.querySelectorAll('.ehcost > div').length === 3 && /saved by solar/.test(E2.querySelector('.ehcost').textContent);
+    out.gauges = [...E2.querySelectorAll('.gauge > span')].map(x => x.textContent).join() === 'Self-sufficiency,Solar used at home,Low-carbon' || [...E2.querySelectorAll('.gauge > span')].map(x => x.textContent).join();
+    out.compare = !!E2.querySelector('.ehcmpl') && !!E2.querySelector('.ehprev') && E2.querySelector('[data-act=ehcmp]').classList.contains('on');
+    out.gas = /Gas/.test(E2.querySelector('.gwt')?.textContent || '') && E2.querySelectorAll('.gwt .gwb i').length === 24;
+    const rows = [...E2.querySelectorAll('.cons .ehrow')];
+    out.nested = rows[0]?.dataset.id === 'sensor.kitchen' && rows[1]?.dataset.id === 'sensor.fridge' && rows[1].classList.contains('sub') && !E2.querySelector('.ehrow.untr') === false || rows.map(r => r.dataset.id + (r.classList.contains('sub') ? '>' : '')).join();
+    // the Energy tab's parts switch off one by one
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { show: { battery: false, cost: false, flow: false } } } }); await wait(900); await card._loadEPrefs(); await card._loadETotals();
+    const g = html(card._rEnergy()); out.hidden = !g.querySelector('.flow') && !g.querySelector('.ecost') && !card._batShown();
+    h.callWS = ws0; h.states = keep; h.entities = ents0; card._hass = h; card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card._ehBody = null; card._efc = null; card._eh = { p: 'day', off: 0, sel: null, bar: null };
+    card.setConfig(cfg0); await wait(900);
+    return Object.values(out).every(v => v === true) || JSON.stringify(out);
+  }); check('energy: battery (bubble, level, flow, chart), costs, gauges, low-carbon, Compare, gas, devices inside another, the forecast from Energy settings, and parts switched off', r === true, r); }
   check('no page errors (card)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
@@ -1906,16 +1953,36 @@ try {
     return editor._config.panels.media_server?.jellyfin_tv?.session === 'Living Room TV';
   }));
   { const r = await p.evaluate(async () => {
-    const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('input[name=energy_dashboard_totals]'));
-    const d0 = det(); if (!d0) return 'no switch'; d0.open = true; await new Promise(r => setTimeout(r, 50));
-    const sw = () => det().querySelector('input[name=energy_dashboard_totals]'), fields = () => !!det().querySelector('input[name=month_sensor]') + !!det().querySelector('input[name=year_sensor]');
-    const out = { onByDefault: sw().checked, hidden: fields() === 0 };
+    // Energy: one switch for the data source. On (a new dashboard): what Home Assistant's Energy settings hold, and only
+    // Current / Meters to leave out / Battery level (and Stored, More rows) to pick. Off: the sensors grouped by kind;
+    // More holds the Month / Year switch, which shows its sensors when off. "Show on the Energy tab": one switch each,
+    // stored only when off; one with no data is greyed with the reason
+    const wait = ms => new Promise(r => setTimeout(r, ms)), en0 = editor._config.panels?.energy;
+    const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('[data-energy-src]'));
+    const d0 = det(); if (!d0) return 'no source switch'; d0.open = true; await wait(50);
+    const src = () => det().querySelector('[data-energy-src]'), has = n => !!det().querySelector(`input[name=${n}]`);
+    const out = { on: src().checked, found: !!det().querySelector('.sh-efound'), haFields: has('current') && has('exclude') && has('battery_level') && !has('grid_power') && !has('energy_dashboard_totals') };
+    const row = k => det().querySelector(`.sh-eshr[data-show=${k}]`);
+    out.greyed = row('cost')?.classList.contains('na') && row('cost').querySelector('ha-switch').disabled && /price/i.test(row('cost').textContent);
+    const cs = row('compare').querySelector('ha-switch'); cs.checked = false; cs.dispatchEvent(new Event('change'));
+    out.showOff = editor._config.panels?.energy?.show?.compare === false;
+    editor._render(); await wait(50); const cs2 = row('compare').querySelector('ha-switch'); out.shownOff = cs2.checked === false; cs2.checked = true; cs2.dispatchEvent(new Event('change'));
+    out.showBack = editor._config.panels?.energy?.show === undefined;
+    src().checked = false; src().dispatchEvent(new Event('change')); await wait(50);
+    out.own = editor._config.panels?.energy?.energy_settings === false && !src().checked && !!det().querySelector('.sh-eg[data-eg=grid]') && has('grid_power') && has('grid_import') && has('price');
+    const more = det().querySelector('.sh-eg[data-eg=more]'); more.open = true; await wait(50);
+    const sw = () => det().querySelector('input[name=energy_dashboard_totals]'), fields = () => has('month_sensor') + has('year_sensor');
+    out.totalsOn = sw()?.checked && fields() === 0;
     sw().checked = false; sw().dispatchEvent(new Event('change'));
-    out.saved = editor._config.panels?.energy?.energy_dashboard_totals === false; out.shown = fields() === 2; out.stillOpen = det().open;
-    sw().checked = true; sw().dispatchEvent(new Event('change'));
-    out.removed = editor._config.panels?.energy?.energy_dashboard_totals === undefined; out.hiddenAgain = fields() === 0;
+    out.totalsOff = editor._config.panels?.energy?.energy_dashboard_totals === false && fields() === 2 && det().querySelector('.sh-eg[data-eg=more]').open;
+    sw().checked = true; sw().dispatchEvent(new Event('change')); out.totalsBack = editor._config.panels?.energy?.energy_dashboard_totals === undefined && fields() === 0;
+    const gp = det().querySelector('input[name=grid_power]'); gp.value = 'sensor.grid_power'; gp.dispatchEvent(new Event('change'));
+    out.picked = editor._config.panels.energy.grid_power === 'sensor.grid_power' && /1 of 4/.test(det().querySelector('.sh-eg[data-eg=grid] summary').textContent);
+    src().checked = true; src().dispatchEvent(new Event('change')); await wait(50);
+    out.backOn = editor._config.panels.energy.energy_settings === true && src().checked && editor._config.panels.energy.grid_power === 'sensor.grid_power';
+    if (en0) editor._config.panels.energy = en0; else delete editor._config.panels.energy; editor._emit(); editor._render(); await wait(50);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }); check('editor, Energy: "Month and Year from Home Assistant\'s Energy data" is on by default and hides the Month / Year sensors; off shows them', r === true, r); }
+  }); check('editor, Energy: the data source switch (Home Assistant\'s Energy settings or your own sensors, grouped), Month / Year, and one switch per part of the Energy tab', r === true, r); }
   { const r = await p.evaluate(() => {
     const i = editor.querySelector('ha-form input[name=stored_sensor]'); if (!i) return 'no stored picker';
     i.value = 'sensor.energy_stored'; i.dispatchEvent(new Event('change')); const saved = editor._config.panels?.energy?.stored_sensor === 'sensor.energy_stored';
@@ -2056,8 +2123,9 @@ try {
     out.saved = editor._config.panels?.media_server?.sonarr === false;
     const sw2 = det().querySelector('.sh-intr[data-int=sonarr] ha-switch'); out.showsOff = sw2 && sw2.checked === false;
     sw2.checked = true; sw2.dispatchEvent(new Event('change')); out.cleared = editor._config.panels?.media_server?.sonarr === undefined;
-    const en = [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('input[name=energy_dashboard_totals]'));
-    out.energy = !!en?.querySelector('.sh-intr[data-int=solar_forecast]');
+    // Energy: the forecast is one of its "Show on the Energy tab" switches (not a Found from row)
+    const en = [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('[data-energy-src]'));
+    out.energy = !!en?.querySelector('.sh-eshr[data-show=forecast]') && !en.querySelector('.sh-intr[data-int=solar_forecast]');
     out.lab = [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('input[name=auto_guests]'))?.querySelector('.sh-intr')?.textContent.includes('Proxmox VE');
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('editor, Found from: each integration shows found / not found, its switch saves sonarr: false and clears when back on', r === true, r); }

@@ -10,6 +10,7 @@
  */
 import { configEntities, brokenEntities } from './repairs.js';
 import { CAR_MODELS } from './car.js';
+import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel } from './energysrc.js';
 import { xmasMode } from './christmas.js';
 import { myViewOk, angleOk, devType, ownView, forgetOwn, saveUserView } from './myview.js';
 import { t, setLang, isRTL } from './i18n.js';
@@ -281,6 +282,8 @@ class SweetHomeCardEditor extends HTMLElement {
     const j = JSON.stringify(config || {});
     if (j === this._last) return; // our own change coming back from Home Assistant: nothing to redraw (keeps the focus while typing)
     this._config = cleanConfig(clone(config)); this._last = j; this._render(); // empty or broken list items are left out
+    // Energy switched off (your own sensors) with none picked: on again (it reads Home Assistant's Energy settings, as the card does)
+    { const en = this._config.panels?.energy; if (en && typeof en === 'object' && en.energy_settings === false && !energyOwnPicked(en)) { delete en.energy_settings; if (!Object.keys(en).length) delete this._config.panels.energy; this._render(); } }
     // View only's older "They can still control" (view_allow) is removed when the editor opens: only the locks count now
     // (saved with the dashboard's Save, like any change here)
     if (this._config.view_allow !== undefined) { delete this._config.view_allow; setTimeout(() => { this._emit(); this._render(); }, 0); }
@@ -437,6 +440,13 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-intr>span{flex:1;display:flex;flex-direction:column;font-size:14px}.sh-intr>span small{font-size:12px;color:var(--secondary-text-color)}.sh-intr.no>span b{color:var(--secondary-text-color);font-weight:500}
       .sh-rooms{display:flex;flex-wrap:wrap;gap:6px}
       .sh-calg{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding:10px 12px 12px;border:1px solid var(--divider-color);border-radius:12px}.sh-calg-h{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}.sh-calg-h ha-icon{--mdc-icon-size:20px;color:var(--primary-color)}
+      .sh-esrc{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.08)}.sh-esrc>span{flex:1;display:flex;flex-direction:column;font-size:14px}.sh-esrc small{font-size:12px;color:var(--secondary-text-color)}
+      .sh-esec{margin:14px 0 6px}.sh-esec small{font-size:12px;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.04em}
+      .sh-efound .sh-intr>ha-icon:last-child{--mdc-icon-size:18px}.sh-efound .sh-intr.no>ha-icon:last-child{color:#f59e0b}
+      .sh-eg{margin:0 0 8px;border:1px solid var(--divider-color);border-radius:12px;padding:0 12px}.sh-eg>summary{display:flex;align-items:center;gap:8px;min-height:42px;cursor:pointer;font-size:14px;font-weight:500;list-style:none}
+      .sh-eg>summary::-webkit-details-marker{display:none}.sh-eg>summary span{flex:1}.sh-eg>summary small{color:var(--secondary-text-color);font-size:12px}.sh-eg>summary ha-icon{--mdc-icon-size:20px;color:var(--primary-color)}.sh-eg[open]{padding-bottom:10px}
+      .sh-eshow{border:1px solid var(--divider-color);border-radius:12px;overflow:hidden}.sh-eshr{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 12px;border-top:1px solid var(--divider-color)}.sh-eshr:first-child{border-top:0}
+      .sh-eshr>span{flex:1;display:flex;flex-direction:column;font-size:14px}.sh-eshr>span b{font-weight:400}.sh-eshr small{font-size:12px;color:var(--secondary-text-color)}.sh-eshr.na>span b{color:var(--disabled-text-color,#9ca3af)}
       .sh-co-tab{display:flex;align-items:center;justify-content:space-between;margin:12px 0 4px;font-size:13px}.sh-co{display:flex;align-items:center;gap:6px;padding:5px 8px;margin:4px 0;border:1px solid var(--divider-color);border-radius:10px;font-size:13px}.sh-co span{flex:1}.sh-co .sh-chip{padding:3px 10px}.sh-co .sh-chip[disabled]{opacity:.35;cursor:default}.sh-co.off>span{color:var(--secondary-text-color)}.sh-co .sh-badge{margin-inline-start:6px;font-size:11px;padding:1px 6px}
       .sh-rooms button,.sh-chip{padding:6px 10px;border-radius:999px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:34px}
       .sh-rooms button.on{border-color:var(--primary-color);box-shadow:0 0 0 1px var(--primary-color) inset}
@@ -1708,7 +1718,6 @@ class SweetHomeCardEditor extends HTMLElement {
     const hybrid = ['hybrid', 'jellyha'].includes(cur.integration) || (!cur.integration && !of('jellyfin').length && of('jellyha').length);
     // [key stored in the panel's config (null: no switch), name, what it shows, found, detail, hint when not found]
     const rows = {
-      energy: [['solar_forecast', 'Forecast.Solar', 'Solar Forecast box', of('forecast_solar').length > 0, n('forecast_solar'), 'Add the Forecast.Solar integration for a solar forecast']],
       media_server: [
         ['jellyfin', 'Jellyfin', 'Now Watching, playing on the TV', of('jellyfin').length > 0, n('jellyfin'), 'Add the Jellyfin integration'],
         [null, 'JellyHA', hybrid ? 'Now Watching, clients and library (Jellyfin + JellyHA)' : 'Used with “Jellyfin + JellyHA”', of('jellyha').length > 0, n('jellyha'), 'Optional (HACS)'],
@@ -1826,6 +1835,129 @@ class SweetHomeCardEditor extends HTMLElement {
   // Car, grouped: the car itself first (its device, model, name, colour, battery and range: every card uses them), then a box
   // for each card of the Car tab (Car, Charging, Since last charge) with a switch to show or hide it (stored only when off:
   // panels.car.vehicle_card / charging_card / trip_card: false) and the fields only that card uses (hidden while it is off).
+  // Energy: one switch for where the data comes from — Home Assistant's Energy settings (on: what was found there is
+  // listed, and only what HA can't hold is asked: Current, Meters to leave out, Battery level) or only the sensors picked
+  // here (off: grouped by Grid, Solar, Battery, Devices, Gas & water) — then one switch per part of the Energy tab
+  _energyForms(det, cur, set) {
+    const ha = cur.energy_settings !== false && energyMode(cur) === 'ha', st = this._hass.states; // just switched off: off, so sensors can be picked
+    const save = o => { set('energy', Object.keys(o).length ? o : undefined); };
+    const now = () => ({ ...(typeof this._config.panels?.energy === 'object' && this._config.panels.energy ? this._config.panels.energy : {}) }); // as it is now (a field may have changed since this was drawn)
+    const box = (cls, html) => { const b = document.createElement('div'); b.className = cls; if (html) b.innerHTML = html; det.appendChild(b); return b; };
+    const head = txt => box('sh-esec', `<small>${esc(t(txt))}</small>`);
+    // Home Assistant's Energy settings, read once for the editor
+    if (ha && this._eEd === undefined) {
+      this._eEd = null;
+      Promise.all([this._hass.callWS({ type: 'energy/get_prefs' }).catch(() => null), this._hass.callWS({ type: 'energy/info' }).catch(() => null)])
+        .then(([prefs, info]) => { // only this panel is drawn again (a whole redraw would close the panels being opened)
+          this._eEd = { prefs, info }; if (!det.isConnected) return;
+          for (const c of [...det.children]) if (c.tagName !== 'SUMMARY') c.remove();
+          this._energyForms(det, typeof this._config.panels?.energy === 'object' && this._config.panels.energy ? this._config.panels.energy : {}, set);
+        });
+    }
+    const S = energySources(ha ? this._eEd?.prefs : null, cur, {}, this._eEd?.info);
+    const co2 = Object.keys(this._hass.entities || {}).some(id => this._hass.entities[id].platform === 'co2signal' && id.startsWith('sensor.') && st[id]);
+    const fsol = Object.keys(this._hass.entities || {}).some(id => this._hass.entities[id].platform === 'forecast_solar' && st[id]);
+    const lvlFound = cur.battery_level || findBatteryLevel(this._hass, [...S.batRates, ...S.batOut, ...S.batIn]);
+    // the switch
+    const top = box('sh-esrc', `<span><b>${esc(t('Use Home Assistant’s Energy settings'))}</b><small>${esc(t(ha ? 'On: everything comes from Settings → Dashboards → Energy' : 'Off: the card uses only the sensors you pick below'))}</small></span>`);
+    const sw = document.createElement('ha-switch'); sw.checked = ha; sw.dataset.energySrc = '1'; sw.setAttribute('aria-label', t('Use Home Assistant’s Energy settings'));
+    sw.addEventListener('change', () => { save({ ...now(), energy_settings: sw.checked }); this._render(); });
+    top.appendChild(sw);
+    const labels = { grid_power: 'Grid power', grid_import: 'Energy imported', grid_export: 'Energy exported', price: 'Price per kWh',
+      solar_power: 'Solar power (one or more)', solar_energy: 'Solar energy (one or more)', battery_power: 'Battery power (+ discharging, − charging; one or more)',
+      battery_energy_in: 'Energy into the battery (one or more)', battery_energy_out: 'Energy out of the battery (one or more)',
+      battery_level: 'Battery level (empty: found on the battery’s device)',
+      devices: 'Devices: energy meters (kWh)', consumers: 'Devices: power now (W)', gas_meter: 'Gas meter', water_meter: 'Water meter',
+      current: 'Current (shown next to Home)', exclude: 'Meters to leave out (e.g. a charger that is not behind the house meter)',
+      stored_sensor: 'Energy stored (shown as Stored on the Energy card; empty: not shown)', extra: 'More rows on the Energy card',
+      energy_dashboard_totals: 'Month and Year from the energy meters’ statistics (like Energy History); off: pick your own sensors', month_sensor: 'Month total sensor', year_sensor: 'Year total sensor' };
+    const ent = (dc, multiple, domain = 'sensor') => ({ entity: { domain, ...(dc ? { device_class: dc } : {}), ...(multiple ? { multiple: true } : {}) } });
+    const FIELDS = { grid_power: ent('power'), grid_import: ent('energy'), grid_export: ent('energy'), price: ent(null, false, ['sensor', 'input_number', 'number']),
+      solar_power: ent('power', true), solar_energy: ent('energy', true), battery_power: ent('power', true), battery_energy_in: ent('energy', true), battery_energy_out: ent('energy', true),
+      battery_level: ent('battery'), devices: ent('energy', true), consumers: ent('power', true), gas_meter: ent(null), water_meter: ent(null),
+      current: ent('current'), exclude: ent(null, true), stored_sensor: ent(null), extra: ent(null, true), energy_dashboard_totals: { boolean: {} }, month_sensor: ent(null), year_sensor: ent(null) };
+    const MULTI = ['solar_power', 'solar_energy', 'battery_power', 'battery_energy_in', 'battery_energy_out', 'devices', 'consumers', 'exclude', 'extra'];
+    const KEEP = ['devices', 'consumers', 'extra']; // a row written as {entity, name, icon…} keeps them
+    const val = (k) => k === 'energy_dashboard_totals' ? cur[k] !== false : MULTI.includes(k) ? arr(cur[k]).map(entityId).filter(Boolean) : cur[k] ?? '';
+    const form = (names, el) => {
+      const f = this._form(names.map(name => ({ name, selector: FIELDS[name] })), Object.fromEntries(names.map(k => [k, val(k)])), v => {
+        const next = now();
+        let redraw = false;
+        for (const [k, vv] of Object.entries(v)) {
+          if (k === 'energy_dashboard_totals') { const was = next[k] !== false; if (vv === false) next[k] = false; else delete next[k]; if (was !== (vv !== false)) redraw = true; continue; }
+          let x = vv;
+          if (KEEP.includes(k)) x = arr(vv).map(id => arr(next[k]).find(o => typeof o === 'object' && entityId(o) === id) || id);
+          if (x === '' || x == null || (Array.isArray(x) && !x.length)) delete next[k]; else next[k] = x;
+        }
+        save(next); if (redraw) this._render(); else el?._count?.(next); // a group's "1 of 4 set" follows
+      }, labels);
+      (el || det).appendChild(f); return f;
+    };
+    if (ha) {
+      // what Home Assistant's Energy settings hold
+      const F = this._eEd;
+      const fb = box('sh-int sh-efound', `<small>${esc(t('Found in Home Assistant'))}</small>`);
+      if (!F) fb.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('Reading Home Assistant’s Energy settings…'))}</div>`);
+      else {
+        const nDev = (S.devices || []).length, nIn = (S.devices || []).filter(d => d.included_in_stat).length;
+        const rows = [
+          ['mdi:transmission-tower', 'Grid', S.gridIns.length ? [t(S.gridOuts.length ? 'import + export' : 'import'), S.priced ? t('price set') : t('no price')].join(' · ') : null],
+          ['mdi:solar-panel-large', 'Solar', S.solar.length ? [S.solar.length === 1 ? t('1 source') : t('{0} sources', S.solar.length), S.forecasts.length ? t('forecast linked') : ''].filter(Boolean).join(' · ') : null],
+          ['mdi:home-battery', 'Battery', S.batIn.length || S.batOut.length || S.batRates.length ? [(n => n === 1 ? t('1 battery') : t('{0} batteries', n))(Math.max(S.batIn.length, S.batOut.length, S.batRates.length)), lvlFound ? t('level {0}', st[lvlFound] ? `${st[lvlFound].state} %` : t('found')) : t('level not found')].join(' · ') : null],
+          ['mdi:power-plug', 'Devices', nDev ? `${nDev}${nIn ? ` (${t('{0} inside another', nIn)})` : ''}` : null],
+          ['mdi:fire', 'Gas', S.gas.length ? t('set') : null], ['mdi:water', 'Water', S.water.length ? t('set') : null],
+          ['mdi:leaf', 'Electricity Maps', co2 ? t('low-carbon share') : null],
+        ];
+        for (const [icon, name, detail] of rows) fb.insertAdjacentHTML('beforeend', `<div class="sh-intr ${detail ? 'ok' : 'no'}"><ha-icon icon="${icon}"></ha-icon><span><b>${esc(t(name))}</b><small>${esc(detail || t(name === 'Electricity Maps' ? 'Not found: add the Electricity Maps integration' : 'Not set in Energy settings'))}</small></span><ha-icon icon="${detail ? 'mdi:check-circle' : 'mdi:information-outline'}"></ha-icon></div>`);
+      }
+      head('Not in Home Assistant’s Energy settings');
+      form(['current', 'exclude', 'battery_level', 'stored_sensor', 'extra']);
+      if (!cur.battery_level && lvlFound) box('sh-hint', esc(t('Battery level found: {0}', lvlFound)));
+    } else {
+      // your own sensors, grouped; a group opens with a tap (Grid opens by itself)
+      head('Your sensors');
+      const open = (this._eOpen ||= new Set(['grid']));
+      for (const [key, title, icon, names] of [['grid', 'Grid', 'mdi:transmission-tower', ['grid_power', 'grid_import', 'grid_export', 'price']], ['solar', 'Solar', 'mdi:solar-panel-large', ['solar_power', 'solar_energy']],
+        ['battery', 'Battery', 'mdi:home-battery', ['battery_power', 'battery_energy_in', 'battery_energy_out', 'battery_level']], ['devices', 'Devices', 'mdi:power-plug', ['devices', 'consumers']],
+        ['gas', 'Gas & water', 'mdi:fire', ['gas_meter', 'water_meter']],
+        ['more', 'More', 'mdi:dots-horizontal', ['current', 'exclude', 'stored_sensor', 'extra', 'energy_dashboard_totals', ...(cur.energy_dashboard_totals === false ? ['month_sensor', 'year_sensor'] : [])]]]) {
+        const of = names.filter(k => k !== 'energy_dashboard_totals').length, count = o => names.filter(k => k !== 'energy_dashboard_totals' && arr(o[k]).filter(x => x !== '' && x != null).length).length;
+        const d = document.createElement('details'); d.className = 'sh-eg'; d.dataset.eg = key; d.open = open.has(key);
+        d.innerHTML = `<summary><ha-icon icon="${icon}"></ha-icon><span>${esc(t(title))}</span><small>${esc(t('{0} of {1} set', count(cur), of))}</small></summary>`;
+        d._count = o => { d.querySelector('summary small').textContent = t('{0} of {1} set', count(o), of); };
+        d.addEventListener('toggle', () => { if (d.open) open.add(key); else open.delete(key); });
+        form(names, d); det.appendChild(d);
+      }
+    }
+    // what the Energy tab shows: one switch each, in both modes; one with no data is greyed, with the reason
+    head('Show on the Energy tab');
+    const SH = energyShow(cur), hasBat = !!(S.batIn.length || S.batOut.length || S.batRates.length);
+    const why = (okk, haR, ownR) => (okk ? null : ha ? haR : ownR);
+    const list = box('sh-eshow');
+    for (const [k, name, reason] of [
+      ['flow', 'Energy flow', null], ['chart', 'Today’s power chart', null],
+      ['battery', 'Battery', why(hasBat, 'Not set in Energy settings', 'No battery picked')],
+      ['cost', 'Costs', why(S.priced || S.costIn.length > 0, 'No price set', 'No price picked')],
+      ['gauges', 'Self-sufficiency gauges', why(S.solar.length || S.solarRates.length || hasBat, 'Needs solar or a battery', 'Needs solar or a battery')],
+      ['compare', 'Compare with previous period', null],
+      ['gas_water', 'Gas & water', why(S.gas.length || S.water.length, 'Not set in Energy settings', 'No gas or water meter picked')],
+      ['low_carbon', 'Low-carbon share', why(co2, 'Needs Electricity Maps', 'Needs Electricity Maps')],
+      ['forecast', 'Solar forecast', why(S.forecasts.length || fsol, 'No solar forecast linked', 'Needs Forecast.Solar')],
+      ['devices', 'Devices list', null]]) {
+      const r = document.createElement('div'); r.className = `sh-eshr${reason ? ' na' : ''}`; r.dataset.show = k;
+      r.innerHTML = `<span><b>${esc(t(name))}</b>${reason ? `<small>${esc(t(reason))}</small>` : ''}</span>`;
+      const s2 = document.createElement('ha-switch'); s2.checked = !reason && SH[k]; s2.disabled = !!reason; s2.setAttribute('aria-label', t(name));
+      s2.addEventListener('change', () => {
+        const o = now(), show = { ...(o.show && typeof o.show === 'object' ? o.show : {}) };
+        if (s2.checked) delete show[k]; else show[k] = false;
+        if (k === 'forecast') delete o.solar_forecast; // the older switch: this one replaces it
+        if (Object.keys(show).length) o.show = show; else delete o.show;
+        save(o);
+      });
+      r.appendChild(s2); list.appendChild(r);
+    }
+    if (ha) box('sh-hint', `${esc(t('To change sources, prices or devices, go to Settings → Dashboards → Energy.'))}`);
+  }
   _carForms(det, cur, schema, data, onForm, labels, set) {
     const pick = (sc, names) => sc.flatMap(f => (f.type === 'grid' ? (g => (g.length ? [{ ...f, schema: g }] : []))(pick(f.schema, names)) : names(f.name) ? [f] : []));
     const form = names => { const sc = pick(schema, names); if (!sc.length) return null; const dt = {};
@@ -2512,6 +2644,7 @@ class SweetHomeCardEditor extends HTMLElement {
           if (k === 'devices') data.entities = arr(cur.entities).map(d => (typeof d === 'string' ? d : d?.battery)).filter(Boolean);
           if (k === 'calendar') { delete data.show; Object.assign(data, { mode: ['calendar', 'todo'].includes(cur.mode) ? cur.mode : 'both', entities: arr(cur.entities).map(entityId).filter(Boolean), todo: arr(cur.todo).map(entityId).filter(Boolean), view: ['week', 'day'].includes(cur.view) ? cur.view : 'month', badge: ['tomorrow', 'today', 'off'].includes(cur.badge) ? cur.badge : 'both', days: cur.days ?? 7, home: cur.home !== false }); } // shown with their defaults
           this._integrations(det, k, cur, set);
+          if (k === 'energy') { this._energyForms(det, cur, set); return; } // its own layout: the data source, then what shows
           if (k === 'people') { this._mPeople(det); return; }
           // Energy: Month / Year from Home Assistant's Energy data (on by default) hide the Month / Year sensor fields
           const enStats = k === 'energy' && cur.energy_dashboard_totals !== false;

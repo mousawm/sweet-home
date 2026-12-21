@@ -1,18 +1,73 @@
-// Home Assistant's Energy settings (energy/get_prefs) + the card's Energy options → the meters the Energy tab reads
-// (pure, unit-tested; src/panels/energy.js uses it)
+// Home Assistant's Energy settings (energy/get_prefs) + the card's Energy options → the meters the Energy tab reads,
+// and the numbers worked out from them (pure, unit-tested; src/panels/energy.js uses it)
 const arr = v => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const uniq = a => [...new Set(a.filter(Boolean))];
+const clamp01 = v => Math.max(0, Math.min(1, v));
 
-// grid in / out energy meters, every solar energy meter (all of HA's solar sources, as its Energy dashboard sums them;
-// or the card's own `solar_energy`, which wins) and every solar power sensor (stat_rate)
-export const energySources = (prefs, opts = {}, fallback = {}) => {
-  const P = prefs?.energy_sources || [], g = P.find(x => x.type === 'grid'), sol = P.filter(x => x.type === 'solar');
-  const own = uniq(arr(opts.solar_energy));
+// Where the Energy tab's data comes from: 'ha' (Home Assistant's Energy settings) or 'own' (only the sensors picked in the
+// card). `energy_settings` decides; not set, a card that names its own sensors is 'own' (as it was), any other 'ha'.
+// Current, Meters to leave out and Battery level are not sensors of their own: HA's Energy settings can't hold them.
+export const OWN_KEYS = ['grid_power', 'grid_import', 'grid_export', 'price', 'solar_power', 'solar_energy', 'battery_power', 'battery_energy_in', 'battery_energy_out', 'consumers', 'gas_meter', 'water_meter'];
+export const energyOwnPicked = o => OWN_KEYS.some(k => arr(o?.[k]).filter(x => x !== '' && x != null).length);
+export const energyMode = (o = {}) => {
+  o = o || {};
+  // switched off with no sensor picked: nothing to read, so Home Assistant's Energy settings (hiding the Energy tab is its
+  // own switch); the editor shows it on again the next time it opens
+  if (o.energy_settings === true) return 'ha';
+  return energyOwnPicked(o) ? 'own' : 'ha';
+};
+
+// what the Energy tab shows (`show`: one switch each, stored only when off); `solar_forecast: false` is the older way to hide
+// the forecast
+export const SHOW_KEYS = ['flow', 'chart', 'battery', 'cost', 'gauges', 'compare', 'gas_water', 'low_carbon', 'forecast', 'devices'];
+export const energyShow = (o = {}) => {
+  const s = o?.show && typeof o.show === 'object' ? o.show : {};
+  const r = Object.fromEntries(SHOW_KEYS.map(k => [k, s[k] !== false]));
+  if (o?.solar_forecast === false) r.forecast = false;
+  return r;
+};
+
+// a grid source's flows, in Home Assistant's older form (flow_from / flow_to lists, one per tariff) and its newer one
+// (the meters on the source itself)
+const flows = (g, k) => [...(g?.[k === 'from' ? 'stat_energy_from' : 'stat_energy_to'] ? [g] : []), ...arr(g?.[k === 'from' ? 'flow_from' : 'flow_to'])];
+const hasPrice = f => !!(f?.stat_cost || f?.stat_compensation || f?.entity_energy_price || f?.number_energy_price != null && f?.number_energy_price !== ''
+  || f?.entity_energy_price_export || f?.number_energy_price_export != null && f?.number_energy_price_export !== '');
+
+// grid in / out energy meters, every solar energy meter (all of HA's solar sources, as its Energy dashboard sums them),
+// every solar power sensor (stat_rate), batteries, the cost statistics, gas, water and the solar forecasts linked to the
+// solar sources. `info` is energy/info (the cost statistics HA makes for a price). 'own': only the card's own sensors.
+export const energySources = (prefs, opts = {}, fallback = {}, info = null) => {
+  opts = opts || {};
+  if (energyMode(opts) === 'own') {
+    const gi = uniq(arr(opts.grid_import)), go = uniq(arr(opts.grid_export)), price = opts.price ?? null;
+    return {
+      mode: 'own', gridIn: gi[0] || null, gridOut: go[0] || null, gridIns: gi, gridOuts: go,
+      solar: uniq(arr(opts.solar_energy)), solarRates: uniq(arr(opts.solar_power)), gridRate: opts.grid_power || null,
+      batIn: uniq(arr(opts.battery_energy_in)), batOut: uniq(arr(opts.battery_energy_out)), batRates: uniq(arr(opts.battery_power)),
+      costIn: [], costOut: [], price: price === '' ? null : price, priced: price != null && price !== '',
+      gas: uniq(arr(opts.gas_meter)).map(stat => ({ stat, cost: null })), water: uniq(arr(opts.water_meter)).map(stat => ({ stat, cost: null })),
+      forecasts: [], devices: null,
+    };
+  }
+  const P = prefs?.energy_sources || [], G = P.filter(x => x.type === 'grid'), sol = P.filter(x => x.type === 'solar'), bat = P.filter(x => x.type === 'battery');
+  const cs = info?.cost_sensors || {};
+  const fFrom = G.flatMap(g => flows(g, 'from')).filter(f => f.stat_energy_from), fTo = G.flatMap(g => flows(g, 'to')).filter(f => f.stat_energy_to);
+  const gi = uniq(fFrom.map(f => f.stat_energy_from)), go = uniq(fTo.map(f => f.stat_energy_to));
+  const rate = s => s?.stat_rate || arr(s?.power)[0]?.stat_rate || null;
+  const meter = type => P.filter(x => x.type === type && x.stat_energy_from).map(x => ({ stat: x.stat_energy_from, cost: x.stat_cost || cs[x.stat_energy_from] || null }));
   return {
-    gridIn: g?.stat_energy_from || g?.flow_from?.[0]?.stat_energy_from || fallback.gridIn || null,
-    gridOut: g?.stat_energy_to || g?.flow_to?.[0]?.stat_energy_to || fallback.gridOut || null,
-    solar: own.length ? own : (s => s.length ? s : uniq(arr(fallback.solar)))(uniq(sol.map(s => s.stat_energy_from))),
-    solarRates: uniq(sol.map(s => s.stat_rate)),
+    mode: 'ha',
+    gridIn: gi[0] || fallback.gridIn || null, gridOut: go[0] || fallback.gridOut || null,
+    gridIns: gi.length ? gi : uniq([fallback.gridIn]), gridOuts: go.length ? go : uniq([fallback.gridOut]),
+    solar: (s => s.length ? s : uniq(arr(fallback.solar)))(uniq(sol.map(s => s.stat_energy_from))),
+    solarRates: uniq(sol.map(rate)), gridRate: rate(G[0]),
+    batIn: uniq(bat.map(b => b.stat_energy_to)), batOut: uniq(bat.map(b => b.stat_energy_from)), batRates: uniq(bat.map(rate)),
+    // cost of what came from the grid, and what the export paid: a cost statistic of its own, or the one HA keeps for a price
+    costIn: uniq(fFrom.map(f => f.stat_cost || cs[f.stat_energy_from])), costOut: uniq(fTo.map(f => f.stat_compensation || cs[f.stat_energy_to])),
+    price: null, priced: fFrom.some(hasPrice) || fTo.some(hasPrice),
+    gas: meter('gas'), water: meter('water'),
+    forecasts: uniq(sol.flatMap(s => arr(s.config_entry_solar_forecast))),
+    devices: prefs?.device_consumption || null,
   };
 };
 
@@ -23,6 +78,99 @@ export const sumSeries = list => {
 };
 
 // the power chart's hidden legend items, as kept on this device ("home,export") → a Set of the known keys
-export const SPK_KEYS = ['solar', 'import', 'export', 'home'];
+export const SPK_KEYS = ['solar', 'battery', 'import', 'export', 'home'];
 export const spkHideRead = s => new Set(String(s || '').split(',').filter(k => SPK_KEYS.includes(k)));
 export const spkHideWrite = set => SPK_KEYS.filter(k => set.has(k)).join(',') || null;
+
+// one step of today's power chart (W): net grid g (+ import, − export), solar sol, battery bo (out) / bi (in) →
+// above zero solar used at home (S), battery out (B), grid import (I); below zero battery charging (C) and export (X);
+// home = what the home used. Spare solar goes into the battery first, then out to the grid.
+export const powerSplit = (g, sol, bo = 0, bi = 0) => {
+  sol = Math.max(0, sol || 0); bo = Math.max(0, bo || 0); bi = Math.max(0, bi || 0);
+  const X = Math.max(0, -g), I = Math.max(0, g);
+  return { S: Math.max(0, sol - X - bi), B: bo, I, C: bi, X, home: Math.max(0, g + sol + bo - bi) };
+};
+
+// devices that Home Assistant marks as inside another (included_in_stat: a fridge on a metered kitchen circuit): each
+// parent followed by its own, indented (depth), biggest first. `roots` are the ones that add up to the home's use.
+// d: [{ id, parent, t }]; a parent that is not in the list (or a loop) makes a device a root.
+export const nestDevices = devs => {
+  const ids = new Set(devs.map(d => d.id)), kids = {};
+  const par = d => (d.parent && d.parent !== d.id && ids.has(d.parent) ? d.parent : null);
+  // a loop (a inside b inside a): the first one met is a root
+  const parentOf = {}; for (const d of devs) parentOf[d.id] = par(d);
+  const cyclic = id => { const seen = new Set([id]); let p = parentOf[id]; while (p) { if (seen.has(p)) return true; seen.add(p); p = parentOf[p]; } return false; };
+  for (const d of devs) if (parentOf[d.id] && cyclic(d.id)) parentOf[d.id] = null;
+  for (const d of devs) if (parentOf[d.id]) (kids[parentOf[d.id]] ||= []).push(d);
+  const by = (a, b) => b.t - a.t, out = [];
+  const walk = (d, depth) => { out.push({ ...d, depth, root: parentOf[d.id] || null }); for (const k of (kids[d.id] || []).sort(by)) walk(k, depth + 1); };
+  const roots = devs.filter(d => !parentOf[d.id]).sort(by);
+  for (const r of roots) walk(r, 0);
+  return { list: out, roots: roots.map(r => r.id), parentOf };
+};
+// a device's own part in a stack (chart): its use less what its picked sub-devices show on their own
+export const ownPart = (v, kidsShown) => Math.max(0, v - kidsShown.reduce((a, b) => a + b, 0));
+
+// the self-sufficiency gauges for a period (kWh): the share of the home's use not from the grid, the share of solar not
+// exported; null when it can't be said (no use, no solar)
+export const gauges = ({ used, gi, go, so }) => ({
+  self: used > 0.005 ? Math.round(clamp01((used - gi) / used) * 100) : null,
+  solar: so > 0.005 ? Math.round(clamp01((so - go) / so) * 100) : null,
+});
+
+// the low-carbon share (Electricity Maps): each hour's grid import × (100 − that hour's fossil %), plus everything the home
+// used that did not come from the grid (solar, battery). gi / fossil: per hour (fossil null: not known that hour, the
+// period's average is used). Returns { low (kWh), pct } or null without any fossil reading.
+export const lowCarbon = (gi, fossil, used) => {
+  const known = fossil.filter(v => v != null);
+  if (!known.length || !(used > 0.005)) return null;
+  const avg = known.reduce((a, b) => a + b, 0) / known.length;
+  let low = 0, grid = 0;
+  for (let i = 0; i < gi.length; i++) { const v = gi[i] || 0; grid += v; low += v * (1 - clamp01((fossil[i] ?? avg) / 100)); }
+  low += Math.max(0, used - grid);
+  return { low, pct: Math.round(clamp01(low / used) * 100) };
+};
+
+// Compare with the previous period: the steps up to `upto` (a period still going is compared on the same days only)
+export const compareSum = (cur, prev, upto = cur.length - 1) => {
+  let c = 0, p = 0;
+  for (let i = 0; i <= upto && i < cur.length; i++) { c += cur[i] || 0; p += prev[i] || 0; }
+  return { cur: c, prev: p, pct: p > 0.005 ? Math.round((c - p) / p * 100) : null };
+};
+
+// the solar forecasts linked in HA's Energy settings (energy/solar_forecast: { entry: { wh_hours: { iso: Wh } } }), added
+// up → today and tomorrow (kWh), what is still to come today, and today's peak hour; null with none
+export const forecastSum = (fc, entries, now = new Date()) => {
+  const hrs = {};
+  for (const id of entries || []) for (const [k, wh] of Object.entries(fc?.[id]?.wh_hours || {})) { const t = Date.parse(k); if (isFinite(t) && isFinite(wh)) hrs[t] = (hrs[t] || 0) + Number(wh); }
+  const ts = Object.keys(hrs).map(Number);
+  if (!ts.length) return null;
+  const d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), d1 = new Date(+d0 + 864e5), d2 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+  let today = 0, tomorrow = 0, rest = 0, peak = null;
+  for (const t of ts) {
+    const wh = hrs[t];
+    if (t >= +d0 && t < +d1) { today += wh; if (t + 3600e3 > +now) rest += t >= +now ? wh : wh * (t + 3600e3 - now) / 3600e3; if (peak == null || wh > hrs[peak]) peak = t; }
+    else if (t >= +d1 && t < +d2) tomorrow += wh;
+  }
+  return { today: today / 1000, tomorrow: tomorrow / 1000, remaining: rest / 1000, peak: peak == null || !hrs[peak] ? null : new Date(peak) };
+};
+
+// a period's grid cost from a price (own sensors): each hour's import × that hour's price (its statistics' mean); hours
+// without one use `now` (the price sensor's state, or a fixed number)
+export const costFromPrice = (giByHour, priceByHour, now) => {
+  let c = 0, any = false;
+  for (const [h, kwh] of Object.entries(giByHour)) { const p = priceByHour[h] ?? now; if (p == null || !isFinite(p)) continue; c += kwh * p; any = true; }
+  return any ? c : null;
+};
+
+// the battery's charge level: the battery_level picked, else a battery sensor (%) on the device of one of the battery's
+// meters or power sensors. hass: { states, entities }
+export const findBatteryLevel = (hass, ids) => {
+  const E = hass?.entities || {}, S = hass?.states || {};
+  for (const id of ids || []) {
+    const dev = E[id]?.device_id; if (!dev) continue;
+    const hit = Object.keys(E).find(x => E[x].device_id === dev && x.startsWith('sensor.') && S[x]?.attributes?.device_class === 'battery');
+    if (hit) return hit;
+  }
+  return null;
+};
