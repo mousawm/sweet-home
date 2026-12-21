@@ -6,8 +6,10 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Card editor, Energy: *Month starts on day* has a short label, with its explanation under the field (the long label ran over the number).
 
 ### Changed
+- Energy History: the same layout on phones, tablets and computers: the Summary · Cost · Solar tabs under the date, Custom and Compare as icons, and the Compare line on one line ("36.4 kWh vs 37.4 kWh · Sun, Dec 20"; the full sentence as its tooltip).
 
 ### Added
 

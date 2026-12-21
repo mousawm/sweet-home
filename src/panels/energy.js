@@ -430,7 +430,7 @@ export class EnergyPanels {
     const d = this._ehCur; if (!d?.dev) return [];
     return this._eDevs().map(x => x.stat).filter(id => d.dev[id]).map(id => [id, d.dev[id].reduce((a, b) => a + b, 0)]).filter(x => x[1] > 0.01).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
   }
-  // Energy History's tab row (shown on a phone only): one per panel the period has, the picked one on
+  // Energy History's tab row: one per panel the period has (Summary, Cost, Solar), the picked one on
   _ehTabsHTML() {
     const T = this._ehTabs; if (!T) return '';
     const on = T.some(x => x[0] === this._ehTab) ? this._ehTab : 'sum';
@@ -542,7 +542,7 @@ export class EnergyPanels {
       ...(SH.gauges && sun && G.solar != null ? [ring(G.solar, '#fbbf24', tr('Solar used at home'), tr('not exported'))] : []),
       ...(SH.low_carbon && d.low ? [ring(d.low.pct, '#34d399', tr('Low-carbon'), tr('{0} of {1}', kwh(d.low.low), kU(used)), this._co2Id())] : []),
     ];
-    // on a phone, one panel at a time under the date: Summary (totals, net grid), Cost, Solar (the gauges)
+    // one panel at a time under the date: Summary (totals, net grid), Cost, Solar (the gauges)
     const tabs = [['sum', tr('Summary')], ...(costRow ? [['cost', tr('Cost')]] : []), ...(gs.length ? [['solar', tr(sun ? 'Solar' : gs.length === 1 && d.low && SH.low_carbon ? 'Low-carbon' : 'Self-sufficiency')]] : [])];
     this._ehTabs = tabs.length > 1 ? tabs : null;
     const tab = this._ehTabs?.some(x => x[0] === this._ehTab) ? this._ehTab : 'sum', pn = k => `ehpn${k === tab ? ' on' : ''}`;
@@ -552,7 +552,9 @@ export class EnergyPanels {
       const CS = compareSum(d.home, P.home, upto), dn = CS.pct != null && CS.pct < 0;
       const txt = going ? tr(p === 'day' ? '{0} so far, vs {1} by the same time on {2}' : '{0} so far, vs {1} on the same days of {2}', kU(CS.cur), `<b>${kU(CS.prev)}</b>`, esc(pName))
         : tr(p === 'day' ? '{0}, vs {1} on {2}' : '{0}, vs {1} in {2}', kU(CS.cur), `<b>${kU(CS.prev)}</b>`, esc(pName));
-      return `<div class="ehcmpl ${dn ? 'down' : 'up'}">${ic(dn ? 'mdi:arrow-down' : 'mdi:arrow-up')}${CS.pct != null ? `<strong>${bidi(`${CS.pct > 0 ? '+' : CS.pct < 0 ? '−' : ''}${Math.abs(CS.pct)} %`)}</strong>` : ''}<span>${txt}</span></div>`;
+      // on one line ("36.4 kWh vs 37.4 kWh · Sun, Dec 20"); the long way as its tooltip
+      const short = tr('{0} vs {1} · {2}', kU(CS.cur), `<b>${kU(CS.prev)}</b>`, esc(pName));
+      return `<div class="ehcmpl ${dn ? 'down' : 'up'}" title="${esc(txt.replace(/<[^>]+>/g, ''))}">${ic(dn ? 'mdi:arrow-down' : 'mdi:arrow-up')}${CS.pct != null ? `<strong>${bidi(`${CS.pct > 0 ? '+' : CS.pct < 0 ? '−' : ''}${Math.abs(CS.pct)} %`)}</strong>` : ''}<span class="sht">${short}</span></div>`;
     })();
     // gas & water: the period's total, its cost, the change vs the period before, small bars
     const gw = !SH.gas_water ? '' : [['gas', 'mdi:fire', tr('Gas'), '#fb923c'], ['water', 'mdi:water', tr('Water'), '#38bdf8']].map(([k, icon, name, col]) => {
