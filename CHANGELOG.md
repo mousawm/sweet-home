@@ -9,10 +9,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Energy: with several solar sources in Home Assistant's Energy settings (inverters, strings, battery PV inputs), Energy History, today's power chart and the live solar power now add them all up, as Home Assistant's Energy dashboard does. Only the first was read, so a source that reads 0 hid all solar.
 
 ### Changed
+- Energy: a home with no solar shows Grid → Home only: no Solar bubble at 0 W, and no Solar in the power chart's legend, the Power sheet or Energy History.
 - Energy: lines hidden on today's power chart (tap Solar, Grid, Exported or Home in its legend) stay hidden on that device after a reload.
 
 ### Added
 - Energy: `solar_energy` (card editor: Tabs & panels → Energy) picks the solar energy meter, or several, for Energy History and today's power chart, in place of Home Assistant's Energy settings.
+- Energy: `solar_power` takes a list of power sensors too (added up).
 
 ## v0.6.85 — 2026-12-20
 

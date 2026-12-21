@@ -1357,7 +1357,7 @@ export function buildModel(cfg = {}, hass) {
     },
     ehist: { gridIn: null, gridOut: null, solar: null, devices: arr(EN.devices).map(d => [d.entity, d.name, d.icon || 'mdi:flash', d.color || '#38bdf8', d.max_kwh_per_hour]) },
     energy: {
-      grid: EN.grid_power || null, solar: EN.solar_power || null, solars: EN.solar_power ? [EN.solar_power] : [], current: EN.current || null,
+      grid: EN.grid_power || null, solar: arr(EN.solar_power)[0] || null, solars: arr(EN.solar_power).filter(Boolean), current: EN.current || null,
       // Month / Year: from Home Assistant's Energy statistics (energy_dashboard_totals, on by default), else the picked sensors
       monthly: EN.energy_dashboard_totals === false ? EN.month_sensor || null : null, yearly: EN.energy_dashboard_totals === false ? EN.year_sensor || null : null,
       stored: EN.stored_sensor || null,

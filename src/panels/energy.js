@@ -11,18 +11,18 @@ export class EnergyPanels {
   // Power sheet: from the header "… now" chip, instead of HA's more-info of the grid sensor
   // (long press still opens that; double tap = solar). Live split, today's chart (same as the Energy tab), top devices.
   _powerHTML(head) {
-    const g = this.n(E.energy.grid) ?? 0, sol = this._solW() ?? 0, home = Math.max(0, g + sol), exp = g < 0;
+    const g = this.n(E.energy.grid) ?? 0, sol = this._solW() ?? 0, home = Math.max(0, g + sol), exp = g < 0, sun = this._hasSolar();
     const selfUse = home > 0 ? Math.round(Math.min(sol, home) / home * 100) : 0;
     const cons = this._eConsumers().map(([id, n, i]) => [n, i, this.n(id), id]).filter(c => c[2] != null && c[2] >= 6).sort((a, b) => b[2] - a[2]).slice(0, 6);
     const max = Math.max(1, ...cons.map(c => c[2]));
     const big = (id, icon, label, w, col, sub) => `<div class="pwb" data-act="more" data-id="${id}" style="--c:${col}">${ic(icon)}<span>${label}</span><b>${fmtW(w)}</b><small>${sub}</small></div>`;
     return head('mdi:flash', tr("Power Now"), exp ? `Sending ${fmtW(-g).replace(/<\/?small>/g, ' ').replace(/<[^>]+>/g, '').trim()} to the grid` : sol > 1 ? `Solar covers ${selfUse}% of the home` : tr("All from the grid"))
-      + `<div class="pwbig">
+      + `<div class="pwbig${sun ? '' : ' two'}">
           ${big(E.energy.current, 'mdi:home-lightning-bolt', 'Home', home, '#e7ecf6', this.ok(E.energy.current) ? this.f(E.energy.current, 1) : 'using now')}
-          ${big(E.energy.solar, 'mdi:solar-panel-large', 'Solar', sol, '#fbbf24', sol > 1 ? 'producing' : 'idle')}
+          ${sun ? big(this._solId() || E.energy.solar, 'mdi:solar-panel-large', 'Solar', sol, '#fbbf24', sol > 1 ? 'producing' : 'idle') : ''}
           ${big(E.energy.grid, 'mdi:transmission-tower', exp ? tr("To Grid") : tr("From Grid"), Math.abs(g), exp ? '#34d399' : '#60a5fa', exp ? 'exporting' : 'importing')}
         </div>
-        ${home > 0 ? `<div class="pwmix"><i style="width:${selfUse}%;background:#fbbf24"></i><i style="width:${100 - selfUse}%;background:#60a5fa"></i></div>
+        ${home > 0 && sun ? `<div class="pwmix"><i style="width:${selfUse}%;background:#fbbf24"></i><i style="width:${100 - selfUse}%;background:#60a5fa"></i></div>
           <div class="pwmixl"><span><i style="background:#fbbf24"></i>${tr("Solar")} ${selfUse}%</span><span><i style="background:#60a5fa"></i>${tr("Grid")} ${100 - selfUse}%</span></div>` : ''}
         <div class="dsec">${tr("Today")}</div>
         <div class="spark pwspark" id="spark2">${this._sparkSVG()}</div>
@@ -39,24 +39,25 @@ export class EnergyPanels {
     const cons = this._eConsumers().map(([id, n, i]) => [n, i, this.n(id), id]).filter(c => c[2] != null && c[2] >= 6).sort((a, b) => b[2] - a[2]); // HA energy devices (no car); under 6 W hidden
     const max = Math.max(1, ...cons.map(c => c[2]));
     // top 3 devices drawing power right now, branching off the Home node
-    const top = cons.slice(0, 3), FH = top.length ? 292 : 170;
+    // no solar: Grid → Home only, moved up into the Solar bubble's place (OY)
+    const sun = this._hasSolar(), OY = sun ? 0 : 96, top = cons.slice(0, 3), FH = (top.length ? 292 : 170) - OY;
     const DX = [246, 150, 54];
     const devPaths = top.map((c, k) => `<path class="fl act dev s${spd(c[2])}" d="${k === 0 ? 'M246 186 L246 212' : `M246 186 C246 200, ${DX[k]} 196, ${DX[k]} 212`}"/>`).join('');
     // a bubble glows while power flows through it (Solar producing, Grid importing or exporting, Home and devices using)
     const on = w => (Math.abs(w) > 5 ? 'on' : '');
     const devNodes = top.map(([n, i, w, id], k) => `<div class="node n-dev ${on(w)}" style="left:${(DX[k] / 300 * 100).toFixed(2)}%" data-act="more" data-id="${id}">${ic(i)}<b>${fmtW(w)}</b><span>${esc(n)}</span></div>`).join('');
     return `<div class="ch">${ic('mdi:solar-power-variant')}<h3>${tr("Energy")}</h3><span class="pill" style="--c:${exporting ? '#34d399' : '#fbbf24'}">${exporting ? tr("Exporting") : tr("Importing")}</span></div>
-      <div class="flow" style="height:${FH}px">
-        <svg viewBox="0 0 300 ${FH}" class="flowsvg">
+      <div class="flow${sun ? '' : ' nosun'}" style="height:${FH}px">
+        <svg viewBox="0 0 300 ${FH}" class="flowsvg"><g transform="translate(0 ${-OY})">
           <defs>
             <linearGradient id="gS" x1="0" x2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#f472b6"/></linearGradient>
           </defs>
-          <path class="fl ${flowS > 1 ? 'act s' + spd(flowS) : ''} sun" d="M176 22 C222 22, 246 48, 246 94"/>
+          ${sun ? `<path class="fl ${flowS > 1 ? 'act s' + spd(flowS) : ''} sun" d="M176 22 C222 22, 246 48, 246 94"/>` : ''}
           <path class="fl ${!exporting && g > 1 ? 'act s' + spd(g) : ''} grid" d="M82 120 L218 120"/>
-          <path class="fl ${exporting ? 'act s' + spd(-g) : ''} exp" d="M124 22 C78 22, 54 48, 54 94"/>
+          ${sun ? `<path class="fl ${exporting ? 'act s' + spd(-g) : ''} exp" d="M124 22 C78 22, 54 48, 54 94"/>` : ''}
           ${devPaths}
-        </svg>
-        <div class="node n-sun ${on(s)}" ${this._solId() ? `data-act="more" data-id="${this._solId()}"` : ''}>${ic('mdi:solar-panel-large')}<b>${fmtW(s)}</b><span>${tr("Solar")}</span></div>
+        </g></svg>
+        ${sun ? `<div class="node n-sun ${on(s)}" ${this._solId() ? `data-act="more" data-id="${this._solId()}"` : ''}>${ic('mdi:solar-panel-large')}<b>${fmtW(s)}</b><span>${tr("Solar")}</span></div>` : ''}
         <div class="node n-grid ${exporting ? 'exp' : ''} ${on(g)}" ${this.s(E.energy.grid) ? `data-act="more" data-id="${E.energy.grid}"` : ''}>${ic('mdi:transmission-tower')}<b>${fmtW(Math.abs(g))}</b><span>${exporting ? tr("To Grid") : tr("From Grid")}</span></div>
         <div class="node n-home ${on(home)}" ${this.s(E.energy.current) ? `data-act="more" data-id="${E.energy.current}"` : ''}>${ic('mdi:home-lightning-bolt')}<b>${fmtW(home)}</b><span>${tr("Home")}${E.energy.current ? ` · ${this.f(E.energy.current, 1)}` : ''}</span></div>
         ${devNodes}
@@ -165,7 +166,7 @@ export class EnergyPanels {
     // live power = the power sensors (stat_rate) of HA's Energy settings, unless the card config names others
     const P = this._eprefs?.energy_sources || [], g = P.find(x => x.type === 'grid');
     // live power: picked in the card (grid and / or solar) — then only those — else Home Assistant's Energy settings
-    const own = !!(this._config?.panels?.energy?.grid_power || this._config?.panels?.energy?.solar_power);
+    const own = !!(this._config?.panels?.energy?.grid_power || [].concat(this._config?.panels?.energy?.solar_power || []).length);
     if (!E.energy.grid && !own) E.energy.grid = g?.stat_rate || g?.power?.[0]?.stat_rate || null;
     // solar: every solar source's power sensor, added up (several inverters, strings or battery PV inputs)
     if (!E.energy.solar && !own) { const sr = this._eSrc().solarRates; E.energy.solars = sr; E.energy.solar = sr[0] || null; }
@@ -187,6 +188,9 @@ export class EnergyPanels {
     let w = null; for (const id of ids) { const v = this.n(id); if (v != null) w = (w ?? 0) + Math.max(0, v); }
     return w;
   }
+  // does this home have solar? Not known until HA's Energy settings arrive (then: shown); no solar source there and none in the
+  // card (solar_power / solar_energy): no Solar bubble, legend item or history box (a grid-only home)
+  _hasSolar() { return this._eprefs === undefined || !!(E.energy.solar || E.energy.solars?.length || this._eSrc().solar.length); }
   // the solar power sensor a tap on Solar opens: the one producing most now (with several sources)
   _solId() { const ids = (E.energy.solars?.length ? E.energy.solars : [E.energy.solar]).filter(id => this.s(id)); return ids.sort((a, b) => (this.n(b) ?? 0) - (this.n(a) ?? 0))[0] || null; }
   // the power chart's legend items hidden on this device (kept across reloads)
@@ -310,7 +314,8 @@ export class EnergyPanels {
     if (d.error) return head + `<div class="sk-empty eh-msg">${tr("Couldn't load energy history")}</div>`;
     const b = this._eh.bar != null && this._eh.bar < R.n ? this._eh.bar : null;
     const sum = a => a.reduce((x, y) => x + y, 0);
-    const used = sum(d.home), H = this._eSrc();
+    // a grid-only home: no Solar box; no Exported box either unless it has an export meter
+    const used = sum(d.home), H = this._eSrc(), sun = this._hasSolar(), showOut = sun || !!H.gridOut;
     const devs = this._eDevs().filter(x => d.dev[x.stat]).map(({ stat: id, n, i, c }) => ({ id, n: tc(n), i, c, a: d.dev[id], t: sum(d.dev[id]) })).filter(x => x.t > 0.005).sort((a, b) => b.t - a.t);
     const sel = (this._eh.sel || devs.map(x => x.id)).filter(id => devs.some(x => x.id === id));
     const series = sel.map(id => devs.find(x => x.id === id));
@@ -341,11 +346,11 @@ export class EnergyPanels {
       : `<div class="ehdh on"><div><b>${esc(R.bl(b))}</b><span>${tr('{0} kWh used', kwh(d.home[b]))} · ${net < 0 ? `<i class="green">${tr('net exported {0}', kU(-net))}</i>` : `<i class="blue">${tr('net imported {0}', kU(net))}</i>`}</span></div>
         <button class="ehx0" data-act="ehbar" data-i="${b}" aria-label="${tr("Show the whole period")}">${ic('mdi:close')}${tr("Whole period")}</button></div>`;
     this._ehBody = `
-      <div class="kpis four eh4">
+      <div class="kpis ${['', 'one', 'two', '', 'four'][2 + !!sun + !!showOut]} eh4">
         <div data-act="more" data-id="${E.energy.current}"><span>${tr("Used")}</span><b>${kU(used)}</b></div>
         <div data-act="more" data-id="${H.gridIn}"><span>${tr("From Grid")}</span><b>${kU(sum(d.gi))}</b></div>
-        <div data-act="more" data-id="${d.soTop || H.solar[0] || ''}"><span>${tr("Solar")}</span><b class="amber">${kU(sum(d.so))}</b></div>
-        <div data-act="more" data-id="${H.gridOut}"><span>${tr("Exported")}</span><b class="green">${kU(sum(d.go))}</b></div>
+        ${sun ? `<div data-act="more" data-id="${d.soTop || H.solar[0] || ''}"><span>${tr("Solar")}</span><b class="amber">${kU(sum(d.so))}</b></div>` : ''}
+        ${showOut ? `<div data-act="more" data-id="${H.gridOut}"><span>${tr("Exported")}</span><b class="green">${kU(sum(d.go))}</b></div>` : ''}
       </div>
       ${(() => { // grid balance, as HA's "Grid energy balance": imported − exported
         const gi = sum(d.gi), go = sum(d.go), net = gi - go, exp = net < 0, tot = Math.max(0.01, gi + go);
@@ -369,7 +374,7 @@ export class EnergyPanels {
     const H = this._hist;
     if (!H) return `<div class="spk-load"><div class="spk-wrap"><div class="spk-y"></div><div class="spk skelchart">${Array.from({ length: 24 }, (_, i) => `<i style="height:${18 + ((i * 29) % 55)}%"></i>`).join('')}</div><div class="spk-x"></div></div>
       <div class="sk-lg">${skl('62%', 12)}</div>${skPill("Loading today's power…")}</div>`;
-    const hide = this._spkHidden();
+    const hide = this._spkHidden(), sun = this._hasSolar();
     const B = H.grid.length, now = new Date(), day0 = H.day0;
     const nowI = clamp(Math.floor((now - day0) / 3e5), 0, B - 1);
     // series (W); the bucket for "now" follows the live sensors
@@ -435,7 +440,7 @@ export class EnergyPanels {
       </div>
       <div class="spk-x">${[0, 6, 12, 18, 24].map(hh).join('')}</div>
     </div>
-    <div class="sk-lg">${leg('solar', '#fbbf24', tr('Solar'))}${leg('import', '#60a5fa', tr('Grid'))}${leg('export', '#34d399', tr('Exported'))}${leg('home', 'transparent', homeL, 'dash')}
+    <div class="sk-lg">${sun ? leg('solar', '#fbbf24', tr('Solar')) : ''}${leg('import', '#60a5fa', tr('Grid'))}${sun || X.some(v => v > 0) ? leg('export', '#34d399', tr('Exported')) : ''}${leg('home', 'transparent', homeL, 'dash')}
       <span>${pk >= 0 ? `${tr('Peak')} ${fmtW(Hm[pk])} · ${bidi(fmt(pk))}` : ''}</span></div>`;
   }
   // Today's power chart from the SAME data as HA's Energy dashboard: the grid in / out and solar energy

@@ -491,7 +491,7 @@ try {
     card.removeEventListener('hass-more-info', on);
     const tpl = document.createElement('template'); tpl.innerHTML = card._rEnergy(); // the Energy card's markup (it is drawn when it scrolls into view)
     const nodes = [...tpl.content.querySelectorAll('.flow .node.n-home, .flow .node.n-sun, .flow .node.n-grid')];
-    return (!fired && nodes.length === 3 && nodes.every(n => !n.dataset.act ? !n.dataset.id : n.dataset.act === 'more' && !!card._hass.states[n.dataset.id])
+    return (!fired && nodes.length === (card._hasSolar() ? 3 : 2) && nodes.every(n => !n.dataset.act ? !n.dataset.id : n.dataset.act === 'more' && !!card._hass.states[n.dataset.id])
       && !tpl.content.querySelector('.n-home').dataset.act && !/Home ·/.test(tpl.content.querySelector('.n-home').textContent)) || JSON.stringify({ fired, n: nodes.map(n => [n.className, n.dataset.act, n.dataset.id, n.dataset.kind]) });
   }); check('energy flow: Home / Solar / Grid open their own sensor, or do nothing without one (never a "null" dialog)', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -1310,6 +1310,36 @@ try {
     card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card.setConfig(cfg0); await new Promise(r => setTimeout(r, 900));
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('energy: several solar sources are added up (history, today\'s chart, live power), solar_energy wins; hidden legend items stay hidden after a reload', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // a home with no solar: Grid → Home only (no Solar bubble, legend item, Power-sheet box or history box);
+    // solar_power as a list: the sensors added up
+    const cfg0 = card._config, h = card._hass._raw || card._hass, keep = { ...h.states }, out = {}, pr0 = card._eprefs, st0 = card._stats;
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { grid_power: 'sensor.grid_power' } } }); await new Promise(r => setTimeout(r, 900));
+    card._eprefs = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.gi' }] }] }; card._stats = async () => ({});
+    const html = s => { const t = document.createElement('template'); t.innerHTML = s; return t.content; };
+    const f = html(card._rEnergy());
+    out.flow = !f.querySelector('.n-sun') && !!f.querySelector('.flow.nosun .n-grid') && !!f.querySelector('.n-home') && !f.querySelector('path.sun');
+    out.sheet = !/Solar/.test(card._powerHTML(() => ''));
+    card._hist = { day0: new Date(new Date().setHours(0, 0, 0, 0)), grid: new Array(288).fill(300), solar: new Array(288).fill(0) };
+    const lg = [...html(card._sparkSVG()).querySelectorAll('.sk-lg button')].map(b => b.dataset.k).join();
+    out.legend = lg === 'import,home' || lg;
+    // Energy History: Used and From Grid only (no Solar box, no Exported box without an export meter)
+    const sec = card._sections.find(x => x.el.id === 'ehist'), off0 = sec.off, disp0 = sec.el.style.display, l0 = card._ehLoad, eh0 = card._eh; sec.off = false; sec.el.style.display = '';
+    card._ehLoad = function (key, Rg) { const z = v => new Array(Rg.n).fill(v); this._ehCache[key] = { gi: z(0.4), go: z(0), so: z(0), home: z(0.4), dev: {} }; this._rerender('ehist'); };
+    card._ehCache = {}; card._eh = { p: 'day', off: 0, sel: null, bar: null }; card._setTab('energy'); card._rerender('ehist'); await new Promise(r => setTimeout(r, 80));
+    const ks = [...card.shadowRoot.getElementById('ehist').querySelectorAll('.eh4 > div span')].map(x => x.textContent).join();
+    out.hist = ks === 'Used,From Grid' || ks;
+    card._ehLoad = l0; card._eh = eh0; sec.off = off0; sec.el.style.display = disp0; card._ehBody = null;
+    // a home with solar keeps the bubble
+    card._eprefs = { energy_sources: [{ type: 'solar', stat_energy_from: 'sensor.pv1' }] };
+    out.withSolar = !!html(card._rEnergy()).querySelector('.n-sun') && !html(card._rEnergy()).querySelector('.nosun');
+    // solar_power as a list
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { solar_power: ['sensor.sa', 'sensor.sb'] } } }); await new Promise(r => setTimeout(r, 900));
+    h.states = { ...keep, 'sensor.sa': { state: '300', attributes: {} }, 'sensor.sb': { state: '200', attributes: {} } }; card._hass = h;
+    out.list = card._solW() === 500 && card._solId() === 'sensor.sa';
+    h.states = keep; card._hass = h; card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card._hist = null; card.setConfig(cfg0); await new Promise(r => setTimeout(r, 900));
+    return Object.values(out).every(v => v === true) || JSON.stringify(out);
+  }); check('energy: a home with no solar shows Grid → Home only (no Solar bubble, legend item or Power-sheet box); solar_power can be a list', r === true, r); }
   check('no page errors (card)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
