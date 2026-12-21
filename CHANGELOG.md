@@ -8,7 +8,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
-- Tests run faster: the browser tests wait until the card is ready instead of fixed pauses, and on GitHub they run as parallel jobs.
+- Tests run faster: the browser tests wait until the card is ready instead of fixed pauses, and on GitHub they and the visual tests run as parallel jobs.
 - Tests: the curtain and glass door checks wait for the 3D piece to finish moving, so they pass on slower machines too.
 
 ### Added
