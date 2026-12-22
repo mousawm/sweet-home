@@ -6,11 +6,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
-- Tab bar: opening a tab whose icon is lit (an AC running, the car charging, something playing) fades straight to the theme's colour, in every theme. It flashed grey or white first. Closing a tab no longer flashes either.
 
 ### Changed
 
 ### Added
+
+## v0.6.88-beta.1 — 2026-12-22
+
+### Fixed
+- Tab bar: opening a tab whose icon is lit (an AC running, the car charging, something playing) fades straight to the theme's colour, in every theme. It flashed grey or white first. Closing a tab no longer flashes either.
 
 ## v0.6.87 — 2026-12-22
 
