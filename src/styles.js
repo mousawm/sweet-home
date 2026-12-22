@@ -55,14 +55,18 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 .tb.on{color:var(--hi);background:none}
 .tb.on::before{content:'';position:absolute;top:0;left:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,rgba(99,102,241,.42),rgba(20,184,166,.3));box-shadow:inset 0 0 0 1px rgba(var(--ink),.13),inset 0 1px 0 rgba(var(--ink),.1),0 2px 9px -4px rgba(99,102,241,.75)}
 /* the tab's icon carries its signals: a counter on its corner (needs attention; the opposite corner in Arabic, with a
-   cut-out ring in the bar's colour) or a soft glow in the tab's colour (something running; the open tab's icon keeps the
-   open tab's own colour, as every open tab) */
+   cut-out ring in the bar's colour) or a soft glow in the tab's colour (something running; on the open tab the
+   icon takes the open tab's own colour, and the glow with it: it is always drawn in the icon's colour) */
 .tb .ti{position:relative;display:grid;place-items:center;line-height:0}
 .tb .bd{position:absolute;top:-8px;inset-inline-end:-10px;font-style:normal;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:9px;display:grid;place-items:center;font-size:10px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;color:#0b1222;background:#cbd5e1;box-shadow:0 0 0 2px rgb(var(--s3));pointer-events:none}
 :host([tabbadge=bottom]) .tb .bd{top:auto;bottom:-8px}
-.tb.glow:not(.on) .ti ha-icon{color:var(--g);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--g) 45%,transparent))}
+.tb.glow .ti ha-icon{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--gc) var(--gl,45%),transparent))}
+/* --gc: the glow's colour, the same as the icon's (written out, not currentColor: browsers can't fade a mix with that, the
+   glow went out for the length of the fade). Stronger on the open tab, whose fill has nearly the same colour */
+.tb{--gc:var(--g)}.tb.on{--gc:var(--hi);--gl:95%}
+.tb.glow:not(.on) .ti ha-icon{color:var(--g)}
 .tb.glow:not(.on) .tl{color:color-mix(in srgb,var(--g) 70%,var(--mu))}
-:host([look=light]) .tb.glow:not(.on) .ti ha-icon{filter:none}
+:host([look=light]) .tb.glow .ti ha-icon{filter:none}
 .bd.warn{background:var(--rose);color:#fff}.bd.info{background:var(--blue)}.bd.good{background:var(--green)}.bd.pink{background:#f472b6}
 .tab{display:none;animation:tabin .35s ease}
 .tab.on{display:block}
@@ -1412,12 +1416,12 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* the tab bar: one colour per tab, the open one filled */
 :host([theme=terracotta]) .tabs{background:var(--grain),color-mix(in srgb,var(--card) 92%,transparent);border-color:var(--line);box-shadow:0 12px 26px -16px rgba(0,0,0,.6)}
 :host([theme=terracotta][look=light]) .tabs{box-shadow:0 10px 22px -16px rgba(92,62,40,.45)}
-:host([theme=terracotta]) .tb{--tc:var(--teal)}
+:host([theme=terracotta]) .tb{--tc:var(--teal);--gc:var(--tc)}
 :host([theme=terracotta]) .tb:is([data-tab=security],[data-tab=car]){--tc:var(--rose)}
 :host([theme=terracotta]) .tb:is([data-tab=energy],[data-tab=system]){--tc:var(--amber)}
 :host([theme=terracotta]) .tb:is([data-tab=calendar],[data-tab=water],[data-tab=media]){--tc:var(--blue)}
 /* something running (an AC on…): only the icon glows, in the tab's colour; the tab is not filled like the open one */
-:host([theme=terracotta]) .tb.glow:not(.on) .ti ha-icon,:host([theme=terracotta][look=light]) .tb.glow:not(.on) .ti ha-icon{color:var(--tc);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--tc) 60%,transparent))}
+:host([theme=terracotta]) .tb.glow .ti ha-icon,:host([theme=terracotta][look=light]) .tb.glow .ti ha-icon{color:var(--tc);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--gc) var(--gl,60%),transparent))}
 :host([theme=terracotta]) .tb.glow:not(.on) .tl{color:color-mix(in srgb,var(--tc) 70%,var(--tx))}
 :host([theme=terracotta]) .tb.on{color:var(--hi)}
 :host([theme=terracotta]) .tb.on::before{background:color-mix(in srgb,var(--tc) 30%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 60%,transparent),0 3px 10px -5px color-mix(in srgb,var(--tc) 70%,transparent)}
@@ -1484,7 +1488,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) .tabs{background:color-mix(in srgb,var(--card) 94%,transparent);border-color:transparent;box-shadow:var(--c-card-sh);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 :host([theme=carbon][look=light]) .tabs{border-color:var(--line)}
 :host([theme=carbon]) .tb{border-radius:11px}
-:host([theme=carbon]) .tb.on{color:var(--hi)}
+:host([theme=carbon]) .tb.on{color:var(--hi);--gc:var(--tx)}
 :host([theme=carbon]) .tb.on::before{background:var(--c-raise);box-shadow:var(--c-raise-sh)}
 :host([theme=carbon]) .tb.on ha-icon{color:var(--tx)}
 :host([theme=carbon]) .tb .bd{background:#e8573f;color:#fff;box-shadow:0 0 0 2px var(--card)}
@@ -1594,9 +1598,9 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* the tab bar: frosted; the open tab in ice; a tab with something running only glows (as in the classic look) */
 :host([theme=winter]) .tabs{background:rgba(18,40,62,.55);border-color:var(--w-rim);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 14px 30px -18px rgba(0,0,0,.7)}
 :host([theme=winter][wtone]) .tabs{background:rgba(255,255,255,.1);box-shadow:inset 0 0 14px rgba(255,255,255,.1),0 12px 26px -18px rgba(20,50,80,.55)}
-:host([theme=winter]) .tb.on{color:var(--teal)}
+:host([theme=winter]) .tb.on{color:var(--teal);--gc:var(--teal)}
 :host([theme=winter]) .tb.on::before{background:color-mix(in srgb,var(--teal) 17%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--teal) 55%,transparent),0 0 14px -4px color-mix(in srgb,var(--teal) 55%,transparent)}
-:host([theme=winter][wtone]) .tb.on{color:#e0fbff}:host([theme=winter][wtone]) .tb.on::before{background:rgba(126,234,252,.24)}
+:host([theme=winter][wtone]) .tb.on{color:#e0fbff;--gc:#e0fbff}:host([theme=winter][wtone]) .tb.on::before{background:rgba(126,234,252,.24)}
 :host([theme=winter]) .tb.on ha-icon{color:inherit}
 :host([theme=winter][wtone]) .tb{color:#eef4f9}
 :host([theme=winter]) .seg{background:rgba(0,0,0,.18)}
@@ -1704,12 +1708,14 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=frieren]) .tb{color:var(--tx);border-radius:8px}
 :host([theme=frieren]) .tb .ti{width:38px;height:38px;flex:none;background:var(--fz-b-slate) center/contain no-repeat;filter:drop-shadow(0 2px 2px rgba(40,25,5,.25));transition:transform .2s cubic-bezier(.2,.8,.2,1),background-image .25s,filter .25s}
 :host([theme=frieren]) .tb ha-icon{--mdc-icon-size:18px;color:#efe2bf}
-:host([theme=frieren]) .tb.on{color:var(--hi)}
+:host([theme=frieren]) .tb.on{color:var(--hi);--gc:#fff6dc}
 :host([theme=frieren]) .tb.on::before{background:color-mix(in srgb,var(--fz-gold) 16%,transparent);box-shadow:inset 0 0 0 1px var(--fz-gold2),inset 0 1px 0 rgba(255,250,235,.25),0 2px 6px -3px rgba(40,25,5,.5)}
 :host([theme=frieren]:not([look=light])) .tb.on::before{background:#243154}
 :host([theme=frieren]) .tb.on .ti{background-image:var(--fz-b-teal);filter:drop-shadow(0 0 5px rgba(230,200,130,.55))}
 :host([theme=frieren]) .tb.on ha-icon{color:#fff6dc}
-:host([theme=frieren]) .tb.glow:not(.on) .ti ha-icon{color:#7de6cf;filter:drop-shadow(0 0 4px rgba(125,230,207,.6))}
+:host([theme=frieren]) .tb.glow .ti ha-icon{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--gc) var(--gl,60%),transparent))}
+:host([theme=frieren]) .tb{--gc:#7de6cf}
+:host([theme=frieren]) .tb.glow:not(.on) .ti ha-icon{color:var(--gc)}
 :host([theme=frieren]) .tb.glow:not(.on) .tl{color:var(--tx)}
 :host([theme=frieren]) .tb .bd{inset-inline-end:-7px;color:#fff;background:radial-gradient(circle at 50% 35%,#b7566a,#8a3346);box-shadow:0 0 0 1.5px rgba(240,190,200,.6)}
 :host([theme=frieren]) .tb .bd:not(.warn){background:#5c7488}
@@ -1790,7 +1796,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=home-assistant]) .card{background:var(--card,var(--panel));border:var(--sh-ha-bw,1px) solid var(--sh-ha-bc,var(--line));border-radius:var(--sh-ha-radius,16px);box-shadow:var(--sh-ha-shadow,none);backdrop-filter:var(--sh-ha-blur,none);-webkit-backdrop-filter:var(--sh-ha-blur,none)}
 :host([theme=home-assistant]) .card.own{--ha-card-border-radius:var(--sh-ha-radius,16px)}
 :host([theme=home-assistant]) .tabs,:host([theme=home-assistant][look=light]) .tabs{background:var(--card,rgba(var(--s3),.72));border:var(--sh-ha-bw,1px) solid var(--sh-ha-bc,var(--line));border-radius:var(--sh-ha-radius,16px);box-shadow:var(--sh-ha-shadow,none)}
-:host([theme=home-assistant]) .tb.on{color:var(--teal)}
+:host([theme=home-assistant]) .tb.on{color:var(--teal);--gc:var(--teal)}
 :host([theme=home-assistant]) .tb.on::before{background:color-mix(in srgb,var(--teal) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--teal) 40%,transparent)}
 :host([theme=home-assistant]) .clock #time,:host([theme=home-assistant][look=light]) .clock #time{background:none;color:var(--hi);-webkit-text-fill-color:currentColor}
 :host([theme=home-assistant]) .title>ha-icon,:host([theme=home-assistant][look=light]) .title>ha-icon{color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,transparent);box-shadow:none}
