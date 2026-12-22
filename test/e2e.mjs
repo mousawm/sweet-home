@@ -272,6 +272,26 @@ try {
     const C = 'rgb(255,170,90)';
     check('the Media tab\'s TV light, a light button, furniture rows, the room label\'s bulb and a lamp\'s badge take the bulb\'s colour (plain when off)', ['row', 'wrap', 'slider', 'button', 'badge'].every(k => r[k] === C) && r.pill?.includes(C) && !!r.label && r.ent && r.off, JSON.stringify(r));
   }
+  { // the light look: a white light's row, slider and words, the "Light on" pill and a button stand out from the white card
+    const r = await p.evaluate(async () => {
+      const cfg = JSON.parse(JSON.stringify(card._config)), h = window.hassObj, L = 'light.bedside_lamp', q = x => card.shadowRoot.querySelector(x);
+      const c = JSON.parse(JSON.stringify(cfg)); c.appearance = 'light'; c.panels = { ...(c.panels || {}), tv_light: { light: L }, media: { ...(c.panels?.media || {}), buttons: [{ entity: L }] } };
+      const white = { ...h.states[L], state: 'on', attributes: { ...h.states[L].attributes, supported_color_modes: ['rgb'], brightness: 180, rgb_color: [255, 253, 248] } };
+      card.setConfig(c); card.hass = { ...h, states: { ...h.states, [L]: white } }; card._setTab('media'); await settle();
+      // any CSS colour drawn on white → how dark it is there (0 white … 255 black)
+      const x = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+      const dark = col => { x.fillStyle = '#fff'; x.fillRect(0, 0, 1, 1); x.fillStyle = col; x.fillRect(0, 0, 1, 1); return 255 - x.getImageData(0, 0, 1, 1).data[1]; };
+      const css = (s, k) => { const e = q(s); if (!e) return -1; e.style.transition = 'none'; return dark(getComputedStyle(e)[k]); };
+      const row = `#tvlight .lrow[data-id="${L}"]`, sl = q(`#tvlight .sl[data-bright="${L}"]`), probe = document.createElement('i');
+      const out = { look: card.getAttribute('look'), row: css(row, 'borderTopColor'), word: css(row + ' b', 'color'), pill: css('#tvlight .pill', 'color'), button: css(`.mbtns .tile[data-id="${L}"]`, 'borderTopColor') };
+      // the slider keeps the light's own colour; its outline (--so) is the darker one
+      out.fill = sl.style.getPropertyValue('--c'); out.outlined = (getComputedStyle(sl).backgroundImage.match(/linear-gradient/g) || []).length === 2;
+      probe.style.color = getComputedStyle(sl).getPropertyValue('--so'); q('#tvlight').append(probe); out.slider = dark(getComputedStyle(probe).color); probe.remove();
+      card._setTab('home'); card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle();
+      return out;
+    });
+    check('light look: a white light still looks on (its row, slider, words, "Light on" pill and button stand out from the card)', r.look === 'light' && r.row > 50 && r.fill === 'rgb(255,253,248)' && r.outlined && r.slider > 50 && r.button > 50 && r.word > 110 && r.pill > 110, JSON.stringify(r));
+  }
   { // All on / All off (lights_switch: true, off by default) by Lights in a room with 2+ lights; hidden per room (edit mode: the eye)
     const r = await p.evaluate(async () => {
       const wait = ms => new Promise(res => setTimeout(res, ms)), keep = JSON.stringify(card._config), q = () => card.shadowRoot.querySelector('#drawer [data-act=roomlights]');

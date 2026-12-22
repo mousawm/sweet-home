@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- In the light look, a white light's row looks on: the row and brightness slider keep the light's colour inside a darker outline, and “On” / % and the TV light's “Light on” are darker, in the Media tab, the room panel and the Lights sheet. They were white on white.
 
 ### Changed
 
