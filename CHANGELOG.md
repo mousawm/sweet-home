@@ -11,6 +11,11 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.88-beta.2 — 2026-12-22
+
+### Changed
+- Tab bar: the open tab's highlight is one piece that glides to the tab you open, with its outline and glow, while the icons and labels fade to their colours. Before, the outline jumped to the new tab and its fill followed. On a touch screen the tapped icon dips instead of the whole tab flashing brighter.
+
 ## v0.6.88-beta.1 — 2026-12-22
 
 ### Fixed

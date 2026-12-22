@@ -2916,6 +2916,25 @@ try {
       for (const [a, v] of was) set(a, v);
       tb.className = had; tb.style.removeProperty('--g'); done();
       out.tabFade = !bad.length; if (bad.length) out.tabFadeBad = bad; }
+    { // the open tab's highlight glides from the tab before (from where it is, when tapped again on the way); one piece, in every theme
+      const bar = card.shadowRoot.getElementById('tabs'), tb = k => bar.querySelector(`.tb[data-tab=${k}]`), was = card._tab, bad = [];
+      const x = () => { const b = bar.querySelector('.tb.on'), m = new DOMMatrixReadOnly(getComputedStyle(b, '::before').transform); return b.offsetLeft + m.m41; };
+      const glide = () => bar.getAnimations({ subtree: true }).find(a => a.effect.pseudoElement === '::before' && a.effect.getKeyframes()[0].transform);
+      const near = (a, b) => Math.abs(a - b) < 1.5;
+      card._setTab('home'); glide()?.finish();
+      const home = x(); tb('media').click(); const g = glide(); if (!g) bad.push('no glide'); else {
+        g.pause(); g.currentTime = 0; if (!near(x(), home)) bad.push(`starts at ${x()}, not ${home}`);
+        g.currentTime = 90; const mid = x(); if (!(mid > home + 5 && mid < tb('media').offsetLeft - 5)) bad.push(`half way at ${mid}`);
+        tb('security').click(); const g2 = glide(); if (!g2) bad.push('no second glide'); else { g2.pause(); g2.currentTime = 0; if (!near(x(), mid)) bad.push(`tapped on the way: from ${x()}, not ${mid}`); g2.finish(); }
+        if (!near(x(), tb('security').offsetLeft)) bad.push(`ends at ${x()}`); }
+      const th0 = ['theme', 'look'].map(a => [a, card.getAttribute(a)]), clear = c => c === 'rgba(0, 0, 0, 0)' || /\/ 0\)$/.test(c);
+      for (const th of [null, 'terracotta', 'winter', 'frieren', 'carbon', 'home-assistant']) { if (th) card.setAttribute('theme', th); else card.removeAttribute('theme');
+        const b = bar.querySelector('.tb.on'); b.style.transition = 'none'; const s = getComputedStyle(b), p = getComputedStyle(b, '::before');
+        if (!clear(s.backgroundColor) || s.backgroundImage !== 'none' || s.boxShadow !== 'none') bad.push(`${th}: fill or outline on the button`);
+        if (p.boxShadow === 'none' || (clear(p.backgroundColor) && p.backgroundImage === 'none')) bad.push(`${th}: highlight not filled`); b.style.transition = ''; }
+      for (const [a, v] of th0) if (v == null) card.removeAttribute(a); else card.setAttribute(a, v);
+      card._setTab(was); glide()?.finish();
+      out.tabGlide = !bad.length; if (bad.length) out.tabGlideBad = bad; }
     { // a glowing tab (something playing) is not in the accent: it would look selected
       const tb = card.shadowRoot.querySelector('.tb[data-tab=media]'), had = tb.className; tb.classList.add('glow'); tb.style.setProperty('--g', '#f472b6');
       const g = getComputedStyle(tb).getPropertyValue('--g').trim(); tb.className = had; tb.style.removeProperty('--g');
