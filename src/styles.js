@@ -43,8 +43,11 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 /* tabs */
 .tabs{position:sticky;top:8px;z-index:6;display:flex;gap:6px;padding:6px;margin:0 0 18px;border-radius:20px;background:rgba(var(--s3),.72);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow-x:auto;scrollbar-width:none;box-shadow:0 12px 30px -16px rgba(0,0,0,.7)}
 .tabs::-webkit-scrollbar{display:none}
-.tb{position:relative;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:600;color:var(--mu);white-space:nowrap;transition:background .25s,color .25s;flex:none}
+.tb{position:relative;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:600;color:var(--mu);white-space:nowrap;transition:background .25s;flex:none}
 .tb ha-icon{--mdc-icon-size:19px}
+/* the icon and the label fade themselves, not the button: a lit tab has colours of its own on them, so when it opened they
+   dropped to the button's colour while that was still fading (a flash of grey / white before the open tab's colour) */
+.tb .ti ha-icon,.tb .tl{transition:color .25s}
 @media (hover:hover){.tb:hover{color:var(--tx);background:rgba(var(--ink),.05)}}
 .tb.on{color:var(--hi);background:linear-gradient(135deg,rgba(99,102,241,.42),rgba(20,184,166,.3));box-shadow:inset 0 0 0 1px rgba(var(--ink),.13),inset 0 1px 0 rgba(var(--ink),.1),0 2px 9px -4px rgba(99,102,241,.75)}
 /* the tab's icon carries its signals: a counter on its corner (needs attention; the opposite corner in Arabic, with a
