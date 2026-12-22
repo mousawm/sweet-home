@@ -6,11 +6,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
-- Themes: an open tab whose icon is lit because something is active (an AC running, the car charging, something playing) shows it in the theme's colour, like every other open tab, instead of white.
 
 ### Changed
 
 ### Added
+
+## v0.6.87-beta.2 — 2026-12-22
+
+### Fixed
+- Themes: an open tab whose icon is lit because something is active (an AC running, the car charging, something playing) shows it in the theme's colour, like every other open tab, instead of white.
 
 ## v0.6.87-beta.1 — 2026-12-22
 
