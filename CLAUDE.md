@@ -54,7 +54,8 @@
   picker's option ("1 hour") → seconds, "1 h 32 min", and a row's status (pure, unit-tested); `src/panels/media.js` draws the
   Media card's Screen time rows and their sheet.
 - `src/stsetup.js`: what the editor sends Home Assistant to set up a screen time: the History stats answers, the limit picker's options, and the
-  time-limit automation, whose templates count as `src/screentime.js` does (pure, unit-tested); `_stSetup` in `src/editor.js` sends it.
+  time-limit automation, whose templates count as `src/screentime.js` does (pure, unit-tested); `_stSetup` in `src/editor.js` sends it
+  (the Media panel's folds: `_mediaForms`, `_medFold`, `_screenTimeOptions`).
 - `src/model.js`: config + Home Assistant → model (pure, unit-tested). `src/editor.js`: the card editor. `src/i18n.js`:
   translations (`t()`).
 - Tests: `test/model.test.mjs` (model), `test/e2e.mjs` (card and editor in a browser, fake WebGL; in parts: `E2E_PARTS=card1,editor` runs only
