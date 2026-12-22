@@ -8,6 +8,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- Media, Screen time: the daily limit is set with its picker only. *Daily limit from a sensor or number* (`watch_limit`) is removed from the card, its editor and the time-limit automation; *More options* is now *More pickers*.
 
 ### Added
 

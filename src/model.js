@@ -1406,16 +1406,16 @@ export function buildModel(cfg = {}, hass) {
     cameras: camList,
     media: {
       tv: tvPlayer, tvs, shield: null, echoes: arr(media.speakers),
-      ytTimer: media.watch_timer || null, ytLimit: media.watch_limit || null, ytSelect: media.limit_select || null,
+      ytTimer: media.watch_timer || null, ytSelect: media.limit_select || null,
       ytBlock: media.block_switch || null, ytForce: media.unblock_switch || null,
       // screen time, one box each: the fields above (named with watch_name / watch_icon), then `screen_time`: a list of
-      // {name, icon, tv, watch_timer, watch_limit, limit_select, limit_selects, block_switch, unblock_switch} (a TV, an app or a
+      // {name, icon, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch} (a TV, an app or a
       // child each); one without its watched-today entity is not shown. limit_selects: more pickers in the same box (a
       // weekend limit, a bedtime…), each `entity_id` or {entity, name, icon}; `selects` holds limit_select first (def: shown
       // as "Daily limit" when it has no name of its own)
-      screens: [{ name: media.watch_name, icon: media.watch_icon, watch_timer: media.watch_timer, watch_limit: media.watch_limit, limit_select: media.limit_select, limit_selects: media.limit_selects, block_switch: media.block_switch, unblock_switch: media.unblock_switch, tv: media.watch_tv },
+      screens: [{ name: media.watch_name, icon: media.watch_icon, watch_timer: media.watch_timer, limit_select: media.limit_select, limit_selects: media.limit_selects, block_switch: media.block_switch, unblock_switch: media.unblock_switch, tv: media.watch_tv },
         ...arr(media.screen_time)].filter(x => x && typeof x === 'object' && x.watch_timer)
-        .map(x => ({ name: String(x.name || '').trim() || null, icon: x.icon || null, tvs: arr(x.tv).filter(id => typeof id === 'string'), timer: x.watch_timer, limit: x.watch_limit || null, block: x.block_switch || null, force: x.unblock_switch || null,
+        .map(x => ({ name: String(x.name || '').trim() || null, icon: x.icon || null, tvs: arr(x.tv).filter(id => typeof id === 'string'), timer: x.watch_timer, block: x.block_switch || null, force: x.unblock_switch || null,
           selects: [...(x.limit_select ? [{ id: x.limit_select, name: null, icon: null, def: true }] : []),
             ...arr(x.limit_selects).map(o => (typeof o === 'string' ? { id: o } : { id: o?.entity || o?.id, name: String(o?.name || '').trim() || null, icon: o?.icon || null })).filter(o => o.id).map(o => ({ name: null, icon: null, ...o, def: false }))] })),
       // `tv` (watch_tv for the first): the TV it belongs to; shown on that TV's tab only (none: on every tab)

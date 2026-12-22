@@ -108,7 +108,7 @@ export function screenTimeFlow(hass, x, o, t = plainT) {
   const node = (n, type, name, x0, y0, more, wires = []) => ({ id: id(n), type, z, name, ...more, x: x0, y: y0, wires });
   const fn = (n, name, x0, y0, func, outputs, wires) => node(n, 'function', name, x0, y0, { func, outputs, timeout: 0, noerr: 0, initialize: '', finalize: '', libs: [] }, wires);
   const inject = (n, name, x0, y0, more, wires) => node(n, 'inject', name, x0, y0, { props: [{ p: 'payload' }, { p: 'topic', vt: 'str' }], repeat: '', crontab: '', once: false, onceDelay: 0.1, topic: '', payload: '', payloadType: 'date', ...more }, wires);
-  const watch = [...new Set([x.timer, x.limit, x.select, x.block, x.allow, ...x.tvs].filter(Boolean))];
+  const watch = [...new Set([x.timer, x.select, x.block, x.allow, ...x.tvs].filter(Boolean))];
   const template = `${P.NV}{{ {'active': active, 'over': over, 'sure': sure, 'warn': ${P.warn ? `not blocked and not allowed and lim > 0 and used >= 0 and 0 < lim - used <= ${P.warn * 60}` : 'false'}} | to_json }}`;
   const sw = (entity, on) => ({ action: `homeassistant.turn_${on ? 'on' : 'off'}`, target: { entity_id: entity } });
   const NET = !net ? null : http ? true : [sw(net.entity, net.blocked === 'on'), sw(net.entity, net.blocked !== 'on')];
