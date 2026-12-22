@@ -11,6 +11,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.86-beta.7 — 2026-12-22
+
+### Fixed
+- Rename sheet (pencil while editing): Media lists every TV, whichever tab is open, with every tab's buttons; Music lists every player, not only the one shown; Energy lists the devices that use little power right now too.
+- A TV renamed on the dashboard shows its new name on its Media tab (it kept its room's name).
+
 ## v0.6.86-beta.6 — 2026-12-22
 
 ### Changed

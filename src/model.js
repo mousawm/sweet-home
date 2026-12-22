@@ -1240,7 +1240,8 @@ export function buildModel(cfg = {}, hass) {
   // the TVs (Media card, one tab each): `player` (one entity_id, a list, or {entity, name} items) wins; not set (and no
   // speakers picked): every media_player Home Assistant calls a TV, then the players linked to TV pieces placed in the 3D house
   // (not the automatic ones, which take any player in the room).
-  // Each gets a short name for its tab: its own `name`, else the room its TV piece stands in, else its area, else its name.
+  // Each gets a short name for its tab: its own `name`, else the room its TV piece stands in, else its area, else its name; a name given on the
+  // dashboard (the Rename sheet) comes before the room.
   const tvs = (() => {
     const own = arr(media.player).map(x => (typeof x === 'string' ? { id: x } : x && typeof x === 'object' ? { id: x.entity || x.id, name: x.name } : null))
       .filter(x => typeof x?.id === 'string' && x.id.startsWith('media_player.'));
@@ -1250,9 +1251,11 @@ export function buildModel(cfg = {}, hass) {
     ].map(id => ({ id }));
     const seen = new Set(), out = L.filter(x => !seen.has(x.id) && seen.add(x.id));
     const roomOf = id => { const f = furniture.find(f => f.type === 'tv' && furnEntities(f).includes(id)); return (f && rooms.find(r => r.id === f.room)?.name) || R.areas[R.areaOf(id)]?.name || null; };
-    const named = out.map(x => ({ id: x.id, name: x.name || roomOf(x.id) || R.name(x.id) }));
+    const names = Object.assign({}, ...arr(house.rooms).map(r => ({ ...(r?.light_names || {}), ...(r?.names || {}) })), cfg.names || {}); // given on this dashboard (the Rename sheet)
+    const own1 = x => x.name || names[x.id];
+    const named = out.map(x => ({ id: x.id, name: own1(x) || roomOf(x.id) || R.name(x.id) }));
     // two TVs in one room: their own names tell them apart
-    return named.map(x => (named.filter(y => y.name === x.name).length > 1 && !out.find(o => o.id === x.id).name ? { ...x, name: R.name(x.id) } : x));
+    return named.map(x => (named.filter(y => y.name === x.name).length > 1 && !own1(out.find(o => o.id === x.id)) ? { ...x, name: R.name(x.id) } : x));
   })();
   const tvPlayer = tvs[0]?.id || null;
   const W2 = P.water || {};

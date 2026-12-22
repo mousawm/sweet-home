@@ -1,6 +1,7 @@
 // Sweet Home — Renaming devices and badges (this dashboard only).
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { arr } from '../model.js';
+import { energyShow } from '../energysrc.js';
 import { t as tr } from '../i18n.js';
 import { E, BADGES, esc, ic, NAMED_DOMAINS, SMART, nameIcon, domIcon } from '../core.js';
 
@@ -37,7 +38,7 @@ export class RenameTools {
     const rows = this._rnIds.ids.map(id => {
       const st = this.s(id), d = id.split('.')[0], dv = sid === 'devices' ? E.devices.find(x => x.bat === id) : null;
       const own = dv ? this._devDefaultName(id) : raw.states[id]?.attributes.friendly_name || id;
-      const cur = pend[id] ?? (sid === 'modes' ? E.modes.find(m => m[0] === id)?.[1] : null) ?? dv?.name ?? st.attributes.friendly_name ?? id;
+      const cur = pend[id] ?? (sid === 'modes' ? E.modes.find(m => m[0] === id)?.[1] : null) ?? (sid === 'media' ? this._rnMediaOwn(this._config).find(x => x.entity === id && x.name)?.name : null) ?? dv?.name ?? st.attributes.friendly_name ?? id;
       return `<label class="rnrow">${ic(dv?.icon || (SMART && NAMED_DOMAINS.concat('scene').includes(d) && nameIcon(id, cur)) || st.attributes.icon || domIcon(d, st.state, st.attributes))}<input data-rename="${id}" value="${esc(cur)}" placeholder="${esc(own)}" aria-label="${esc(tr('Name of {0}', id))}" enterkeyhint="done"><small>${esc(id)}</small></label>`;
     }).join('');
     return head('mdi:pencil-outline', tr('Rename · {0}', title), tr('Names change on this dashboard only. Clear a name to go back to the default.'))
@@ -49,9 +50,22 @@ export class RenameTools {
   _rnPanelIds(sid, root) {
     if (sid === 'modes') return E.modes.map(m => m[0]).filter(id => this.s(id));
     if (sid === 'devices') return E.devices.filter(d => this.s(d.bat)).map(d => d.bat); // a device row shows its device's name: renamed on its battery sensor
+    const all = this._rnAll(sid); // first, in the card's order: those it doesn't show right now too
     const text = (root?.textContent || '').toLowerCase(), seen = id => { const n = String(this.s(id).attributes.friendly_name || id).toLowerCase(); return text.includes(n) || text.includes(n.replace(/^shelly\s*/, '')); };
-    return [...new Set([...(root?.querySelectorAll('[data-id],[data-id2]') || [])].flatMap(n => [n.dataset.id, n.dataset.id2]).filter(id => id && id.includes('.') && this.s(id) && seen(id)))];
+    return [...new Set([...all, ...[...(root?.querySelectorAll('[data-id],[data-id2]') || [])].flatMap(n => [n.dataset.id, n.dataset.id2]).filter(id => id && id.includes('.') && this.s(id) && seen(id))])];
   }
+  // The cards that show one device of several, or only the busy ones: everything they can show, so the rename sheet is the
+  // same whatever is picked. Media: every TV, then every tab's screen times (shown by their entity's name) and buttons;
+  // Music: every player; Energy: the devices under 6 W too (those shown by their entity's name).
+  _rnAll(sid) {
+    const S = E.media.screens, fn = id => String(this.s(id)?.attributes.friendly_name || id).toLowerCase();
+    const L = sid === 'media' ? [...(E.media.tvs || []).map(x => x.id), ...(S.length > 1 ? S.filter(x => !x.name).map(x => x.timer) : []), ...E.media.buttons.map(b => b.id)]
+      : sid === 'music' ? E.music.players
+      : sid === 'energy' && energyShow(this._config?.panels?.energy || {}).devices ? this._eConsumers().filter(([id, n]) => String(n).toLowerCase() === fn(id)).map(c => c[0]) : [];
+    return L.filter(id => id && this.s(id));
+  }
+  // the Media card's TVs and buttons written as {entity, name}: that name is the one shown
+  _rnMediaOwn(cfg) { const M = cfg?.panels?.media; return [...arr(M?.player), ...arr(M?.buttons)].filter(x => x && typeof x === 'object' && x.entity); }
   // Rename sheet of a lock badge (edit mode, pencil on its label in 3D): the name shown above the badge
   _rnBadgeSheet(head, i) {
     const b = BADGES.find(x => x.i === i); if (!b) return head('mdi:lock', tr('Lock badge'), '');
@@ -84,6 +98,7 @@ export class RenameTools {
       const dev = E.devices.some(d => d.bat === id); // a Devices row: its default is the device's name, not the sensor's
       if (v && v !== raw.states[id]?.attributes.friendly_name && !(dev && v === this._devDefaultName(id))) (home.names ||= {})[id] = v;
       for (const m of arr(cfg.modes)) if (m && typeof m === 'object' && m.entity === id) delete m.name; // a mode shows the name given here
+      for (const x of this._rnMediaOwn(cfg)) if (x.entity === id) delete x.name; // so does a TV or a Media button
       for (const list of [cfg.panels?.devices?.entities, cfg.devices]) for (const d of arr(list)) if (d && typeof d === 'object' && d.battery === id) delete d.name; // so does a device
     }
   }

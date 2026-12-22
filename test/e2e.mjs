@@ -1202,6 +1202,21 @@ try {
     const vals = [...card.shadowRoot.querySelectorAll('#sheet [data-rename]')].map(i => i.value); card._closeSheet(); card.editMode = false; card._setTab('home');
     return vals.length > 0 && !vals.includes('false') && vals.every(v => v);
   }));
+  check('rename sheets list every device of the card, whichever is picked: Media (TVs, buttons), Music (players)', await p.evaluate(async () => {
+    const h = card._hass._raw || card._hass, cfg0 = JSON.parse(JSON.stringify(card._config)), st = (id, n, a = {}) => ({ entity_id: id, state: 'idle', attributes: { friendly_name: n, ...a } });
+    const A = 'media_player.r_one', B = 'media_player.r_two', X = 'media_player.r_mus1', Y = 'media_player.r_mus2';
+    const el = document.createElement('sweet-home-card');
+    el.setConfig({ ...cfg0, panels: { ...cfg0.panels, media: { player: [{ entity: A, name: 'Lounge' }, B], buttons: [{ entity: 'switch.coffee_machine', tv: A }] }, music: { players: [X, Y] } } });
+    el.hass = { ...h, states: { ...h.states, [A]: st(A, 'Alpha Screen'), [B]: st(B, 'Beta Screen'), [X]: st(X, 'Gamma Speaker'), [Y]: st(Y, 'Delta Speaker') } };
+    document.body.appendChild(el); for (let i = 0; i < 100 && !el._built; i++) await new Promise(r => setTimeout(r, 30));
+    const frag = sid => Object.assign(document.createElement('template'), { innerHTML: el._sections.find(s => s.el.id === sid).render() }).content;
+    const ids = sid => el._rnPanelIds(sid, frag(sid)).join(), out = {};
+    el._tvId = A; out.a = ids('media'); el._tvId = B; out.b = ids('media'); el._musId = X; out.x = ids('music'); el._musId = Y; out.y = ids('music');
+    el._rnIds = null; out.shown = /value="Lounge"/.test(el._rnSheet(() => '', 'media'));
+    const c = JSON.parse(JSON.stringify(el._config)); el._storeNames(c, { [A]: 'Den' }, null); out.saved = JSON.stringify([c.names[A], c.panels.media.player[0]]); el.remove();
+    const m = [A, B, 'switch.coffee_machine'].join(), u = [X, Y].join(), want = { a: m, b: m, x: u, y: u, shown: true, saved: JSON.stringify(['Den', { entity: A }]) };
+    return JSON.stringify(out) === JSON.stringify(want) || JSON.stringify(out);
+  }).then(r => { if (r !== true) console.log('      got', r); return r === true; }));
   // irrigation: its valves (a valve entity and a switch), named, and they open / start with a second tap
   await p.evaluate(() => card._setTab('water')); await p.waitForTimeout(150);
   check('irrigation panel shows its valves', await p.evaluate(() => { const v = [...card.shadowRoot.querySelectorAll('#irrigation .valve')]; return v.length === 2 && v[0].textContent.includes('Front lawn') && v[0].textContent.includes('Watering') && v[1].textContent.includes('Drip Zone') && v[1].textContent.includes('Closed'); }));
