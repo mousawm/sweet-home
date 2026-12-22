@@ -604,6 +604,22 @@ listed below).
     the home screen (Android TV, Fire TV, Apple TV and Roku), pause or turn off, a warning some minutes before, and a
     notification to the phones you pick. It acts again if the TV is used after the time is up; Block acts at once, and Force
     Unblock lasts until midnight. Edit or delete it under Settings → Automations.
+  - **Also block on the network** (same place): while the time is up or Block is on, that TV alone loses the whole internet, or
+    only the services you pick (YouTube, Netflix…) and the sites you type. The block is lifted when time is available again.
+    - With **AdGuard Home** (as a Home Assistant app or on another device), **Pi-hole 6**, or **a switch** already in Home
+      Assistant that blocks the TV (a router's, UniFi's…). Type the server's address and the TV's IP address; both are filled
+      in when Home Assistant knows them. AdGuard Home as an app needs no address and no password.
+    - For the Home Assistant automation, AdGuard Home and Pi-hole need one step, once: the editor copies a `rest_command:`
+      block for `configuration.yaml` and the login lines for `secrets.yaml`; restart, then **Test the connection**. The
+      password is never typed in the card.
+    - The TV must use AdGuard Home / Pi-hole as its DNS server and keep its IP address. A TV or app with its own DNS (or a VPN)
+      gets around it, and a video already playing can go on for a few minutes: keep Pause or the home screen on as well.
+    - Only what the card added is ever removed: rules under a `! Sweet Home:` line in AdGuard Home's custom filtering rules; in
+      Pi-hole, one deny regex and a group, both named `sweet_home_screen_time_…`.
+  - **Copy for Node-RED** copies the same thing as a flow (Node-RED: Menu → Import). It needs the Home Assistant nodes
+    (`node-red-contrib-home-assistant-websocket`): choose your server in the three Home Assistant nodes, type the AdGuard Home /
+    Pi-hole login in the flow's own Environment variables, and deploy. Nothing goes into `configuration.yaml`. Use the flow or
+    the automation, not both.
   - `speakers`
 - **music** (the **Music** card on the Media tab; card editor → Tabs & panels → Music): `players`, the `media_player` entities to
   show. Not set: your Music Assistant players (and Spotify), else the speakers found from Sonos, Cast, HomePod, Squeezebox,

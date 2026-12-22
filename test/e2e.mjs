@@ -2206,10 +2206,39 @@ try {
     editor.hass = h0; editor._emit(); editor._render(); await new Promise(r => setTimeout(r, 50));
     const got = JSON.stringify({ guest, first, made, flow, toggles, opts, auto });
     const want = JSON.stringify({ guest: false, first: { create: true, auto: false }, made: JSON.stringify([{ name: 'Kids', watch_timer: 'sensor.kids_today', limit_select: 'input_select.kids_limit' }]),
-      flow: ['handler,show_advanced_options', 'name,entity_id,type', 'state', 'start,end'], toggles: 'input_boolean.kids_block,input_boolean.kids_force', opts: 'home,pause,off',
+      flow: ['handler,show_advanced_options', 'name,entity_id,type', 'state', 'start,end'], toggles: 'input_boolean.kids_block,input_boolean.kids_force', opts: 'home,pause,off,none',
       auto: { path: 'config/automation/config/sweet_home_screen_time_sensor_kids_today', act: 'androidtv.adb_command', update: true } });
     return got === want || got;
   }); check('editor, Media: Create for this TV makes the sensor and limit picker, Block / Force Unblock and the time-limit automation follow (admins only)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Media → Screen time → When the time is up → Also block on the network: its fields, the text to paste, the test, and the Node-RED copy
+    const wait = async (f, n = 100) => { for (let i = 0; i < n; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } return null; };
+    const h0 = editor._hass, TV = 'media_player.n_kids', keep = JSON.stringify(editor._config.panels?.media ?? null), out = {}, sent = []; let copied = '', refuse = false;
+    const clip = Object.getOwnPropertyDescriptor(navigator, 'clipboard'); Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async x => { copied = x; } } });
+    const mk = rest => ({ ...h0, user: { ...h0.user, is_admin: true }, services: { ...h0.services, rest_command: rest }, states: { ...h0.states, [TV]: { entity_id: TV, state: 'on', attributes: { friendly_name: 'Kids TV', device_class: 'tv' } } },
+      entities: { ...h0.entities, [TV]: { entity_id: TV, platform: 'webostv' }, 'switch.agh': { entity_id: 'switch.agh', platform: 'adguard', device_id: 'agh' } }, devices: { ...h0.devices, agh: { configuration_url: 'http://10.0.0.2:3000' } },
+      callWS: async m => { sent.push(m.service); return { response: { status: refuse ? 401 : 200, content: {} } }; }, callApi: async (m, path, b) => { sent.push(b); return { result: 'ok' }; } });
+    editor.hass = mk({}); (editor._config.panels ||= {}).media = { player: [TV], screen_time: [{ name: 'Kids', watch_timer: 'sensor.n_today', limit_select: 'input_select.n' }] }; editor._stAuto = {}; editor._render();
+    const q = s => editor.querySelector(`[data-screen="0"] details[data-st-auto] ${s}`), set = (name, v) => { const i = q(`[name=${name}]`); i.value = v; i.dispatchEvent(new Event('change')); }, press = async (s, f) => { q(s).click(); return wait(f); };
+    await wait(() => q('select[name=net]')); out.off = !q('input[name=ip]') && !q('[data-st-net]');
+    set('net', 'adguard'); await wait(() => q('input[name=ip]')); out.url = q('input[name=url]').value;
+    out.asks = !!await press('button[data-st-nodered]', () => /IP address\./.test(q('.sh-err')?.textContent || '')) && !copied;
+    set('ip', '10.0.0.9'); set('what', 'netflix');
+    await press('button[data-st-nodered]', () => copied); const flow = JSON.parse(copied); out.flow = flow[0].type === 'tab' && copied.includes('10.0.0.9') && copied.includes('netflix') && /Import/.test(q('[data-st-copied]').textContent);
+    copied = ''; await press('button[data-st-yaml]', () => copied); out.yaml = copied.includes('url: "http://10.0.0.2:3000/control/filtering/status"');
+    copied = ''; await press('button[data-st-secrets]', () => copied); out.secrets = /password/.test(copied); out.untested = !q('button[data-st-test]');
+    editor.hass = mk(Object.fromEntries(['rules', 'services', 'set_rules'].map(k => [`sweet_home_adguard_${k}`, {}]))); editor._render(); await wait(() => q('button[data-st-test]'));
+    out.test = !!await press('button[data-st-test]', () => q('[data-st-ok]')); refuse = true; out.refused = !!await press('button[data-st-test]', () => /secrets\.yaml/.test(q('[data-st-net] .sh-err')?.textContent || ''));
+    q('button[data-st-auto]').click(); const a = await wait(() => sent.find(b => b?.triggers)); out.auto = a?.variables.sweet_home.net.ip === '10.0.0.9' && a.triggers.some(y => y.id === 'net');
+    out.config = !JSON.stringify(editor._config).includes('10.0.0'); // nothing of it in the card's own settings
+    await wait(() => !editor._stBusy, 250); editor._stAuto = {}; editor._render(); await wait(() => q('input[name=ip]')); out.kept = q('input[name=ip]')?.value === '10.0.0.9';
+    set('net', 'adguard_app'); await wait(() => !q('input[name=url]')); out.app = !q('button[data-st-secrets]'); set('net', 'switch'); out.sw = !!await wait(() => q('input[name=entity]')); set('net', 'none');
+    clip ? Object.defineProperty(navigator, 'clipboard', clip) : delete navigator.clipboard;
+    Object.keys(localStorage).filter(k => /:st(auto|net)/.test(k)).forEach(k => localStorage.removeItem(k)); editor._stAuto = {};
+    if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep);
+    editor.hass = h0; editor._emit(); editor._render(); await new Promise(r => setTimeout(r, 50));
+    return (out.url === 'http://10.0.0.2:3000' && Object.values(out).every(Boolean)) || JSON.stringify(out);
+  }); check('editor, Media: the network block (AdGuard Home, Pi-hole, a switch) is asked for, connected, tested, and the Node-RED flow copied', r === true, r); }
   { const r = await p.evaluate(async () => {
     // TV light: a panel of its own: the backlight and its selectors; a selector written with its own name keeps it
     const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('input[name=selects]'));
