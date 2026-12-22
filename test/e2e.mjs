@@ -248,6 +248,30 @@ try {
     });
     check('a light\'s row takes the bulb\'s colour while it is on (rows of lights that are off stay plain)', r.tint && r.lc === 'rgb(255,170,90)' && !r.offTint, JSON.stringify(r));
   }
+  { // the same colour everywhere else a light shows: the Media tab's TV light (row, slider, pill), a light among the Media card's
+    // buttons, a light in a room's furniture rows, the room label's bulb icon and the lamp's badge in the 3D view
+    const r = await p.evaluate(async () => {
+      const cfg = JSON.parse(JSON.stringify(card._config)), h = window.hassObj, L = 'light.bedside_lamp', sr = card.shadowRoot;
+      const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), tv_light: { light: L }, media: { ...(c.panels?.media || {}), buttons: [{ entity: L }] } };
+      const off = { ...h.states, [L]: { ...h.states[L], state: 'off', attributes: { friendly_name: 'Bedside Lamp', supported_color_modes: ['rgb'] } } };
+      card.setConfig(c); card.hass = { ...h, states: { ...h.states } }; await settle();
+      const lc = e => (e?.classList.contains('tint') ? e.style.getPropertyValue('--lc') : null), q = x => sr.querySelector(x), out = {};
+      const S = card._three, id = card._model.rooms.find(m => (m.lights || []).includes(L)).id, badge = () => lc(S.fpieces.find(P => P.f.entities.includes(L))?.el);
+      out.label = S.lbls[id].querySelector('ha-icon.lit')?.style.getPropertyValue('--lc'); out.badge = badge();
+      out.ent = /class="lrow on\s+tint" style="--lc:rgb\(255,170,90\)"/.test(card._entRow(L));
+      card.hass = { ...h, states: off }; await settle(); const badgeOff = badge();
+      card.hass = { ...h, states: { ...h.states } }; card._setTab('media'); await settle();
+      const row = () => q(`#tvlight .lrow[data-id="${L}"]`), btn = () => q(`.mbtns .tile[data-id="${L}"]`);
+      Object.assign(out, { row: lc(row()), wrap: lc(row()?.parentElement), slider: q(`#tvlight .sl[data-bright="${L}"]`)?.style.getPropertyValue('--c'), pill: q('#tvlight .pill')?.style.getPropertyValue('--c'), button: lc(btn()) });
+      card.hass = { ...h, states: off }; await settle();
+      out.off = badgeOff === null && !!row() && lc(row()) === null && lc(btn()) === null;
+      card._setTab('home');
+      card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle();
+      return out;
+    });
+    const C = 'rgb(255,170,90)';
+    check('the Media tab\'s TV light, a light button, furniture rows, the room label\'s bulb and a lamp\'s badge take the bulb\'s colour (plain when off)', ['row', 'wrap', 'slider', 'button', 'badge'].every(k => r[k] === C) && r.pill?.includes(C) && !!r.label && r.ent && r.off, JSON.stringify(r));
+  }
   { // All on / All off (lights_switch: true, off by default) by Lights in a room with 2+ lights; hidden per room (edit mode: the eye)
     const r = await p.evaluate(async () => {
       const wait = ms => new Promise(res => setTimeout(res, ms)), keep = JSON.stringify(card._config), q = () => card.shadowRoot.querySelector('#drawer [data-act=roomlights]');

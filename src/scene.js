@@ -4,7 +4,7 @@ import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, li
 import { t as tr } from './i18n.js';
 import { plantParts } from './plants.js';
 import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
-import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL } from './core.js';
+import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL, lightsCss } from './core.js';
 // metres of floor one texture repeat covers, by surface
 const N0 = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
 const SURF_REP = { marble: 1.6, tile: 1.2, wood: 2.2, asphalt: 4, patio: 2.4, slabs: 1.8, gravel: 1.2, bark: 1.4, soil: 1.4, decking: 2.2 };
@@ -1846,12 +1846,13 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       // phones: a room with no temperature keeps its label only while something picked in `phone_badges` is on
       const pb = MODEL.phoneBadges || [];
       const keep = pb.includes('always') || [['lights', R.anyLit], ['motion', R.motion], ['climate', ac], ['doors', dOpen], ['unlocked', unl], ['charging', chg], ['plugs', pIcs], ['locked', lkd]].some(([k, on]) => on && pb.includes(k));
-      const sig = [t, h, R.anyLit, R.motion, acm, chg, pIcs, unl, lkd, dOpen, keep, this.mode, this.sel === id].join('|');
+      const lc = R.anyLit ? lightsCss((r.lights || []).map(l => c.s(l))) : null; // the bulb icon: the colour of the room's lights that are on
+      const sig = [t, h, R.anyLit, lc, R.motion, acm, chg, pIcs, unl, lkd, dOpen, keep, this.mode, this.sel === id].join('|');
       if (el._sig !== sig) {
         el._sig = sig;
         el.className = `lbl ${R.anyLit ? 'lit' : ''} ${R.motion ? 'mo' : ''} ${this.sel === id ? 'sel' : ''} ${t == null ? 'nodata' : ''} ${keep ? 'keep' : ''}`;
         el.innerHTML = `<b>${esc(r.name)}</b>${t != null ? `<span class="t" style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</span>` : ''}${h != null ? `<span class="h">${Math.round(h)}%</span>` : ''}
-          <span class="ics">${R.anyLit ? '<ha-icon icon="mdi:lightbulb-on"></ha-icon>' : ''}${ac ? acIcon(c.s(r.climate)) : ''}${R.motion ? '<ha-icon class="mo" icon="mdi:motion-sensor"></ha-icon>' : ''}${chg ? '<ha-icon class="chg" icon="mdi:battery-charging"></ha-icon>' : ''}${pIcs ? pIcs.split(',').map(i => `<ha-icon class="lplug" icon="${i}"></ha-icon>`).join('') : ''}${unl ? '<ha-icon class="unl" icon="mdi:lock-open-variant"></ha-icon>' : lkd ? '<ha-icon class="lkd" icon="mdi:lock"></ha-icon>' : ''}${dOpen ? '<ha-icon class="unl" icon="mdi:door-open"></ha-icon>' : ''}</span>`;
+          <span class="ics">${R.anyLit ? `<ha-icon${lc ? ` class="lit" style="--lc:${lc}"` : ''} icon="mdi:lightbulb-on"></ha-icon>` : ''}${ac ? acIcon(c.s(r.climate)) : ''}${R.motion ? '<ha-icon class="mo" icon="mdi:motion-sensor"></ha-icon>' : ''}${chg ? '<ha-icon class="chg" icon="mdi:battery-charging"></ha-icon>' : ''}${pIcs ? pIcs.split(',').map(i => `<ha-icon class="lplug" icon="${i}"></ha-icon>`).join('') : ''}${unl ? '<ha-icon class="unl" icon="mdi:lock-open-variant"></ha-icon>' : lkd ? '<ha-icon class="lkd" icon="mdi:lock"></ha-icon>' : ''}${dOpen ? '<ha-icon class="unl" icon="mdi:door-open"></ha-icon>' : ''}</span>`;
       }
     }
     for (const B of this.badges || []) {
@@ -1906,8 +1907,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const ids = P.f.entities, act = car ? parked : ids.some(id => c.on(id) || (id.startsWith('climate.') && c.climOn(id))), na = ids.every(id => BAD.includes(c.v(id) ?? ''));
       const big = act || this.sel === P.f.room || this.hoverF === P.idx;
       const st = c.s(ids[0]), icon = P.f.icon || (car ? (parked ? 'mdi:car' : 'mdi:car-off') : st ? st.attributes.icon || domIcon(ids[0].split('.')[0], st.state, st.attributes) : furnIcon(P.f));
-      const sig = [act, na, big, icon].join('|');
-      if (P.el._sig !== sig) { P.el._sig = sig; P.el.className = `fb ${act ? 'on' : ''} ${na ? 'na' : ''} ${big ? 'big' : ''}`; P.el.innerHTML = big ? ic(icon) : ''; }
+      const lc = act && !car ? lightsCss(ids.filter(id => id.startsWith('light.')).map(id => c.s(id))) : null; // a lamp's badge in its light's colour
+      const sig = [act, na, big, icon, lc].join('|');
+      if (P.el._sig !== sig) { P.el._sig = sig; P.el.className = `fb ${act ? 'on' : ''} ${na ? 'na' : ''} ${big ? 'big' : ''} ${lc ? 'tint' : ''}`; if (lc) P.el.style.setProperty('--lc', lc); else P.el.style.removeProperty('--lc'); P.el.innerHTML = big ? ic(icon) : ''; }
     }
     this.tvOn = (this.tvs || []).some(tv => tv.on) ? 1 : 0;
     for (const s of this.stairDots) s.on = c.v(s.id) === 'on';

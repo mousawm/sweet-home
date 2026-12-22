@@ -420,7 +420,8 @@ export class HomePanels {
     if (TOGGLE_DOMAINS.includes(d)) {
       const on = ['on', 'open', 'opening'].includes(v);
       const val = d === 'light' && on && a.brightness ? Math.round(a.brightness / 2.55) + '%' : d === 'cover' || d === 'valve' ? tr(pretty(v)) : on ? tr('On') : tr('Off');
-      return `<button class="lrow ${on ? 'on' : ''} ${d === 'light' ? '' : 'cool'}" data-act="toggle" data-id="${id}">${ic(icon, (d === 'fan' || icon === 'mdi:fan') && on ? 'spin' : '')}<span>${name}</span><b>${esc(val)}</b></button>`;
+      const lc = d === 'light' && lightCss(st); // a light in its real colour
+      return `<button class="lrow ${on ? 'on' : ''} ${d === 'light' ? '' : 'cool'}${lc ? ` tint" style="--lc:${lc}` : ''}" data-act="toggle" data-id="${id}">${ic(icon, (d === 'fan' || icon === 'mdi:fan') && on ? 'spin' : '')}<span>${name}</span><b>${esc(val)}</b></button>`;
     }
     if (d === 'lock') {
       const locked = v === 'locked';
