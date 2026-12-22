@@ -527,12 +527,12 @@ try {
   }); check('media, screen time: the sheet offers Block now only with a block switch that exists, and Block now turns it on', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Media, several screen times: one row each, under its own name (else, with several, the watched-today entity's name),
-    // with the time of the limit (its limit entity, else its Daily limit picker's option), its bar and status; the heading
+    // with the time of the limit (its Daily limit picker's option), its bar and status; the heading
     // counts the blocked ones. Its sheet holds its pickers (Daily limit, then the more pickers by name) and Access.
     const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), put = (id, state, a = {}) => { h.states[id] = { entity_id: id, state, attributes: a }; };
-    put('sensor.tv1_watched', '0:30:00', { friendly_name: 'TV one watched' }); put('sensor.tv1_limit', '1:00:00'); put('sensor.kid_watched', '1:00:00', { friendly_name: 'Kid watched' }); put('switch.kid_block', 'on');
+    put('sensor.tv1_watched', '0:30:00', { friendly_name: 'TV one watched' }); put('select.tv1_day', '1 hour'); put('sensor.kid_watched', '1:00:00', { friendly_name: 'Kid watched' }); put('switch.kid_block', 'on');
     put('select.kid_day', '1 hour', { options: ['1 hour', '2 hours'], friendly_name: 'Kid day' }); put('select.kid_weekend', '2 hours', { options: ['1 hour', '2 hours'], friendly_name: 'Kid weekend' }); put('select.kid_bed', '21:00', { options: ['20:00', '21:00'], friendly_name: 'Kid bed' });
-    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), watch_timer: 'sensor.tv1_watched', watch_limit: 'sensor.tv1_limit', watch_name: 'Living room TV',
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), watch_timer: 'sensor.tv1_watched', limit_select: 'select.tv1_day', watch_name: 'Living room TV',
       screen_time: [{ watch_timer: 'sensor.kid_watched', block_switch: 'switch.kid_block', icon: 'mdi:human-child', limit_select: 'select.kid_day', limit_selects: ['select.kid_weekend', { entity: 'select.kid_bed', name: 'Bed time on school days', icon: 'mdi:bed' }] }, { name: 'Nothing set' }] } } });
     card.hass = { ...h, states: { ...h.states } }; await settle();
     const t = document.createElement('template'); t.innerHTML = card._rMedia();
@@ -542,12 +542,12 @@ try {
     card._openInfo('st:1'); await new Promise(r => setTimeout(r, 50)); const sh = card.shadowRoot.querySelector('#sheet .sheet');
     const picks = [...sh.querySelectorAll('.pick')].map(x => [x.dataset.id, x.querySelector('span').textContent, x.querySelector('ha-icon')?.getAttribute('icon')]);
     const acc = [...sh.querySelectorAll('[data-act=stacc]')].map(b => b.dataset.mode + (b.classList.contains('on') ? '*' : '')).join(); card._closeSheet();
-    card.setConfig(cfg0); for (const id of ['sensor.tv1_watched', 'sensor.tv1_limit', 'sensor.kid_watched', 'switch.kid_block', 'select.kid_day', 'select.kid_weekend', 'select.kid_bed']) delete h.states[id]; card.hass = { ...h, states: { ...h.states } }; await settle();
+    card.setConfig(cfg0); for (const id of ['sensor.tv1_watched', 'select.tv1_day', 'sensor.kid_watched', 'switch.kid_block', 'select.kid_day', 'select.kid_weekend', 'select.kid_bed']) delete h.states[id]; card.hass = { ...h, states: { ...h.states } }; await settle();
     const want = JSON.stringify({ rows: [['some', 'sensor.tv1_watched', 'Living room TV', '30 min of 1 h', 'L', '50%', '30 min left'], ['blocked', 'sensor.kid_watched', 'Kid Watched', '1 h of 1 h', 'mdi:human-child', '100%', 'Blocked']],
       sum: '1 blocked', picks: [['select.kid_day', 'Daily Limit', 'mdi:timer-sand'], ['select.kid_weekend', 'Kid Weekend', 'mdi:timer-sand'], ['select.kid_bed', 'Bed time on school days', 'mdi:bed']], acc: 'limit,block*' });
     const got = JSON.stringify({ rows, sum, picks, acc });
     return got === want || got;
-  }); check('media: several screen times show one row each (name, time of limit, bar, status; the limit from the picker when no limit entity), and the sheet holds the pickers (a typed name as written) and Access', r === true, r); }
+  }); check('media: several screen times show one row each (name, time of limit, bar, status; the limit from the picker), and the sheet holds the pickers (a typed name as written) and Access', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Media, a screen time's sheet: its limit picker opens and stays open through Home Assistant's updates; picking an
     // option sets it and brings the screen time's sheet back
@@ -637,15 +637,15 @@ try {
     // whose screen time is almost out (or up / blocked) has a dot on its tab
     const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), wait = ms => new Promise(r => setTimeout(r, ms)), put = (id, state, a = {}) => { h.states[id] = { entity_id: id, state, attributes: a }; };
     put('media_player.u_one', 'playing', { friendly_name: 'One' }); put('media_player.u_two', 'off', { friendly_name: 'Two' });
-    put('sensor.u_all', '0:10:00'); put('sensor.u_kids', '0:55:00'); put('sensor.u_kids_lim', '1:00:00'); put('switch.u_amp', 'off', { friendly_name: 'Amp' }); put('script.u_kids', 'off', { friendly_name: 'Kids mode' });
+    put('sensor.u_all', '0:10:00'); put('sensor.u_kids', '0:55:00'); put('select.u_kids_lim', '1 hour'); put('switch.u_amp', 'off', { friendly_name: 'Amp' }); put('script.u_kids', 'off', { friendly_name: 'Kids mode' });
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { player: ['media_player.u_one', 'media_player.u_two'], watch_timer: 'sensor.u_all', watch_name: 'Everyone',
-      screen_time: [{ name: 'Kids', watch_timer: 'sensor.u_kids', watch_limit: 'sensor.u_kids_lim', tv: 'media_player.u_two' }], buttons: ['switch.u_amp', { entity: 'script.u_kids', tv: 'media_player.u_two' }] } } });
+      screen_time: [{ name: 'Kids', watch_timer: 'sensor.u_kids', limit_select: 'select.u_kids_lim', tv: 'media_player.u_two' }], buttons: ['switch.u_amp', { entity: 'script.u_kids', tv: 'media_player.u_two' }] } } });
     card._tvId = null; card.hass = { ...h, states: { ...h.states } }; await settle();
     const read = () => { const t = document.createElement('template'); t.innerHTML = card._rMedia(); return { rows: [...t.content.querySelectorAll('.yrow .ytop b')].map(b => b.textContent).join(),
       ks: [...t.content.querySelectorAll('.yrow')].map(b => b.dataset.k).join(), btns: [...t.content.querySelectorAll('.mbtns .tile')].map(b => b.dataset.id).join(),
       dots: [...t.content.querySelectorAll('.tvt button')].map(b => b.querySelector('.std')?.className || '').join('|') }; };
     const one = read(); card._tvId = 'media_player.u_two'; const two = read();
-    for (const id of ['media_player.u_one', 'media_player.u_two', 'sensor.u_all', 'sensor.u_kids', 'sensor.u_kids_lim', 'switch.u_amp', 'script.u_kids']) delete h.states[id];
+    for (const id of ['media_player.u_one', 'media_player.u_two', 'sensor.u_all', 'sensor.u_kids', 'select.u_kids_lim', 'switch.u_amp', 'script.u_kids']) delete h.states[id];
     card.setConfig(cfg0); card._tvId = null; card.hass = { ...h, states: { ...h.states } }; await settle();
     const got = JSON.stringify({ one, two });
     const want = JSON.stringify({ one: { rows: 'Everyone', ks: '0', btns: 'switch.u_amp', dots: '|std low' }, two: { rows: 'Everyone,Kids', ks: '0,1', btns: 'switch.u_amp,script.u_kids', dots: '|std low' } });
@@ -2119,8 +2119,8 @@ try {
     const keep = JSON.stringify(editor._config.panels?.media ?? null); (editor._config.panels ||= {}).media = { watch_timer: 'sensor.tv_watched' }; editor._render(); await wait(50);
     out.folds = [...editor.querySelectorAll('[data-media]')].map(d => d.dataset.media).join();
     await put('first', 'name', 'Living room TV');
-    for (const n of ['watch_limit', 'limit_select', 'block_switch', 'unblock_switch']) await put('first', n, 'x.' + n);
-    out.first = JSON.stringify(M()); await put('first', 'watch_limit', ''); await put('first', 'block_switch', ''); out.cleared = JSON.stringify(M());
+    for (const n of ['limit_select', 'block_switch', 'unblock_switch']) await put('first', n, 'x.' + n);
+    out.first = JSON.stringify(M()); await put('first', 'block_switch', ''); out.cleared = JSON.stringify(M());
     editor.querySelector('[data-st-add=""]').click(); await wait(50); out.fresh = row(0).open && /Not set up yet/.test(row(0).textContent);
     await put(0, 'name', 'Sara'); await put(0, 'watch_timer', 'sensor.sara_watched'); await put(0, 'block_switch', 'switch.sara_block'); await put(0, 'limit_selects', 'select.sara_weekend');
     const pk = row(0).querySelector('[data-picker="select.sara_weekend"] input[name=name]'); pk.value = 'Weekend'; pk.dispatchEvent(new Event('change'));
@@ -2129,7 +2129,7 @@ try {
     row('first').querySelector('[data-st-del]').click(); await wait(50); out.none = JSON.stringify(editor._config.panels.media ?? null);
     if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep); editor._emit(); editor._render(); await wait(50);
     const base = { watch_timer: 'sensor.tv_watched', watch_name: 'Living room TV' }, one = JSON.stringify({ ...base, limit_select: 'x.limit_select', unblock_switch: 'x.unblock_switch' });
-    const want = { folds: 'tvs,screen,buttons', first: JSON.stringify({ ...base, watch_limit: 'x.watch_limit', limit_select: 'x.limit_select', block_switch: 'x.block_switch', unblock_switch: 'x.unblock_switch' }), cleared: one, fresh: true,
+    const want = { folds: 'tvs,screen,buttons', first: JSON.stringify({ ...base, limit_select: 'x.limit_select', block_switch: 'x.block_switch', unblock_switch: 'x.unblock_switch' }), cleared: one, fresh: true,
       list: JSON.stringify([{ name: 'Sara B', watch_timer: 'sensor.sara_watched', block_switch: 'switch.sara_block', limit_selects: [{ entity: 'select.sara_weekend', name: 'Weekend' }] }]), one, none: 'null' };
     return JSON.stringify(out) === JSON.stringify(want) || JSON.stringify(out);
   }); check('editor, Media: three folds; screen times get a name, entities and more pickers, more are added and removed', r === true, r); }

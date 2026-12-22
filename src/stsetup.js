@@ -43,15 +43,14 @@ export const autoEntity = (hass, timer) => Object.keys(hass?.states || {}).find(
 
 const q = s => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 // Jinja: `used` and `lim` in seconds (-1: unknown / no limit), `blocked`, `allowed`, `active` (a TV is being watched)
-function numbers({ timer, limit, select, block, allow, tvs, states }) {
+function numbers({ timer, select, block, allow, tvs, states }) {
   return `{%- macro dur(e) -%}{%- set v = states(e) -%}{%- if ':' in v -%}{%- set p = v.split(':') -%}{{ p[0] | int(0) * 3600 + p[1] | int(0) * 60 + (p[2] if p | length > 2 else 0) | int(0) }}`
     + `{%- elif v | is_number -%}{%- set u = (state_attr(e, 'unit_of_measurement') or '') | lower -%}{{ (v | float * {'s': 1, 'sec': 1, 'h': 3600, 'hr': 3600, 'd': 86400}.get(u, 60)) | round | int }}{%- else -%}-1{%- endif -%}{%- endmacro -%}\n`
     + `{%- macro txt(e) -%}{%- set v = states(e) | lower -%}{%- if v is match('\\\\d+:\\\\d{2}') -%}{%- set p = v.split(':') -%}{{ p[0] | int(0) * 3600 + p[1] | int(0) * 60 }}`
     + `{%- else -%}{%- set n = namespace(s=0, any=false) -%}{%- for x in v | regex_findall('(\\\\d+(?:[.,]\\\\d+)?)\\\\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\\\\b') -%}`
     + `{%- set n.s = n.s + x[0] | replace(',', '.') | float * (3600 if x[1][0] == 'h' else 60 if x[1][0] == 'm' else 1) -%}{%- set n.any = true -%}{%- endfor -%}{{ n.s | round | int if n.any else -1 }}{%- endif -%}{%- endmacro -%}\n`
     + `{%- set used = dur(${q(timer)}) | int -%}\n`
-    + `{%- set lim = ${limit ? `dur(${q(limit)}) | int` : select ? `txt(${q(select)}) | int` : '-1'} -%}\n`
-    + (limit && select ? `{%- if lim < 0 -%}{%- set lim = txt(${q(select)}) | int -%}{%- endif -%}\n` : '')
+    + `{%- set lim = ${select ? `txt(${q(select)}) | int` : '-1'} -%}\n`
     + `{%- set blocked = ${block ? `is_state(${q(block)}, 'on')` : 'false'} -%}\n`
     + `{%- set allowed = ${allow ? `is_state(${q(allow)}, 'on')` : 'false'} -%}\n`
     + `{%- set w = namespace(on=false) -%}{%- for e in [${tvs.map(q).join(', ')}] -%}{%- if states(e) in [${states.map(q).join(', ')}] and 'launcher' not in (state_attr(e, 'app_id') or '') | string | lower and state_attr(e, 'app_name') != 'Roku' -%}{%- set w.on = true -%}{%- endif -%}{%- endfor -%}\n`
@@ -60,8 +59,8 @@ function numbers({ timer, limit, select, block, allow, tvs, states }) {
 
 // on top of numbers(): `over` (blocked, or the time is up), and `sure`: the time and limit are known, so "not over" can be
 // trusted (at a start of Home Assistant they may not be there yet: a network block is then left as it is)
-const verdict = ({ limit, select }) => `{%- set over = blocked or (not allowed and lim > 0 and used >= lim) -%}\n`
-  + `{%- set sure = allowed or (used >= 0 and (lim >= 0${limit || select ? ` or (${[limit, select].filter(Boolean).map(e => `has_value(${q(e)})`).join(' and ')})` : ' or true'})) -%}\n`;
+const verdict = ({ select }) => `{%- set over = blocked or (not allowed and lim > 0 and used >= lim) -%}\n`
+  + `{%- set sure = allowed or (used >= 0 and (lim >= 0${select ? ` or (has_value(${q(select)}))` : ' or true'})) -%}\n`;
 
 // a screen time + the choices → the parts the automation and the Node-RED flow (nodered.js) are both made of
 export function screenTimeParts(hass, x, o, t) {
@@ -83,7 +82,7 @@ export function screenTimeParts(hass, x, o, t) {
 export const plainT = (s, ...a) => a.reduce((r, v, i) => r.replace(`{${i}}`, v), s);
 
 // a screen time + the choices → the automation's config (what Home Assistant's own automation editor saves).
-// x: {name, tvs, timer, limit, select, block, allow}; o: {action: 'home' | 'pause' | 'off' | 'none', warn: minutes (0: none),
+// x: {name, tvs, timer, select, block, allow}; o: {action: 'home' | 'pause' | 'off' | 'none', warn: minutes (0: none),
 // notify: [ids of notifyTargets], net: the network block (stblock.js: {kind, url, ip, what, entity, blocked})};
 // t: the card's translate function (the notifications' words)
 export function screenTimeAutomation(hass, x, o, t = plainT) {

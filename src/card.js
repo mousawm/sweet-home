@@ -534,7 +534,7 @@ export class SweetHomeCard extends HTMLElement {
       // Music (panels/media.js): the music players; the progress bar moves with the clock (_tick)
       { el: $('music'), deps: E.music.players, render: () => this._rMusic() },
       { el: $('cams'), deps: all(E.cameras.map(c => [c.person, c.car, c.motion, c.face, c.plate, c.relay, c.door]), E.face), render: () => this._rCams(), after: () => this._refreshCams(true) },
-      { el: $('media'), deps: all((E.media.tvs || []).map(x => x.id), E.media.shield, E.media.echoes, E.media.screens.flatMap(x => [x.timer, x.limit, x.block, x.force, ...x.selects.map(o => o.id)]), E.media.buttons.map(b => b.id)), render: () => this._rMedia() },
+      { el: $('media'), deps: all((E.media.tvs || []).map(x => x.id), E.media.shield, E.media.echoes, E.media.screens.flatMap(x => [x.timer, x.block, x.force, ...x.selects.map(o => o.id)]), E.media.buttons.map(b => b.id)), render: () => this._rMedia() },
       { el: $('mserver'), deps: all(Object.values(E.mserver).map(o => [Object.values(o).filter(v => typeof v === 'string'), (o.more || []).map(m => Object.values(m))]), this._jfPlayers()), render: () => this._rMServer() },
       // Zigbee: the Summary and Device list cards (panels/zigbee.js); also redrawn when something new is heard on MQTT / from ZHA
       { el: $('zigbee'), deps: zbEnts, render: () => this._rZigbee() },

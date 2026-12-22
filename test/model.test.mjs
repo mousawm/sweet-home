@@ -273,7 +273,7 @@ test('Media: screen times and buttons can belong to a TV (tv / watch_tv)', () =>
 test('Media: several screen times, each with its own name (the first from the panel\'s own fields)', () => {
   const S = media => buildModel({ panels: { media } }, hass).E.media.screens;
   assert.deepEqual(S({}), [], 'none set: no screen time');
-  assert.deepEqual(S({ watch_timer: 'sensor.a', watch_limit: 'sensor.al' }), [{ name: null, icon: null, timer: 'sensor.a', limit: 'sensor.al', block: null, force: null, selects: [], tvs: [] }]);
+  assert.deepEqual(S({ watch_timer: 'sensor.a' }), [{ name: null, icon: null, timer: 'sensor.a', block: null, force: null, selects: [], tvs: [] }]);
   const two = S({ watch_timer: 'sensor.a', watch_name: ' Living room TV ', screen_time: [{ name: 'Sara', icon: 'mdi:human-child', watch_timer: 'sensor.b', limit_select: 'select.b', block_switch: 'switch.b' }, {}, { name: 'No timer' }] });
   assert.deepEqual(two.map(x => [x.name, x.icon, x.timer, x.selects.map(o => o.id).join(), x.block]), [['Living room TV', null, 'sensor.a', '', null], ['Sara', 'mdi:human-child', 'sensor.b', 'select.b', 'switch.b']]);
   // more pickers in the same box: the Daily limit picker first, then each one with its own name and icon (else none)

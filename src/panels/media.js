@@ -472,10 +472,10 @@ export class MediaPanels {
   // ---------- Screen time (E.media.screens): one row each on the Media card; a tap opens its sheet ----------
   // what one screen time shows: its name (the one given in the editor; with several and none given, the watched-today
   // entity's name, so the Rename sheet lists it; with one and none given, "Watched today"), the time watched and the
-  // day's limit (its limit entity, else read from its Daily limit picker's option), and its status (screentime.js)
+  // day's limit (read from its Daily limit picker's option), and its status (screentime.js)
   _stInfo(x, several) {
     const used = durSec(this.s(x.timer)), def = x.selects.find(o => o.def);
-    const lim = durSec(this.s(x.limit)) ?? (def ? textSec(this.v(def.id)) : null);
+    const lim = def ? textSec(this.v(def.id)) : null;
     const has = id => !!id && !!this.s(id);
     const st = stStatus({ used, lim, blocked: has(x.block) && this.on(x.block), allowed: has(x.force) && this.on(x.force) });
     const name = x.name || (several ? tc(this.s(x.timer)?.attributes.friendly_name || x.timer) : tr('Watched today'));
