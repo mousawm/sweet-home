@@ -11,15 +11,6 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
-## v0.6.88 — 2026-12-22
-
-### Fixed
-- Tab bar: opening a tab whose icon is lit (an AC running, the car charging, something playing) fades straight to the theme's colour, in every theme. It flashed grey or white first. Closing a tab no longer flashes either.
-
-### Changed
-- Tab bar: the open tab's highlight is one piece that glides to the tab you open, with its outline and glow, while the icons and labels fade to their colours. Before, the outline jumped to the new tab and its fill followed. On a touch screen the tapped icon dips instead of the whole tab flashing brighter.
-- Tab bar: a tab that glows because something is on (an AC running, the car charging, something playing) keeps its glow when you open it, in the open tab's colour.
-
 ## v0.6.88-beta.3 — 2026-12-22
 
 ### Changed
