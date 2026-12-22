@@ -2886,6 +2886,19 @@ try {
     out.flat = [...card.shadowRoot.querySelectorAll('.ibtn')].every(b => !/rgba?\(0, 0, 0/.test(getComputedStyle(b).boxShadow)); // no drop shadows inside the cards
     out.cardmod = cs('.card').outlineStyle === 'solid' && cs('.card').outlineColor === 'rgb(0, 255, 0)'; // a card-mod theme's ha-card rule
     out.violet = card.style.getPropertyValue('--violet') === '#ff7518'; // the areas' own colours: the accent
+    { // the open tab's icon looks the same with something active or not, in every theme and look; on a closed tab it is coloured
+      const tb = card.shadowRoot.querySelector('.tb[data-tab=media]'), ic = tb.querySelector('.ti ha-icon'), had = tb.className, bad = [];
+      const was = ['theme', 'look', 'wtone'].map(a => [a, card.getAttribute(a)]), set = (a, v) => v == null ? card.removeAttribute(a) : card.setAttribute(a, v);
+      const st = c => { tb.className = c; const x = getComputedStyle(ic); return x.color + ' ' + x.filter; };
+      tb.style.transition = ic.style.transition = 'none'; tb.style.setProperty('--g', '#f472b6');
+      for (const th of [null, 'terracotta', 'winter', 'frieren', 'carbon', 'home-assistant']) for (const [look, wt] of [['dark', null], ['light', null], ...(th === 'winter' ? [['dark', '']] : [])]) {
+        set('theme', th); set('look', look); set('wtone', wt);
+        if (st('tb on glow') !== st('tb on')) bad.push(`${th} ${look}: open ${st('tb on glow')} / ${st('tb on')}`);
+        if (st('tb glow') === st('tb')) bad.push(`${th} ${look}: closed`);
+      }
+      for (const [a, v] of was) set(a, v);
+      tb.className = had; tb.style.transition = ic.style.transition = ''; tb.style.removeProperty('--g');
+      out.openGlow = !bad.length; if (bad.length) out.openGlowBad = bad; }
     { // a glowing tab (something playing) is not in the accent: it would look selected
       const tb = card.shadowRoot.querySelector('.tb[data-tab=media]'), had = tb.className; tb.classList.add('glow'); tb.style.setProperty('--g', '#f472b6');
       const g = getComputedStyle(tb).getPropertyValue('--g').trim(); tb.className = had; tb.style.removeProperty('--g');
