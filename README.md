@@ -596,7 +596,8 @@ listed below).
     panels → Media → TVs.
   - With several TVs, a screen time (`tv`, or `watch_tv` for the first one) and a button (`tv`) can belong to one TV: they
     show on its tab only (none set: on every tab), and the tab gets an orange dot when its screen time is almost out (red:
-    time is up or blocked). Card editor: the TV field on each screen time and each button.
+    time is up or blocked). Card editor: the TV field on each screen time and each button (it lists
+    only the card's own TVs).
   - `speakers`
 - **music** (the **Music** card on the Media tab; card editor → Tabs & panels → Music): `players`, the `media_player` entities to
   show. Not set: your Music Assistant players (and Spotify), else the speakers found from Sonos, Cast, HomePod, Squeezebox,

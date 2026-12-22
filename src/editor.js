@@ -2014,6 +2014,16 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   // Media → each button picked: its name, icon and how many taps make it act (one by default; two: tap again to confirm,
   // as the Water card's pumps). Kept on its entry in `buttons` ({entity, name, icon, presses}).
+  // Media → the TV a screen time or a button belongs to: a list of the card's own TVs (picked under TVs, else the ones
+  // found), "Every TV" first; one picked before that is no longer a TV of the card stays listed, so it isn't lost.
+  // null with fewer than two TVs: nothing to choose
+  _tvField(cur) {
+    const tvs = buildModel(this._config, this._hass).E.media.tvs || [];
+    if (tvs.length < 2 && !cur) return null;
+    const opts = [['', 'Every TV'], ...tvs.map(x => [x.id, x.name])];
+    if (cur && !tvs.some(x => x.id === cur)) opts.push([cur, this._reg.name(cur)]);
+    return { name: 'tv', selector: sel(opts) };
+  }
   _mediaButtonOptions(det, P) {
     const M = typeof P.media === 'object' && P.media ? P.media : null, list = arr(M?.buttons);
     if (!list.length) return;
@@ -2026,13 +2036,13 @@ class SweetHomeCardEditor extends HTMLElement {
       const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
       row.innerHTML = `<span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
       row.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] },
-        { name: 'presses', selector: sel([['1', 'One press'], ['2', 'Two presses (tap again to confirm)']]) }, { name: 'tv', selector: { entity: { domain: 'media_player' } } }],
+        { name: 'presses', selector: sel([['1', 'One press'], ['2', 'Two presses (tap again to confirm)']]) }, ...[this._tvField(typeof o.tv === 'string' ? o.tv : '')].filter(Boolean)],
         { name: o.name || '', icon: o.icon || '', presses: String(Number(o.presses) === 2 ? 2 : 1), tv: typeof o.tv === 'string' ? o.tv : '' }, (v, typing) => {
           const x = M.buttons[i], obj = { ...(typeof x === 'object' && x ? x : {}), entity: id };
           for (const kk of ['name', 'icon', 'tv']) { if (v[kk]) obj[kk] = v[kk]; else delete obj[kk]; }
           if (String(v.presses) === '2') obj.presses = 2; else delete obj.presses;
           M.buttons[i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
-        }, { name: 'Name (empty: the entity’s name)', icon: 'Icon (empty: the entity’s icon)', presses: 'To use it', tv: 'Show on this TV’s tab only (empty: every TV)' }, true));
+        }, { name: 'Name (empty: the entity’s name)', icon: 'Icon (empty: the entity’s icon)', presses: 'To use it', tv: 'Show on the tab of' }, true));
       box.appendChild(row);
     });
   }
@@ -2049,15 +2059,16 @@ class SweetHomeCardEditor extends HTMLElement {
       + `<div class="sh-hint" style="margin:6px 0 0">${t('Times can be H:MM:SS, a duration sensor (hours, minutes), or a number helper in minutes. Leave the daily limit empty to read it from the limit picker (e.g. “1 hour”).')}</div></div>`;
     det.appendChild(box);
     const nameIcon = [{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }];
-    const tvField = { name: 'tv', selector: { entity: { domain: 'media_player' } } }; // the TV it belongs to: its row shows on that TV's tab only, with a dot on the tab when time runs low
-    const labels = { name: 'Name (e.g. Living room TV, Sara)', icon: 'Icon (empty: YouTube)', watch_timer: 'Watched today', watch_limit: 'Daily limit (empty: from the picker)', limit_select: 'Daily limit picker', block_switch: 'Block switch', unblock_switch: 'Force Unblock switch', tv: 'TV it belongs to (empty: shown on every TV)' };
+    // the TV it belongs to (the card's own TVs only): its row shows on that TV's tab only, with a dot on the tab when time runs low
+    const tvField = v => [this._tvField(typeof v === 'string' ? v : '')].filter(Boolean);
+    const labels = { name: 'Name (e.g. Living room TV, Sara)', icon: 'Icon (empty: YouTube)', watch_timer: 'Watched today', watch_limit: 'Daily limit (empty: from the picker)', limit_select: 'Daily limit picker', block_switch: 'Block switch', unblock_switch: 'Force Unblock switch', tv: 'TV it belongs to' };
     const ents = [['watch_timer', ['sensor', 'input_text', 'input_datetime', 'input_number', 'number']], ['watch_limit', ['sensor', 'input_text', 'input_datetime', 'input_number', 'number']], ['limit_select', ['select', 'input_select']], ['block_switch', ['switch', 'input_boolean']], ['unblock_switch', ['switch', 'input_boolean']]]
       .map(([name, domain]) => ({ name, selector: { entity: { domain } } }));
     const keys = ['name', 'icon', 'tv', ...ents.map(x => x.name)];
     if (cur().watch_timer) { // the one picked above
       const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
       row.innerHTML = `<span class="nm">${t('Screen time {0}', 1)}<small>${esc(cur().watch_timer)}</small></span>`;
-      row.appendChild(this._form([...nameIcon, tvField], { name: cur().watch_name || '', icon: cur().watch_icon || '', tv: typeof cur().watch_tv === 'string' ? cur().watch_tv : '' }, (v, typing) => {
+      row.appendChild(this._form([...nameIcon, ...tvField(cur().watch_tv)], { name: cur().watch_name || '', icon: cur().watch_icon || '', tv: typeof cur().watch_tv === 'string' ? cur().watch_tv : '' }, (v, typing) => {
         const m = { ...cur() };
         for (const [k, kk] of [['name', 'watch_name'], ['icon', 'watch_icon'], ['tv', 'watch_tv']]) { const x = String(v[k] || '').trim(); if (x) m[kk] = x; else delete m[kk]; }
         save(m, false);
@@ -2072,7 +2083,7 @@ class SweetHomeCardEditor extends HTMLElement {
       row.innerHTML = `<div class="sh-subrow"><span class="nm">${esc(o.name || t('Screen time {0}', first + i))}${o.watch_timer ? `<small>${esc(o.watch_timer)}</small>` : ''}</span>`
         + `<button class="sh-btn" data-st-del="${i}"><ha-icon icon="mdi:delete-outline"></ha-icon>${esc(t('Remove'))}</button></div>`;
       row.querySelector('[data-st-del]').addEventListener('click', ev => { ev.preventDefault(); const m = { ...cur() }, L = arr(m.screen_time).filter((x, j) => j !== i); if (L.length) m.screen_time = L; else delete m.screen_time; save(m, true); });
-      row.appendChild(this._form([...nameIcon, tvField, ...ents], Object.fromEntries(keys.map(k => [k, typeof o[k] === 'string' ? o[k] : ''])), (v, typing) => {
+      row.appendChild(this._form([...nameIcon, ...tvField(o.tv), ...ents], Object.fromEntries(keys.map(k => [k, typeof o[k] === 'string' ? o[k] : ''])), (v, typing) => {
         const m = { ...cur() }, L = arr(m.screen_time).slice(), n = { ...(typeof L[i] === 'object' && L[i] ? L[i] : {}) }; // its pickers (limit_selects) stay
         for (const k of keys) { const x = String(v[k] || '').trim(); if (x) n[k] = x; else delete n[k]; }
         L[i] = n; m.screen_time = L; save(m, false);
@@ -2814,6 +2825,8 @@ class SweetHomeCardEditor extends HTMLElement {
               }
               if (k === 'media' && kk === 'player') { // the TVs (one tab each); a TV's own name stays; one TV is stored as before, as one entity_id
                 val = arr(vv).map(id => arr(next.player).find(o => typeof o === 'object' && entityId(o) === id) || id); if (val.length === 1 && typeof val[0] === 'string') val = val[0];
+                // TVs picked or removed: the TV lists of the screen times and buttons below follow
+                if (arr(next.player).map(entityId).join() !== arr(val).map(entityId).join()) { if (arr(val).length) next.player = val; else delete next.player; set(k, next); this._render(); return; }
               }
               if (k === 'tv_light' && kk === 'selects') val = arr(vv).map(id => arr(next.selects).find(o => typeof o === 'object' && entityId(o) === id) || id); // a selector's name / icon stay
               if (k === 'security' && kk === 'locks') val = arr(vv).map(id => arr(next.locks).find(o => typeof o === 'object' && entityId(o) === id) || id); // a lock's name, kind and icon stay

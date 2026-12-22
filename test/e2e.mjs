@@ -2157,6 +2157,29 @@ try {
       && (cleared === undefined || (Array.isArray(cleared) && !cleared.length))) || JSON.stringify({ named, kept, cleared });
   }); check('editor, Media: buttons are picked, their row shows at once, each gets its own name, icon and presses, and they stay when the list changes', r === true, r); }
   { const r = await p.evaluate(async () => {
+    // Media: a button's and a screen time's TV is picked from the card's own TVs only ("Every TV" first); picking TVs
+    // above redraws those lists at once; with fewer than two TVs there is nothing to pick
+    const wait = ms => new Promise(r => setTimeout(r, ms)), M = () => editor._config.panels?.media || {};
+    const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('input[name=watch_timer]'));
+    const set = (sel, v) => { const i = det().querySelector(sel); i.value = v; i.dispatchEvent(new Event('change')); };
+    set('ha-form input[name=buttons]', 'script.movie'); await wait(50);
+    const sc = () => det().querySelector('[data-st-add]'); sc().click(); await wait(50);
+    const opts = el => (el ? [...el.querySelectorAll('option')].map(o => o.value).join() : null);
+    const btnTv = () => [...det().querySelectorAll('.sh-ed')].find(b => /^Buttons/.test(b.textContent.trim()))?.querySelector('select[name=tv]');
+    const stTv = () => det().querySelector('[data-screen="0"] select[name=tv]');
+    const none = { btn: opts(btnTv()), st: opts(stTv()) };
+    set('ha-form input[name=player]', 'media_player.e_one,media_player.e_two'); await wait(50);
+    const two = { btn: opts(btnTv()), st: opts(stTv()) };
+    btnTv().value = 'media_player.e_two'; btnTv().dispatchEvent(new Event('change'));
+    stTv().value = 'media_player.e_one'; stTv().dispatchEvent(new Event('change'));
+    const saved = JSON.stringify({ b: M().buttons, s: M().screen_time });
+    for (const k of ['buttons', 'screen_time', 'player']) delete editor._config.panels.media[k]; editor._emit(); editor._render(); await wait(50);
+    const got = JSON.stringify({ none, two, saved });
+    const want = JSON.stringify({ none: { btn: null, st: null }, two: { btn: ',media_player.e_one,media_player.e_two', st: ',media_player.e_one,media_player.e_two' },
+      saved: JSON.stringify({ b: [{ entity: 'script.movie', tv: 'media_player.e_two' }], s: [{ tv: 'media_player.e_one' }] }) });
+    return got === want || got;
+  }); check('editor, Media: the TV of a button or a screen time is picked from the card\'s own TVs only, and the lists follow the TVs picked', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // TV light: a panel of its own: the backlight and its selectors; a selector written with its own name keeps it
     const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('input[name=selects]'));
     if (!det()) return 'no TV light panel';

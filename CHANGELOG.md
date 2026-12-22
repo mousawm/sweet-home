@@ -8,6 +8,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- Card editor, Media: a screen time's and a button's TV is picked from your own TVs only (the ones picked under TVs, else the ones found), with Every TV first; the lists follow as you pick TVs, and the field is hidden with fewer than two TVs.
 
 ### Added
 
