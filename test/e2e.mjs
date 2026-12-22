@@ -2180,6 +2180,38 @@ try {
     return got === want || got;
   }); check('editor, Media: the TV of a button or a screen time is picked from the card\'s own TVs only, and the lists follow the TVs picked', r === true, r); }
   { const r = await p.evaluate(async () => {
+    // Media → Screen time set-up: Create for this TV (History stats sensor + limit picker), Block / Force Unblock, the automation
+    const wait = async (f, n = 100) => { for (let i = 0; i < n; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } return null; };
+    const h0 = editor._hass, sent = [], TV = 'media_player.e_kids', step = (step_id, ...n) => ({ type: 'form', flow_id: 'f1', step_id, data_schema: n.map(name => ({ name })) });
+    const steps = [step('state', 'state'), step('options', 'start', 'end', 'duration'), { type: 'create_entry', result: { entry_id: 'en1' } }];
+    const mk = admin => ({ ...h0, user: { ...h0.user, is_admin: admin }, services: { ...h0.services, notify: { notify: {}, mobile_app_pixel: {} } },
+      states: { ...h0.states, [TV]: { entity_id: TV, state: 'playing', attributes: { friendly_name: 'Kids TV', device_class: 'tv' } } }, entities: { ...h0.entities, [TV]: { entity_id: TV, platform: 'androidtv' } },
+      callWS: async m => { if (/create$/.test(m.type)) { sent.push([m.type, m.name]); return { id: m.type.startsWith('input_select') ? 'kids_limit' : /force/.test(m.name) ? 'kids_force' : 'kids_block' }; }
+        return m.type === 'config/entity_registry/list' ? [{ entity_id: 'sensor.kids_today', config_entry_id: 'en1' }] : h0.callWS(m); },
+      callApi: async (m, path, b) => { sent.push([m, path, b]); if (/flow$/.test(path)) return step('user', 'name', 'entity_id', 'type'); if (/flow\/f1$/.test(path)) return steps.shift();
+        if (m === 'POST' && path.startsWith('config/automation/config/')) { const s = { ...editor._hass.states, 'automation.kids': { entity_id: 'automation.kids', state: 'on', attributes: { id: path.split('/').pop() } } }; editor.hass = { ...editor._hass, states: s }; } return { result: 'ok' }; } });
+    const keep = JSON.stringify(editor._config.panels?.media ?? null), M = () => editor._config.panels.media, q = s => editor.querySelector(`[data-screen="0"] ${s}`);
+    editor.hass = mk(false); (editor._config.panels ||= {}).media = { player: [TV], screen_time: [{ name: 'Kids' }] }; editor._render(); await wait(() => q('ha-form'));
+    const guest = !!q('[data-st-setup]');
+    editor.hass = mk(true); editor._render();
+    const first = { create: !!await wait(() => q('[data-st-create]')), auto: !!q('[data-st-auto]') };
+    q('[data-st-create]').click(); await wait(() => q('details[data-st-auto]'));
+    const made = JSON.stringify(M().screen_time), flow = sent.filter(x => /flow/.test(x[1])).map(x => Object.keys(x[2]).join());
+    q('[data-st-toggles]').click(); await wait(() => !q('[data-st-toggles]') && q('details[data-st-auto]'));
+    const toggles = [M().screen_time[0].block_switch, M().screen_time[0].unblock_switch].join();
+    const opts = [...q('details[data-st-auto]').querySelectorAll('select[name=action] option')].map(o => o.value).join();
+    q('button[data-st-auto]').click(); await wait(() => /Automation created/.test(q('details[data-st-auto]')?.textContent || ''));
+    const a = sent.find(x => /^config\/automation/.test(x[1])), text = q('details[data-st-auto]').textContent;
+    const auto = { path: a?.[1], act: a?.[2]?.actions[0].choose[0].sequence[0].action, update: /Update the automation/.test(text) };
+    if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep);
+    editor.hass = h0; editor._emit(); editor._render(); await new Promise(r => setTimeout(r, 50));
+    const got = JSON.stringify({ guest, first, made, flow, toggles, opts, auto });
+    const want = JSON.stringify({ guest: false, first: { create: true, auto: false }, made: JSON.stringify([{ name: 'Kids', watch_timer: 'sensor.kids_today', limit_select: 'input_select.kids_limit' }]),
+      flow: ['handler,show_advanced_options', 'name,entity_id,type', 'state', 'start,end'], toggles: 'input_boolean.kids_block,input_boolean.kids_force', opts: 'home,pause,off',
+      auto: { path: 'config/automation/config/sweet_home_screen_time_sensor_kids_today', act: 'androidtv.adb_command', update: true } });
+    return got === want || got;
+  }); check('editor, Media: Create for this TV makes the sensor and limit picker, Block / Force Unblock and the time-limit automation follow (admins only)', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // TV light: a panel of its own: the backlight and its selectors; a selector written with its own name keeps it
     const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('input[name=selects]'));
     if (!det()) return 'no TV light panel';

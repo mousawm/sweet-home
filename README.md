@@ -598,6 +598,12 @@ listed below).
     show on its tab only (none set: on every tab), and the tab gets an orange dot when its screen time is almost out (red:
     time is up or blocked). Card editor: the TV field on each screen time and each button (it lists
     only the card's own TVs).
+  - No helpers yet? In the card editor (Tabs & panels → Media → Screen time, admins only), **Create for this TV** makes a
+    History stats sensor and a daily limit picker for that TV and fills them in, and **Add Block and Force Unblock** makes
+    those two on / off helpers. **When the time is up** then creates a Home Assistant automation for that screen time: go to
+    the home screen (Android TV, Fire TV, Apple TV and Roku), pause or turn off, a warning some minutes before, and a
+    notification to the phones you pick. It acts again if the TV is used after the time is up; Block acts at once, and Force
+    Unblock lasts until midnight. Edit or delete it under Settings → Automations.
   - `speakers`
 - **music** (the **Music** card on the Media tab; card editor → Tabs & panels → Music): `players`, the `media_player` entities to
   show. Not set: your Music Assistant players (and Spotify), else the speakers found from Sonos, Cast, HomePod, Squeezebox,
