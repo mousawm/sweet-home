@@ -6,12 +6,23 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+
+### Changed
+
+### Added
+
+## v0.6.89-beta.3 — 2026-12-22
+
+### Fixed
 - Media tab: the TV light card's title says “TV Light” when no speakers are shown on it (it always said “TV Light & Speakers”), and a card with speakers only no longer shows “Light off”.
 
 ### Changed
 - Card editor: the *Speakers* picker moved from Media to the *TV light* panel, now called *TV light & speakers*, like the card that shows them. Speakers already picked are kept, and speakers picked there no longer stop the TVs from being found on their own.
 
-### Added
+## v0.6.89-beta.2 — 2026-12-22
+
+### Fixed
+- In the light look, a white light's row looks on: the row and brightness slider keep the light's colour inside a darker outline, and “On” / % and the TV light's “Light on” are darker, in the Media tab, the room panel and the Lights sheet. They were white on white.
 
 ## v0.6.89-beta.1 — 2026-12-22
 
