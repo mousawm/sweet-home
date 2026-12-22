@@ -11,6 +11,9 @@
 
 1. Bump `version` in `package.json` and `package-lock.json` (patch bump unless told otherwise).
 2. In `CHANGELOG.md`, rename `## Unreleased` to `## v<version> — <YYYY-MM-DD>`, drop empty subsections, and add a fresh empty `## Unreleased` block (with the three subsections) above it.
+   Always end it with a `### Thanks` line when anyone outside the project helped since the last full release: contributors (their PRs), and the people who
+   reported or suggested what it fixes or adds, or tested its betas. Link each one's GitHub profile, say what for, and give the PR / issue number. Look in the
+   merged PRs, the issues and their comments; name only people found there. A beta thanks the people whose work or report is in it.
 3. `npm run build`, `npm test`, commit as `Release v<version>`.
 4. Once merged to `main`, the workflow creates the release with that CHANGELOG section as its notes.
 5. A **beta** ("beta release"): version `<next>-beta.N` (e.g. `0.6.63-beta.1`). Any version with a `-` is published as a
