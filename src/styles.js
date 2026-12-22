@@ -1786,4 +1786,10 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* the 3D view: its labels keep the 3D view's colours, in the theme's accent; the room panel over it takes the theme's */
 :host([theme=home-assistant]) :is(.viewport,.cam){--teal:var(--sh-ha-accent,#2dd4bf)}
 :host([theme=home-assistant][look=light]) .viewport .drawer,:host([theme=home-assistant][look=light]) .viewport .drawer .dh{--tx:var(--sh-ha-tx,#0f172a);--hi:var(--sh-ha-tx,#0f172a);--mu:var(--sh-ha-mu,#5b6478);--ink:var(--sh-ha-ink,15,23,42);--line:var(--sh-ha-line,rgba(15,23,42,.1));--s1:var(--sh-ha-s,255,255,255);--s2:var(--sh-ha-s,255,255,255);--s3:var(--sh-ha-s,255,255,255);--teal:var(--sh-ha-accent,#0d9488);background:var(--sh-ha-sheet,#fff)}
+/* a glowing tab (something running) that is open, in every theme as Carbon has it: its icon turns white with a soft white
+   glow round it, so the open tab reads as open and still shows its signal; a light look gives it the open tab's own colour
+   and no glow (Frieren's icons sit on a dark badge, so they stay light and glow in both looks) */
+:host(:not([look=light])) .tb.glow.on .ti ha-icon{color:#fff;filter:drop-shadow(0 0 4px rgba(255,255,255,.6))}
+:host([look=light]) .tb.glow.on .ti ha-icon{color:inherit;filter:none}
+:host([theme=frieren]) .tb.glow.on .ti ha-icon{color:#fff6dc;filter:drop-shadow(0 0 5px rgba(255,246,220,.7))}
 `;
