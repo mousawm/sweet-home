@@ -8,6 +8,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- Tab bar: a tab that glows because something is on (an AC running, the car charging, something playing) keeps its glow when you open it, in the open tab's colour.
 
 ### Added
 
