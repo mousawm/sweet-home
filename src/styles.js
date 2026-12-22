@@ -644,7 +644,7 @@ main{scroll-margin-top:84px}
 @media (hover:hover){.tile:hover{background:rgba(var(--ink),.08)}}
 .tile.on{color:var(--hi);background:linear-gradient(135deg,rgba(45,212,191,.28),rgba(96,165,250,.14));border-color:rgba(45,212,191,.45)}.tile.on ha-icon{color:var(--teal)}
 .tile.on.red{background:linear-gradient(135deg,rgba(244,63,94,.3),rgba(244,63,94,.1));border-color:rgba(251,113,133,.5)}.tile.on.red ha-icon{color:var(--rose)}
-.tile.on.tint{background:linear-gradient(135deg,color-mix(in srgb,var(--lc) 34%,transparent),color-mix(in srgb,var(--lc) 12%,transparent));border-color:color-mix(in srgb,var(--lc) 60%,transparent)}.tile.on.tint ha-icon{color:color-mix(in srgb,var(--lc) 80%,#fff)}:host([look=light]) .tile.on.tint ha-icon{color:color-mix(in srgb,var(--lc) 75%,#000)}
+.tile.on.tint{background:linear-gradient(135deg,color-mix(in srgb,var(--lc) 34%,transparent),color-mix(in srgb,var(--lc) 12%,transparent));border-color:color-mix(in srgb,var(--lc) 60%,transparent)}.tile.on.tint ha-icon{color:color-mix(in srgb,var(--lc) 80%,#fff)}:host([look=light]) .tile.on.tint{border-color:color-mix(in srgb,var(--lc) 75%,#000)}:host([look=light]) .tile.on.tint ha-icon{color:color-mix(in srgb,var(--lc) 75%,#000)}
 .tile em.sub{font-style:normal;font-size:10.5px;color:var(--mu)}.ptime{font-variant-numeric:tabular-nums}
 .tile.wide{flex-direction:row;align-items:center;flex-wrap:wrap}.tile.wide span{flex:1}.tile.wide em.sub{width:100%;padding-left:28px;margin-top:-4px}
 
