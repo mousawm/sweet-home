@@ -119,6 +119,18 @@ export function tempRGB(t) {
 export const rgb = a => `rgb(${a.join(',')})`;
 // a light that is on, in its own colour (HA gives rgb_color for colour-temp whites too), for its row's tint
 export const lightCss = st => { const rc = st?.state === 'on' && st.attributes?.rgb_color; return rc && rc.length === 3 ? rgb(rc) : null; };
+// several lights as one colour (a room's bulb icon): those that are on and report a colour, mixed in linear light and weighted
+// by brightness, as the 3D view mixes a room's glow; null when none does
+export const lightsCss = sts => {
+  const lin = v => (v /= 255, v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), srgb = v => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
+  let w = 0; const m = [0, 0, 0];
+  for (const st of sts) {
+    if (!lightCss(st)) continue;
+    const b = st.attributes.brightness, k = b != null ? Math.max(1, b) / 255 : 1; w += k;
+    st.attributes.rgb_color.forEach((v, i) => { m[i] += k * lin(v); });
+  }
+  return w ? rgb(m.map(v => srgb(v / w))) : null;
+};
 // Patch `oldP` in place to match `newP` so existing nodes (buttons, sliders, camera images, animations) survive updates.
 export function morph(oldP, newP, skip) {
   const oldK = [...oldP.childNodes], newK = [...newP.childNodes];

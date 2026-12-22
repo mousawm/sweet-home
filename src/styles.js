@@ -644,6 +644,7 @@ main{scroll-margin-top:84px}
 @media (hover:hover){.tile:hover{background:rgba(var(--ink),.08)}}
 .tile.on{color:var(--hi);background:linear-gradient(135deg,rgba(45,212,191,.28),rgba(96,165,250,.14));border-color:rgba(45,212,191,.45)}.tile.on ha-icon{color:var(--teal)}
 .tile.on.red{background:linear-gradient(135deg,rgba(244,63,94,.3),rgba(244,63,94,.1));border-color:rgba(251,113,133,.5)}.tile.on.red ha-icon{color:var(--rose)}
+.tile.on.tint{background:linear-gradient(135deg,color-mix(in srgb,var(--lc) 34%,transparent),color-mix(in srgb,var(--lc) 12%,transparent));border-color:color-mix(in srgb,var(--lc) 60%,transparent)}.tile.on.tint ha-icon{color:color-mix(in srgb,var(--lc) 80%,#fff)}:host([look=light]) .tile.on.tint ha-icon{color:color-mix(in srgb,var(--lc) 75%,#000)}
 .tile em.sub{font-style:normal;font-size:10.5px;color:var(--mu)}.ptime{font-variant-numeric:tabular-nums}
 .tile.wide{flex-direction:row;align-items:center;flex-wrap:wrap}.tile.wide span{flex:1}.tile.wide em.sub{width:100%;padding-left:28px;margin-top:-4px}
 
@@ -676,6 +677,7 @@ main{scroll-margin-top:84px}
 .lbl::after{content:'';position:absolute;left:50%;bottom:-5px;width:8px;height:8px;background:inherit;border-right:1px solid rgba(var(--ink),.12);border-bottom:1px solid rgba(var(--ink),.12);transform:translateX(-50%) rotate(45deg)}
 .lbl b{font-weight:600}.lbl .t{font-weight:700}.lbl .h{color:var(--blue);font-size:10.5px}
 .lbl .ics{display:flex;gap:2px}.lbl ha-icon{--mdc-icon-size:14px;color:var(--amber)}.lbl ha-icon.ac{color:var(--blue)}.lbl ha-icon.mo{color:var(--teal)}.lbl ha-icon.lplug{color:var(--blue)}
+.lbl ha-icon.lit{color:color-mix(in srgb,var(--lc) 80%,#fff)}
 .lbl.lit{border-color:rgba(251,191,36,.55);box-shadow:0 0 22px -6px rgba(251,191,36,.7)}
 .lbl.mo{border-color:rgba(45,212,191,.6)}
 .lbl.sel{background:rgba(45,212,191,.25);border-color:var(--teal)}
@@ -717,6 +719,7 @@ main{scroll-margin-top:84px}
 .fb::before{content:'';position:absolute;inset:-12px;border-radius:50%} /* a bigger tap area than the dot */
 .fb.big{width:26px;height:26px;background:rgba(var(--s1),.8);border:1px solid rgba(var(--ink),.18)}.fb ha-icon{--mdc-icon-size:15px;color:var(--mu)}
 .fb.on{background:var(--amber);box-shadow:0 0 12px -2px var(--amber)}.fb.on.big{background:rgba(251,191,36,.22);border-color:rgba(251,191,36,.7)}.fb.on ha-icon{color:var(--amber)}
+.fb.on.tint{background:var(--lc);box-shadow:0 0 12px -2px var(--lc)}.fb.on.tint.big{background:color-mix(in srgb,var(--lc) 26%,transparent);border-color:color-mix(in srgb,var(--lc) 70%,transparent)}.fb.on.tint ha-icon{color:color-mix(in srgb,var(--lc) 80%,#fff)}
 .fb.na{background:var(--rose)}.fb.na.big{background:rgba(244,63,94,.18);border-color:rgba(251,113,133,.6)}.fb.na ha-icon{color:var(--rose)}
 [dir=rtl] .drawer{right:auto;left:12px;transform:translateX(calc(-100% - 20px));box-shadow:20px 0 50px -20px rgba(0,0,0,.6)}[dir=rtl] .drawer.open{transform:none}
 [dir=rtl] .lvls{right:auto;left:12px}[dir=rtl] .legend{left:auto;right:12px}[dir=rtl] .lrow,[dir=rtl] .mrow{text-align:right}
@@ -1610,6 +1613,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* rows and tiles: their frost comes from --panel2 / --line; status rows keep their classic tint (light version: neutral frost,
    the coloured outline and words still tell the state) */
 :host([theme=winter][wtone]) :is(.lrow,.mrow){background:rgba(255,255,255,.07)!important}
+:host([theme=winter][wtone]) .lrow.on.tint{background:linear-gradient(100deg,color-mix(in srgb,var(--lc) 34%,transparent),color-mix(in srgb,var(--lc) 7%,transparent)),rgba(255,255,255,.07)!important}
 :host([theme=winter]) .vm{border:1px solid var(--line)}
 :host([theme=winter]) .vmmore{border-style:solid;background:var(--panel2)}
 :host([theme=winter]) .ibtn.on{background:color-mix(in srgb,var(--teal) 18%,transparent);border-color:color-mix(in srgb,var(--teal) 50%,transparent);color:var(--teal)}
