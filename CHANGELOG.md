@@ -11,6 +11,16 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.87 — 2026-12-22
+
+### Changed
+- Themes: an open tab whose icon is lit because something is active (an AC running, the car charging, something playing) shows it in the theme's colour, like every other open tab. Closed tabs keep their coloured glow.
+
+### Added
+- Media, card editor: when the screen time is up, the TV can also be blocked on the network with AdGuard Home (app or another device), Pi-hole 6 or a switch: the whole internet, or only YouTube, Netflix and other services or sites. Only that TV is blocked, until time is available again.
+- Media, card editor: *Copy for Node-RED* copies the screen time automation as a Node-RED flow, network block included.
+- Media, card editor: *On the TV* has a *Nothing* choice, for a network block or a notification only.
+
 ## v0.6.87-beta.2 — 2026-12-22
 
 ### Fixed
