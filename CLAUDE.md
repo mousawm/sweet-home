@@ -23,6 +23,17 @@
 - If a check fails: find the cause, fix it on the branch, and wait for the checks again. Never merge on red or on checks still running; if it can't be fixed, report why instead of merging.
 - After merging, confirm the checks on `main` passed too.
 
+### Contributors' pull requests: beta first, merge after testing
+
+A merged pull request can't be reopened, so **a contributor's PR stays open until its beta has been tested**. "Merge it and make a beta" for a contributor's PR means these steps, unless the owner says to merge before testing:
+
+1. Review the PR. On a branch of this repo made from `main`, merge the contributor's branch (keep their commits), rebuild `dist/`, and add any fixes on top.
+2. Set the beta version and its CHANGELOG section (Cutting a release, steps 1–3 and 5), push the branch, open a PR from it that names the contributor's PR, and wait for its checks to pass. Don't merge it yet.
+3. Publish the beta from that branch: push the tag `v<version>` on its last commit, the same version as in `package.json`. `release.yml` also runs on `v*` tags, so nothing needs to reach `main`.
+4. Comment on the contributor's PR: the beta's link, how to install it, what to test, and any changes made on top of theirs.
+5. For a fix, or if `main` has moved: update the branch (merge `main` into it), and publish the next `-beta.N` the same way.
+6. Once the owner confirms the testing went well, merge the branch's PR with a merge commit (not squash or rebase): GitHub then marks the contributor's PR as merged too. The full release is still cut only when asked.
+
 ## Code layout
 
 - `src/card.js`: the card element (config, hass, build, tabs, clicks, room selection, sheets) and `SweetHome3DCard`.
