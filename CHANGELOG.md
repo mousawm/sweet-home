@@ -11,6 +11,16 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.86-beta.6 — 2026-12-22
+
+### Changed
+- Card editor, Media: reorganised into three folding parts (TVs & speakers, Screen time, Buttons), with one fold per screen time and per button; each fold's line says what is set, and a screen time is added for a TV with one tap.
+- Card editor, Media: a screen time's and a button's TV is picked from your own TVs only (the ones picked under TVs, else the ones found), with Every TV first; the lists follow as you pick TVs, and the field is hidden with fewer than two TVs.
+
+### Added
+- Card editor, Media → Screen time: **Create for this TV** makes the helpers a screen time needs (a sensor that counts today's watching and a daily limit picker) and fills them in; **Add Block and Force Unblock** makes those two switches. Admins only.
+- Card editor, Media → Screen time → **When the time is up**: creates a Home Assistant automation for each TV that goes to the home screen (Android TV, Fire TV, Apple TV, Roku), pauses or turns the TV off, warns before, and sends a notification to the phones you pick.
+
 ## v0.6.86-beta.5 — 2026-12-21
 
 ### Fixed

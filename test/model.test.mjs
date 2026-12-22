@@ -280,6 +280,40 @@ test('Media: several screen times, each with its own name (the first from the pa
     [{ id: 'select.day', name: null, icon: null, def: true }, { id: 'select.weekend', name: null, icon: null, def: false }, { id: 'select.bed', name: 'Bedtime', icon: 'mdi:bed', def: false }]);
   assert.deepEqual(S({ screen_time: [{ watch_timer: 'sensor.c' }] }).map(x => x.timer), ['sensor.c'], 'only the list: still shown');
 });
+test('screen time set-up: History stats answers, home screen, who to notify, and the automation', async () => {
+  const { LIMIT_OPTIONS, historyAnswers, homeAction, notifyTargets, autoId, autoEntity, screenTimeAutomation } = await import('../src/stsetup.js');
+  const { textSec } = await import('../src/screentime.js');
+  assert.deepEqual(LIMIT_OPTIONS.map(textSec), [null, 1800, 3600, 5400, 7200, 10800, 14400]); // the card reads every option
+  const f = (...n) => n.map(name => ({ name })), ro = name => ({ name, selector: { entity: { read_only: true } } }), who = { name: 'Kids', tv: 'media_player.k' };
+  assert.deepEqual(historyAnswers(f('name', 'entity_id', 'type'), who), { name: 'Kids', entity_id: 'media_player.k', type: 'time' });
+  assert.deepEqual(Object.keys(historyAnswers([ro('entity_id'), ...f('state')], who)), ['state']); // shown again, not asked
+  assert.deepEqual(historyAnswers(f('start', 'end', 'duration'), who), { start: '{{ today_at() }}', end: '{{ now() }}' });
+  assert.deepEqual(historyAnswers(f('period', 'start', 'end', 'duration'), who), { period: 'today' }); // newer versions
+  const ent = (platform, device_id) => ({ platform, device_id });
+  const hass = {
+    entities: { 'media_player.adb': ent('androidtv', 'a'), 'media_player.k': ent('androidtv_remote', 'b'), 'remote.k': ent('androidtv_remote', 'b'), 'media_player.lg': ent('webostv', 'c'), 'media_player.r': ent('roku', 'd') },
+    services: { notify: { notify: {}, persistent_notification: {}, send_message: {}, tv_popup: {}, mobile_app_pixel_8: {} } },
+    states: { 'notify.pixel_8': { attributes: {} }, 'notify.mail': { attributes: { friendly_name: 'Mail' } }, 'automation.x': { attributes: { id: 'sweet_home_screen_time_sensor_k_today' } } },
+  };
+  assert.deepEqual(['media_player.adb', 'media_player.k', 'media_player.lg', 'media_player.r'].map(id => { const a = homeAction(hass, id); return a && [a.action, a.target.entity_id, a.data.command]; }),
+    [['androidtv.adb_command', 'media_player.adb', 'HOME'], ['remote.send_command', 'remote.k', 'HOME'], null, null]); // no way home: LG; a Roku with no remote entity
+  assert.deepEqual(notifyTargets(hass), [['notify.mobile_app_pixel_8', 'Pixel 8'], ['notify.tv_popup', 'Tv popup'], ['entity:notify.mail', 'Mail']]);
+  assert.equal(autoId('sensor.k_today'), 'sweet_home_screen_time_sensor_k_today');
+  assert.equal(autoEntity(hass, 'sensor.k_today'), 'automation.x'); assert.equal(autoEntity(hass, 'sensor.other'), null);
+  const x = { name: 'Kids', tvs: ['media_player.k'], timer: 'sensor.k_today', select: 'input_select.k', block: 'input_boolean.b', allow: 'input_boolean.f' };
+  const A = screenTimeAutomation(hass, x, { action: 'home', warn: 10, notify: ['notify.mobile_app_pixel_8', 'entity:notify.mail'] });
+  assert.deepEqual(A.triggers.map(y => y.id), ['up', 'warn', 'day']);
+  const [up, warn, day] = A.actions[0].choose.map(o => o.sequence);
+  assert.deepEqual(up.map(s => s.action), ['remote.send_command', 'notify.mobile_app_pixel_8', 'notify.send_message']); // the TV first
+  assert.deepEqual(warn.map(s => s.data.message), ['10 minutes of screen time left', '10 minutes of screen time left']);
+  assert.deepEqual(day, [{ action: 'homeassistant.turn_off', target: { entity_id: 'input_boolean.f' } }]);
+  assert.deepEqual(A.variables.sweet_home, { action: 'home', warn: 10, notify: ['notify.mobile_app_pixel_8', 'entity:notify.mail'] }); // read back by the editor
+  // no way to the home screen: turned off; no one to tell: no warning; no Force Unblock: nothing at midnight
+  const B = screenTimeAutomation(hass, { ...x, tvs: ['media_player.lg'], allow: null }, { action: 'home', warn: 10, notify: [] });
+  assert.deepEqual([B.triggers.map(y => y.id), B.actions[0].choose[0].sequence.map(s => s.action)], [['up'], ['media_player.turn_off']]);
+  const P = screenTimeAutomation(hass, x, { action: 'pause', warn: 0, notify: [] }); // a paused TV is left alone until it plays
+  assert.ok(P.triggers[0].value_template.includes("in ['on', 'playing', 'buffering']"));
+});
 test('screen time: times from timers, duration sensors (History Stats), number helpers and limit pickers', async () => {
   const { durSec, textSec, fmtDur, stStatus } = await import('../src/screentime.js');
   const S = (state, unit) => ({ state, attributes: unit ? { unit_of_measurement: unit } : {} });

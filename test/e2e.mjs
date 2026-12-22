@@ -2095,53 +2095,37 @@ try {
     const j = editor.querySelector('ha-form input[name=stored_sensor]'); j.value = ''; j.dispatchEvent(new Event('change'));
     return (saved && !editor._config.panels?.energy?.stored_sensor) || JSON.stringify({ saved, after: editor._config.panels?.energy });
   }); check('editor, Energy: the stored-energy sensor is picked and saved (cleared when emptied)', r === true, r); }
-  { const r = await p.evaluate(() => {
-    // Media: the screen-time entities are picked in the editor (saved, cleared when emptied)
-    const out = {}, inp = n => editor.querySelector(`ha-form input[name=${n}]`);
-    for (const n of ['watch_timer', 'watch_limit', 'limit_select', 'block_switch', 'unblock_switch']) {
-      if (!inp(n)) { out[n] = 'missing'; continue; }
-      inp(n).value = 'x.' + n; inp(n).dispatchEvent(new Event('change')); const saved = editor._config.panels?.media?.[n] === 'x.' + n;
-      inp(n).value = ''; inp(n).dispatchEvent(new Event('change')); out[n] = saved && editor._config.panels?.media?.[n] === undefined;
-    }
-    return Object.values(out).every(v => v === true) || JSON.stringify(out);
-  }); check('editor, Media: watched today, daily limit, limit picker, Block and Force Unblock are picked and saved', r === true, r); }
   { const r = await p.evaluate(async () => {
-    // Media → Screen time: the first one gets a name; Add a screen time adds one with its own name and entities; Remove drops it
-    const wait = ms => new Promise(r => setTimeout(r, ms)), M = () => editor._config.panels?.media || {};
-    const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('input[name=watch_timer]'));
-    const top = det().querySelector('ha-form input[name=watch_timer]'); top.value = 'sensor.tv_watched'; top.dispatchEvent(new Event('change')); await wait(50);
-    const first = () => [...det().querySelectorAll('.sh-ent')].find(e => e.textContent.includes('sensor.tv_watched') && e.querySelector('input[name=name]'));
-    if (!first()) return 'no name row for the first screen time';
-    const n1 = first().querySelector('input[name=name]'); n1.value = 'Living room TV'; n1.dispatchEvent(new Event('change'));
-    const named = M().watch_name;
-    const add = () => det().querySelector('[data-st-add]'); if (!add()) return 'no Add a screen time button';
-    add().click(); await wait(50);
-    const row = () => det().querySelector('[data-screen="0"]'); if (!row()) return 'no new screen time row: ' + JSON.stringify(M());
-    const f = n => row().querySelector(`input[name=${n}]`);
-    f('name').value = 'Sara'; f('name').dispatchEvent(new Event('change'));
-    f('watch_timer').value = 'sensor.sara_watched'; f('watch_timer').dispatchEvent(new Event('change'));
-    f('block_switch').value = 'switch.sara_block'; f('block_switch').dispatchEvent(new Event('change'));
-    f('limit_selects').value = 'select.sara_weekend'; f('limit_selects').dispatchEvent(new Event('change')); await wait(50); // its name row shows at once
-    const pk = () => row().querySelector('[data-picker="select.sara_weekend"] input[name=name]'); if (!pk()) return 'no name row for the picker: ' + JSON.stringify(M().screen_time);
-    pk().value = 'Weekend'; pk().dispatchEvent(new Event('change'));
-    f('name').value = 'Sara'; f('name').dispatchEvent(new Event('change')); // the box's own fields keep its pickers
-    const list = JSON.stringify(M().screen_time);
-    const other = det().querySelector('ha-form input[name=limit_select]'); other.value = 'select.tv_limit'; other.dispatchEvent(new Event('change')); // the panel's own fields keep the list
-    const kept = JSON.stringify(M().screen_time);
-    row().querySelector('[data-st-del]').click(); await wait(50);
-    const gone = M().screen_time;
-    for (const k of ['watch_timer', 'watch_name', 'limit_select']) delete editor._config.panels.media[k]; editor._emit(); editor._render(); await wait(50);
-    const want = JSON.stringify([{ name: 'Sara', watch_timer: 'sensor.sara_watched', block_switch: 'switch.sara_block', limit_selects: [{ entity: 'select.sara_weekend', name: 'Weekend' }] }]);
-    return (named === 'Living room TV' && list === want && kept === want && gone === undefined) || JSON.stringify({ named, list, kept, gone });
-  }); check('editor, Media: screen times get a name, more are added (name, entities, more named pickers) and removed', r === true, r); }
+    // Media → Screen time: one written on the panel (watch_timer…) and those of the list are edited the same way: name, entities,
+    // more pickers; Add a screen time adds one, Remove drops it, and each fold's line says what is set
+    const wait = ms => new Promise(r => setTimeout(r, ms)), M = () => editor._config.panels?.media || {}, out = {};
+    const row = k => editor.querySelector(`[data-media=screen] [data-screen="${k}"]`), f = (k, n) => row(k)?.querySelector(`input[name=${n}]`);
+    const put = async (k, n, v) => { const i = f(k, n); if (!i) throw new Error(`no ${n} in ${k}`); i.value = v; i.dispatchEvent(new Event('change')); await wait(20); };
+    const keep = JSON.stringify(editor._config.panels?.media ?? null); (editor._config.panels ||= {}).media = { watch_timer: 'sensor.tv_watched' }; editor._render(); await wait(50);
+    out.folds = [...editor.querySelectorAll('[data-media]')].map(d => d.dataset.media).join();
+    await put('first', 'name', 'Living room TV');
+    for (const n of ['watch_limit', 'limit_select', 'block_switch', 'unblock_switch']) await put('first', n, 'x.' + n);
+    out.first = JSON.stringify(M()); await put('first', 'watch_limit', ''); await put('first', 'block_switch', ''); out.cleared = JSON.stringify(M());
+    editor.querySelector('[data-st-add=""]').click(); await wait(50); out.fresh = row(0).open && /Not set up yet/.test(row(0).textContent);
+    await put(0, 'name', 'Sara'); await put(0, 'watch_timer', 'sensor.sara_watched'); await put(0, 'block_switch', 'switch.sara_block'); await put(0, 'limit_selects', 'select.sara_weekend');
+    const pk = row(0).querySelector('[data-picker="select.sara_weekend"] input[name=name]'); pk.value = 'Weekend'; pk.dispatchEvent(new Event('change'));
+    await put(0, 'name', 'Sara B'); out.list = JSON.stringify(M().screen_time);
+    row(0).querySelector('[data-st-del]').click(); await wait(50); out.one = JSON.stringify(M());
+    row('first').querySelector('[data-st-del]').click(); await wait(50); out.none = JSON.stringify(editor._config.panels.media ?? null);
+    if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep); editor._emit(); editor._render(); await wait(50);
+    const base = { watch_timer: 'sensor.tv_watched', watch_name: 'Living room TV' }, one = JSON.stringify({ ...base, limit_select: 'x.limit_select', unblock_switch: 'x.unblock_switch' });
+    const want = { folds: 'tvs,screen,buttons', first: JSON.stringify({ ...base, watch_limit: 'x.watch_limit', limit_select: 'x.limit_select', block_switch: 'x.block_switch', unblock_switch: 'x.unblock_switch' }), cleared: one, fresh: true,
+      list: JSON.stringify([{ name: 'Sara B', watch_timer: 'sensor.sara_watched', block_switch: 'switch.sara_block', limit_selects: [{ entity: 'select.sara_weekend', name: 'Weekend' }] }]), one, none: 'null' };
+    return JSON.stringify(out) === JSON.stringify(want) || JSON.stringify(out);
+  }); check('editor, Media: three folds; screen times get a name, entities and more pickers, more are added and removed', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Media: buttons are picked in the editor, then each one gets its name and icon (kept when the list changes)
     const wait = ms => new Promise(r => setTimeout(r, ms)); // the Media panel's own field (the People panel has a "buttons" field too)
-    const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('input[name=watch_timer]')), inp = () => det()?.querySelector('ha-form input[name=buttons]'); if (!inp()) return 'no buttons field';
+    const det = () => editor.querySelector('[data-media=buttons]'), inp = () => det()?.querySelector('ha-form input[name=buttons]'); if (!inp()) return 'no buttons field';
     const M = () => editor._config.panels?.media;
     // the button's row of options shows as soon as it is picked (no save and reopen)
     inp().value = 'switch.kettle'; inp().dispatchEvent(new Event('change')); await wait(50);
-    const box = () => [...det().querySelectorAll('.sh-ed')].find(b => /^Buttons/.test(b.textContent.trim()) && b.textContent.includes('switch.kettle'));
+    const box = () => det().querySelector('[data-button="switch.kettle"]');
     if (!box()) return 'no Buttons box: ' + JSON.stringify(M());
     const f = n => box().querySelector(`input[name=${n}]`);
     const ps = () => box().querySelector('select[name=presses]'), presses0 = ps()?.value; // one press by default
@@ -2156,6 +2140,61 @@ try {
     return (named === JSON.stringify([{ entity: 'switch.kettle', name: 'Kettle', icon: 'mdi:kettle' }]) && kept === JSON.stringify([{ entity: 'switch.kettle', name: 'Kettle', icon: 'mdi:kettle' }, 'script.movie'])
       && (cleared === undefined || (Array.isArray(cleared) && !cleared.length))) || JSON.stringify({ named, kept, cleared });
   }); check('editor, Media: buttons are picked, their row shows at once, each gets its own name, icon and presses, and they stay when the list changes', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Media: a button's and a screen time's TV is picked from the card's own TVs only ("Every TV" first); picking TVs
+    // above redraws those lists at once; with fewer than two TVs there is nothing to pick
+    const wait = ms => new Promise(r => setTimeout(r, ms)), M = () => editor._config.panels?.media || {};
+    const det = () => editor.querySelector('[data-media=tvs]').parentNode;
+    const set = (sel, v) => { const i = det().querySelector(sel); i.value = v; i.dispatchEvent(new Event('change')); };
+    set('ha-form input[name=buttons]', 'script.movie'); await wait(50);
+    det().querySelector('[data-st-add=""]').click(); await wait(50);
+    const opts = el => (el ? [...el.querySelectorAll('option')].map(o => o.value).join() : null);
+    const btnTv = () => det().querySelector('[data-button] select[name=tv]');
+    const stTv = () => det().querySelector('[data-screen="0"] select[name=tv]');
+    const none = { btn: opts(btnTv()), st: opts(stTv()) };
+    set('ha-form input[name=player]', 'media_player.e_one,media_player.e_two'); await wait(50);
+    const two = { btn: opts(btnTv()), st: opts(stTv()) };
+    btnTv().value = 'media_player.e_two'; btnTv().dispatchEvent(new Event('change'));
+    stTv().value = 'media_player.e_one'; stTv().dispatchEvent(new Event('change'));
+    const saved = JSON.stringify({ b: M().buttons, s: M().screen_time });
+    for (const k of ['buttons', 'screen_time', 'player']) delete editor._config.panels.media[k]; editor._emit(); editor._render(); await wait(50);
+    const got = JSON.stringify({ none, two, saved });
+    const want = JSON.stringify({ none: { btn: null, st: null }, two: { btn: ',media_player.e_one,media_player.e_two', st: ',media_player.e_one,media_player.e_two' },
+      saved: JSON.stringify({ b: [{ entity: 'script.movie', tv: 'media_player.e_two' }], s: [{ tv: 'media_player.e_one' }] }) });
+    return got === want || got;
+  }); check('editor, Media: the TV of a button or a screen time is picked from the card\'s own TVs only, and the lists follow the TVs picked', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Media → Screen time set-up: Create for this TV (History stats sensor + limit picker), Block / Force Unblock, the automation
+    const wait = async (f, n = 100) => { for (let i = 0; i < n; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } return null; };
+    const h0 = editor._hass, sent = [], TV = 'media_player.e_kids', step = (step_id, ...n) => ({ type: 'form', flow_id: 'f1', step_id, data_schema: n.map(name => ({ name })) });
+    const steps = [step('state', 'state'), step('options', 'start', 'end', 'duration'), { type: 'create_entry', result: { entry_id: 'en1' } }];
+    const mk = admin => ({ ...h0, user: { ...h0.user, is_admin: admin }, services: { ...h0.services, notify: { notify: {}, mobile_app_pixel: {} } },
+      states: { ...h0.states, [TV]: { entity_id: TV, state: 'playing', attributes: { friendly_name: 'Kids TV', device_class: 'tv' } } }, entities: { ...h0.entities, [TV]: { entity_id: TV, platform: 'androidtv' } },
+      callWS: async m => { if (/create$/.test(m.type)) { sent.push([m.type, m.name]); return { id: m.type.startsWith('input_select') ? 'kids_limit' : /force/.test(m.name) ? 'kids_force' : 'kids_block' }; }
+        return m.type === 'config/entity_registry/list' ? [{ entity_id: 'sensor.kids_today', config_entry_id: 'en1' }] : h0.callWS(m); },
+      callApi: async (m, path, b) => { sent.push([m, path, b]); if (/flow$/.test(path)) return step('user', 'name', 'entity_id', 'type'); if (/flow\/f1$/.test(path)) return steps.shift();
+        if (m === 'POST' && path.startsWith('config/automation/config/')) { const s = { ...editor._hass.states, 'automation.kids': { entity_id: 'automation.kids', state: 'on', attributes: { id: path.split('/').pop() } } }; editor.hass = { ...editor._hass, states: s }; } return { result: 'ok' }; } });
+    const keep = JSON.stringify(editor._config.panels?.media ?? null), M = () => editor._config.panels.media, q = s => editor.querySelector(`[data-screen="0"] ${s}`);
+    editor.hass = mk(false); (editor._config.panels ||= {}).media = { player: [TV], screen_time: [{ name: 'Kids' }] }; editor._render(); await wait(() => q('ha-form'));
+    const guest = !!q('[data-st-setup]');
+    editor.hass = mk(true); editor._render();
+    const first = { create: !!await wait(() => q('[data-st-create]')), auto: !!q('[data-st-auto]') };
+    q('[data-st-create]').click(); await wait(() => q('details[data-st-auto]'));
+    const made = JSON.stringify(M().screen_time), flow = sent.filter(x => /flow/.test(x[1])).map(x => Object.keys(x[2]).join());
+    q('[data-st-toggles]').click(); await wait(() => !q('[data-st-toggles]') && q('details[data-st-auto]'));
+    const toggles = [M().screen_time[0].block_switch, M().screen_time[0].unblock_switch].join();
+    const opts = [...q('details[data-st-auto]').querySelectorAll('select[name=action] option')].map(o => o.value).join();
+    q('button[data-st-auto]').click(); await wait(() => /Automation created/.test(q('details[data-st-auto]')?.textContent || ''));
+    const a = sent.find(x => /^config\/automation/.test(x[1])), text = q('details[data-st-auto]').textContent;
+    const auto = { path: a?.[1], act: a?.[2]?.actions[0].choose[0].sequence[0].action, update: /Update the automation/.test(text) };
+    if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep);
+    editor.hass = h0; editor._emit(); editor._render(); await new Promise(r => setTimeout(r, 50));
+    const got = JSON.stringify({ guest, first, made, flow, toggles, opts, auto });
+    const want = JSON.stringify({ guest: false, first: { create: true, auto: false }, made: JSON.stringify([{ name: 'Kids', watch_timer: 'sensor.kids_today', limit_select: 'input_select.kids_limit' }]),
+      flow: ['handler,show_advanced_options', 'name,entity_id,type', 'state', 'start,end'], toggles: 'input_boolean.kids_block,input_boolean.kids_force', opts: 'home,pause,off',
+      auto: { path: 'config/automation/config/sweet_home_screen_time_sensor_kids_today', act: 'androidtv.adb_command', update: true } });
+    return got === want || got;
+  }); check('editor, Media: Create for this TV makes the sensor and limit picker, Block / Force Unblock and the time-limit automation follow (admins only)', r === true, r); }
   { const r = await p.evaluate(async () => {
     // TV light: a panel of its own: the backlight and its selectors; a selector written with its own name keeps it
     const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('input[name=selects]'));
