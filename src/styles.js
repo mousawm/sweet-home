@@ -48,13 +48,14 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 @media (hover:hover){.tb:hover{color:var(--tx);background:rgba(var(--ink),.05)}}
 .tb.on{color:var(--hi);background:linear-gradient(135deg,rgba(99,102,241,.42),rgba(20,184,166,.3));box-shadow:inset 0 0 0 1px rgba(var(--ink),.13),inset 0 1px 0 rgba(var(--ink),.1),0 2px 9px -4px rgba(99,102,241,.75)}
 /* the tab's icon carries its signals: a counter on its corner (needs attention; the opposite corner in Arabic, with a
-   cut-out ring in the bar's colour) or a soft glow in the tab's colour (something running) */
+   cut-out ring in the bar's colour) or a soft glow in the tab's colour (something running; the open tab's icon keeps the
+   open tab's own colour, as every open tab) */
 .tb .ti{position:relative;display:grid;place-items:center;line-height:0}
 .tb .bd{position:absolute;top:-8px;inset-inline-end:-10px;font-style:normal;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:9px;display:grid;place-items:center;font-size:10px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;color:#0b1222;background:#cbd5e1;box-shadow:0 0 0 2px rgb(var(--s3));pointer-events:none}
 :host([tabbadge=bottom]) .tb .bd{top:auto;bottom:-8px}
-.tb.glow .ti ha-icon{color:var(--g);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--g) 45%,transparent))}
+.tb.glow:not(.on) .ti ha-icon{color:var(--g);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--g) 45%,transparent))}
 .tb.glow:not(.on) .tl{color:color-mix(in srgb,var(--g) 70%,var(--mu))}
-:host([look=light]) .tb.glow .ti ha-icon{filter:none}
+:host([look=light]) .tb.glow:not(.on) .ti ha-icon{filter:none}
 .bd.warn{background:var(--rose);color:#fff}.bd.info{background:var(--blue)}.bd.good{background:var(--green)}.bd.pink{background:#f472b6}
 .tab{display:none;animation:tabin .35s ease}
 .tab.on{display:block}
@@ -1409,7 +1410,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=terracotta]) .tb:is([data-tab=energy],[data-tab=system]){--tc:var(--amber)}
 :host([theme=terracotta]) .tb:is([data-tab=calendar],[data-tab=water],[data-tab=media]){--tc:var(--blue)}
 /* something running (an AC on…): only the icon glows, in the tab's colour; the tab is not filled like the open one */
-:host([theme=terracotta]) .tb.glow .ti ha-icon,:host([theme=terracotta][look=light]) .tb.glow .ti ha-icon{color:var(--tc);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--tc) 60%,transparent))}
+:host([theme=terracotta]) .tb.glow:not(.on) .ti ha-icon,:host([theme=terracotta][look=light]) .tb.glow:not(.on) .ti ha-icon{color:var(--tc);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--tc) 60%,transparent))}
 :host([theme=terracotta]) .tb.glow:not(.on) .tl{color:color-mix(in srgb,var(--tc) 70%,var(--tx))}
 :host([theme=terracotta]) .tb.on{color:var(--hi);background:color-mix(in srgb,var(--tc) 30%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 60%,transparent),0 3px 10px -5px color-mix(in srgb,var(--tc) 70%,transparent)}
 :host([theme=terracotta]) .tb.on ha-icon{color:var(--tc)}
@@ -1697,7 +1698,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=frieren]:not([look=light])) .tb.on{background:#243154}
 :host([theme=frieren]) .tb.on .ti{background-image:var(--fz-b-teal);filter:drop-shadow(0 0 5px rgba(230,200,130,.55))}
 :host([theme=frieren]) .tb.on ha-icon{color:#fff6dc}
-:host([theme=frieren]) .tb.glow .ti ha-icon{color:#7de6cf;filter:drop-shadow(0 0 4px rgba(125,230,207,.6))}
+:host([theme=frieren]) .tb.glow:not(.on) .ti ha-icon{color:#7de6cf;filter:drop-shadow(0 0 4px rgba(125,230,207,.6))}
 :host([theme=frieren]) .tb.glow:not(.on) .tl{color:var(--tx)}
 :host([theme=frieren]) .tb .bd{inset-inline-end:-7px;color:#fff;background:radial-gradient(circle at 50% 35%,#b7566a,#8a3346);box-shadow:0 0 0 1.5px rgba(240,190,200,.6)}
 :host([theme=frieren]) .tb .bd:not(.warn){background:#5c7488}
@@ -1786,10 +1787,4 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* the 3D view: its labels keep the 3D view's colours, in the theme's accent; the room panel over it takes the theme's */
 :host([theme=home-assistant]) :is(.viewport,.cam){--teal:var(--sh-ha-accent,#2dd4bf)}
 :host([theme=home-assistant][look=light]) .viewport .drawer,:host([theme=home-assistant][look=light]) .viewport .drawer .dh{--tx:var(--sh-ha-tx,#0f172a);--hi:var(--sh-ha-tx,#0f172a);--mu:var(--sh-ha-mu,#5b6478);--ink:var(--sh-ha-ink,15,23,42);--line:var(--sh-ha-line,rgba(15,23,42,.1));--s1:var(--sh-ha-s,255,255,255);--s2:var(--sh-ha-s,255,255,255);--s3:var(--sh-ha-s,255,255,255);--teal:var(--sh-ha-accent,#0d9488);background:var(--sh-ha-sheet,#fff)}
-/* a glowing tab (something running) that is open, in every theme as Carbon has it: its icon turns white with a soft white
-   glow round it, so the open tab reads as open and still shows its signal; a light look gives it the open tab's own colour
-   and no glow (Frieren's icons sit on a dark badge, so they stay light and glow in both looks) */
-:host(:not([look=light])) .tb.glow.on .ti ha-icon{color:#fff;filter:drop-shadow(0 0 4px rgba(255,255,255,.6))}
-:host([look=light]) .tb.glow.on .ti ha-icon{color:inherit;filter:none}
-:host([theme=frieren]) .tb.glow.on .ti ha-icon{color:#fff6dc;filter:drop-shadow(0 0 5px rgba(255,246,220,.7))}
 `;
