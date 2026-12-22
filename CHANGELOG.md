@@ -6,11 +6,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
-- A light shows its own colour everywhere, not only in the room panel and the Lights sheet: the Media tab's TV light (row, slider and “Light on”), a light among the Media card's buttons, lights in a room's furniture and device rows, the bulb on the 3D view's room labels (the room's lights that are on, mixed) and a lamp's badge. Lights that report no colour stay amber. Winter's light version no longer hides the colour of a light's row. In the light look, a button's outline is a shade darker than the light, so a white light's button still looks on.
 
 ### Changed
 
 ### Added
+
+## v0.6.89-beta.1 — 2026-12-22
+
+### Fixed
+- A light shows its own colour everywhere, not only in the room panel and the Lights sheet: the Media tab's TV light (row, slider and “Light on”), a light among the Media card's buttons, lights in a room's furniture and device rows, the bulb on the 3D view's room labels (the room's lights that are on, mixed) and a lamp's badge. Lights that report no colour stay amber. Winter's light version no longer hides the colour of a light's row. In the light look, a button's outline is a shade darker than the light, so a white light's button still looks on.
 
 ## v0.6.88 — 2026-12-22
 
