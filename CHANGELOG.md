@@ -11,6 +11,19 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.89 — 2026-12-22
+
+### Fixed
+- A light shows its own colour everywhere, not only in the room panel and the Lights sheet: the Media tab's TV light (row, slider and “Light on”), a light among the Media card's buttons, lights in a room's furniture and device rows, the bulb on the 3D view's room labels (the room's lights that are on, mixed) and a lamp's badge. Lights that report no colour stay amber. Winter's light version no longer hides the colour of a light's row. In the light look, a button's outline is a shade darker than the light, so a white light's button still looks on.
+- In the light look, a white light's row looks on: the row and brightness slider keep the light's colour inside a darker outline, and “On” / % and the TV light's “Light on” are darker, in the Media tab, the room panel and the Lights sheet. They were white on white.
+- Media tab: the TV light card's title says “TV Light” when no speakers are shown on it (it always said “TV Light & Speakers”), and a card with speakers only no longer shows “Light off”.
+
+### Changed
+- Card editor: the *Speakers* picker moved from Media to the *TV light* panel, now called *TV light & speakers*, like the card that shows them. Speakers already picked are kept, and speakers picked there no longer stop the TVs from being found on their own.
+
+### Thanks
+Thanks to [@BoiledMouse](https://github.com/BoiledMouse) for the lights that show their own colour everywhere (#285), for testing them in the beta, and for reporting that a white light's row and slider were white on white in the light look (#287).
+
 ## v0.6.89-beta.3 — 2026-12-22
 
 ### Fixed
