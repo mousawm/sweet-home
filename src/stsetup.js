@@ -2,6 +2,7 @@
 // daily limit picker, Block / Force Unblock toggles) and the Home Assistant automation that acts when the time is up.
 // Pure (no DOM, no Home Assistant calls): the editor (src/editor.js, _stSetup) sends what this makes, and the unit tests
 // (test/model.test.mjs) read it. The templates count as src/screentime.js does: change both together.
+import { netConfig, netSteps } from './stblock.js';
 
 export const LIMIT_OPTIONS = ['No limit', '30 minutes', '1 hour', '1.5 hours', '2 hours', '3 hours', '4 hours']; // textSec reads them
 // the TV states that count as watched (an idle TV shows its home screen or a screensaver)
@@ -57,32 +58,56 @@ function numbers({ timer, limit, select, block, allow, tvs, states }) {
     + `{%- set active = w.on -%}\n`;
 }
 
-// a screen time + the choices → the automation's config (what Home Assistant's own automation editor saves).
-// x: {name, tvs, timer, limit, select, block, allow}; o: {action: 'home' | 'pause' | 'off', warn: minutes (0: none),
-// notify: [ids of notifyTargets]}; t: the card's translate function (the notifications' words)
-export function screenTimeAutomation(hass, x, o, t = (s, ...a) => a.reduce((r, v, i) => r.replace(`{${i}}`, v), s)) {
-  const tvs = x.tvs, warn = Number(o.warn) || 0, notify = o.notify || [];
+// on top of numbers(): `over` (blocked, or the time is up), and `sure`: the time and limit are known, so "not over" can be
+// trusted (at a start of Home Assistant they may not be there yet: a network block is then left as it is)
+const verdict = ({ limit, select }) => `{%- set over = blocked or (not allowed and lim > 0 and used >= lim) -%}\n`
+  + `{%- set sure = allowed or (used >= 0 and (lim >= 0${limit || select ? ` or (${[limit, select].filter(Boolean).map(e => `has_value(${q(e)})`).join(' and ')})` : ' or true'})) -%}\n`;
+
+// a screen time + the choices → the parts the automation and the Node-RED flow (nodered.js) are both made of
+export function screenTimeParts(hass, x, o, t) {
+  const tvs = x.tvs, warn = Number(o.warn) || 0, notify = o.notify || [], tag = autoId(x.timer);
   const states = o.action === 'pause' ? WATCH_STATES.filter(s => s !== 'paused') : WATCH_STATES; // a paused TV is done; it is watched again once it plays
   const N = numbers({ ...x, tvs, states });
-  const act = tvs.map(id => ({ continue_on_error: true, ...((o.action === 'home' && homeAction(hass, id))
-    || { action: o.action === 'pause' ? 'media_player.media_pause' : 'media_player.turn_off', target: { entity_id: id } }) }));
-  const tag = autoId(x.timer);
-  const tell = message => notify.map(n => ({ continue_on_error: true, ...(n.startsWith('entity:')
+  const act = o.action === 'none' ? [] : tvs.map(id => ((o.action === 'home' && homeAction(hass, id))
+    || { action: o.action === 'pause' ? 'media_player.media_pause' : 'media_player.turn_off', target: { entity_id: id } }));
+  const tell = message => notify.map(n => (n.startsWith('entity:')
     ? { action: 'notify.send_message', target: { entity_id: n.slice(7) }, data: { title: x.name, message } }
-    : { action: n, data: { title: x.name, message, ...(n.startsWith('notify.mobile_app_') ? { data: { tag } } : {}) } }) })); // tag: a newer one replaces it on the phone
+    : { action: n, data: { title: x.name, message, ...(n.startsWith('notify.mobile_app_') ? { data: { tag } } : {}) } })); // tag: a newer one replaces it on the phone
+  const net = netConfig(o.net);
+  return {
+    N, NV: N + verdict(x), tag, warn: warn && notify.length ? warn : 0, net: net?.error ? null : net,
+    up: [...act, ...tell(t('Screen time is up'))], soon: warn && notify.length ? tell(t('{0} minutes of screen time left', warn)) : [],
+    allowOff: x.allow ? { action: 'homeassistant.turn_off', target: { entity_id: x.allow } } : null, // allowed for the day only
+  };
+}
+export const plainT = (s, ...a) => a.reduce((r, v, i) => r.replace(`{${i}}`, v), s);
+
+// a screen time + the choices → the automation's config (what Home Assistant's own automation editor saves).
+// x: {name, tvs, timer, limit, select, block, allow}; o: {action: 'home' | 'pause' | 'off' | 'none', warn: minutes (0: none),
+// notify: [ids of notifyTargets], net: the network block (stblock.js: {kind, url, ip, what, entity, blocked})};
+// t: the card's translate function (the notifications' words)
+export function screenTimeAutomation(hass, x, o, t = plainT) {
+  const P = screenTimeParts(hass, x, o, t), { N } = P, go = L => L.map(a => ({ continue_on_error: true, ...a }));
   const triggers = [{ trigger: 'template', id: 'up', value_template: `${N}{{ active and (blocked or (not allowed and lim > 0 and used >= lim)) }}` }];
-  const options = [{ conditions: [{ condition: 'trigger', id: ['up'] }], sequence: [...act, ...tell(t('Screen time is up'))] }];
-  if (warn && notify.length) {
-    triggers.push({ trigger: 'template', id: 'warn', value_template: `${N}{{ not blocked and not allowed and lim > 0 and used >= 0 and 0 < lim - used <= ${warn * 60} }}` });
-    options.push({ conditions: [{ condition: 'trigger', id: ['warn'] }, { condition: 'template', value_template: `${N}{{ active }}` }], sequence: tell(t('{0} minutes of screen time left', warn)) });
+  const options = [{ conditions: [{ condition: 'trigger', id: ['up'] }], sequence: go(P.up) }];
+  if (P.warn) {
+    triggers.push({ trigger: 'template', id: 'warn', value_template: `${N}{{ not blocked and not allowed and lim > 0 and used >= 0 and 0 < lim - used <= ${P.warn * 60} }}` });
+    options.push({ conditions: [{ condition: 'trigger', id: ['warn'] }, { condition: 'template', value_template: `${N}{{ active }}` }], sequence: go(P.soon) });
   }
-  if (x.allow) { // allowed for the day only; just after midnight, once the day's count has started again
+  if (P.allowOff) { // just after midnight, once the day's count has started again
     triggers.push({ trigger: 'time', id: 'day', at: '00:02:00' });
-    options.push({ conditions: [{ condition: 'trigger', id: ['day'] }], sequence: [{ action: 'homeassistant.turn_off', target: { entity_id: x.allow } }] });
+    options.push({ conditions: [{ condition: 'trigger', id: ['day'] }], sequence: [P.allowOff] });
+  }
+  if (P.net) { // blocked and unblocked as the time runs out and comes back; looked at again now and then, should the server have been out of reach
+    triggers.push({ trigger: 'template', id: 'net', value_template: `${P.NV}{{ over }}` }, { trigger: 'template', id: 'net', value_template: `${P.NV}{{ sure and not over }}` },
+      { trigger: 'homeassistant', id: 'net', event: 'start' }, { trigger: 'time_pattern', id: 'net', minutes: '/15' });
+    options.push({ conditions: [{ condition: 'trigger', id: ['net'] }], sequence: [
+      { variables: { state: `${P.NV}{{ 'on' if over else 'off' if sure else 'unknown' }}` } },
+      { condition: 'template', value_template: "{{ state in ['on', 'off'] }}" }, ...netSteps(P.net, P.tag)] });
   }
   return {
     alias: t('Screen time: {0}', x.name), description: t('Made by the Sweet Home card (card editor → Media → Screen time).'),
     triggers, conditions: [], actions: [{ choose: options }], mode: 'queued', max: 10,
-    variables: { sweet_home: { action: o.action, warn, notify } }, // the choices, read back by the editor
+    variables: { sweet_home: { action: o.action, warn: Number(o.warn) || 0, notify: o.notify || [], ...(P.net ? { net: o.net } : {}) } }, // the choices, read back by the editor
   };
 }

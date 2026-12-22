@@ -12,9 +12,11 @@ import { configEntities, brokenEntities } from './repairs.js';
 import { CAR_MODELS } from './car.js';
 import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel, OWN_KEYS } from './energysrc.js';
 import { xmasMode } from './christmas.js';
-import { myViewOk, angleOk, devType, ownView, forgetOwn, saveUserView } from './myview.js';
+import { myViewOk, angleOk, devType, devGet, devSet, ownView, forgetOwn, saveUserView } from './myview.js';
 import { durSec, textSec, fmtDur } from './screentime.js';
 import { LIMIT_OPTIONS, historyAnswers, homeAction, notifyTargets, autoId, autoEntity, screenTimeAutomation } from './stsetup.js';
+import { NET_KINDS, SERVICES, EVERYTHING, isAdguard, netConfig, netUrl, netYaml, netReady, findBlocker, findAddress } from './stblock.js';
+import { screenTimeFlow } from './nodered.js';
 import { t, setLang, isRTL } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
@@ -2134,7 +2136,8 @@ class SweetHomeCardEditor extends HTMLElement {
   // Screen time → set-up in Home Assistant for one screen time (admins only; stsetup.js makes what is sent):
   // - Create for this TV: the watched-today sensor (History stats) and the daily limit picker it has none of yet
   // - Add Block and Force Unblock: two on / off helpers
-  // - the time-limit automation: what to do on the TV when the time is up, a warning before, who is told
+  // - the time-limit automation: what to do on the TV when the time is up, a network block (_stNet), a warning before, who is
+  //   told; made in Home Assistant, or copied as a Node-RED flow (nodered.js)
   // part: 'make', 'toggles' or 'auto' (each has its own place in the fold); o: the screen time's settings; put(add, redraw): saves new entities on it.
   _stSetup(row, part, o, put) {
     const h = this._hass; if (!h?.user?.is_admin || !h.callWS || !h.callApi) return;
@@ -2149,7 +2152,7 @@ class SweetHomeCardEditor extends HTMLElement {
       const b = document.createElement('button'); b.className = 'sh-btn'; b.setAttribute(attr, ''); b.innerHTML = `<ha-icon icon="${icon}"></ha-icon>${esc(label)}`;
       b.addEventListener('click', async ev => {
         ev.preventDefault(); if (this._stBusy) return; this._stBusy = true; b.disabled = true; parent.parentNode.querySelectorAll(':scope > .sh-err').forEach(x => x.remove());
-        try { await run(); } catch (e) { parent.after(Object.assign(document.createElement('div'), { className: 'sh-hint sh-err', style: 'color:var(--error-color, #ef4444)', textContent: t('Home Assistant could not create it: {0}', e?.body?.message || e?.message || String(e?.error || e)) })); } finally { this._stBusy = false; b.disabled = false; }
+        try { await run(); } catch (e) { parent.after(Object.assign(document.createElement('div'), { className: 'sh-hint sh-err', style: 'color:var(--error-color, #ef4444)', textContent: e?.say || t('Home Assistant could not create it: {0}', e?.body?.message || e?.message || String(e?.error || e)) })); } finally { this._stBusy = false; b.disabled = false; }
       });
       parent.appendChild(b);
     };
@@ -2179,35 +2182,112 @@ class SweetHomeCardEditor extends HTMLElement {
     if (part !== 'auto' || needT || needL) return; // nothing to act on yet
     // the automation: its choices, kept while the editor is open; those of one made before are read back from it
     const id = autoId(o.watch_timer), ent = autoEntity(h, o.watch_timer), home = tvs.some(x => homeAction(h, x)), targets = notifyTargets(h);
-    const mem = (this._stAuto ||= {}), A = mem[id] ||= { action: home ? 'home' : 'off', warn: 10, notify: [], read: false };
+    const mem = (this._stAuto ||= {}), A = mem[id] ||= { action: home ? 'home' : 'off', warn: 10, notify: [], ...this._stKept(id), read: false };
     if (ent && !A.read) {
       A.read = true;
-      h.callApi('GET', `config/automation/config/${id}`).then(c => { const v = c?.variables?.sweet_home; if (v && !A.edited) { for (const k of ['action', 'warn', 'notify']) if (v[k] != null) A[k] = v[k]; if (this.isConnected) this._render(); } }).catch(() => {});
+      h.callApi('GET', `config/automation/config/${id}`).then(c => { const v = c?.variables?.sweet_home; if (v && !A.edited) { for (const k of ['action', 'warn', 'notify']) if (v[k] != null) A[k] = v[k]; A.net = v.net; if (this.isConnected) this._render(); } }).catch(() => {});
     }
     if (A.action === 'home' && !home) A.action = 'off';
-    const DO = { home: 'Go to the home screen (leaves the app)', pause: 'Pause', off: 'Turn the TV off' };
-    const body = this._medFold(row, `auto:${id}`, 'mdi:robot', t('When the time is up'), [ent ? t(DO[A.action]) : t('No automation yet')], { stAuto: id });
+    const DO = { home: 'Go to the home screen (leaves the app)', pause: 'Pause', off: 'Turn the TV off', none: 'Nothing' }, net = A.net?.kind || 'none';
+    const body = this._medFold(row, `auto:${id}`, 'mdi:robot', t('When the time is up'), ent ? [t(DO[A.action]), net !== 'none' ? t('blocked on the network') : ''] : [t('No automation yet')], { stAuto: id });
     body.appendChild(this._form([
       { name: 'action', selector: sel(Object.entries(DO).filter(([k]) => k !== 'home' || home)) },
       { name: 'warn', selector: sel([['0', 'No warning'], ['5', '5 minutes before'], ['10', '10 minutes before'], ['15', '15 minutes before'], ['30', '30 minutes before']]) },
       { name: 'notify', selector: { select: { multiple: true, mode: 'dropdown', options: targets.map(([value, label]) => ({ value, label })) } } },
-    ], { action: A.action, warn: String(A.warn), notify: A.notify }, v => { A.edited = true; A.action = v.action || A.action; A.warn = Number(v.warn) || 0; A.notify = arr(v.notify); },
+    ], { action: A.action, warn: String(A.warn), notify: A.notify }, v => { A.edited = true; A.action = v.action || A.action; A.warn = Number(v.warn) || 0; A.notify = arr(v.notify); this._stKeep(id, A); },
     { action: 'On the TV', warn: 'Warn before', notify: 'Send a notification to' }));
     const line = (text, bad) => { const d = document.createElement('div'); d.className = 'sh-hint' + (bad ? ' sh-err' : ''); if (bad) d.style.color = 'var(--error-color, #ef4444)'; d.textContent = text; body.appendChild(d); };
+    this._stNet(body, id, A, tvs, button);
+    const conf = () => { // the choices, checked: what is missing is said under the button pressed
+      const n = netConfig(A.net); if (n?.error) throw { say: t(n.error, n.arg) };
+      return [h, { name, tvs, timer: o.watch_timer, limit: o.watch_limit, select: o.limit_select, block: o.block_switch, allow: o.unblock_switch }, A, t];
+    };
     if (!o.watch_limit && textSec(h.states[o.limit_select]?.state) == null) line(t('No limit is set now: choose one in the daily limit picker, on the Media card.'));
     if (!home) line(t('This TV’s integration has no way to leave the app from here, so it is paused or turned off.'));
     if (!targets.length) line(t('No phone found: sign in to the Home Assistant app on a phone to get notifications.'));
     const r2 = document.createElement('div'); r2.className = 'sh-row'; body.appendChild(r2);
     button(r2, 'data-st-auto', ent ? 'mdi:refresh' : 'mdi:robot', ent ? t('Update the automation') : t('Create the automation'), async () => {
-      const cfg = screenTimeAutomation(h, { name, tvs, timer: o.watch_timer, limit: o.watch_limit, select: o.limit_select, block: o.block_switch, allow: o.unblock_switch }, A, t);
+      const cfg = screenTimeAutomation(...conf());
       A.note = null; await h.callApi('POST', `config/automation/config/${id}`, cfg); A.read = true;
       let on = null; for (let i = 0; i < 20 && !(on = autoEntity(this._hass, o.watch_timer)); i++) await new Promise(r => setTimeout(r, 250));
       A.note = on ? (ent ? 'updated' : 'created') : 'missing'; if (this.isConnected) this._render();
     });
+    button(r2, 'data-st-nodered', 'mdi:content-copy', t('Copy for Node-RED'), () => this._stCopy(r2, JSON.stringify(screenTimeFlow(...conf())),
+      t('Copied. In Node-RED: Menu → Import, paste, then follow the “Read me first” note in the new flow.') + (ent ? ' ' + t('Then turn off the Home Assistant automation: use one of the two, not both.') : '')));
     if (A.note === 'missing') line(t('Saved, but Home Assistant has not loaded it: check that configuration.yaml has “automation: !include automations.yaml”.'), true);
     else if (A.note) line(A.note === 'updated' ? t('Automation updated.') : t('Automation created: find it in Settings → Automations.'));
     line(ent ? t('Updating replaces the automation, with any changes made to it in Home Assistant. Update it after changing the TV, limit or switches here.')
       : t('Makes a Home Assistant automation for this screen time. It also acts when the TV is used again after the time is up; Force Unblock lasts until midnight.'));
+    line(t('Node-RED instead: the button copies a flow that does the same. Use the automation or the flow, not both.'));
+  }
+  // the choices of one automation, kept on this device too: a Node-RED flow leaves nothing in Home Assistant to read them from
+  _stKept(id) { try { const v = JSON.parse(devGet(`stauto:${id}`) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
+  _stKeep(id, A) { devSet(`stauto:${id}`, JSON.stringify({ action: A.action, warn: A.warn, notify: A.notify, net: A.net })); }
+  // copies a text (Home Assistant opened over http has no clipboard API: the older way), or shows it to be copied by hand
+  async _stCopy(after, text, said) {
+    const box = document.createElement('div'); box.className = 'sh-medset'; box.dataset.stCopied = '';
+    after.parentNode.querySelectorAll('[data-st-copied]').forEach(x => x.remove()); after.after(box);
+    const area = Object.assign(document.createElement('textarea'), { className: 'sh-search', value: text, readOnly: true, rows: 5 }); area.style.cssText = 'width:100%;box-sizing:border-box;font-family:monospace;font-size:12px;direction:ltr';
+    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* not allowed here */ }
+    if (!ok) { box.appendChild(area); area.focus({ preventScroll: true }); area.select(); try { ok = document.execCommand('copy'); } catch (e) { /* not allowed either */ } if (ok) area.remove(); }
+    box.prepend(Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: ok ? said : t('This browser did not allow copying: select this text and copy it.') }));
+  }
+  // When the time is up → Also block on the network: with what (AdGuard Home, Pi-hole, a switch), its address, the TV's own, and
+  // what to block. AdGuard Home and Pi-hole are reached by commands pasted once into configuration.yaml (their password goes in
+  // secrets.yaml: it is never asked for here, as a card's settings can be read by everyone who opens the dashboard).
+  _stNet(body, id, A, tvs, button) {
+    const h = this._hass, net = A.net ||= { kind: 'none' }, kind = net.kind || 'none', keep = () => { A.edited = true; this._stKeep(id, A); };
+    const last = () => { try { return JSON.parse(devGet('stnet') || 'null') || {}; } catch (e) { return {}; } };
+    const label = { net: 'Also block on the network', url: kind === 'pihole' ? 'Address of Pi-hole' : 'Address of AdGuard Home', ip: 'The TV’s IP address', what: 'What to block', entity: 'Switch', blocked: 'The TV is blocked when the switch is' };
+    body.appendChild(this._form([{ name: 'net', selector: sel(Object.entries(NET_KINDS)) }], { net: kind }, v => {
+      if (!v.net || v.net === kind) return;
+      net.kind = v.net; const found = findBlocker(h), mine = last();
+      if (v.net === 'adguard' || v.net === 'pihole') net.url = mine[v.net] || (found?.kind === v.net ? found.url : '') || '';
+      if (v.net !== 'none' && v.net !== 'switch') { net.ip ||= [...new Set(tvs.map(x => findAddress(h, x)).filter(Boolean))].join(', '); net.what = arr(net.what).length ? net.what : ['youtube']; }
+      if (!netReady(h, v.net)) this._medOpen.add(`net:${v.net}`); // its one-time step is still to do
+      keep(); this._render();
+    }, label));
+    if (kind === 'none') return;
+    const line = (text, into = body) => into.appendChild(Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: text }));
+    if (kind === 'switch') {
+      body.appendChild(this._form([{ name: 'entity', selector: { entity: { domain: ['switch', 'input_boolean'] } } }, { name: 'blocked', selector: sel([['on', 'On'], ['off', 'Off (the switch allows the internet)']]) }],
+        { entity: net.entity || '', blocked: net.blocked || 'on' }, v => { net.entity = v.entity || ''; net.blocked = v.blocked || 'on'; keep(); }, label));
+      line(t('For a router or firewall already in Home Assistant (UniFi, FRITZ!Box, OPNsense…) with a switch for this TV.')); return;
+    }
+    const app = isAdguard(kind) ? 'AdGuard Home' : 'Pi-hole', own = kind !== 'adguard_app';
+    body.appendChild(this._form([
+      ...(own ? [{ name: 'url', selector: { text: {} }, help: kind === 'pihole' ? 'e.g. http://192.168.1.10. Pi-hole as a Home Assistant app: Home Assistant’s own address, with the app’s web port.' : 'e.g. http://192.168.1.10:3000' }] : []),
+      { name: 'ip', selector: { text: {} }, help: kind === 'pihole' ? 'e.g. 192.168.1.50 (several: with commas). If Pi-hole already lists the TV under Clients, type it as it is there.' : 'e.g. 192.168.1.50 (several: with commas), or the TV’s name under AdGuard Home → Client settings.' },
+      { name: 'what', selector: { select: { multiple: true, custom_value: true, mode: 'dropdown', options: [{ value: EVERYTHING, label: t('The whole internet') }, ...SERVICES.map(([value, nm]) => ({ value, label: nm }))] } },
+        help: isAdguard(kind) ? 'Pick services, or type a site (example.com) or the id of any other AdGuard Home service.' : 'Pick services, or type a site (example.com).' },
+    ], { url: net.url || '', ip: net.ip || '', what: arr(net.what) }, v => {
+      if (own) { net.url = v.url || ''; if (netUrl(net.url, kind)) devSet('stnet', JSON.stringify({ ...last(), [kind]: net.url })); }
+      net.ip = v.ip || ''; net.what = arr(v.what).filter(Boolean); keep();
+    }, label));
+    line(t('Only this TV is blocked, until time is available again. It must use {0} as its DNS server, and keep the same IP address (reserve it in the router). A video already playing can go on for a few minutes.', app));
+    // the one-time step for the Home Assistant automation
+    const ready = netReady(h, kind);
+    const box = this._medFold(body, `net:${kind}`, ready ? 'mdi:lan-connect' : 'mdi:lan-disconnect', t('Connect Home Assistant to {0}', app), [ready ? t('Done') : t('To do once, for the Home Assistant automation (Node-RED does not need it)')], { stNet: kind });
+    const row = document.createElement('div'); row.className = 'sh-row';
+    const yaml = () => { const url = netUrl(net.url, kind); if (!url) throw { say: t('Type the address of AdGuard Home or Pi-hole, e.g. http://192.168.1.10') }; return netYaml(kind, url); };
+    line(t('1. Copy this into configuration.yaml. If it already has a “rest_command:” line, paste only the lines after the first, under it.'), box); box.appendChild(row);
+    button(row, 'data-st-yaml', 'mdi:content-copy', t('Copy for configuration.yaml'), () => this._stCopy(row, yaml().config, t('Copied.')));
+    if (own) {
+      line(t(kind === 'pihole' ? '2. Copy this into secrets.yaml, and type an app password there (Pi-hole → Settings → Web interface / API → Configure app password).' : '2. Copy this into secrets.yaml, and type your AdGuard Home user name and password there.'), box);
+      const r2 = document.createElement('div'); r2.className = 'sh-row'; box.appendChild(r2);
+      button(r2, 'data-st-secrets', 'mdi:content-copy', t('Copy for secrets.yaml'), () => this._stCopy(r2, yaml().secrets, t('Copied.')));
+    }
+    line(t(own ? '3. Restart Home Assistant, then test it here.' : '2. Restart Home Assistant, then test it here.'), box);
+    if (!ready) return;
+    const r3 = document.createElement('div'); r3.className = 'sh-row'; box.appendChild(r3);
+    button(r3, 'data-st-test', 'mdi:connection', t('Test the connection'), async () => {
+      const ask = async (service, data = {}) => (await h.callWS({ type: 'call_service', domain: 'rest_command', service, service_data: data, return_response: true }))?.response || {};
+      let r; try { r = await ask(isAdguard(kind) ? 'sweet_home_adguard_rules' : 'sweet_home_pihole_login'); } catch (e) { throw { say: t('{0} did not answer: {1}', app, e?.message || String(e)) }; }
+      if (r.status !== 200) throw { say: r.status === 401 || r.status === 403 ? t('{0} refused the login: check the password in secrets.yaml.', app) : t('{0} did not answer: {1}', app, r.status ?? '?') };
+      const sid = r.content?.session?.sid; if (sid) await ask('sweet_home_pihole_logout', { sid }).catch(() => {});
+      r3.parentNode.querySelectorAll('[data-st-ok]').forEach(x => x.remove());
+      const d = Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: t('{0} answered: all set.', app) }); d.dataset.stOk = ''; r3.after(d);
+    });
   }
   // Home Assistant's History stats set-up, step by step → the new sensor's entity id
   async _stHistory(name, tv) {

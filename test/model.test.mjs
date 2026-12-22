@@ -315,6 +315,82 @@ test('screen time set-up: History stats answers, home screen, who to notify, and
   const P = screenTimeAutomation(hass, x, { action: 'pause', warn: 0, notify: [] }); // a paused TV is left alone until it plays
   assert.ok(P.triggers[0].value_template.includes("in ['on', 'playing', 'buffering']"));
 });
+test('screen time, network block: AdGuard Home, Pi-hole and a switch: what is checked, pasted and put in the automation', async () => {
+  const { SERVICES, blockWhat, netClients, netUrl, netConfig, netYaml, netReady, netCommands, denyRegex, findBlocker, findAddress, APP_URL } = await import('../src/stblock.js');
+  const { screenTimeAutomation } = await import('../src/stsetup.js');
+  assert.equal(new Set(SERVICES.map(s => s[0])).size, SERVICES.length);
+  for (const [id, name, domains] of SERVICES) assert.deepEqual(blockWhat(domains.split(' '), 'pihole').bad, [], `${id} (${name}): every domain is one`);
+  // AdGuard Home reads its own services; Pi-hole gets their domains; a site is typed any way; the rest is refused
+  assert.deepEqual(blockWhat(['netflix', 'shahid', 'https://www.Example.com/tv', 'lionsgateplus'], 'adguard'), { all: false, services: ['netflix', 'lionsgateplus'], domains: ['shahid.net', 'shahid.mbc.net', 'example.com'], bad: [] });
+  const ph = blockWhat(['netflix', 'lionsgateplus', 'a b.com'], 'pihole'); assert.ok(ph.domains.includes('nflxvideo.net')); assert.deepEqual([ph.services, ph.bad], [[], ['lionsgateplus', 'a b.com']]);
+  assert.deepEqual(blockWhat(['internet', 'netflix'], 'adguard'), { all: true, services: [], domains: [], bad: [] });
+  assert.deepEqual(netClients(" 192.168.1.5, Kid's|TV ,"), ['192.168.1.5', 'Kid s TV']);
+  assert.deepEqual([netUrl('192.168.1.2/admin/', 'pihole'), netUrl('https://dns.lan:444/#x', 'adguard'), netUrl('', 'adguard'), netUrl('ftp://a', 'adguard'), netUrl('x', 'adguard_app')], ['http://192.168.1.2', 'https://dns.lan:444', '', '', APP_URL]);
+  const full = { kind: 'adguard', url: '192.168.1.2:3000', ip: '192.168.1.5', what: ['youtube'] };
+  assert.equal(netConfig(null), null); assert.equal(netConfig({ kind: 'none' }), null);
+  for (const gone of ['url', 'ip', 'what']) assert.ok(netConfig({ ...full, [gone]: '' }).error, gone);
+  assert.ok(netConfig({ kind: 'switch' }).error); assert.equal(netConfig(full).url, 'http://192.168.1.2:3000');
+  // what is pasted: every command of its kind, a password only through secrets.yaml, a bare https address without its certificate
+  for (const kind of ['adguard', 'adguard_app', 'pihole']) {
+    const y = netYaml(kind, 'http://192.168.1.2'); assert.ok(y.config.startsWith('rest_command:\n'));
+    assert.deepEqual([...y.config.matchAll(/^ {2}(\w+):$/gm)].map(m => m[1]).sort(), netCommands(kind).sort());
+    assert.equal(!!y.secrets, kind !== 'adguard_app'); assert.ok(!/verify_ssl/.test(y.config));
+    for (const [, k] of y.config.matchAll(/!secret (\w+)/g)) assert.ok(y.secrets.includes(`${k}: `), k);
+    assert.equal(netReady({ services: { rest_command: Object.fromEntries(netCommands(kind).map(c => [c, {}])) } }, kind), true); assert.ok(!netReady({ services: {} }, kind));
+  }
+  assert.match(netYaml('pihole', 'https://192.168.1.2').config, /verify_ssl: false/); assert.ok(!/verify_ssl/.test(netYaml('pihole', 'https://pi.hole').config));
+  // Pi-hole's regex: the site and what is under it, nothing that only ends alike
+  const rx = new RegExp(denyRegex({ domains: ['youtube.com'] }, 'tag')); assert.deepEqual(['youtube.com', 'www.youtube.com', 'notyoutube.com', 'youtube.com.evil.org'].map(d => rx.test(d)), [true, true, false, false]);
+  // the automation: blocked and unblocked, also at a start and now and then; the choices are read back; the steps before are as without it
+  const x = { name: 'Kids', tvs: ['media_player.k'], timer: 'sensor.k_today', select: 'input_select.k', block: 'input_boolean.b', allow: 'input_boolean.f' }, o = { action: 'off', warn: 0, notify: [] };
+  const plain = screenTimeAutomation({}, x, o), A = screenTimeAutomation({}, x, { ...o, net: full });
+  assert.deepEqual(A.triggers.slice(0, 2), plain.triggers); assert.deepEqual(A.triggers.slice(2).map(y => [y.trigger, y.id]), [['template', 'net'], ['template', 'net'], ['homeassistant', 'net'], ['time_pattern', 'net']]);
+  assert.deepEqual(A.variables.sweet_home.net, full); assert.ok(!('net' in plain.variables.sweet_home));
+  const acts = JSON.stringify(A.actions[0].choose.at(-1)); assert.ok(['rules', 'services', 'set_rules'].every(c => acts.includes(`rest_command.sweet_home_adguard_${c}`)));
+  const S = (blocked, action = 'none') => screenTimeAutomation({}, x, { action, warn: 0, notify: [], net: { kind: 'switch', entity: 'switch.tv_net', blocked } }).actions[0].choose;
+  assert.deepEqual(S('on')[0].sequence, []); assert.equal(S('on').at(-1).sequence.at(-1).target.entity_id, 'switch.tv_net'); assert.notEqual(JSON.stringify(S('on')), JSON.stringify(S('off')));
+  // filled in from Home Assistant: the integration's address (the app has none to type), the TV's from a device tracker
+  const D = (platform, configuration_url) => ({ entities: { 'switch.p': { platform, device_id: 'd' } }, devices: { d: { configuration_url } } });
+  assert.deepEqual([findBlocker(D('adguard', 'homeassistant://app/a0d7b954_adguard')), findBlocker(D('adguard', 'http://10.0.0.2:3000')), findBlocker(D('pi_hole', 'http://10.0.0.3:80/admin')), findBlocker({})],
+    [{ kind: 'adguard_app', url: '' }, { kind: 'adguard', url: 'http://10.0.0.2:3000' }, { kind: 'pihole', url: 'http://10.0.0.3' }, null]);
+  const net = { entities: { 'media_player.k': { device_id: 'tv' }, 'device_tracker.k': { device_id: 'r' } }, devices: { tv: { connections: [['mac', 'aa:bb:cc:dd:ee:ff']] } }, states: { 'device_tracker.k': { attributes: { ip: '10.0.0.9', mac: 'AA:BB:CC:DD:EE:FF' } } } };
+  assert.equal(findAddress(net, 'media_player.k'), '10.0.0.9'); assert.equal(findAddress(net, 'media_player.x'), '');
+});
+test('screen time, Node-RED flow: the nodes are wired, no password is copied, and the TV is blocked and unblocked by its code', async () => {
+  const { screenTimeFlow } = await import('../src/nodered.js');
+  const x = { name: 'Kids', tvs: ['media_player.k'], timer: 'sensor.k_today', select: 'input_select.k', block: 'input_boolean.b', allow: 'input_boolean.f' };
+  const flow = net => screenTimeFlow({}, x, { action: 'off', warn: 10, notify: ['notify.me'], net }), IP = '192.168.1.5';
+  const nets = { none: undefined, switch: { kind: 'switch', entity: 'switch.net', blocked: 'off' }, adguard: { kind: 'adguard', url: 'https://10.0.0.2', ip: IP, what: ['youtube', 'a.com'] }, pihole: { kind: 'pihole', url: '10.0.0.3', ip: IP, what: ['a.com'] } };
+  for (const [k, net] of Object.entries(nets)) {
+    const F = flow(net), ids = new Set(F.map(n => n.id)); assert.equal(ids.size, F.length, k);
+    for (const n of F) for (const w of (n.wires || []).flat()) assert.ok(ids.has(w), `${k}: ${n.name}`);
+    for (const e of F[0].env) assert.equal(e.value, '', 'the login is typed in Node-RED');
+    assert.equal(F.some(n => n.type === 'http request'), k === 'adguard' || k === 'pihole'); assert.equal(F.some(n => n.type === 'tls-config'), k === 'adguard');
+  }
+  // runs a function node: its sent messages, with what it keeps between two
+  const run = (n, ctx = {}) => (msg, env = {}) => { const out = []; const r = new Function('msg', 'node', 'env', 'context', 'setTimeout', 'Buffer', n.func)(msg, { status() {}, warn(w) { out.warn = w; }, send(m) { out.push(m); } }, { get: k => env[k] }, { get: k => ctx[k], set: (k, v) => { ctx[k] = v; } }, f => f(), Buffer); if (r) out.push(r); return out; };
+  const D = run(flow(nets.switch).find(n => n.name === 'Decide')), say = (o, topic) => { const [r] = D({ payload: JSON.stringify({ active: true, over: false, sure: true, warn: false, ...o }), topic }); return r[0].map(m => m.payload.action); };
+  assert.deepEqual([say({}), say({}), say({ warn: true }), say({ over: true }), say({ over: true }), say({ over: true }, 'check'), say({ over: false, sure: false }), say({})],
+    [['homeassistant.turn_on'], [], ['notify.me'], ['media_player.turn_off', 'notify.me', 'homeassistant.turn_off'], [], ['homeassistant.turn_off'], [], ['homeassistant.turn_on']]);
+  // the network node against a stand-in for each server
+  const drive = (n, server, block, env) => { const f = run(n); let [m] = f({ block }, env), i = 0; while (m && i++ < 20) { const [statusCode, body] = server(m.method, new URL(m.url).pathname, m.payload, m.headers); const out = f({ ...m, statusCode, payload: typeof body === 'string' ? body : JSON.stringify(body) }, env); if (out.warn) return out.warn; [m] = out; } return i; };
+  let rules = ['! mine', '||ads.com^'], writes = 0; const mine = [...rules], login = { ADGUARD_USER: 'u', ADGUARD_PASSWORD: 'p:"' };
+  const ag = (m, p, b, h) => (h.Authorization !== 'Basic ' + Buffer.from('u:p:"').toString('base64') ? [401, ''] : p.endsWith('/status') ? [200, { user_rules: rules }] : p.endsWith('/all') ? [200, { blocked_services: [{ id: 'youtube', rules: ['||yt.com^', '||x.com^$denyallow=y.com'] }, { id: 'other', rules: ['||no.com^'] }] }] : (writes++, rules = b.rules, [200, 'OK\n']));
+  const A = flow(nets.adguard).find(n => n.name === 'Block or unblock the TV'), end = `client='${IP}',important`;
+  assert.match(drive(A, ag, 'on', {}), /wrong/); assert.deepEqual(rules, mine);
+  assert.match(drive(A, (m, p) => (p.endsWith('/status') ? [200, 'busy'] : assert.fail('nothing is written on a guess')), 'off', login), /unexpected/);
+  drive(A, ag, 'on', login); assert.deepEqual(rules, [...mine, '! Sweet Home: sweet_home_screen_time_sensor_k_today', `||a.com^$${end}`, `||yt.com^$${end}`, `||x.com^$denyallow=y.com,${end}`]);
+  drive(A, ag, 'on', login); assert.equal(writes, 1, 'nothing to change: nothing written');
+  rules.push('||later.com^'); drive(A, ag, 'off', login); assert.deepEqual(rules, [...mine, '||later.com^']);
+  const db = { deny: [{ domain: 'own', comment: null }], clients: [{ client: IP, comment: 'TV', groups: [0, 3] }], open: 0 };
+  const ph = (m, p, b) => (p === '/api/auth' ? (m === 'POST' ? (b.password === 'p' ? (db.open++, [200, { session: { sid: 's' } }]) : [401, { session: { valid: false } }]) : (db.open--, [204, '']))
+    : p.endsWith('/regex') ? (m === 'GET' ? [200, { domains: db.deny }] : (db.deny.push(b), [201, {}])) : p.endsWith(':batchDelete') ? (db.deny = db.deny.filter(d => !b.some(y => y.item === d.domain)), [204, ''])
+    : p.startsWith('/api/groups/') ? [200, { groups: [{ id: 7 }] }] : m === 'GET' ? [200, { clients: db.clients }] : (Object.assign(db.clients[0], b), [200, {}]));
+  const B = flow(nets.pihole).find(n => n.name === 'Block or unblock the TV'), pw = { PIHOLE_PASSWORD: 'p' };
+  assert.match(drive(B, ph, 'on', {}), /wrong/);
+  drive(B, ph, 'on', pw); drive(B, ph, 'on', pw); assert.deepEqual([db.deny.length, db.deny[1].groups, db.clients, db.open], [2, [7], [{ client: IP, comment: 'TV', groups: [0, 3, 7] }], 0]);
+  drive(B, ph, 'off', pw); assert.deepEqual([db.deny, db.open], [[{ domain: 'own', comment: null }], 0]);
+});
 test('screen time: times from timers, duration sensors (History Stats), number helpers and limit pickers', async () => {
   const { durSec, textSec, fmtDur, stStatus } = await import('../src/screentime.js');
   const S = (state, unit) => ({ state, attributes: unit ? { unit_of_measurement: unit } : {} });
