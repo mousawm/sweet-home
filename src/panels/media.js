@@ -886,7 +886,7 @@ export class MediaPanels {
       return `<div class="echo"><div class="mini" data-act="more" data-id="${e}">${ic('mdi:speaker')}<span>${esc(tc(es.attributes.friendly_name))}</span><b>${esc(pretty(es.state))}</b></div>
         ${vol != null ? this.slider(e, 'vol', Math.max(1, Math.round(vol * 100)), '#60a5fa') : ''}</div>`;
     }).join('');
-    return `<div class="ch">${ic('mdi:television-ambient-light')}<h3>${E.tvLight.light ? tr("TV Light &amp; Speakers") : tr("Speakers")}</h3><span class="pill" style="--c:${on ? (lc ? `color-mix(in srgb,${lc} 70%,#fff)` : '#fbbf24') : '#94a3b8'}">${on ? tr("Light on") : tr("Light off")}</span></div>
+    return `<div class="ch">${ic('mdi:television-ambient-light')}<h3>${!T.light ? tr("Speakers") : echoes ? tr("TV Light &amp; Speakers") : tr("TV Light")}</h3>${st ? `<span class="pill" style="--c:${on ? (lc ? `color-mix(in srgb,${lc} 70%,#fff)` : '#fbbf24') : '#94a3b8'}">${on ? tr("Light on") : tr("Light off")}</span>` : ''}</div>
       ${st ? `<div class="lwrap ${on ? 'on' : ''}${tint}"><button class="lrow ${on ? 'on' : ''}${tint}" data-act="toggle" data-id="${T.light}">${ic(on ? 'mdi:led-strip-variant' : 'mdi:led-strip-variant-off')}<span>${tr("TV Backlight")}</span><b>${on ? 'On' : tr("Off")}</b></button>
         ${on && dim ? this.slider(T.light, 'bright', pct, lc || '#fbbf24') : ''}</div>` : ''}
       <div class="picks col">${T.selects.map(([id, n, i]) => this.pickChip(id, 'select', n, i)).join('')}${on ? this.pickChip(T.light, 'effect', 'Effect', 'mdi:auto-fix') : ''}</div>

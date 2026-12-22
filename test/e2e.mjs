@@ -824,6 +824,17 @@ try {
     return (on && !off) || JSON.stringify({ on, off });
   }); check('TV light card: shown with a backlight, hidden when its panel is switched off', r === true, r); }
   { const r = await p.evaluate(async () => {
+    // its title names only what it shows, and "Light on / off" needs a light
+    const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config)), L = 'light.tv_backlight', S = 'media_player.tv_speaker_t';
+    h.states[L] = { entity_id: L, state: 'on', attributes: { friendly_name: 'TV Backlight' } };
+    h.states[S] = { entity_id: S, state: 'idle', attributes: { friendly_name: 'Speaker', volume_level: .4 } };
+    const head = async (light, speakers) => { const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), tv_light: light ? { light } : {}, media: { ...(c.panels?.media || {}), speakers } }; card.setConfig(c); card.hass = { ...h, states: { ...h.states } }; card._setTab('media'); await settle();
+      const el = card.shadowRoot.getElementById('tvlight'); return `${el.querySelector('.ch h3')?.textContent} | ${el.querySelector('.ch .pill')?.textContent ?? ''}`; };
+    const got = [await head(L, []), await head(L, [S]), await head(null, [S]), await head(L, ['media_player.not_there'])];
+    delete h.states[L]; delete h.states[S]; card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle();
+    return JSON.stringify(got) === JSON.stringify(['TV Light | Light on', 'TV Light & Speakers | Light on', 'Speakers | ', 'TV Light | Light on']) || JSON.stringify(got);
+  }); check('TV light card: its title names only what it shows; no "Light off" without a light', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // Home Lab: a picked sensor replaces the node's; auto_guests off lists only the picked servers
     const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config));
     h.states['sensor.my_cpu'] = { entity_id: 'sensor.my_cpu', state: '77', attributes: { unit_of_measurement: '%' } };
@@ -2277,6 +2288,18 @@ try {
     delete editor._config.panels.tv_light; editor._emit(); editor._render();
     return ok || JSON.stringify({ shown, tl });
   }); check('editor, TV light: the backlight and its selectors are picked and saved (a selector\'s own name is kept)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // the speakers are picked under TV light & speakers; the ones picked under Media before show there, and move there once changed
+    const keep = JSON.stringify(editor._config.panels ?? null), det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('input[name=selects]')), inp = () => det().querySelector('input[name=speakers]');
+    editor._config.panels = { media: { speakers: ['media_player.old'], watch_timer: 'sensor.w' } }; editor._render(); await new Promise(r => setTimeout(r, 50));
+    const out = { n: editor.querySelectorAll('input[name=speakers]').length, title: det().querySelector('summary b').textContent, badge: det().querySelector('.sh-badge').className, shown: inp()?.value };
+    const l = det().querySelector('input[name=light]'); l.value = 'light.tv_backlight'; l.dispatchEvent(new Event('change')); out.light = JSON.stringify(editor._config.panels);
+    inp().value = 'media_player.old,media_player.new'; inp().dispatchEvent(new Event('change')); out.moved = JSON.stringify(editor._config.panels);
+    if (keep === 'null') delete editor._config.panels; else editor._config.panels = JSON.parse(keep); editor._emit(); editor._render(); await new Promise(r => setTimeout(r, 50));
+    return (out.n === 1 && out.title === 'TV light & speakers' && / ok/.test(out.badge) && out.shown === 'media_player.old'
+      && out.light === '{"media":{"speakers":["media_player.old"],"watch_timer":"sensor.w"},"tv_light":{"light":"light.tv_backlight"}}'
+      && out.moved === '{"media":{"watch_timer":"sensor.w"},"tv_light":{"light":"light.tv_backlight","speakers":["media_player.old","media_player.new"]}}') || JSON.stringify(out);
+  }); check('editor, TV light & speakers: speakers are picked there; the ones picked under Media before are kept and move there once changed', r === true, r); }
   { const r = await p.evaluate(() => {
     const i = editor.querySelector('ha-form input[name=clients_sensor]'); if (!i) return 'no clients picker';
     i.value = 'sensor.my_count'; i.dispatchEvent(new Event('change')); const saved = editor._config.panels?.media_server?.clients_sensor === 'sensor.my_count';

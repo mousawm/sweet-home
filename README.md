@@ -620,7 +620,6 @@ listed below).
     (`node-red-contrib-home-assistant-websocket`): choose your server in the three Home Assistant nodes, type the AdGuard Home /
     Pi-hole login in the flow's own Environment variables, and deploy. Nothing goes into `configuration.yaml`. Use the flow or
     the automation, not both.
-  - `speakers`
 - **music** (the **Music** card on the Media tab; card editor → Tabs & panels → Music): `players`, the `media_player` entities to
   show. Not set: your Music Assistant players (and Spotify), else the speakers found from Sonos, Cast, HomePod, Squeezebox,
   Bluesound, Linkplay, Yamaha, Denon / HEOS and similar integrations (not TVs). One chip per player, then the cover art,
@@ -665,7 +664,7 @@ listed below).
   - `pinned`: servers (Proxmox guest keys, e.g. `lxc_jellyfin_102`, or `{key, name, icon}`), `order`
   To arrange the servers, edit the dashboard and drag a server by its grip (it replaces the icon while editing); the
   order is saved as `order` (Proxmox ids). **Reset the order** under the list goes back to the automatic order.
-- **tv_light**: `light` (the TV backlight) and `selects` (its mode / effect selectors: `select` or `input_select`, as IDs or `{entity, name, icon}`). Pick them in the card editor under Tabs & panels → TV light; switching the panel off hides its card
+- **tv_light** (the **TV Light & Speakers** card on the Media tab): `light` (the TV backlight), `selects` (its mode / effect selectors: `select` or `input_select`, as IDs or `{entity, name, icon}`) and `speakers` (`media_player` entities, each with its state and volume; `speakers` under `media`, where they were before, still works). Pick them in the card editor under Tabs & panels → TV light & speakers; switching the panel off hides its card
 - **devices** (System tab): `entities`: battery level sensors to show, as `entity_id` or `{battery, name, icon, charging, charging_state, tracker}`. Pick them in the card editor: Tabs & panels → Devices, where each one also takes its own name, icon, charging sensor and tracker. For each one the device's name, a matching icon (phone, tablet, watch, laptop, lock…), its charging sensor and where it is (Home / Away / zone) are found on the same device. Not set: every phone, tablet and watch with the Home Assistant Companion app.
 - <a id="zigbee"></a>**zigbee** (System tab): your Zigbee network from **Zigbee2MQTT** or **ZHA**, found on its own from Home Assistant's
   devices. A **Summary** (online devices, routers, healthy devices, the coordinator, the weakest link, the quietest device
