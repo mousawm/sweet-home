@@ -8,9 +8,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
-- Tab bar: a tab that glows because something is on (an AC running, the car charging, something playing) keeps its glow when you open it, in the open tab's colour.
 
 ### Added
+
+## v0.6.88-beta.3 — 2026-12-22
+
+### Changed
+- Tab bar: a tab that glows because something is on (an AC running, the car charging, something playing) keeps its glow when you open it, in the open tab's colour.
 
 ## v0.6.88-beta.2 — 2026-12-22
 
