@@ -248,6 +248,7 @@ test('Media: several TVs, one tab each: found, named after their room or area, k
     entities: { ...hass.entities, 'media_player.lr_tv': { area_id: 'living' }, 'media_player.bed_tv': { area_id: 'bed' }, 'media_player.sonos': { area_id: 'living', platform: 'sonos' } } };
   const auto = buildModel({}, h).E.media;
   assert.deepEqual(auto.tvs.map(x => [x.id, x.name]), [['media_player.lr_tv', 'Living Room'], ['media_player.bed_tv', 'Bedroom']], 'every TV, named after its area');
+  assert.deepEqual(buildModel({ names: { 'media_player.lr_tv': 'Big TV' } }, h).E.media.tvs.map(x => x.name), ['Big TV', 'Bedroom'], 'renamed on the dashboard: that name on its tab');
   assert.equal(auto.tv, 'media_player.lr_tv', 'the first stays E.media.tv');
   assert.ok(!buildModel({}, h).E.music.players.some(id => id.endsWith('_tv')), 'TVs are not music players');
   // a TV piece placed in the 3D house brings its player in and names it after its room
