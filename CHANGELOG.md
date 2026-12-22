@@ -11,6 +11,42 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.86 — 2026-12-22
+
+### Fixed
+- Energy: with several solar sources in Home Assistant's Energy settings (inverters, strings, battery PV inputs), Energy History, today's power chart and the live solar power now add them all up, as Home Assistant's Energy dashboard does. Only the first was read, so a source that reads 0 hid all solar (#261).
+- Energy: grid energy from every tariff in Home Assistant's Energy settings (peak / off-peak) is added up; only the first was read.
+- Energy: devices Home Assistant marks as inside another (a fridge on a metered kitchen circuit) show under it, indented, and are counted once: the devices no longer add up to more than the home used, and Untracked shows again.
+- Rename sheet (pencil while editing): Media lists every TV with its buttons, and Music lists every player, not only the one shown.
+
+### Changed
+- Energy, card editor: one switch, *Use Home Assistant's Energy settings*. On (new dashboards): everything comes from Settings → Dashboards → Energy, and the editor lists what it found there. Off (`energy_settings: false`): the card uses only the sensors you pick, grouped by Grid, Solar, Battery, Devices and Gas & water. A dashboard that already names its own sensors and never set the switch keeps using them, and takes everything else from Home Assistant's Energy settings, as before.
+- Energy History: a tab row under the date (Summary · Cost · Solar) shows one panel at a time, so the card is much shorter; the chart and devices stay below. On a phone, Custom and Compare show as icons only.
+- Energy History: Net Imported shows only the net and its bar (imported and exported are the totals just above it).
+- Energy: the Solar Forecast box reads the forecasts linked to the solar sources in Home Assistant's Energy settings (several added up), else the Forecast.Solar sensors as before.
+- Energy: a home with no solar shows Grid → Home only: no Solar bubble at 0 W, and no Solar in the power chart's legend, the Power sheet or Energy History.
+- Energy: lines hidden on today's power chart (tap Solar, Grid, Exported or Home in its legend) stay hidden on that device after a reload (#261).
+- Card editor, Media: reorganised into three folding parts (TVs & speakers, Screen time, Buttons), with one fold per screen time and per button; each fold's line says what is set, and a screen time is added for a TV with one tap.
+- Tests run faster: they wait until the card is ready instead of fixed pauses, and run as parallel jobs on GitHub.
+
+### Added
+- Media: several TVs. The Media card shows a tab for each TV (room name, a dot and Playing / Paused / Off). It opens on the TV that's playing, otherwise the last one you picked on this device, and tapping a TV in the 3D house that's linked to one of your TVs opens the Media tab on that TV (the 3D-only card still opens the room). The Media tab glows while any TV plays and counts them when it's more than one. Pick the TVs in the card editor under Tabs & panels → Media → TVs; left empty, every TV is found on its own.
+- Media, good to know: with no TVs picked, the card now also counts the players linked to TV pieces you placed in the 3D house. If one of them is a box next to your TV (a Shield, an Apple TV…), it gets its own tab; to keep a single TV, pick it under Tabs & panels → Media → TVs.
+- Media, several TVs: a screen time and a Media button can belong to one TV (card editor: its TV field, which lists your own TVs). It then shows on that TV's tab only, and the tab gets an orange dot when that TV's screen time is almost out (red when it's up or blocked).
+- Card editor, Media → Screen time: **Create for this TV** makes the helpers a screen time needs (a sensor that counts today's watching and a daily limit picker) and fills them in; **Add Block and Force Unblock** makes those two switches. Admins only.
+- Card editor, Media → Screen time → **When the time is up**: creates a Home Assistant automation for each TV that goes to the home screen (Android TV, Fire TV, Apple TV, Roku), pauses or turns the TV off, warns before, and sends a notification to the phones you pick.
+- Energy: home batteries: a Battery bubble under the flow (power, charging or discharging, charge level), its flow lines, and the battery in today's power chart; Home now counts the battery in or out. `battery_level` picks the charge sensor when it isn't found on the battery's device.
+- Energy: costs (with prices set): under Today / Month / Year, and grid cost, export income, net cost and what solar saved in Energy History.
+- Energy: Month can start on a day of your choice (card editor → Energy → *Month starts on day*, `month_start_day`), e.g. the 15th for a bill that runs from the 15th to the 15th of next month; Month's energy and cost count from that day, shown under it.
+- Energy: `solar_energy` (card editor: Tabs & panels → Energy) picks the solar energy meter, or several, for Energy History and today's power chart, in place of Home Assistant's Energy settings (#261). `solar_power` takes a list of power sensors too (added up).
+- Energy History: self-sufficiency and solar used at home gauges, and the low-carbon share with Electricity Maps.
+- Energy History: Compare, the previous period as faded bars behind and the change over the same days.
+- Energy History: Gas and Water tiles (total, cost, change, daily bars) when set in Home Assistant's Energy settings.
+- Card editor, Energy: *Show on the Energy tab*, one switch per part (energy flow, today's power, battery, costs, gauges, Compare, gas & water, low-carbon, solar forecast, devices); a part with no data is greyed with the reason (`show`).
+
+### Thanks
+Thanks to [@dorontula](https://github.com/dorontula) for reporting that Energy History missed solar with several sources, for suggesting the solar meter option and the remembered chart lines, and for testing them in the beta (#261).
+
 ## v0.6.86-beta.7 — 2026-12-22
 
 ### Fixed
