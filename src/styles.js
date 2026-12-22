@@ -778,6 +778,15 @@ main{scroll-margin-top:84px}
 .lrow.on.tint{background:linear-gradient(100deg,color-mix(in srgb,var(--lc) 34%,transparent),color-mix(in srgb,var(--lc) 7%,transparent));border-color:color-mix(in srgb,var(--lc) 60%,transparent)}
 .lrow.on.tint ha-icon{color:color-mix(in srgb,var(--lc) 80%,#fff);filter:drop-shadow(0 0 6px var(--lc))}.lrow.on.tint b{color:color-mix(in srgb,var(--lc) 60%,#fff)}
 :host([look=light]) .lrow.on.tint :is(ha-icon,b){color:color-mix(in srgb,var(--lc) 75%,#000)}
+/* light look: a white light still looks on: the row and its slider keep the light's colour inside an outline a shade darker (the
+   slider's: a 6 px bar in the outline's colour under a 4 px one in the light's, on its filled part only), its words and the "Light on" pill are darker */
+:host([look=light]) .lrow.on.tint{border-color:color-mix(in srgb,var(--lc) 75%,#000)}
+:host([look=light]) .lwrap.on.tint .sl{--so:color-mix(in srgb,var(--lc) 75%,#000);background:linear-gradient(var(--sa,90deg),var(--c) var(--p),transparent var(--p)) center/calc(100% - 2px) 4px no-repeat,linear-gradient(var(--sa,90deg),var(--so) var(--p),rgba(var(--ink),.1) var(--p));background-clip:padding-box}
+:host([look=light]) [dir=rtl] .lwrap.on.tint .sl{--sa:270deg}
+:host([look=light]) .lwrap.on.tint .sl::-webkit-slider-thumb{box-shadow:0 0 0 1px var(--so),0 2px 8px rgba(0,0,0,.4)}
+:host([look=light]) .lwrap.on.tint .sl::-moz-range-thumb{box-shadow:0 0 0 1px var(--so)}
+:host([look=light]) .lrow.on.tint b{color:color-mix(in srgb,var(--lc) 50%,#000)}
+:host([look=light]) .pill.tint{color:color-mix(in srgb,var(--c) 45%,#0f172a);border-color:color-mix(in srgb,color-mix(in srgb,var(--c) 60%,#000) 45%,transparent)}
 .mrow .m2 small{display:block;font-size:10.5px;color:var(--mu);margin-top:1px;font-weight:400}.mrow.on .m2 small{color:color-mix(in srgb,var(--teal) 70%,var(--mu))}
 .mrow.on{border-color:rgba(45,212,191,.5);background:rgba(45,212,191,.12)}.mrow.on ha-icon,.mrow.on b{color:var(--teal)}
 ha-icon.spin{animation:spin 1.2s linear infinite}

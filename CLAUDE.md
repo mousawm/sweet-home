@@ -29,7 +29,7 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 
 1. Review the PR. On a branch of this repo made from `main`, merge the contributor's branch (keep their commits), rebuild `dist/`, and add any fixes on top.
 2. Set the beta version and its CHANGELOG section (Cutting a release, steps 1–3 and 5), push the branch, open a PR from it that names the contributor's PR, and wait for its checks to pass. Don't merge it yet.
-3. Publish the beta from that branch: push the tag `v<version>` on its last commit, the same version as in `package.json`. `release.yml` also runs on `v*` tags, so nothing needs to reach `main`.
+3. Publish the beta from that branch: run the Release workflow on it (`gh api -X POST repos/mousawm/sweet-home/actions/workflows/release.yml/dispatches -f ref=<branch>`, or Actions → Release → Run workflow and pick the branch, not `main`). It creates the tag and the pre-release from the branch's `package.json` version, so nothing needs to reach `main`. Don't push the tag yourself: Claude's cloud sessions can't push tags (403). If starting the workflow needs the owner's approval, ask for it or give them the steps. Then check that the pre-release is there with both files, before asking anyone to test.
 4. Comment on the contributor's PR: the beta's link, how to install it, what to test, and any changes made on top of theirs.
 5. For a fix, or if `main` has moved: update the branch (merge `main` into it), and publish the next `-beta.N` the same way.
 6. Once the owner confirms the testing went well, merge the branch's PR with a merge commit (not squash or rebase): GitHub then marks the contributor's PR as merged too. The full release is still cut only when asked.
