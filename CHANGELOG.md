@@ -13,6 +13,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ## v0.6.87-beta.1 — 2026-12-22
 
+### Changed
+- Themes: an open tab whose icon glows (an AC running, the car charging, something playing) now shows its icon in white with a soft white glow in every theme, as Carbon does; in a light look it takes the open tab's colour.
+
 ### Added
 - Media, card editor: when the screen time is up, the TV can also be blocked on the network with AdGuard Home (app or another device), Pi-hole 6 or a switch: the whole internet, or only YouTube, Netflix and other services or sites. Only that TV is blocked, until time is available again.
 - Media, card editor: *Copy for Node-RED* copies the screen time automation as a Node-RED flow, network block included.
