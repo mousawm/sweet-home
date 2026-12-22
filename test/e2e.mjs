@@ -2899,6 +2899,23 @@ try {
       for (const [a, v] of was) set(a, v);
       tb.className = had; tb.style.transition = ic.style.transition = ''; tb.style.removeProperty('--g');
       out.openGlow = !bad.length; if (bad.length) out.openGlowBad = bad; }
+    { // a lit tab that opens or closes fades straight from its colour to the next: nothing jumps to the button's grey / white first
+      const tb = card.shadowRoot.querySelector('.tb[data-tab=media]'), parts = [tb.querySelector('.ti ha-icon'), tb.querySelector('.tl')], had = tb.className, bad = [];
+      const was = ['theme', 'look', 'wtone'].map(a => [a, card.getAttribute(a)]), set = (a, v) => v == null ? card.removeAttribute(a) : card.setAttribute(a, v);
+      const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgb = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data]; };
+      const now = () => parts.map(x => rgb(getComputedStyle(x).color)), done = () => { now(); tb.getAnimations({ subtree: true }).forEach(a => a.finish()); return now(); };
+      tb.style.setProperty('--g', '#f472b6');
+      for (const th of [null, 'terracotta', 'winter', 'frieren', 'carbon', 'home-assistant']) for (const [look, wt] of [['dark', null], ['light', null], ...(th === 'winter' ? [['dark', '']] : [])]) {
+        set('theme', th); set('look', look); set('wtone', wt);
+        for (const [from, to] of [['tb glow', 'tb on glow'], ['tb on glow', 'tb glow'], ['tb', 'tb on'], ['tb on', 'tb']]) {
+          tb.className = from; const a = done(); tb.className = to; const b = now();
+          if (a.some((c, i) => c.some((v, k) => Math.abs(v - b[i][k]) > 3))) bad.push(`${th} ${look} ${from} > ${to}: ${a.join(' / ')} > ${b.join(' / ')}`);
+          done();
+        }
+      }
+      for (const [a, v] of was) set(a, v);
+      tb.className = had; tb.style.removeProperty('--g'); done();
+      out.tabFade = !bad.length; if (bad.length) out.tabFadeBad = bad; }
     { // a glowing tab (something playing) is not in the accent: it would look selected
       const tb = card.shadowRoot.querySelector('.tb[data-tab=media]'), had = tb.className; tb.classList.add('glow'); tb.style.setProperty('--g', '#f472b6');
       const g = getComputedStyle(tb).getPropertyValue('--g').trim(); tb.className = had; tb.style.removeProperty('--g');
