@@ -242,6 +242,15 @@ test('a panel with several fields: pick any and only what you picked shows; pick
   assert.deepEqual([own.locks.length, own.doors.length, own.alarm, own.cameras.length, own.irrigation.valves.length, own.media.tv], [0, 0, null, 1, 0, null]);
   assert.ok(buildModel({ panels: { security: { gate: { relay: 'switch.g' } } } }, h).E.locks.length, 'the older gate alone still finds the rest');
 });
+test('TV light & speakers: its own speakers, else the ones picked under Media before; the TVs are still found', () => {
+  const h = { ...hass, states: { ...hass.states, 'media_player.tv': st('off', { device_class: 'tv' }) } }, B = panels => buildModel({ panels }, h);
+  const own = B({ tv_light: { speakers: ['media_player.a'] }, media: { speakers: ['media_player.old'] } });
+  assert.deepEqual([own.E.media.echoes, own.has.media], [['media_player.a'], true]);
+  assert.equal(B({ tv_light: { speakers: ['media_player.a'] } }).E.media.tv, 'media_player.tv', 'speakers picked: the TV is still found');
+  assert.deepEqual(B({ tv_light: { light: 'light.x' }, media: { speakers: ['media_player.old'] } }).E.media.echoes, ['media_player.old'], 'picked under Media before: kept');
+  assert.deepEqual(B({ tv_light: false, media: { speakers: ['media_player.old'] } }).E.media.echoes, [], 'panel off: none');
+  assert.equal(buildModel({ panels: { tv_light: { speakers: ['media_player.a'] } } }, hass).has.media, true, 'speakers alone: the Media tab shows');
+});
 test('Media: several TVs, one tab each: found, named after their room or area, kept out of Music', () => {
   const h = { ...hass, states: { ...hass.states, 'media_player.lr_tv': st('playing', { device_class: 'tv', friendly_name: 'Samsung Q80' }), 'media_player.bed_tv': st('off', { device_class: 'tv', friendly_name: 'Bedroom TV' }),
     'media_player.kids': st('idle', { friendly_name: 'Kids Shield' }), 'media_player.sonos': st('idle', { device_class: 'speaker' }) },

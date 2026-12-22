@@ -72,9 +72,9 @@ const PANELS = [ // in the order of the tabs they are on (PANEL_TAB)
   ['car', 'Car', 'Your car on its own tab: its picture (pick the model), lock, tyres, location, climate, seats, charging and since the last charge'],
   ['water', 'Water', 'Tank and pumps'],
   ['irrigation', 'Irrigation', 'Valves and schedule'],
-  ['media', 'Media', 'TV, speakers, screen-time limits'],
+  ['media', 'Media', 'TV, screen-time limits, buttons'],
   ['music', 'Music', 'Music players: Music Assistant, Spotify, Sonos, speakers (found on their own)'],
-  ['tv_light', 'TV light', 'The TV backlight and its mode / effect selectors'],
+  ['tv_light', 'TV light & speakers', 'The TV backlight, its mode / effect selectors, and speakers'],
   ['media_server', 'Media Server', 'Jellyfin, Plex, Sonarr, Radarr, qBittorrent'],
   ['attention', 'Needs Attention', 'Unavailable devices, low batteries, repairs, updates'],
   ['timeline', 'Online / offline timeline', 'When devices went offline and came back'],
@@ -90,7 +90,7 @@ const TAB_KEYS = [['home', 'Home', 'mdi:home-modern'], ['calendar', 'Calendar & 
   ['energy', 'Energy', 'mdi:lightning-bolt'], ['car', 'Car', 'mdi:car-electric'], ['water', 'Water & Garden', 'mdi:water'], ['media', 'Media', 'mdi:television-play'], ['system', 'System', 'mdi:server']];
 // the cards' names (Tabs & panels → Card order, Access → Lock whole cards)
 const CARD_NAMES = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', climate: 'Climate', energy: 'Energy', car: 'Charging', vehicle: 'Car', cartrip: 'Since last charge', music: 'Music', ehist: 'Energy history', water: 'Water',
-  irrigation: 'Irrigation', media: 'Media', mserver: 'Media Server', tvlight: 'TV light', alerts: 'Needs Attention', devlog: 'Online / offline timeline', zigbee: 'Zigbee', zblist: 'Zigbee Devices', zbmap: 'Zigbee Network', lab: 'Home Lab', devices: 'Devices' };
+  irrigation: 'Irrigation', media: 'Media', mserver: 'Media Server', tvlight: 'TV light & speakers', alerts: 'Needs Attention', devlog: 'Online / offline timeline', zigbee: 'Zigbee', zblist: 'Zigbee Devices', zbmap: 'Zigbee Network', lab: 'Home Lab', devices: 'Devices' };
 // View only → Lock whole cards: each tab's cards, the Home tab's 3D view first ('stage': the 3D house and the rooms' pop-ups)
 const LOCK_CARDS = () => TAB_KEYS.flatMap(([tab, tabName]) => (tab === 'home' ? ['stage', ...CARD_ORDER.home] : CARD_ORDER[tab] || [tab]).map(c => {
   const n = c === 'stage' ? '3D house and rooms' : CARD_NAMES[c] || c; return [c, n === tabName ? n : `${t(tabName)} · ${t(n)}`];
@@ -2048,14 +2048,14 @@ class SweetHomeCardEditor extends HTMLElement {
         }, { name: 'Name (empty: the entity’s name)', icon: 'Icon (empty: the entity’s icon)', presses: 'To use it', tv: 'Show on the tab of' }, true));
     });
   }
-  // Media, in three parts that fold, each with a line of what it holds: TVs & speakers, Screen time (one fold per screen
+  // Media, in three parts that fold, each with a line of what it holds: TVs, Screen time (one fold per screen
   // time) and Buttons (one fold per button). Which ones are open is kept while the editor is.
   _mediaForms(det, P, schema, data, onForm, labels) {
     const form = names => { const sc = schema.filter(f => names.includes(f.name)); return this._form(sc, Object.fromEntries(sc.map(f => [f.name, data[f.name]])), onForm, labels); };
     const M = typeof P.media === 'object' && P.media ? P.media : {}, tvs = buildModel(this._config, this._hass).E.media.tvs || [];
     this._medOpen ||= new Set(['tvs', 'screen']);
-    const n = arr(M.buttons).length, st = arr(M.screen_time).length + (this._stFirst(M) ? 1 : 0), sp = arr(M.speakers).length;
-    this._medFold(det, 'tvs', 'mdi:television', t('TVs & speakers'), [tvs.length ? tvs.map(x => x.name).join(', ') : t('No TV found'), ...(sp ? [t('{0} speakers', sp)] : [])], { media: 'tvs' }).appendChild(form(['player', 'speakers']));
+    const n = arr(M.buttons).length, st = arr(M.screen_time).length + (this._stFirst(M) ? 1 : 0);
+    this._medFold(det, 'tvs', 'mdi:television', t('TVs'), [tvs.length ? tvs.map(x => x.name).join(', ') : t('No TV found')], { media: 'tvs' }).appendChild(form(['player']));
     this._screenTimeOptions(this._medFold(det, 'screen', 'mdi:timer-sand', t('Screen time'), [st ? t('{0} set', st) : t('None yet')], { media: 'screen' }), P);
     const b = this._medFold(det, 'buttons', 'mdi:gesture-tap-button', t('Buttons'), [n ? t('{0} set', n) : t('None yet')], { media: 'buttons' });
     b.appendChild(form(['buttons'])); this._mediaButtonOptions(b, P);
@@ -2784,10 +2784,11 @@ class SweetHomeCardEditor extends HTMLElement {
       water: [{ name: 'tank', selector: { entity: { domain: 'sensor' } } }, { name: 'trend_hours', selector: { select: { mode: 'dropdown', options: [2, 6, 12, 24].map(h => ({ value: String(h), label: t('Last {0} hours', h) })) } } }, { name: 'quality', selector: { entity: { domain: 'sensor' } } }, { name: 'temperature', selector: { entity: { domain: 'sensor' } } },
         { name: 'pumps', selector: { entity: { domain: ['switch', 'input_boolean'], multiple: true } } }, { name: 'entities', selector: { entity: { multiple: true } } }],
       irrigation: [{ name: 'zones', selector: { entity: { domain: ['valve', 'switch', 'input_boolean'], multiple: true } } }, { name: 'interval', selector: { entity: { domain: ['select', 'input_select'] } } }, { name: 'weekday', selector: { entity: { domain: ['select', 'input_select'] } } }, { name: 'tomorrow', selector: { entity: { domain: ['input_boolean', 'switch'] } } }, { name: 'next', selector: { entity: {} } }, { name: 'notification', selector: { entity: {} } }, { name: 'time', selector: { entity: {} } }],
-      media: [{ name: 'player', selector: { entity: { domain: 'media_player', multiple: true } } }, { name: 'speakers', selector: { entity: { domain: 'media_player', multiple: true } } },
+      media: [{ name: 'player', selector: { entity: { domain: 'media_player', multiple: true } } },
         // the card's own buttons: each one's name and icon below the form (_mediaButtonOptions)
         { name: 'buttons', selector: { entity: { domain: MEDIA_BTN_DOMAINS, multiple: true } } }],
-      tv_light: [{ name: 'light', selector: { entity: { domain: 'light' } } }, { name: 'selects', selector: { entity: { domain: ['select', 'input_select'], multiple: true } } }],
+      tv_light: [{ name: 'light', selector: { entity: { domain: 'light' } } }, { name: 'selects', selector: { entity: { domain: ['select', 'input_select'], multiple: true } } },
+        { name: 'speakers', selector: { entity: { domain: 'media_player', multiple: true } } }],
       media_server: [{ name: 'jellyfin_tv' }], // its own form below
       // Home Lab: each sensor is found from the Proxmox node's name when left empty; the servers (containers / VMs) list
       // gets its options below
@@ -2864,6 +2865,7 @@ class SweetHomeCardEditor extends HTMLElement {
           if (k === 'security' && cur.locks) data.locks = arr(cur.locks).map(entityId).filter(Boolean);
           if (k === 'energy' && cur.extra) data.extra = arr(cur.extra).map(entityId).filter(Boolean);
           if (k === 'tv_light' && cur.selects) data.selects = arr(cur.selects).map(entityId).filter(Boolean);
+          if (k === 'tv_light' && !arr(cur.speakers).length && arr(P.media?.speakers).length) data.speakers = arr(P.media.speakers); // picked when they were under Media
           if (k === 'devices') data.entities = arr(cur.entities).map(d => (typeof d === 'string' ? d : d?.battery)).filter(Boolean);
           if (k === 'calendar') { delete data.show; Object.assign(data, { mode: ['calendar', 'todo'].includes(cur.mode) ? cur.mode : 'both', entities: arr(cur.entities).map(entityId).filter(Boolean), todo: arr(cur.todo).map(entityId).filter(Boolean), view: ['week', 'day'].includes(cur.view) ? cur.view : 'month', badge: ['tomorrow', 'today', 'off'].includes(cur.badge) ? cur.badge : 'both', days: cur.days ?? 7, home: cur.home !== false }); } // shown with their defaults
           this._integrations(det, k, cur, set);
@@ -3026,6 +3028,10 @@ class SweetHomeCardEditor extends HTMLElement {
                 if (arr(next.player).map(entityId).join() !== arr(val).map(entityId).join()) { if (arr(val).length) next.player = val; else delete next.player; set(k, next); this._render(); return; }
               }
               if (k === 'tv_light' && kk === 'selects') val = arr(vv).map(id => arr(next.selects).find(o => typeof o === 'object' && entityId(o) === id) || id); // a selector's name / icon stay
+              if (k === 'tv_light' && kk === 'speakers' && arr(P.media?.speakers).length) { // picked when they were under Media: they move here once changed
+                if (!arr(next.speakers).length && arr(vv).join() === arr(P.media.speakers).join()) continue;
+                const { speakers, ...m } = P.media; if (Object.keys(m).length) P.media = m; else delete P.media;
+              }
               if (k === 'security' && kk === 'locks') val = arr(vv).map(id => arr(next.locks).find(o => typeof o === 'object' && entityId(o) === id) || id); // a lock's name, kind and icon stay
               if (k === 'energy' && kk === 'extra') val = arr(vv).map(id => arr(next.extra).find(o => typeof o === 'object' && entityId(o) === id) || id); // a row's name and icon stay
               if (k === 'security' && kk === 'entrances') val = arr(vv).map(id => arr(next.entrances).find(o => typeof o === 'object' && entityId(o) === id) || id); // a gate's sensor and name stay
@@ -3104,7 +3110,7 @@ class SweetHomeCardEditor extends HTMLElement {
             buttons: 'Buttons (switches turn on / off; buttons, scripts and scenes run)', light: k === 'tv_light' ? 'TV backlight' : undefined, selects: 'Backlight modes / effects (selectors)',
             pumps: 'Pumps', entities: k === 'calendar' ? 'Calendars' : k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition: the last recognised face (badge on the Cameras card; empty: the cameras’ own face sensors)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' };
           if (k === 'calendar') this._calForms(det, P, schema, data, onForm, formLabels); // grouped: the tab, then Calendars, then To-do lists
-          else if (k === 'media') this._mediaForms(det, P, schema, data, onForm, formLabels); // grouped: TVs & speakers, Screen time, Buttons
+          else if (k === 'media') this._mediaForms(det, P, schema, data, onForm, formLabels); // grouped: TVs, Screen time, Buttons
           else if (k === 'car') this._carForms(det, cur, schema, data, onForm, formLabels, set); // grouped: the car, then one box per card with its switch
           else det.appendChild(this._form(schema, data, onForm, formLabels));
           if (k === 'car') { // what was found on the car's device, so it is clear what is left to pick
@@ -3309,7 +3315,7 @@ class SweetHomeCardEditor extends HTMLElement {
       security: !!E.alarm || n(E.locks) || n(E.doors) || n(E.cameras) || n(E.entrances) || !!E.gate?.relay,
       climate: n(E.acs), energy: E.energy?.grid || E.energy?.solar ? true : 'auto', car: !!(E.car?.device || E.car?.battery),
       water: !!E.water?.tank || n(E.water?.pumps), irrigation: n(E.irrigation?.valves),
-      media: !!E.media?.tv || n(E.media?.echoes), music: n(E.music?.players), tv_light: !!E.tvLight?.light,
+      media: !!E.media?.tv, music: n(E.music?.players), tv_light: !!E.tvLight?.light || n(E.media?.echoes),
       media_server: ['jellyfin', 'jellyha', 'plex', 'sonarr', 'radarr', 'qbittorrent'].some(plat),
       attention: 'auto', timeline: 'auto', homelab: !!E.lab?.node, devices: n(E.devices),
       zigbee: plat('zha') || Object.keys(states).some(id => /zigbee2mqtt_bridge/.test(id)),

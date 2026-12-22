@@ -1258,6 +1258,8 @@ export function buildModel(cfg = {}, hass) {
     return named.map(x => (named.filter(y => y.name === x.name).length > 1 && !own1(out.find(o => o.id === x.id)) ? { ...x, name: R.name(x.id) } : x));
   })();
   const tvPlayer = tvs[0]?.id || null;
+  // the speakers on the TV light & speakers card: `panels.tv_light.speakers`, else where they were kept before (`panels.media.speakers`)
+  const speakers = !panel('tv_light') ? [] : arr(given(P.tv_light, ['speakers']) ? P.tv_light.speakers : media.speakers);
   const W2 = P.water || {};
   const IR = P.irrigation || {};
   const irrGiven = IR.zones ?? IR.valves;
@@ -1405,7 +1407,7 @@ export function buildModel(cfg = {}, hass) {
     car: carEntities(),
     cameras: camList,
     media: {
-      tv: tvPlayer, tvs, shield: null, echoes: arr(media.speakers),
+      tv: tvPlayer, tvs, shield: null, echoes: speakers,
       ytTimer: media.watch_timer || null, ytSelect: media.limit_select || null,
       ytBlock: media.block_switch || null, ytForce: media.unblock_switch || null,
       // screen time, one box each: the fields above (named with watch_name / watch_icon), then `screen_time`: a list of
@@ -1467,7 +1469,7 @@ export function buildModel(cfg = {}, hass) {
     climate: panel('climate') && !!(E.acs.length || rooms.some(r => r.temp)),
     energy: panel('energy'),
     water: !!(E.water.tank || E.water.pumps.length || E.water.entities.length || E.irrigation.valves.length),
-    media: (panel('media') && !!(E.media.tv || E.tvLight.light)) || (panel('media_server') && hasMS) || E.music.players.length > 0,
+    media: (panel('media') && !!(E.media.tv || E.tvLight.light || E.media.echoes.length)) || (panel('media_server') && hasMS) || E.music.players.length > 0,
     car: P.car !== false && !!(E.car.battery || E.car.fuel || E.car.lock || E.car.location || E.car.odometer || E.car.charging || E.car.climate),
     system: panel('system'),
   };

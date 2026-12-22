@@ -6,8 +6,10 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Media tab: the TV light card's title says “TV Light” when no speakers are shown on it (it always said “TV Light & Speakers”), and a card with speakers only no longer shows “Light off”.
 
 ### Changed
+- Card editor: the *Speakers* picker moved from Media to the *TV light* panel, now called *TV light & speakers*, like the card that shows them. Speakers already picked are kept, and speakers picked there no longer stop the TVs from being found on their own.
 
 ### Added
 
