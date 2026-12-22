@@ -2,7 +2,7 @@
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
 import { durSec, textSec, fmtDur, stStatus } from '../screentime.js';
-import { E, tc, esc, ic, clamp, BAD, skl, skPill, pretty, bidi, ago, domIcon, devGet, devSet } from '../core.js';
+import { E, tc, esc, ic, clamp, BAD, skl, skPill, pretty, bidi, ago, domIcon, devGet, devSet, lightCss } from '../core.js';
 
 export class MediaPanels {
   // ---------- Jellyfin library browser ----------
@@ -466,7 +466,8 @@ export class MediaPanels {
       const act = d === 'button' || d === 'input_button' ? 'press' : d === 'script' || d === 'scene' ? 'run' : 'toggle', on = act === 'toggle' && this.on(b.id);
       const bad = act === 'toggle' ? BAD.includes(st.state) : st.state === 'unavailable'; // a button or scene never pressed reads "unknown": it still works
       const icon = b.icon || a.icon || domIcon(d, st.state, a);
-      return `<button class="tile ${on ? 'on' : ''} ${bad ? 'na' : ''}" data-act="${act}" data-id="${b.id}"${b.confirm ? ' data-confirm="1"' : ''}>${ic(icon)}<span>${esc(b.name || tc(a.friendly_name || b.id))}</span></button>`;
+      const lc = d === 'light' && lightCss(st); // a light's button in its real colour
+      return `<button class="tile ${on ? 'on' : ''} ${bad ? 'na' : ''}${lc ? ` tint" style="--lc:${lc}` : ''}" data-act="${act}" data-id="${b.id}"${b.confirm ? ' data-confirm="1"' : ''}>${ic(icon)}<span>${esc(b.name || tc(a.friendly_name || b.id))}</span></button>`;
     }).join('')}</div>`;
   }
   // ---------- Screen time (E.media.screens): one row each on the Media card; a tap opens its sheet ----------
@@ -879,14 +880,15 @@ export class MediaPanels {
     const T = E.tvLight; const st = this.s(T.light); const on = st?.state === 'on';
     const dim = st && (st.attributes.supported_color_modes || []).some(m => m !== 'onoff');
     const pct = st?.attributes.brightness ? Math.max(1, Math.round(st.attributes.brightness / 2.55)) : 100;
+    const lc = lightCss(st), tint = lc ? ` tint" style="--lc:${lc}` : ''; // the row, its slider and the pill in the light's real colour, as in the room pop-up
     const echoes = E.media.echoes.filter(e => this.s(e)).map(e => {
       const es = this.s(e); const vol = es.attributes.volume_level;
       return `<div class="echo"><div class="mini" data-act="more" data-id="${e}">${ic('mdi:speaker')}<span>${esc(tc(es.attributes.friendly_name))}</span><b>${esc(pretty(es.state))}</b></div>
         ${vol != null ? this.slider(e, 'vol', Math.max(1, Math.round(vol * 100)), '#60a5fa') : ''}</div>`;
     }).join('');
-    return `<div class="ch">${ic('mdi:television-ambient-light')}<h3>${E.tvLight.light ? tr("TV Light &amp; Speakers") : tr("Speakers")}</h3><span class="pill" style="--c:${on ? '#fbbf24' : '#94a3b8'}">${on ? tr("Light on") : tr("Light off")}</span></div>
-      ${st ? `<div class="lwrap ${on ? 'on' : ''}"><button class="lrow ${on ? 'on' : ''}" data-act="toggle" data-id="${T.light}">${ic(on ? 'mdi:led-strip-variant' : 'mdi:led-strip-variant-off')}<span>${tr("TV Backlight")}</span><b>${on ? 'On' : tr("Off")}</b></button>
-        ${on && dim ? this.slider(T.light, 'bright', pct, '#fbbf24') : ''}</div>` : ''}
+    return `<div class="ch">${ic('mdi:television-ambient-light')}<h3>${E.tvLight.light ? tr("TV Light &amp; Speakers") : tr("Speakers")}</h3><span class="pill" style="--c:${on ? (lc ? `color-mix(in srgb,${lc} 70%,#fff)` : '#fbbf24') : '#94a3b8'}">${on ? tr("Light on") : tr("Light off")}</span></div>
+      ${st ? `<div class="lwrap ${on ? 'on' : ''}${tint}"><button class="lrow ${on ? 'on' : ''}${tint}" data-act="toggle" data-id="${T.light}">${ic(on ? 'mdi:led-strip-variant' : 'mdi:led-strip-variant-off')}<span>${tr("TV Backlight")}</span><b>${on ? 'On' : tr("Off")}</b></button>
+        ${on && dim ? this.slider(T.light, 'bright', pct, lc || '#fbbf24') : ''}</div>` : ''}
       <div class="picks col">${T.selects.map(([id, n, i]) => this.pickChip(id, 'select', n, i)).join('')}${on ? this.pickChip(T.light, 'effect', 'Effect', 'mdi:auto-fix') : ''}</div>
       ${echoes ? `<div class="dsec">${tr("Speakers")}</div>${echoes}` : ''}`;
   }
