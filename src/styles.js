@@ -13,10 +13,10 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 .a1{width:520px;height:520px;background:#2563eb;top:-160px;left:20%}
 .a2{width:420px;height:420px;background:#9333ea;top:30%;right:-140px}
 .a3{width:460px;height:460px;background:#0d9488;bottom:-200px;left:-120px}
-@media (hover:none){.tile:active,.ibtn:active,.pick:active,.opt:active,.gl:active,.tb:active,.abtn:active{filter:brightness(1.3)}}
+@media (hover:none){.tile:active,.ibtn:active,.pick:active,.opt:active,.gl:active,.abtn:active{filter:brightness(1.3)}.tb:active .ti{transform:scale(.86)}} /* a tab's icon dips instead: brightened, the tab flashed white as it opened */
 /* phones: no grey rectangle from the browser on a tap (it ignores rounded corners); the card's own press effect shows instead */
 :host{-webkit-tap-highlight-color:transparent}
-@media (hover:none){:host([look=light]) :is(.tile,.ibtn,.pick,.opt,.gl,.tb,.abtn):active{filter:brightness(.93)}:is(.tile,.abtn,.lrow,.mrow,.valve,.dev,.go):active{transform:scale(.97);transition:transform .1s}}
+@media (hover:none){:host([look=light]) :is(.tile,.ibtn,.pick,.opt,.gl,.abtn):active{filter:brightness(.93)}:is(.tile,.abtn,.lrow,.mrow,.valve,.dev,.go):active{transform:scale(.97);transition:transform .1s}}
 @media (pointer:coarse){.fl.act{animation-timing-function:steps(8)}.pulse,.valve.on .drops{animation-timing-function:steps(6)}.np.playing .eq i{animation-timing-function:steps(4)}.car.charging .cbarf{animation-timing-function:steps(12)}} /* battery: looping effects in steps (fewer redraws) on phones / tablets */
 .top{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:18px;flex-wrap:wrap}
 .greet{font-size:15px;color:var(--mu);font-weight:500;letter-spacing:.2px}
@@ -47,9 +47,13 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 .tb ha-icon{--mdc-icon-size:19px}
 /* the icon and the label fade themselves, not the button: a lit tab has colours of its own on them, so when it opened they
    dropped to the button's colour while that was still fading (a flash of grey / white before the open tab's colour) */
-.tb .ti ha-icon,.tb .tl{transition:color .25s}
+.tb .ti ha-icon,.tb .tl{transition:color .25s,filter .25s}
+.tb .ti{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
 @media (hover:hover){.tb:hover{color:var(--tx);background:rgba(var(--ink),.05)}}
-.tb.on{color:var(--hi);background:linear-gradient(135deg,rgba(99,102,241,.42),rgba(20,184,166,.3));box-shadow:inset 0 0 0 1px rgba(var(--ink),.13),inset 0 1px 0 rgba(var(--ink),.1),0 2px 9px -4px rgba(99,102,241,.75)}
+/* the open tab's highlight (fill, outline and glow) is one layer behind the tabs' icons and labels; on a tab change it
+   glides over from the tab before (card.js, _tabGlide). Themes style .tb.on::before; .tb.on holds only the text's colour */
+.tb.on{color:var(--hi);background:none}
+.tb.on::before{content:'';position:absolute;top:0;left:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,rgba(99,102,241,.42),rgba(20,184,166,.3));box-shadow:inset 0 0 0 1px rgba(var(--ink),.13),inset 0 1px 0 rgba(var(--ink),.1),0 2px 9px -4px rgba(99,102,241,.75)}
 /* the tab's icon carries its signals: a counter on its corner (needs attention; the opposite corner in Arabic, with a
    cut-out ring in the bar's colour) or a soft glow in the tab's colour (something running; the open tab's icon keeps the
    open tab's own colour, as every open tab) */
@@ -1415,7 +1419,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* something running (an AC on…): only the icon glows, in the tab's colour; the tab is not filled like the open one */
 :host([theme=terracotta]) .tb.glow:not(.on) .ti ha-icon,:host([theme=terracotta][look=light]) .tb.glow:not(.on) .ti ha-icon{color:var(--tc);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--tc) 60%,transparent))}
 :host([theme=terracotta]) .tb.glow:not(.on) .tl{color:color-mix(in srgb,var(--tc) 70%,var(--tx))}
-:host([theme=terracotta]) .tb.on{color:var(--hi);background:color-mix(in srgb,var(--tc) 30%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 60%,transparent),0 3px 10px -5px color-mix(in srgb,var(--tc) 70%,transparent)}
+:host([theme=terracotta]) .tb.on{color:var(--hi)}
+:host([theme=terracotta]) .tb.on::before{background:color-mix(in srgb,var(--tc) 30%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 60%,transparent),0 3px 10px -5px color-mix(in srgb,var(--tc) 70%,transparent)}
 :host([theme=terracotta]) .tb.on ha-icon{color:var(--tc)}
 :host([theme=terracotta]) .seg{background:rgba(var(--ink),.06)}
 :host([theme=terracotta]) .seg button.on,:host([theme=terracotta][look=light]) .seg button.on{background:var(--card);color:var(--tx);box-shadow:inset 0 0 0 1px var(--line),0 2px 6px rgba(0,0,0,.18)}
@@ -1479,7 +1484,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) .tabs{background:color-mix(in srgb,var(--card) 94%,transparent);border-color:transparent;box-shadow:var(--c-card-sh);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 :host([theme=carbon][look=light]) .tabs{border-color:var(--line)}
 :host([theme=carbon]) .tb{border-radius:11px}
-:host([theme=carbon]) .tb.on{color:var(--hi);background:var(--c-raise);box-shadow:var(--c-raise-sh)}
+:host([theme=carbon]) .tb.on{color:var(--hi)}
+:host([theme=carbon]) .tb.on::before{background:var(--c-raise);box-shadow:var(--c-raise-sh)}
 :host([theme=carbon]) .tb.on ha-icon{color:var(--tx)}
 :host([theme=carbon]) .tb .bd{background:#e8573f;color:#fff;box-shadow:0 0 0 2px var(--card)}
 :host([theme=carbon]) .seg{background:rgba(0,0,0,.22);border-color:var(--line);box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
@@ -1588,8 +1594,9 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* the tab bar: frosted; the open tab in ice; a tab with something running only glows (as in the classic look) */
 :host([theme=winter]) .tabs{background:rgba(18,40,62,.55);border-color:var(--w-rim);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 14px 30px -18px rgba(0,0,0,.7)}
 :host([theme=winter][wtone]) .tabs{background:rgba(255,255,255,.1);box-shadow:inset 0 0 14px rgba(255,255,255,.1),0 12px 26px -18px rgba(20,50,80,.55)}
-:host([theme=winter]) .tb.on{color:var(--teal);background:color-mix(in srgb,var(--teal) 17%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--teal) 55%,transparent),0 0 14px -4px color-mix(in srgb,var(--teal) 55%,transparent)}
-:host([theme=winter][wtone]) .tb.on{color:#e0fbff;background:rgba(126,234,252,.24)}
+:host([theme=winter]) .tb.on{color:var(--teal)}
+:host([theme=winter]) .tb.on::before{background:color-mix(in srgb,var(--teal) 17%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--teal) 55%,transparent),0 0 14px -4px color-mix(in srgb,var(--teal) 55%,transparent)}
+:host([theme=winter][wtone]) .tb.on{color:#e0fbff}:host([theme=winter][wtone]) .tb.on::before{background:rgba(126,234,252,.24)}
 :host([theme=winter]) .tb.on ha-icon{color:inherit}
 :host([theme=winter][wtone]) .tb{color:#eef4f9}
 :host([theme=winter]) .seg{background:rgba(0,0,0,.18)}
@@ -1695,10 +1702,11 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=frieren]) .tabs{background:linear-gradient(180deg,rgba(255,255,255,.03),transparent),var(--card);border:1px solid transparent;border-radius:6px;border-image:var(--fz-hf) 42/21px/1px stretch;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 12px 24px -12px rgba(3,8,20,.75);padding:8px}
 :host([theme=frieren][look=light]) .tabs{background:var(--fz-grain),var(--card)}
 :host([theme=frieren]) .tb{color:var(--tx);border-radius:8px}
-:host([theme=frieren]) .tb .ti{width:38px;height:38px;flex:none;background:var(--fz-b-slate) center/contain no-repeat;filter:drop-shadow(0 2px 2px rgba(40,25,5,.25))}
+:host([theme=frieren]) .tb .ti{width:38px;height:38px;flex:none;background:var(--fz-b-slate) center/contain no-repeat;filter:drop-shadow(0 2px 2px rgba(40,25,5,.25));transition:transform .2s cubic-bezier(.2,.8,.2,1),background-image .25s,filter .25s}
 :host([theme=frieren]) .tb ha-icon{--mdc-icon-size:18px;color:#efe2bf}
-:host([theme=frieren]) .tb.on{color:var(--hi);background:color-mix(in srgb,var(--fz-gold) 16%,transparent);box-shadow:inset 0 0 0 1px var(--fz-gold2),inset 0 1px 0 rgba(255,250,235,.25),0 2px 6px -3px rgba(40,25,5,.5)}
-:host([theme=frieren]:not([look=light])) .tb.on{background:#243154}
+:host([theme=frieren]) .tb.on{color:var(--hi)}
+:host([theme=frieren]) .tb.on::before{background:color-mix(in srgb,var(--fz-gold) 16%,transparent);box-shadow:inset 0 0 0 1px var(--fz-gold2),inset 0 1px 0 rgba(255,250,235,.25),0 2px 6px -3px rgba(40,25,5,.5)}
+:host([theme=frieren]:not([look=light])) .tb.on::before{background:#243154}
 :host([theme=frieren]) .tb.on .ti{background-image:var(--fz-b-teal);filter:drop-shadow(0 0 5px rgba(230,200,130,.55))}
 :host([theme=frieren]) .tb.on ha-icon{color:#fff6dc}
 :host([theme=frieren]) .tb.glow:not(.on) .ti ha-icon{color:#7de6cf;filter:drop-shadow(0 0 4px rgba(125,230,207,.6))}
@@ -1782,7 +1790,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=home-assistant]) .card{background:var(--card,var(--panel));border:var(--sh-ha-bw,1px) solid var(--sh-ha-bc,var(--line));border-radius:var(--sh-ha-radius,16px);box-shadow:var(--sh-ha-shadow,none);backdrop-filter:var(--sh-ha-blur,none);-webkit-backdrop-filter:var(--sh-ha-blur,none)}
 :host([theme=home-assistant]) .card.own{--ha-card-border-radius:var(--sh-ha-radius,16px)}
 :host([theme=home-assistant]) .tabs,:host([theme=home-assistant][look=light]) .tabs{background:var(--card,rgba(var(--s3),.72));border:var(--sh-ha-bw,1px) solid var(--sh-ha-bc,var(--line));border-radius:var(--sh-ha-radius,16px);box-shadow:var(--sh-ha-shadow,none)}
-:host([theme=home-assistant]) .tb.on,:host([theme=home-assistant][look=light]) .tb.on{color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--teal) 40%,transparent)}
+:host([theme=home-assistant]) .tb.on{color:var(--teal)}
+:host([theme=home-assistant]) .tb.on::before{background:color-mix(in srgb,var(--teal) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--teal) 40%,transparent)}
 :host([theme=home-assistant]) .clock #time,:host([theme=home-assistant][look=light]) .clock #time{background:none;color:var(--hi);-webkit-text-fill-color:currentColor}
 :host([theme=home-assistant]) .title>ha-icon,:host([theme=home-assistant][look=light]) .title>ha-icon{color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,transparent);box-shadow:none}
 :host([theme=home-assistant]) :is(.sheet,.toast){background:var(--sheet);color:var(--tx);border-color:var(--line)}

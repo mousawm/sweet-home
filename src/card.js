@@ -682,10 +682,31 @@ export class SweetHomeCard extends HTMLElement {
     const obj = id.split('.')[1];
     return Object.keys(this._hass?.states || {}).filter(e => e.startsWith(`switch.${obj}_`));
   }
+  // the tab bar's highlight (.tb.on::before) as it is drawn now, also half way through a glide
+  _tabPill() {
+    const b = this.$?.('tabs')?.querySelector('.tb.on'); if (!b?.offsetWidth) return null;
+    const c = getComputedStyle(b, '::before'), m = /^matrix\((.+)\)$/.exec(c.transform);
+    return { b, x: b.offsetLeft + (m ? parseFloat(m[1].split(',')[4]) : 0), w: parseFloat(c.width), backgroundColor: c.backgroundColor, boxShadow: c.boxShadow };
+  }
+  // …and it glides from there to the tab just opened. Only `transform` moves when the tabs are equally wide (phones), so it
+  // stays smooth while the tab's cards are drawn; a wider or narrower tab stretches it, a tab with its own colour tints it
+  _tabGlide(from) {
+    for (const a of this._tabAn || []) a.cancel();
+    this._tabAn = null;
+    const to = from && this._tabPill(); if (!to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const go = (a, b) => to.b.animate([a, b], { duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::before' });
+    const at = { transform: `translateX(${from.x - to.x}px)` }, end = { transform: 'translateX(0)' };
+    if (Math.abs(from.w - to.w) > 1) { at.width = from.w + 'px'; end.width = to.w + 'px'; }
+    this._tabAn = [go(at, end)];
+    const look = ({ backgroundColor, boxShadow }) => ({ backgroundColor, boxShadow });
+    if (from.backgroundColor !== to.backgroundColor || from.boxShadow !== to.boxShadow) this._tabAn.push(go(look(from), look(to)));
+  }
   _setTab(t, dir) {
+    const pill = t !== this._tab && this._tabPill();
     this._tab = t;
-    this.shadowRoot.querySelectorAll('.tab').forEach(s => { s.classList.toggle('on', s.dataset.tab === t); s.classList.remove('from-next', 'from-prev'); if (dir && s.dataset.tab === t) s.classList.add('from-' + dir); });
     this.shadowRoot.querySelectorAll('#tabs .tb').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    if (pill) this._tabGlide(pill); // before the cards are drawn: reading the bar's layout is cheap here
+    this.shadowRoot.querySelectorAll('.tab').forEach(s => { s.classList.toggle('on', s.dataset.tab === t); s.classList.remove('from-next', 'from-prev'); if (dir && s.dataset.tab === t) s.classList.add('from-' + dir); });
     const bar = this.$?.('tabs'), btn = bar?.querySelector('.tb.on');
     if (bar && btn && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: btn.offsetLeft - (bar.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
     if (this._sections) this._update(); // render the cards of the tab being opened
