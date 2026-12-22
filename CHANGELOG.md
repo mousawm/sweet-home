@@ -8,6 +8,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+
+### Added
+
+## v0.6.87-beta.1 — 2026-12-22
+
+### Changed
 - Themes: an open tab whose icon glows (an AC running, the car charging, something playing) now shows its icon in white with a soft white glow in every theme, as Carbon does; in a light look it takes the open tab's colour.
 
 ### Added
