@@ -1,7 +1,6 @@
 // Sweet Home — Renaming devices and badges (this dashboard only).
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { arr } from '../model.js';
-import { energyShow } from '../energysrc.js';
 import { t as tr } from '../i18n.js';
 import { E, BADGES, esc, ic, NAMED_DOMAINS, SMART, nameIcon, domIcon } from '../core.js';
 
@@ -54,14 +53,13 @@ export class RenameTools {
     const text = (root?.textContent || '').toLowerCase(), seen = id => { const n = String(this.s(id).attributes.friendly_name || id).toLowerCase(); return text.includes(n) || text.includes(n.replace(/^shelly\s*/, '')); };
     return [...new Set([...all, ...[...(root?.querySelectorAll('[data-id],[data-id2]') || [])].flatMap(n => [n.dataset.id, n.dataset.id2]).filter(id => id && id.includes('.') && this.s(id) && seen(id))])];
   }
-  // The cards that show one device of several, or only the busy ones: everything they can show, so the rename sheet is the
+  // The cards that show one device of several: everything they can show, so the rename sheet is the
   // same whatever is picked. Media: every TV, then every tab's screen times (shown by their entity's name) and buttons;
-  // Music: every player; Energy: the devices under 6 W too (those shown by their entity's name).
+  // Music: every player.
   _rnAll(sid) {
-    const S = E.media.screens, fn = id => String(this.s(id)?.attributes.friendly_name || id).toLowerCase();
+    const S = E.media.screens;
     const L = sid === 'media' ? [...(E.media.tvs || []).map(x => x.id), ...(S.length > 1 ? S.filter(x => !x.name).map(x => x.timer) : []), ...E.media.buttons.map(b => b.id)]
-      : sid === 'music' ? E.music.players
-      : sid === 'energy' && energyShow(this._config?.panels?.energy || {}).devices ? this._eConsumers().filter(([id, n]) => String(n).toLowerCase() === fn(id)).map(c => c[0]) : [];
+      : sid === 'music' ? E.music.players : [];
     return L.filter(id => id && this.s(id));
   }
   // the Media card's TVs and buttons written as {entity, name}: that name is the one shown
