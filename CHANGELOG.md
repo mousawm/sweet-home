@@ -8,6 +8,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- 3D house: a new look for parking. The car has a shaped body with real windows, wheels, lamps and mirrors, on lighter asphalt in a painted bay with a wheel stop, and outdoor parking on the ground floor has a low kerb around it instead of a glass railing.
+- The project page is reorganised: one section for each thing the dashboard offers, new captioned pictures, and the YAML configuration on its own pages under [docs/configuration](https://github.com/mousawm/sweet-home/blob/main/docs/configuration/README.md), with the card editor guide in [docs/editor.md](https://github.com/mousawm/sweet-home/blob/main/docs/editor.md).
 
 ### Added
 

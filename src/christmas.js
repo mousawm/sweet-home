@@ -19,7 +19,7 @@ const inRoom = (rooms, x, z, lvl) => rooms.some(r => (r.level ?? 0) === lvl && (
 export function outerWalls(walls, rooms) {
   const out = []; rooms = (rooms || []).filter(r => !OUTDOOR.test(roomWords(r.name)));
   for (const [x1, z1, x2, z2, type, lvl, o] of walls || []) {
-    if (o || ['fence', 'rail', 'half', 'glass'].includes(type)) continue;
+    if (o || ['fence', 'rail', 'kerb', 'half', 'glass'].includes(type)) continue;
     const len = Math.hypot(x2 - x1, z2 - z1); if (len < 0.3) continue;
     const nx = -(z2 - z1) / len * 0.3, nz = (x2 - x1) / len * 0.3, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, l = lvl ?? 0;
     const a = inRoom(rooms, mx + nx, mz + nz, l), b = inRoom(rooms, mx - nx, mz - nz, l);
