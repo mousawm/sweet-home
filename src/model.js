@@ -527,7 +527,7 @@ const onLine = (l, t) => [rnd4(-l.c * l.dz + t * l.dx), rnd4(l.c * l.dx + t * l.
 // as far as that room goes) or outside. A spill fades over `soft` metres from the gap; one through a door carries the
 // door's index (it opens and closes with the door). Plan coordinates, like `walls` and `doors`.
 // → { roomId: [{ clip: [x0, z0, x1, z1], core: [x0, z0, x1, z1], soft, door }] } (door -1: always open)
-export const LIGHT_BLOCK = t => !t || t === 'w' || t === 'win'; // full walls and windows stop light; half / glass / rail / fence walls don't
+export const LIGHT_BLOCK = t => !t || t === 'w' || t === 'win'; // full walls and windows stop light; half / glass / rail / kerb / fence walls don't
 export function lightRegions(rooms, walls, doors, soft = 3) {
   const lvl = v => v ?? 0, out = {};
   const inRoom = (r, x, z) => (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x > a && x < c && z > b && z < d));
@@ -584,7 +584,7 @@ export function lightRegions(rooms, walls, doors, soft = 3) {
 /* walls from room shapes                                               */
 /* ------------------------------------------------------------------ */
 // Every room edge becomes wall; an edge shared by two rooms becomes one inner wall. Outdoor-only edges become
-// railings. Edges between two parts of the same room (an L made of two rectangles) get no wall. Optional: openings
+// railings (around a parking space on the ground floor: a low kerb a car can cross). Edges between two parts of the same room (an L made of two rectangles) get no wall. Optional: openings
 // (gaps), windows, open_plan (room pairs with no wall), automatic doorways / windows. Edges can run in any direction.
 export function wallsFromRooms(rooms, house = {}) {
   const E = 1e-3, key = v => Math.round(v * 1000) / 1000;
@@ -596,6 +596,7 @@ export function wallsFromRooms(rooms, house = {}) {
   }
   const openPlan = arr(house.open_plan).map(p => arr(p).map(String));
   const isOpen = (r1, r2) => openPlan.some(p => p.includes(r1.id) && p.includes(r2.id));
+  const edgeType = r => (!r.outdoor ? 'w' : r.floor === 'asphalt' && !(r.level > 0) ? 'kerb' : 'rail');
   const segs = [];
   for (const [, { l, list }] of lines) {
     const pts = [...new Set(list.flatMap(s => [key(s.a), key(s.b)]))].sort((x, y) => x - y);
@@ -607,14 +608,14 @@ export function wallsFromRooms(rooms, house = {}) {
       let type = 'w';
       // a room without walls beside one with walls: the other room keeps its own (an outer wall, or its railing)
       const walled = uniq.filter(r => !r.noWalls);
-      if (uniq.length >= 2 && walled.length === 1) { const o = walled[0]; segs.push({ l, a, b, type: o.outdoor ? 'rail' : 'w', rooms: [o] }); continue; }
+      if (uniq.length >= 2 && walled.length === 1) { const o = walled[0]; segs.push({ l, a, b, type: edgeType(o), rooms: [o] }); continue; }
       if (uniq.length >= 2) {
         if (!walled.length) continue;
         if (uniq.every(r => r.outdoor)) continue;
         if (isOpen(uniq[0], uniq[1])) continue;
       } else if (on.length >= 2) continue; // inside one room: two of its parts meet here
       else if (uniq[0]?.noWalls) continue; // a room without walls (a garden, an open garage): no wall and no railing, a gate if any
-      else if (uniq[0]?.outdoor) type = 'rail';
+      else if (uniq[0]) type = edgeType(uniq[0]);
       segs.push({ l, a, b, type, rooms: uniq });
     }
   }

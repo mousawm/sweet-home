@@ -761,6 +761,15 @@ test('garage: a building keeps its walls and gets a roller garage door; an open 
   assert.equal(b.furniture.filter(f => f.type === 'car' && f.room === gb.id).length, 2);
   assert.equal(buildModel({ house: { rooms: [{ name: 'G', garage: true, rects: [[0, 0, 3, 6]] }] } }, hass).rooms[0].garage, 'building', 'true is a building');
 });
+test('outdoor parking: a low kerb on the ground, a railing on a balcony and on a parking deck upstairs', () => {
+  const m = buildModel({ house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 4]] }, { name: 'Driveway', outdoor: true, floor: 'asphalt', rects: [[4, 0, 10, 4]] }, { name: 'Balcony', outdoor: true, rects: [[0, 4, 4, 6]] },
+    { name: 'Up', level: 1, rects: [[0, 0, 4, 4]] }, { name: 'Parking deck', level: 1, outdoor: true, floor: 'asphalt', rects: [[4, 0, 10, 4]] }] } }, hass);
+  const vert = (x, l) => m.walls.filter(w => (w[5] ?? 0) === l && Math.abs(w[0] - x) < 1e-6 && Math.abs(w[2] - x) < 1e-6).map(w => w[4]);
+  assert.deepEqual([...new Set(vert(10, 0))], ['kerb'], 'the driveway has a kerb');
+  assert.ok(vert(4, 0).some(t => t === 'w' || t === 'win'), 'the house wall it touches stays a wall');
+  assert.deepEqual([...new Set(m.walls.filter(w => (w[5] ?? 0) === 0 && Math.abs(w[1] - 6) < 1e-6 && Math.abs(w[3] - 6) < 1e-6).map(w => w[4]))], ['rail'], 'the balcony has a railing');
+  assert.deepEqual([...new Set(vert(10, 1))], ['rail'], 'parking upstairs has a railing');
+});
 test('walls: false: a room without walls of its own; the rooms it touches keep theirs (a wall, a railing)', () => {
   const m = buildModel({ house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 4]] }, { name: 'Deck', outdoor: true, rects: [[4, 0, 6, 4]] }, { name: 'Lawn', walls: false, floor: 'grass', rects: [[0, 4, 6, 9]] }] } }, hass);
   const at = (z, x0, x1) => m.walls.filter(w => Math.abs(w[1] - z) < 1e-6 && Math.abs(w[3] - z) < 1e-6 && Math.min(w[0], w[2]) >= x0 - 1e-6 && Math.max(w[0], w[2]) <= x1 + 1e-6).map(w => w[4]);

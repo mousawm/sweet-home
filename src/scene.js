@@ -324,8 +324,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       g.fillStyle = '#4d7c3a'; g.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 7000; i++) { g.fillStyle = `rgba(${rnd(40, 110) | 0},${rnd(110, 170) | 0},${rnd(30, 70) | 0},.45)`; g.fillRect(rnd(0, 256), rnd(0, 256), 1.2, rnd(2, 5)); }
     } else if (kind === 'asphalt') {
-      g.fillStyle = '#3a3f47'; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 9000; i++) { const v = rnd(40, 95) | 0; g.fillStyle = `rgba(${v},${v + 2},${v + 6},.5)`; g.fillRect(rnd(0, 256), rnd(0, 256), 1.4, 1.4); }
+      g.fillStyle = '#565c66'; g.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 9000; i++) { const v = rnd(62, 128) | 0; g.fillStyle = `rgba(${v},${v + 2},${v + 6},.5)`; g.fillRect(rnd(0, 256), rnd(0, 256), 1.4, 1.4); }
     } else if (kind === 'tile') {
       g.fillStyle = '#eef2f6'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(100,116,139,.25)'; g.lineWidth = 2;
       for (let i = 0; i <= 256; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
@@ -575,7 +575,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         let runs = [[0, L]];
         if (r.stripMode === 'walls') { // only where a wall stands on this edge
           const me = lineOf(x1, z1, x2, z2), t0 = x1 * me.dx + z1 * me.dz, s = dx * me.dx + dz * me.dz;
-          runs = WALLS.filter(q => (q[5] ?? 0) === r.level && q[4] !== 'rail').map(q => [q, lineOf(q[0], q[1], q[2], q[3])])
+          runs = WALLS.filter(q => (q[5] ?? 0) === r.level && q[4] !== 'rail' && q[4] !== 'kerb').map(q => [q, lineOf(q[0], q[1], q[2], q[3])])
             .filter(([, l]) => l && Math.abs(l.ang - me.ang) < 2e-3 && Math.abs(l.c - me.c) < 0.03)
             .map(([, l]) => [(l.a - t0) * s, (l.b - t0) * s].sort((u, v) => u - v)).map(([a, b]) => [Math.max(0, a), Math.min(L, b)]).filter(([a, b]) => b - a > 0.05);
         }
@@ -600,7 +600,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         const horiz = sd === 'n' || sd === 's', lo = horiz ? x1 : z1, hi = horiz ? x2 : z2;
         if (r.stripMode !== 'walls') return [[lo, hi]];
         const line = { n: z1, s: z2, w: x1, e: x2 }[sd], on = v => Math.abs(v - line) < 0.03;
-        const segs = WALLS.filter(q => (q[5] ?? 0) === r.level && q[4] !== 'rail' && (horiz ? on(q[1]) && on(q[3]) : on(q[0]) && on(q[2])))
+        const segs = WALLS.filter(q => (q[5] ?? 0) === r.level && q[4] !== 'rail' && q[4] !== 'kerb' && (horiz ? on(q[1]) && on(q[3]) : on(q[0]) && on(q[2])))
           .map(q => (horiz ? [Math.min(q[0], q[2]), Math.max(q[0], q[2])] : [Math.min(q[1], q[3]), Math.max(q[1], q[3])]))
           .map(([a, b]) => [Math.max(a, lo), Math.min(b, hi)]).filter(([a, b]) => b - a > 0.05).sort((u, v) => u[0] - v[0]);
         const out = []; for (const q of segs) { const l = out[out.length - 1]; if (l && q[0] <= l[1] + 0.02) l[1] = Math.max(l[1], q[1]); else out.push([...q]); }
@@ -714,6 +714,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // an outer wall has no room on one of its sides: it is drawn thicker
     const inside = (x, z, l) => ROOMS.some(r => r.level === l && (r.poly ? inPoly(x, z, r.poly) : r.rects.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)));
     const fenceMat = new T.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.85 }), boardMat = new T.MeshStandardMaterial({ color: 0x9a7552, roughness: 0.9 });
+    const kerbMat = new T.MeshStandardMaterial({ color: 0xaeb6c0, roughness: 0.95 });
     const glassWall = new T.MeshPhysicalMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, emissive: 0x1d4ed8, emissiveIntensity: 0.08, depthWrite: false });
     for (const [x1, z1, x2, z2, type, lvl, opt] of WALLS) {
       const o = type === 'win' ? null : opt, win = type === 'win' ? opt : null; // a window's options are its size, not a separate wall's
@@ -749,6 +750,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         add(wallMat, x1, z1, x2, z2, 0, 0.18, 0.18);
         add(glassMat, x1, z1, x2, z2, 0.18, 0.72, 0.03, false);
         add(frameMat, x1, z1, x2, z2, 0.9, 0.05, 0.07, false);
+      } else if (type === 'kerb') { // around outdoor parking: a low concrete edge
+        add(kerbMat, x1, z1, x2, z2, 0, 0.09, 0.16);
       } else if (type === 'win') {
         const sill = Math.min(WALL_H - 0.15, win?.sill ?? 0.75); // each window's own sill (0: down to the floor)
         const top = win?.top != null ? Math.min(WALL_H, Math.max(sill + 0.1, win.top)) : WALL_H; // and its top (a lintel above it)
@@ -1173,19 +1176,46 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             const bay = new T.Group(); const [bx, bz] = this.w(x, z); bay.position.set(bx, 0.012, bz); bay.rotation.y = ang; this._at().add(bay);
             const paint = M(0xe2e8f0, { r: 0.9 }), bw = Wd + 0.9, bl = L + 0.9;
             for (const [px, pz, sw, sd] of [[-bw / 2, 0, 0.08, bl], [bw / 2, 0, 0.08, bl], [0, bl / 2, bw + 0.08, 0.08]]) { const pm = new T.Mesh(new T.BoxGeometry(sw, 0.01, sd), paint); pm.position.set(px, 0, pz); pm.receiveShadow = true; bay.add(pm); }
+            const stop = new T.Mesh(new T.BoxGeometry(Wd * 0.8, 0.1, 0.14), M(0xaeb6c0, { r: 0.95 })); stop.position.set(0, 0.05, bl / 2 - 0.2); stop.castShadow = stop.receiveShadow = true; bay.add(stop); // the wheel stop
             // the car, built facing -z (north) and turned
             const car = new T.Group(); car.position.set(bx, 0, bz); car.rotation.y = ang; this._at().add(car);
-            const body = M(C(f.color, 0x2563eb), { r: 0.35, m: 0.45 }), glass = M(0x0f172a, { r: 0.1, m: 0.6 }), tyre = M(0x111827, { r: 0.9 });
-            const part = (geo, mat, px, py, pz) => { const m = new T.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; m.receiveShadow = true; m.userData.room = rm; car.add(m); this.pick.push(m); tag(m); return m; };
-            part(new T.BoxGeometry(Wd, 0.5, L), body, 0, 0.5, 0);
-            part(new T.BoxGeometry(Wd * 0.86, 0.42, L * 0.48), glass, 0, 0.96, L * 0.06);
-            part(new T.BoxGeometry(Wd * 0.88, 0.05, L * 0.5), body, 0, 1.19, L * 0.06);
-            for (const sx2 of [-1, 1]) for (const sz2 of [-1, 1]) { const w = part(new T.CylinderGeometry(0.33, 0.33, 0.22, 20), tyre, sx2 * (Wd / 2 - 0.05), 0.33, sz2 * L * 0.32); w.rotation.z = Math.PI / 2; }
-            const lamps = [];
+            const body = M(C(f.color, 0x2563eb), { r: 0.32, m: 0.4 }), glass = M(0x23344d, { r: 0.15, m: 0.2 }), tyre = M(0x14181f, { r: 0.9 }), rim = M(0xc5ccd6, { r: 0.3, m: 0.6 }), trim = M(0x1b212b, { r: 0.7 });
+            const part = (geo, mat, px = 0, py = 0, pz = 0) => { const m = new T.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; m.receiveShadow = true; m.userData.room = rm; car.add(m); this.pick.push(m); tag(m); return m; };
+            // a side view (along the car, front at the minus end; up) pushed out to `w` wide, its edges rounded by `r`; `taper`: how much
+            // narrower it gets from the belt line to the roof
+            const h2 = L / 2, axle = L * 0.31, belt = 0.79, top = 1.27, R0 = 0.33;
+            const pushed = (draw, w, r, taper = 0) => {
+              const sh = new T.Shape(); draw(sh);
+              const g = new T.ExtrudeGeometry(sh, { depth: w - 2 * r, curveSegments: 10, bevelEnabled: r > 0, bevelThickness: r, bevelSize: r, bevelOffset: -r, bevelSegments: 3 });
+              g.translate(0, 0, -(w - 2 * r) / 2); g.rotateY(-Math.PI / 2);
+              if (taper) { const q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) * (1 - taper * Math.max(0, q.getY(i) - belt) / (top - belt))); g.computeVertexNormals(); }
+              return g;
+            };
+            const arch = (sh, u) => { const a = Math.asin((R0 - 0.2) / 0.4); sh.absarc(u, R0, 0.4, Math.PI + a, -a, true); };
+            part(pushed(sh => { // bumper, wheel arches, boot, belt line, bonnet
+              sh.moveTo(-h2 + 0.08, 0.2); arch(sh, -axle); arch(sh, axle); sh.lineTo(h2 - 0.06, 0.24);
+              sh.quadraticCurveTo(h2 + 0.02, 0.5, h2 - 0.03, 0.72); sh.quadraticCurveTo(h2 - 0.05, belt + 0.05, h2 - 0.3, belt + 0.05);
+              sh.lineTo(-L * 0.2, belt + 0.03); sh.quadraticCurveTo(-h2 + 0.5, belt - 0.01, -h2 + 0.16, 0.66); sh.quadraticCurveTo(-h2 - 0.02, 0.6, -h2, 0.4); sh.closePath();
+            }, Wd, 0.06), body);
+            // the cabin: a painted shell, with the windscreen and rear window showing through its ends and the side windows through its sides
+            const F0 = -L * 0.215, F1 = -L * 0.05, B1 = L * 0.27, B0 = L * 0.43, slope = (u0, u1, k) => u0 + (u1 - u0) * k, up = k => belt + (top - belt) * k;
+            const cabin = (k0, k1, out) => sh => { sh.moveTo(slope(F0, F1, k0) - out, up(k0)); sh.lineTo(slope(F0, F1, k1) - out, up(k1)); sh.lineTo(slope(B0, B1, k1) + out, up(k1)); sh.lineTo(slope(B0, B1, k0) + out, up(k0)); sh.closePath(); };
+            const cw = Wd * 0.9;
+            part(pushed(cabin(0, 1, 0), cw, 0.05, 0.2), body);
+            part(pushed(cabin(0.12, 0.86, 0.012), cw * 0.86, 0, 0.2), glass);
+            for (const [u0, u1] of [[-1, 0.47], [0.53, 2]]) part(pushed(sh => { // front and rear side windows, a pillar between them
+              const mid = u => F0 + (B0 - F0) * u, lo = 0.2, hi = 0.82, a0 = slope(F0, F1, lo) + 0.16, a1 = slope(F0, F1, hi) + 0.12, b0 = slope(B0, B1, lo) - 0.2, b1 = slope(B0, B1, hi) - 0.12;
+              sh.moveTo(Math.max(a0, mid(u0)), up(lo)); sh.lineTo(Math.max(a1, mid(u0)), up(hi)); sh.lineTo(Math.min(b1, mid(u1)), up(hi)); sh.lineTo(Math.min(b0, mid(u1)), up(lo)); sh.closePath();
+            }, cw + 0.016, 0, 0.2), glass);
             for (const sx2 of [-1, 1]) {
-              lamps.push(part(new T.BoxGeometry(0.34, 0.1, 0.04), new T.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xfff7d6, emissiveIntensity: 0.4 }), sx2 * Wd * 0.32, 0.6, -L / 2 - 0.01));
-              part(new T.BoxGeometry(0.34, 0.1, 0.04), new T.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xef4444, emissiveIntensity: 0.5 }), sx2 * Wd * 0.32, 0.6, L / 2 + 0.01);
+              for (const sz2 of [-1, 1]) for (const [r, w, mat] of [[R0, 0.22, tyre], [0.21, 0.24, rim], [0.07, 0.25, trim]]) part(new T.CylinderGeometry(r, r, w, 24), mat, sx2 * (Wd / 2 - 0.12), R0, sz2 * axle).rotation.z = Math.PI / 2;
+              part(new T.BoxGeometry(0.17, 0.1, 0.1), body, sx2 * (Wd / 2 + 0.03), belt + 0.09, F0 + 0.16); // mirrors
+              part(new T.BoxGeometry(0.04, 0.09, axle * 2 - 0.86), trim, sx2 * (Wd / 2 - 0.015), 0.25, 0); // sills
+              part(new T.BoxGeometry(0.42, 0.07, 0.1), new T.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xfff7d6, emissiveIntensity: 0.5 }), sx2 * Wd * 0.31, 0.58, -h2 + 0.05);
             }
+            part(new T.BoxGeometry(Wd * 0.6, 0.13, 0.06), trim, 0, 0.37, -h2 + 0.02); // the air intake
+            part(new T.BoxGeometry(Wd * 0.84, 0.06, 0.06), new T.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xef4444, emissiveIntensity: 0.6 }), 0, 0.68, h2 - 0.03); // the rear light bar
+            part(new T.BoxGeometry(0.44, 0.1, 0.03), M(0xe2e8f0, { r: 0.6 }), 0, 0.5, h2 - 0.005); // the number plate
             this.cars.push({ g: car, entity: f.entities[0] || null, state: f.parked_state, t: 1, c: null, slide: 0, dir: [Math.sin(ang), Math.cos(ang)], base: [bx, bz] });
             break;
           }

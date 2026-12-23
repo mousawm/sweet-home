@@ -8,6 +8,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- 3D house: a new look for parking. The car has a shaped body with real windows, wheels, lamps and mirrors, on lighter asphalt in a painted bay with a wheel stop, and outdoor parking on the ground floor has a low kerb around it instead of a glass railing.
 
 ### Added
 
