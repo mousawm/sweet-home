@@ -14,9 +14,10 @@ export const VERSION = typeof __SH_VERSION__ !== 'undefined' ? __SH_VERSION__ : 
 /* ------------------------------------------------------------------ */
 export let MODEL = null, E = null, ROOMS = [], ROOM = {}, DOOR_INFO = {}, WALLS = [], DOORS = [], FURN = [], BADGES = [];
 export let CX = 5, CZ = 4, PLAN_W = 10, PLAN_D = 8, WALL_H = 1.35, SPAN = 12;
+let GIVEN = new Set(); // names given on this dashboard, shown as typed (tc)
 export function useModel(m) {
   if (!m || MODEL === m) return;
-  MODEL = m; E = m.E; ROOMS = m.rooms; ROOM = Object.fromEntries(ROOMS.map(r => [r.id, r]));
+  MODEL = m; GIVEN = new Set(Object.values(m.names || {})); E = m.E; ROOMS = m.rooms; ROOM = Object.fromEntries(ROOMS.map(r => [r.id, r]));
   DOOR_INFO = m.doorInfo || {}; WALLS = m.walls; DOORS = m.doors; FURN = m.furniture; BADGES = m.badges;
   CX = m.plan.CX; CZ = m.plan.CZ; PLAN_W = m.plan.W; PLAN_D = m.plan.D; WALL_H = m.wallH; SPAN = Math.max(PLAN_W, PLAN_D, 6);
 }
@@ -28,8 +29,9 @@ export const TAB_SECS = { home: ['glance'], calendar: ['calendar', 'todo'], secu
 /* ------------------------------------------------------------------ */
 /* helpers                                                             */
 /* ------------------------------------------------------------------ */
-// Title Case for names: capitalise each word that is all lowercase (keeps LED, TV, iPad, LocalAI as they are)
-export const tc = s => String(s ?? '').replace(/(^|[\s(/&-])(\p{Ll}[\p{Ll}\d']*)(?=$|[\s),./&-])/gu, (m, a, w) => a + w[0].toUpperCase() + w.slice(1));
+// Title Case for names: capitalise each word that is all lowercase (keeps LED, TV, iPad, LocalAI as they are); a name
+// given on this dashboard stays as typed ("YT +1 h")
+export const tc = s => GIVEN.has(s) ? s : String(s ?? '').replace(/(^|[\s(/&-])(\p{Ll}[\p{Ll}\d']*)(?=$|[\s),./&-])/gu, (m, a, w) => a + w[0].toUpperCase() + w.slice(1));
 // "just now", "5 min ago", "2 h 10 min ago", "yesterday 21:40", "Sat 14:05", "12 Nov 09:30". In the card's language:
 // English as written here; any other language through the browser's own formatting (Intl), so "15 min ago" reads
 // "قبل 15 دقيقة" in Arabic and is right in every language, with no word list to keep up.

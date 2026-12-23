@@ -284,13 +284,13 @@ export class EnergyPanels {
     if (!D) return E.ehist.devices.filter(d => !isCar(d[0])).map(([stat, n, i, c, cap, parent], k) => ({ stat, rate: null, n: n || fn(stat), i: i || guess(n || fn(stat)), c: c || pal[k % pal.length], cap, parent: parent || null }));
     return D.filter(d => !isCar(d.stat_consumption) && !isCar(d.stat_rate)).map((d, k) => {
       const m = E.ehist.devices.find(x => x[0] === d.stat_consumption);
-      return { stat: d.stat_consumption, rate: d.stat_rate || null, n: m?.[1] || tc(d.name || fn(d.stat_consumption)), i: m ? m[2] : guess(d.name || fn(d.stat_consumption)), c: m ? m[3] : pal[k % pal.length], cap: m?.[4], parent: d.included_in_stat || null };
+      return { stat: d.stat_consumption, rate: d.stat_rate || null, n: m?.[1] || this._nameMap?.[d.stat_consumption] || tc(d.name || fn(d.stat_consumption)), i: m ? m[2] : guess(d.name || fn(d.stat_consumption)), c: m ? m[3] : pal[k % pal.length], cap: m?.[4], parent: d.included_in_stat || null };
     });
   }
   // live consumers (power sensors) for the Energy card / Power sheet: HA energy devices with a power sensor
   _eConsumers() {
     const devs = this._eDevs().filter(d => d.rate);
-    if (devs.length) return devs.map(d => [d.rate, d.n, d.i]);
+    if (devs.length) return devs.map(d => [d.rate, this._nameMap?.[d.rate] || d.n, d.i]);
     return E.energy.consumers;
   }
   // statistics only for the meters that are set: Home Assistant rejects a null id, and an empty list; with none set, no call

@@ -1,6 +1,6 @@
 // Sweet Home — Renaming devices and badges (this dashboard only).
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
-import { arr } from '../model.js';
+import { setDashName } from '../names.js';
 import { t as tr } from '../i18n.js';
 import { E, BADGES, esc, ic, NAMED_DOMAINS, SMART, nameIcon, domIcon } from '../core.js';
 
@@ -37,7 +37,7 @@ export class RenameTools {
     const rows = this._rnIds.ids.map(id => {
       const st = this.s(id), d = id.split('.')[0], dv = sid === 'devices' ? E.devices.find(x => x.bat === id) : null;
       const own = dv ? this._devDefaultName(id) : raw.states[id]?.attributes.friendly_name || id;
-      const cur = pend[id] ?? (sid === 'modes' ? E.modes.find(m => m[0] === id)?.[1] : null) ?? (sid === 'media' ? this._rnMediaOwn(this._config).find(x => x.entity === id && x.name)?.name : null) ?? dv?.name ?? st.attributes.friendly_name ?? id;
+      const cur = pend[id] ?? dv?.name ?? st.attributes.friendly_name ?? id;
       return `<label class="rnrow">${ic(dv?.icon || (SMART && NAMED_DOMAINS.concat('scene').includes(d) && nameIcon(id, cur)) || st.attributes.icon || domIcon(d, st.state, st.attributes))}<input data-rename="${id}" value="${esc(cur)}" placeholder="${esc(own)}" aria-label="${esc(tr('Name of {0}', id))}" enterkeyhint="done"><small>${esc(id)}</small></label>`;
     }).join('');
     return head('mdi:pencil-outline', tr('Rename · {0}', title), tr('Names change on this dashboard only. Clear a name to go back to the default.'))
@@ -62,8 +62,6 @@ export class RenameTools {
       : sid === 'music' ? E.music.players : [];
     return L.filter(id => id && this.s(id));
   }
-  // the Media card's TVs and buttons written as {entity, name}: that name is the one shown
-  _rnMediaOwn(cfg) { const M = cfg?.panels?.media; return [...arr(M?.player), ...arr(M?.buttons)].filter(x => x && typeof x === 'object' && x.entity); }
   // Rename sheet of a lock badge (edit mode, pencil on its label in 3D): the name shown above the badge
   _rnBadgeSheet(head, i) {
     const b = BADGES.find(x => x.i === i); if (!b) return head('mdi:lock', tr('Lock badge'), '');
@@ -86,18 +84,13 @@ export class RenameTools {
   }
   // a name typed in a rename view: kept until ✓ (Done)
   _rename(id, name) { (this._pendNames ||= {})[id] = name.trim(); }
-  // Names for this dashboard: each one is kept in one place only — the room it was renamed in (`ci`), else where it
-  // already was, else the card's own `names` — so the same entity shows the same name on every panel.
+  // Names for this dashboard: each one is kept in one place only (names.js): the room it was renamed in (`ci`), else where it
+  // already was, else the card's own `names`, so the same entity shows the same name on every panel and in the card editor.
   _storeNames(cfg, pend, ci) {
-    const raw = this._hass._raw || this._hass, rooms = cfg.house?.rooms || [], holders = [cfg, ...rooms].filter(Boolean);
+    const raw = this._hass._raw || this._hass, room = (ci != null && cfg.house?.rooms?.[ci]) || null;
     for (const [id, v] of Object.entries(pend)) {
-      const home = (ci != null && rooms[ci]) || holders.find(h => h.names?.[id] != null) || cfg;
-      for (const h of holders) for (const k of ['names', 'light_names']) if (h[k]?.[id] != null) { delete h[k][id]; if (!Object.keys(h[k]).length) delete h[k]; }
       const dev = E.devices.some(d => d.bat === id); // a Devices row: its default is the device's name, not the sensor's
-      if (v && v !== raw.states[id]?.attributes.friendly_name && !(dev && v === this._devDefaultName(id))) (home.names ||= {})[id] = v;
-      for (const m of arr(cfg.modes)) if (m && typeof m === 'object' && m.entity === id) delete m.name; // a mode shows the name given here
-      for (const x of this._rnMediaOwn(cfg)) if (x.entity === id) delete x.name; // so does a TV or a Media button
-      for (const list of [cfg.panels?.devices?.entities, cfg.devices]) for (const d of arr(list)) if (d && typeof d === 'object' && d.battery === id) delete d.name; // so does a device
+      setDashName(cfg, id, v === raw.states[id]?.attributes.friendly_name || (dev && v === this._devDefaultName(id)) ? '' : v, room);
     }
   }
   async _saveNames(r) {

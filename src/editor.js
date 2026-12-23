@@ -9,6 +9,7 @@
  * added in the code editor and is kept untouched.
  */
 import { configEntities, brokenEntities } from './repairs.js';
+import { dashNames, setDashName } from './names.js';
 import { CAR_MODELS } from './car.js';
 import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel, OWN_KEYS } from './energysrc.js';
 import { xmasMode } from './christmas.js';
@@ -387,6 +388,23 @@ class SweetHomeCardEditor extends HTMLElement {
     f.computeHelper = s => (s.help ? t(s.help) : undefined); // a line of help under a field (the Theme dropdown's)
     f.hass = this._hass; f.data = data; f.schema = trOpts(schema);
     f.addEventListener('value-changed', e => { e.stopPropagation(); onChange(e.detail.value, typing); });
+    return f;
+  }
+
+  // the name an entity has on this dashboard ('': its own): given here, in another card, or with the pencil (names.js)
+  _given(id) { return dashNames(this._config)[id] || ''; }
+  // a row's form with a `name` field: the entity's name on this dashboard, shared with every other place that names it.
+  // A new one is saved here, before onChange saves the row's other fields; `row` is the row as it was read.
+  _nameForm(id, row, schema, data, onChange, labels, typing = true) {
+    const f = this._form(schema, { ...data, name: row.name || this._given(id) }, (v, ty) => {
+      const nm = String(v.name || '').trim();
+      if (nm !== f._nm) {
+        f._nm = nm; delete row.name; setDashName(this._config, id, nm);
+        for (const o of this.querySelectorAll('ha-form')) if (o !== f && o._nmId === id) { o._nm = nm; o.data = { ...o.data, name: nm }; } // the same entity in another card's list
+      }
+      onChange(v, ty);
+    }, labels, typing);
+    f._nmId = id; f._nm = String(f.data.name || '').trim();
     return f;
   }
 
@@ -1618,7 +1636,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const sh = this._shape(r); return lightPlaces(ids, r.light_fx, r.light_place, sh.rects, sh.poly, tableSpots(r.furniture));
   }
   _lkind(r, id) { const k = (r.light_fx || {})[id] || 'center'; return GARDEN_FX.includes(k) ? 'center' : k; } // garden lights are placed like ceiling lights
-  _lname(r, id) { return (r.names || {})[id] ?? (r.light_names || {})[id] ?? (this._hass.states[id] ? this._reg.name(id) : id); }
+  _lname(r, id) { return this._given(id) || (this._hass.states[id] ? this._reg.name(id) : id); }
   _placeOf(r, id) { return this._roomPlaces(r)[this._lkind(r, id)]?.find(p => p.id === id); }
   // the room's ceiling lights and spots on the plan (Entities, while one is placed): the one being placed stands out
   _lightMarks(X, Z) {
@@ -1689,24 +1707,19 @@ class SweetHomeCardEditor extends HTMLElement {
       opts = `<select data-lfx="${id}" title="How it is drawn in 3D">${LIGHT_FX.map(([v, n]) => `<option value="${v}" ${v === fx ? 'selected' : ''}>${t(n)}</option>`).join('')}</select>${this._placeHtml(r, id, GARDEN_FX.includes(fx) ? 'center' : fx || 'center')}
         <label><input type="checkbox" data-lcol="${id}" ${col ? 'checked' : ''}>${t('Colours')}</label><label><input type="checkbox" data-lsim="${id}" ${simple ? 'checked' : ''}>${t('On / off only')}</label>`;
     }
-    // The name can be changed right here, for this dashboard only (room `names`); Home Assistant is not changed.
-    const own = (r.names || {})[id] ?? (key === 'lights' ? (r.light_names || {})[id] : undefined);
-    const cur = own ?? (ok ? R.name(id) : id);
+    // The name can be changed right here, for this dashboard only; Home Assistant is not changed.
+    const own = this._given(id), cur = own || (ok ? R.name(id) : id);
     const name = `<label class="sh-namebox"><ha-icon icon="mdi:pencil-outline"></ha-icon><input class="sh-rename" data-rename="${id}" value="${esc(cur)}" placeholder="${esc(ok ? R.name(id) : id)}" title="${esc(t('Rename'))}" aria-label="${esc(t('Name of {0}', id))}"></label>`;
-    const note = !ok ? t('not found') : own != null ? `${esc(id)} · ${t('name on this dashboard')}` : esc(id);
+    const note = !ok ? t('not found') : own ? `${esc(id)} · ${t('name on this dashboard')}` : esc(id);
     return `<div class="sh-ent ${ok ? '' : 'bad'}"><span class="nm">${name}<small>${note}</small></span>${opts}
       <button class="sh-x" data-rm="${id}" data-key="${key}" title="Remove from this room"><ha-icon icon="mdi:close"></ha-icon></button>${sub ? `<div class="sh-sub">${sub}</div>` : ''}</div>`;
   }
   // a name for this dashboard only (room `names`); an empty field, or the entity's own name, removes it
   _rename(inp, r) {
     const id = inp.dataset.rename, v = inp.value.trim(), small = inp.closest('.nm')?.querySelector('small');
-    const names = { ...(r.names || {}) };
-    if (!v || v === this._reg.name(id)) delete names[id]; else names[id] = v;
-    if (r.light_names?.[id] != null) { const ln = { ...r.light_names }; delete ln[id]; if (Object.keys(ln).length) r.light_names = ln; else delete r.light_names; }
-    if (Object.keys(names).length) r.names = names; else delete r.names;
-    this._dropName(id, r); // one name per entity on this dashboard: the one given here
+    setDashName(this._config, id, v === this._reg.name(id) ? '' : v, r);
     this._emit();
-    if (small) { small.textContent = `${id} · ${t(names[id] ? 'name on this dashboard' : 'default name')}`; small.style.color = 'var(--success-color, #43a047)'; }
+    if (small) { small.textContent = `${id} · ${t(r.names?.[id] ? 'name on this dashboard' : 'default name')}`; small.style.color = 'var(--success-color, #43a047)'; }
   }
   // Security: for each gate / garage door picked, the sensors that tell whether it is open — a contact sensor, or a
   // camera's state classification (Frigate) — with suggestions found by name and device
@@ -1767,10 +1780,10 @@ class SweetHomeCardEditor extends HTMLElement {
       const o = typeof e === 'object' ? e : { entity: id };
       const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
       row.innerHTML = `<span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
-      row.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'kind', selector: sel(LOCK_KINDS) }] }, { name: 'icon', selector: { icon: {} } }],
-        { name: o.name || '', kind: o.kind || '', icon: o.icon || '' }, (v, typing) => {
+      row.appendChild(this._nameForm(id, o, [{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'kind', selector: sel(LOCK_KINDS) }] }, { name: 'icon', selector: { icon: {} } }],
+        { kind: o.kind || '', icon: o.icon || '' }, (v, typing) => {
           const x = S.locks[i], obj = { ...(typeof x === 'object' && x ? x : {}), entity: id }; delete obj.id;
-          for (const kk of ['name', 'kind', 'icon']) { if (v[kk]) obj[kk] = v[kk]; else delete obj[kk]; }
+          for (const kk of ['kind', 'icon']) { if (v[kk]) obj[kk] = v[kk]; else delete obj[kk]; }
           S.locks[i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
         }, { name: 'Name (empty: the lock’s name)', kind: 'What it locks', icon: 'Icon (empty: from what it locks)' }, true));
       box.appendChild(row);
@@ -1789,10 +1802,10 @@ class SweetHomeCardEditor extends HTMLElement {
       const o = typeof e === 'object' ? e : { entity: id };
       const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
       row.innerHTML = `<span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
-      row.appendChild(this._form([{ name: 'name', selector: { text: {} } }, { name: 'duration', selector: { entity: { domain: ['number', 'input_number', 'sensor'] } } }],
-        { name: o.name || '', duration: o.duration || '' }, (v, typing) => {
+      row.appendChild(this._nameForm(id, o, [{ name: 'name', selector: { text: {} } }, { name: 'duration', selector: { entity: { domain: ['number', 'input_number', 'sensor'] } } }],
+        { duration: o.duration || '' }, (v, typing) => {
           const x = I[key][i], obj = { ...(typeof x === 'object' && x ? x : {}), entity: id };
-          for (const kk of ['name', 'duration']) { if (v[kk]) obj[kk] = v[kk]; else delete obj[kk]; }
+          if (v.duration) obj.duration = v.duration; else delete obj.duration;
           I[key][i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
         }, { name: 'Name (empty: the valve’s name)', duration: 'Watering time (a number in seconds, shown in minutes)' }, true));
       box.appendChild(row);
@@ -1812,11 +1825,11 @@ class SweetHomeCardEditor extends HTMLElement {
       const o = typeof e === 'object' ? e : { battery: id };
       const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
       row.innerHTML = `<span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
-      row.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] },
+      row.appendChild(this._nameForm(id, o, [{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] },
         { name: 'charging', selector: { entity: { domain: ['binary_sensor', 'sensor'] } } }, { name: 'tracker', selector: { entity: { domain: 'device_tracker' } } }],
-        { name: o.name || '', icon: o.icon || '', charging: o.charging || o.charging_state || '', tracker: o.tracker || '' }, (v, typing) => {
+        { icon: o.icon || '', charging: o.charging || o.charging_state || '', tracker: o.tracker || '' }, (v, typing) => {
           const x = D.entities[i], obj = { ...(typeof x === 'object' && x ? x : {}), battery: id }; delete obj.charging; delete obj.charging_state;
-          for (const kk of ['name', 'icon', 'tracker']) { if (v[kk]) obj[kk] = v[kk]; else delete obj[kk]; }
+          for (const kk of ['icon', 'tracker']) { if (v[kk]) obj[kk] = v[kk]; else delete obj[kk]; }
           if (v.charging) obj[v.charging.startsWith('sensor.') ? 'charging_state' : 'charging'] = v.charging; // a text sensor is read for its words
           D.entities[i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
         }, { name: 'Name (empty: the device’s name)', icon: 'Icon (empty: from the kind of device)', charging: 'Charging sensor', tracker: 'Where it is (tracker)' }, true));
@@ -2008,10 +2021,10 @@ class SweetHomeCardEditor extends HTMLElement {
       const o = typeof e === 'object' && e ? e : { entity: id };
       const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
       row.innerHTML = `<span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
-      row.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'color', selector: { color_rgb: {} } }, ...(kk === 'entities' ? [{ name: 'icon', selector: { icon: {} } }] : [])] }],
-        { name: o.name || '', color: hex2rgb(o.color), icon: o.icon || '' }, (v, typing) => {
+      row.appendChild(this._nameForm(id, o, [{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'color', selector: { color_rgb: {} } }, ...(kk === 'entities' ? [{ name: 'icon', selector: { icon: {} } }] : [])] }],
+        { color: hex2rgb(o.color), icon: o.icon || '' }, (v, typing) => {
           const x = C[kk][i], obj = { ...(typeof x === 'object' && x ? x : {}), entity: id };
-          for (const f of ['name', 'icon']) { if (v[f]) obj[f] = v[f]; else delete obj[f]; }
+          if (v.icon) obj.icon = v.icon; else delete obj.icon;
           const hx = rgb2hex(v.color); if (hx) obj.color = hx; else delete obj.color;
           C[kk][i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
         }, { name: 'Name (empty: the entity’s name)', color: 'Colour', icon: 'Icon (empty: from the event)' }, true));
@@ -2036,13 +2049,13 @@ class SweetHomeCardEditor extends HTMLElement {
       const id = entityId(e); if (!id) return;
       const o = typeof e === 'object' ? e : { entity: id }, two = Number(o.presses) === 2;
       const on = arr(o.tv).map(x => tvs.find(v => v.id === x)?.name || this._reg.name(x));
-      const body = this._medFold(box, `btn:${id}`, o.icon || this._hass.states[id]?.attributes?.icon || 'mdi:gesture-tap-button', o.name || this._reg.name(id),
+      const body = this._medFold(box, `btn:${id}`, o.icon || this._hass.states[id]?.attributes?.icon || 'mdi:gesture-tap-button', o.name || this._given(id) || this._reg.name(id),
         [...(tvs.length > 1 || on.length ? [on.join(', ') || t('Every TV')] : []), t(two ? 'Two presses' : 'One press')], { button: id });
-      body.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] },
+      body.appendChild(this._nameForm(id, o, [{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] },
         ...[this._tvField(typeof o.tv === 'string' ? o.tv : '')].filter(Boolean), { name: 'presses', selector: sel([['1', 'One press'], ['2', 'Two presses (tap again to confirm)']]) }],
-        { name: o.name || '', icon: o.icon || '', presses: String(two ? 2 : 1), tv: typeof o.tv === 'string' ? o.tv : '' }, (v, typing) => {
+        { icon: o.icon || '', presses: String(two ? 2 : 1), tv: typeof o.tv === 'string' ? o.tv : '' }, (v, typing) => {
           const x = M.buttons[i], obj = { ...(typeof x === 'object' && x ? x : {}), entity: id };
-          for (const kk of ['name', 'icon', 'tv']) { if (v[kk]) obj[kk] = v[kk]; else if (kk in v) delete obj[kk]; }
+          for (const kk of ['icon', 'tv']) { if (v[kk]) obj[kk] = v[kk]; else if (kk in v) delete obj[kk]; }
           if (String(v.presses) === '2') obj.presses = 2; else delete obj.presses;
           M.buttons[i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
         }, { name: 'Name (empty: the entity’s name)', icon: 'Icon (empty: the entity’s icon)', presses: 'To use it', tv: 'Show on the tab of' }, true));
@@ -2317,10 +2330,10 @@ class SweetHomeCardEditor extends HTMLElement {
       const o = typeof e === 'object' && e ? e : { entity: id };
       const sub = document.createElement('div'); sub.className = 'sh-sub'; sub.dataset.picker = id;
       sub.innerHTML = `<span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
-      sub.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }],
-        { name: o.name || '', icon: o.icon || '' }, (v, typing) => {
+      sub.appendChild(this._nameForm(id, o, [{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }],
+        { icon: o.icon || '' }, v => {
           const L = arr(list).slice(), n = { ...o, entity: id };
-          for (const k of ['name', 'icon']) { const x = String(v[k] || '').trim(); if (x) n[k] = x; else delete n[k]; }
+          if (v.icon) n.icon = v.icon; else delete n.icon;
           L[j] = Object.keys(n).length === 1 ? id : n; put(L, false);
         }, { name: 'Picker name (e.g. Weekend limit; empty: the entity’s name)', icon: 'Icon (empty: hourglass)' }, true));
       row.appendChild(sub);
@@ -2371,10 +2384,10 @@ class SweetHomeCardEditor extends HTMLElement {
       const sugg = Object.keys(this._hass.states).filter(x => (x.startsWith('binary_sensor.') && ['door', 'garage_door', 'opening', 'window'].includes(R.dc(x))) || (x.startsWith('sensor.') && (R.platform(x) === 'frigate' || /state|status|position/.test(x))))
         .filter(x => !cur.includes(x) && ((dev && R.ents[x]?.device_id === dev) || words(x).some(w => ws.includes(w)))).slice(0, 4);
       row.innerHTML = `<span class="nm">${esc(R.name(id))}<small>${esc(id)}</small></span>${sugg.length ? `<div class="sh-hint" style="margin:4px 0">${t('Suggested')}: ${sugg.map(x => `<button class="sh-chip" data-sg="${esc(x)}">${esc(R.name(x))}</button>`).join(' ')}</div>` : ''}`;
-      row.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'kind', selector: sel(ENTRANCE_KINDS) }] }],
-        { name: o.name || '', kind: o.kind || o.type || '' }, (v, typing) => {
+      row.appendChild(this._nameForm(id, o, [{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'kind', selector: sel(ENTRANCE_KINDS) }] }],
+        { kind: o.kind || o.type || '' }, (v, typing) => {
           const obj = { ...now(), entity: id }; delete obj.type;
-          for (const kk of ['name', 'kind']) { if (v[kk]) obj[kk] = v[kk]; else delete obj[kk]; }
+          if (v.kind) obj.kind = v.kind; else delete obj.kind;
           put(obj); this._emit(typing);
         }, { name: 'Name (empty: the entity’s name)', kind: 'Kind (sets the icon)' }, true));
       row.appendChild(this._form([{ name: 'sensor', selector: { entity: { domain: ['binary_sensor', 'sensor', 'select', 'input_select', 'cover', 'lock', 'input_boolean'] } } }, { name: 'sensor_2', selector: { entity: { domain: ['binary_sensor', 'sensor', 'select', 'input_select', 'cover', 'lock', 'input_boolean'] } } }],
@@ -2438,19 +2451,15 @@ class SweetHomeCardEditor extends HTMLElement {
         const id = entityId(b); if (!id) return;
         const bo = typeof b === 'object' ? b : { entity: id }, row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
         row.innerHTML = `<span class="nm">${t('Button')}: ${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
-        row.appendChild(this._form([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }], { name: bo.name || '', icon: bo.icon || '' }, (v, typing) => {
+        row.appendChild(this._nameForm(id, bo, [{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }], { icon: bo.icon || '' }, (v, typing) => {
           const n = { ...C.people[p] }, list = arr(n.buttons).slice(), nb = { ...bo, entity: id };
-          for (const k of ['name', 'icon']) { if (v[k]) nb[k] = v[k]; else delete nb[k]; }
+          if (v.icon) nb.icon = v.icon; else delete nb.icon;
           list[bi] = Object.keys(nb).length === 1 ? id : nb; n.buttons = list; C.people = { ...C.people, [p]: n }; this._emit(typing);
-        }, { name: 'Name on this dashboard', icon: 'Icon (empty: picked from what it does)' }));
+        }, { name: 'Name on this dashboard', icon: 'Icon (empty: picked from what it does)' }, false));
         d.appendChild(row);
       });
       det.appendChild(d);
     }
-  }
-  // removes an entity's dashboard name everywhere except in `keep` (the card's `names`, other rooms' `names` / `light_names`)
-  _dropName(id, keep) {
-    for (const h of [this._config, ...this._rooms]) if (h !== keep) for (const k of ['names', 'light_names']) if (h[k]?.[id] != null) { delete h[k][id]; if (!Object.keys(h[k]).length) delete h[k]; }
   }
   // a plug written as {entity, name, power} keeps its extra settings when the list changes
   _keepObj(r, key, id) { return arr(r[key]).find(e => typeof e === 'object' && entityId(e) === id) || id; }
@@ -3538,7 +3547,7 @@ class SweetHomeCardEditor extends HTMLElement {
       || (/^(view_only|view_users|view_allow|view_lock|view_pin|kiosk)/.test(name) ? 'access' : 'house');
     const own = x => (x.type === 'grid' ? x.schema.map(y => y.name) : [x.name]);
     const LANG = { '': 'Home Assistant’s language', en: 'English', fr: 'Français', ar: 'العربية' }, LOOK = { dark: 'Dark', light: 'Light', auto: 'Follows Home Assistant' };
-    let renamed = Object.keys(C.names || {}).length; for (const r of this._rooms) renamed += Object.keys({ ...(r.light_names || {}), ...(r.names || {}) }).length;
+    const renamed = Object.keys(dashNames(C)).length;
     const tabName = (TAB_KEYS.find(x => x[0] === data.start_tab) || TAB_KEYS[0])[1];
     const SECS = [
       ['general', 'General', 'mdi:card-text-outline', [data.title || t('My Home'), t(LANG[data.language] || data.language), ...(this.solo ? [] : [...(data.theme === 'home-assistant' ? [] : [t(LOOK[data.appearance] || 'Dark')]), ...(data.theme === 'terracotta' ? [t('Terracotta')] : data.theme === 'winter' ? [t('Winter')] : data.theme === 'frieren' ? [t('Frieren')] : data.theme === 'carbon' ? [t('Carbon')] : data.theme === 'home-assistant' ? ['Home Assistant'] : [])])]],
@@ -3641,9 +3650,8 @@ class SweetHomeCardEditor extends HTMLElement {
 
   // Names on this dashboard: every entity renamed here, in a room or on a panel. Home Assistant keeps its own names.
   _mNames(body) {
-    const C = this._config, list = [];
-    for (const [i, r] of this._rooms.entries()) for (const k of ['light_names', 'names']) for (const [id, v] of Object.entries(r[k] || {})) list.push([id, v, this._roomName(r, i)]);
-    for (const [id, v] of Object.entries(C.names || {})) list.push([id, v, '']);
+    const inRoom = id => { const i = this._rooms.findIndex(r => r.names?.[id] != null || r.light_names?.[id] != null); return i < 0 ? '' : this._roomName(this._rooms[i], i); };
+    const list = Object.entries(dashNames(this._config)).map(([id, v]) => [id, v, inRoom(id)]);
     if (this._newName && !list.some(x => x[0] === this._newName)) list.push([this._newName, '', '']);
     const box = document.createElement('div'); box.className = 'sh-ed';
     box.innerHTML = `<div class="sh-hint">${t('Renamed in a room popup, on a panel (pencil while editing) or here. They replace the entity name everywhere on this dashboard; Home Assistant keeps its own names. Clear a name to go back to the default.')}</div>
@@ -3652,9 +3660,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const add = this._form([{ name: 'entity', selector: { entity: {} } }], {}, v => { if (v.entity) { this._newName = v.entity; this._render(); } }, { entity: 'Rename another entity' });
     box.appendChild(add);
     const set = (id, v) => {
-      const holder = [this._config, ...this._rooms].find(h => h.names?.[id] != null || h.light_names?.[id] != null) || this._config;
-      this._dropName(id, null);
-      if (v && v !== this._reg.name(id)) (holder.names ||= {})[id] = v;
+      setDashName(this._config, id, v === this._reg.name(id) ? '' : v);
       if (this._newName === id) this._newName = null;
       this._emit(); this._render();
     };

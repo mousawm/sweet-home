@@ -9,6 +9,7 @@ import { zbConfig } from './zigbee.js';
 import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
 import { carFind, carModel, guessModel, carKind } from './car.js';
 import { energyMode, energyShow } from './energysrc.js';
+import { dashNames, oneName } from './names.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -740,7 +741,7 @@ const ptOk = q => Array.isArray(q) && q.length >= 2 && isNum(q[0]) && isNum(q[1]
 const entOk = e => (typeof e === 'string' && e.includes('.')) || (isObj(e) && typeof (e.entity || e.id) === 'string');
 export function cleanConfig(cfg) {
   if (!isObj(cfg)) return {};
-  const c = { ...cfg };
+  const c = { ...oneName(cfg) };
   if (c.names !== undefined && !isObj(c.names)) delete c.names;
   delete c.ha_repairs; // Home Assistant Repairs is always on now (panels/system.js): the old switch is dropped
   if (c.panels !== undefined && !isObj(c.panels)) delete c.panels;
@@ -783,7 +784,7 @@ export function cleanConfig(cfg) {
 const MODE_ICON = { scene: 'mdi:palette', script: 'mdi:script-text-play', automation: 'mdi:robot', input_boolean: 'mdi:toggle-switch-outline', switch: 'mdi:toggle-switch-outline', light: 'mdi:lightbulb', fan: 'mdi:fan', input_button: 'mdi:gesture-tap-button', button: 'mdi:gesture-tap-button' };
 export function buildModel(cfg = {}, hass) {
   cfg = cleanConfig(cfg);
-  const R = registry(hass);
+  const R = registry(hass), ownNames = dashNames(cfg); // the names given on this dashboard (names.js)
   const house = cfg.house || {};
   const states = R.states;
   const first = (domain, pred = () => true) => Object.keys(states).find(id => id.startsWith(domain + '.') && R.visible(id) && pred(id)) || null;
@@ -1126,7 +1127,7 @@ export function buildModel(cfg = {}, hass) {
   // garage door or a gate. The older single `gate: {relay, sensor, name}` is kept as one of them.
   const ENT_ICON = { garage: ['mdi:garage', 'mdi:garage-open'], gate: ['mdi:gate', 'mdi:gate-open'], door: ['mdi:door-closed', 'mdi:door-open'], shutter: ['mdi:window-shutter', 'mdi:window-shutter-open'], barrier: ['mdi:boom-gate', 'mdi:boom-gate-up'] };
   const kindOf = (id, name) => { const t = `${R.dc(id) || ''} ${id} ${name}`.toLowerCase(); return /garage/.test(t) ? 'garage' : /barrier|boom/.test(t) ? 'barrier' : /shutter|rolling|blind/.test(t) ? 'shutter' : /gate/.test(t) ? 'gate' : /door/.test(t) ? 'door' : 'gate'; };
-  const entranceList = [...(sec.entrances !== undefined ? arr(sec.entrances) : P.security === false || secOwn ? [] : allOf('cover', id => ['garage', 'gate'].includes(R.dc(id)))), ...(sec.gate?.relay ? [{ entity: sec.gate.relay, sensor: sec.gate.sensor, name: sec.gate.name || 'Gate', kind: 'gate' }] : [])]
+  const entranceList = [...(sec.entrances !== undefined ? arr(sec.entrances) : P.security === false || secOwn ? [] : allOf('cover', id => ['garage', 'gate'].includes(R.dc(id)))), ...(sec.gate?.relay ? [{ entity: sec.gate.relay, sensor: sec.gate.sensor, name: sec.gate.name || ownNames[sec.gate.relay] || 'Gate', kind: 'gate' }] : [])]
     .map(e => (typeof e === 'string' ? { entity: e } : e)).filter(e => e?.entity || e?.id).map(e => {
       const id = e.entity || e.id, name = e.name || R.name(id), kind = e.kind || e.type || kindOf(e.sensor || id, name);
       const own = !e.kind && !e.type && states[id]?.attributes?.icon; // an icon set on the entity in Home Assistant
@@ -1252,8 +1253,7 @@ export function buildModel(cfg = {}, hass) {
     ].map(id => ({ id }));
     const seen = new Set(), out = L.filter(x => !seen.has(x.id) && seen.add(x.id));
     const roomOf = id => { const f = furniture.find(f => f.type === 'tv' && furnEntities(f).includes(id)); return (f && rooms.find(r => r.id === f.room)?.name) || R.areas[R.areaOf(id)]?.name || null; };
-    const names = Object.assign({}, ...arr(house.rooms).map(r => ({ ...(r?.light_names || {}), ...(r?.names || {}) })), cfg.names || {}); // given on this dashboard (the Rename sheet)
-    const own1 = x => x.name || names[x.id];
+    const own1 = x => x.name || ownNames[x.id];
     const named = out.map(x => ({ id: x.id, name: own1(x) || roomOf(x.id) || R.name(x.id) }));
     // two TVs in one room: their own names tell them apart
     return named.map(x => (named.filter(y => y.name === x.name).length > 1 && !own1(out.find(o => o.id === x.id)) ? { ...x, name: R.name(x.id) } : x));
@@ -1350,7 +1350,7 @@ export function buildModel(cfg = {}, hass) {
     alarm: sec.alarm || (secOwn ? null : first('alarm_control_panel')),
     locks: lockList,
     entrances: entranceList,
-    gate: sec.gate ? { name: sec.gate.name || 'Gate', relay: sec.gate.relay, sensor: sec.gate.sensor } : { name: 'Gate', relay: null, sensor: null },
+    gate: sec.gate ? { name: sec.gate.name || ownNames[sec.gate.relay] || 'Gate', relay: sec.gate.relay, sensor: sec.gate.sensor } : { name: 'Gate', relay: null, sensor: null },
     doors: doorList,
     doorsView: ['both', 'timeline', 'list'].includes(sec.doors_view) ? sec.doors_view : 'both',
     doorsHours: [6, 12, 18, 24].includes(Number(sec.doors_hours)) ? Number(sec.doors_hours) : 24, // how far back the timeline goes
@@ -1379,7 +1379,7 @@ export function buildModel(cfg = {}, hass) {
       batteryMax: num(AT.battery_threshold, 15), batteryExcludeDevices: arr(AT.battery_exclude_devices), batteryExclude: arr(AT.battery_exclude),
       batteryExtra: AT.battery_extra || {}, rssiMin: num(AT.wifi_threshold, -75), tunnels: AT.tunnels !== false,
     },
-    ehist: { gridIn: null, gridOut: null, solar: null, devices: arr(EN.devices).map(d => (typeof d === 'string' ? { entity: d } : d)).filter(d => d?.entity).map(d => [d.entity, d.name, d.icon || 'mdi:flash', d.color || '#38bdf8', d.max_kwh_per_hour, d.included_in || null]) },
+    ehist: { gridIn: null, gridOut: null, solar: null, devices: arr(EN.devices).map(d => (typeof d === 'string' ? { entity: d } : d)).filter(d => d?.entity).map(d => [d.entity, d.name || ownNames[d.entity], d.icon || 'mdi:flash', d.color || '#38bdf8', d.max_kwh_per_hour, d.included_in || null]) },
     energy: {
       // where the data comes from: Home Assistant's Energy settings ('ha') or only the sensors picked here ('own'); what shows
       mode: energyMode(EN), show: energyShow(EN),
@@ -1419,8 +1419,8 @@ export function buildModel(cfg = {}, hass) {
       screens: [{ name: media.watch_name, icon: media.watch_icon, watch_timer: media.watch_timer, limit_select: media.limit_select, limit_selects: media.limit_selects, block_switch: media.block_switch, unblock_switch: media.unblock_switch, tv: media.watch_tv },
         ...arr(media.screen_time)].filter(x => x && typeof x === 'object' && x.watch_timer)
         .map(x => ({ name: String(x.name || '').trim() || null, icon: x.icon || null, tvs: arr(x.tv).filter(id => typeof id === 'string'), timer: x.watch_timer, block: x.block_switch || null, force: x.unblock_switch || null,
-          selects: [...(x.limit_select ? [{ id: x.limit_select, name: null, icon: null, def: true }] : []),
-            ...arr(x.limit_selects).map(o => (typeof o === 'string' ? { id: o } : { id: o?.entity || o?.id, name: String(o?.name || '').trim() || null, icon: o?.icon || null })).filter(o => o.id).map(o => ({ name: null, icon: null, ...o, def: false }))] })),
+          selects: [...(x.limit_select ? [{ id: x.limit_select, name: ownNames[x.limit_select] || null, icon: null, def: true }] : []),
+            ...arr(x.limit_selects).map(o => (typeof o === 'string' ? { id: o } : { id: o?.entity || o?.id, name: String(o?.name || '').trim() || null, icon: o?.icon || null })).filter(o => o.id).map(o => ({ icon: null, ...o, name: o.name || ownNames[o.id] || null, def: false }))] })),
       // `tv` (watch_tv for the first): the TV it belongs to; shown on that TV's tab only (none: on every tab)
       // buttons: `entity_id` or {entity, name, icon, presses, tv}: (tv: as for screen time) a switch turns on / off, a button is pressed, a script or scene runs;
       // presses: 2 asks for a second tap to confirm (turning a switch off is always one tap), 1 (default) acts at once
@@ -1491,6 +1491,7 @@ export function buildModel(cfg = {}, hass) {
     viewModes: cfg.view_modes == null ? [...VIEW_MODES] : arr(cfg.view_modes).filter(m => VIEW_MODES.includes(m)),
     cardOrder: cfg.card_order && typeof cfg.card_order === 'object' && !Array.isArray(cfg.card_order) ? cfg.card_order : {},
     startTab: cfg.start_tab || 'home',
+    names: ownNames, // the names given on this dashboard: shown as typed (core.js, tc)
   };
 }
 
