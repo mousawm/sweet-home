@@ -7,6 +7,7 @@ import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEnti
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
 import { carSide } from '../src/carart.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
+import { dashNames, setDashName, oneName } from '../src/names.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
 import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
@@ -43,6 +44,19 @@ test('roles by domain and device class', () => {
   assert.equal(roleOf(R, 'sensor.living_temp'), 'temperature');
   assert.equal(roleOf(R, 'switch.outlet'), 'plugs');
   assert.equal(roleOf(R, 'cover.blinds'), 'entities');
+});
+test('one name per entity on the dashboard: written on a row, in a room or in `names`', () => {
+  const cfg = () => ({ modes: ['scene.x', { entity: 'switch.m', name: 'Guests' }], names: { 'sensor.a': 'Power' }, people: { 'person.p': { buttons: [{ entity: 'button.r', name: 'Ring' }] } },
+    panels: { media: { buttons: [{ entity: 'button.yt', name: 'YT +1 h', presses: 2 }], screen_time: [{ limit_selects: [{ entity: 'select.w', name: 'Weekend' }] }] }, devices: { entities: [{ battery: 'sensor.b', name: 'Phone' }] }, security: { gate: { relay: 'switch.g', name: 'Main gate' } } },
+    house: { rooms: [{ name: 'A', names: { 'light.l': 'Lamp' }, light_names: { 'light.o': 'Old' }, plugs: [{ entity: 'switch.p', name: 'Kettle', power: 'sensor.pw' }] }] } });
+  assert.deepEqual(dashNames(cfg()), { 'button.yt': 'YT +1 h', 'select.w': 'Weekend', 'switch.m': 'Guests', 'button.r': 'Ring', 'switch.p': 'Kettle', 'sensor.b': 'Phone', 'switch.g': 'Main gate', 'light.o': 'Old', 'light.l': 'Lamp', 'sensor.a': 'Power' });
+  const c = cfg(); setDashName(c, 'button.yt', ' YT 1 hour '); setDashName(c, 'light.l', 'Ceiling'); setDashName(c, 'switch.p', 'Boiler', c.house.rooms[0]); setDashName(c, 'sensor.a', '');
+  assert.deepEqual(c.names, { 'button.yt': 'YT 1 hour' }, 'moved off its row; cleared: gone'); assert.deepEqual(c.panels.media.buttons, [{ entity: 'button.yt', presses: 2 }]);
+  assert.deepEqual(c.house.rooms[0].names, { 'light.l': 'Ceiling', 'switch.p': 'Boiler' }, 'a name stays in its room'); assert.deepEqual(c.house.rooms[0].plugs, [{ entity: 'switch.p', power: 'sensor.pw' }]);
+  const same = cfg(); assert.equal(oneName(same), same, 'nothing twice: untouched');
+  const two = Object.freeze({ names: { 'lock.f': 'Front' }, panels: { security: { locks: [{ entity: 'lock.f', name: 'Old front', kind: 'door' }] } }, house: { rooms: [{ motion_names: { 'lock.f': 'x' } }] } });
+  assert.deepEqual(cleanConfig(two).panels.security.locks, [{ entity: 'lock.f', kind: 'door' }], 'renamed with the pencil before: that name wins'); assert.equal(two.panels.security.locks[0].name, 'Old front', 'the config given is not changed');
+  assert.deepEqual(dashNames({ names: 'oops', panels: 'x', house: { rooms: [null, { names: 3 }] } }), {});
 });
 test('HA floors become levels', () => {
   assert.deepEqual(floorLevels(registry(hass)), { g: 0, up: 1 });

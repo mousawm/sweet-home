@@ -9,6 +9,7 @@ import MARCELLUS from './fonts/marcellus-latin-400-normal.woff2'; // Marcellus, 
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
 import { t as tr, setLang, isRTL } from './i18n.js';
 import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
+import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
 import { CSS } from './styles.js';
 import { MediaPanels } from './panels/media.js';
@@ -183,13 +184,13 @@ export class SweetHomeCard extends HTMLElement {
     });
   }
 
-  // Names given in this card (room `names` / `light_names`, card editor → Devices) replace the entity's name everywhere
+  // Names given in this card (src/names.js: with the pencil, or in the card editor) replace the entity's name everywhere
   // on the dashboard: the card reads states through a copy of hass whose friendly_name is changed for those entities.
   // The renamed states are cached per original state object, so an entity that didn't change is still the same object.
   _withNames(h) {
     if (this._nameCfg !== this._config) {
       this._nameCfg = this._config; this._nameCache = new WeakMap();
-      this._nameMap = Object.assign({}, ...(this._config?.house?.rooms || []).map(r => ({ ...(r.light_names || {}), ...(r.names || {}) })), this._config?.names || {});
+      this._nameMap = dashNames(this._config);
     }
     const map = this._nameMap, ids = Object.keys(map); if (!h || !ids.length) return h;
     const states = { ...h.states };

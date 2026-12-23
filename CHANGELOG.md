@@ -6,6 +6,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Renaming is in sync everywhere: a name typed in the card editor (buttons, locks, gates, calendars, irrigation zones, devices…) shows in the pencil's Rename sheet and on every card, and a name given with the pencil shows in the editor's fields. Before, each could keep its own. A device that already had two different names now shows the one given with the pencil.
+- A name you give is shown as you typed it: “YT +1 h” no longer turns into “YT +1 H” on some cards.
 
 ### Changed
 - 3D house: a new look for parking. The car has a shaped body with real windows, wheels, lamps and mirrors, on lighter asphalt in a painted bay with a wheel stop, and outdoor parking on the ground floor has a low kerb around it instead of a glass railing.

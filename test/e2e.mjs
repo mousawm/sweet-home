@@ -2090,6 +2090,28 @@ try {
   check('the editor lists the names on this dashboard', await p.evaluate(id => !!editor.querySelector(`[data-nm="${id}"]`) && editor.querySelector(`[data-nm="${id}"]`).value === 'Panel Name', rid));
   await p.evaluate(id => editor.querySelector(`[data-nmdel="${id}"]`).click(), rid);
   check('…and clears one back to the default', await p.evaluate(id => ![editor._config, ...editor._config.house.rooms].some(h => h.names?.[id]), rid));
+  // one name per entity: typed in the editor it shows in the pencil sheet and on every card, and the other way round
+  { const r = await p.evaluate(async () => {
+    const keep = JSON.stringify(editor._config), id = 'switch.coffee_machine', out = {}, nice = window.hassObj.states[id].attributes.friendly_name, wait = ms => new Promise(r => setTimeout(r, ms));
+    const c = JSON.parse(keep); c.panels = { ...(c.panels || {}), media: { ...(c.panels?.media || {}), buttons: [{ entity: id, name: 'Coffee +1 h' }] } };
+    c.modes = [id]; editor._step = 'panels'; editor.applyExternal(c); await settle();
+    const form = () => [...editor.querySelectorAll('ha-form')].find(f => f._nmId === id), field = () => form()?.querySelector('input[name=name]');
+    const open = async () => { for (const d of editor.querySelectorAll('details.sh-panel')) if (!d.open) d.open = true; await wait(150); for (const d of editor.querySelectorAll('[data-media=buttons],[data-button]')) d.open = true; await wait(100); };
+    const pencil = sid => { card._rnIds = null; card._pendNames = null; const t = document.createElement('template'); t.innerHTML = card._rnSheet(() => '', sid); return t.content.querySelector(`[data-rename="${id}"]`)?.value; };
+    const mode = () => { const t = document.createElement('template'); t.innerHTML = card._sections.find(s => s.el.id === 'modes').render(); return t.content.querySelector('.tile span')?.textContent; };
+    await open(); if (!field()) return 'no name field';
+    out.row = [field().value, pencil('media'), pencil('modes'), mode()].join('|');
+    const i = field(); i.value = 'YT +1 h'; i.dispatchEvent(new Event('change')); await settle();
+    out.editor = [pencil('media'), pencil('modes'), mode(), card._hass.states[id].attributes.friendly_name].join('|');
+    out.stored = JSON.stringify([editor._config.names?.[id] || editor._config.house.rooms.map(r => r.names?.[id]).find(Boolean), editor._config.panels.media.buttons]);
+    card._pendNames = { [id]: 'Movie +2 h' }; await card._saveNames(null); await settle(); await open();
+    out.pencil = [field()?.value, mode(), pencil('media')].join('|');
+    const j = field(); j.value = ''; j.dispatchEvent(new Event('change')); await settle();
+    out.cleared = pencil('media') === nice && !Object.values(editor._config.names || {}).includes('Movie +2 h');
+    editor._panOpen = null; editor._medOpen = null; editor._step = 'look'; editor.applyExternal(JSON.parse(keep)); await settle();
+    const want = { row: Array(4).fill('Coffee +1 h').join('|'), editor: Array(4).fill('YT +1 h').join('|'), stored: JSON.stringify(['YT +1 h', [id]]), pencil: Array(3).fill('Movie +2 h').join('|'), cleared: true };
+    return JSON.stringify(out) === JSON.stringify(want) || JSON.stringify(out);
+  }); check('a name typed in the editor shows in the pencil sheet and on every card, and the other way round', r === true, r); }
   await p.evaluate(() => { editor._step = 'rooms'; editor._render(); });
   // security in the editor: gates and garage doors picked there, a gate's sensor and name kept
   await p.evaluate(() => { editor._step = 'panels'; editor._render(); });
@@ -2179,13 +2201,13 @@ try {
     editor.querySelector('[data-st-add=""]').click(); await wait(50); out.fresh = row(0).open && /Not set up yet/.test(row(0).textContent);
     await put(0, 'name', 'Sara'); await put(0, 'watch_timer', 'sensor.sara_watched'); await put(0, 'block_switch', 'switch.sara_block'); await put(0, 'limit_selects', 'select.sara_weekend');
     const pk = row(0).querySelector('[data-picker="select.sara_weekend"] input[name=name]'); pk.value = 'Weekend'; pk.dispatchEvent(new Event('change'));
-    await put(0, 'name', 'Sara B'); out.list = JSON.stringify(M().screen_time);
+    await put(0, 'name', 'Sara B'); out.list = JSON.stringify(M().screen_time); out.picker = editor._config.names?.['select.sara_weekend'];
     row(0).querySelector('[data-st-del]').click(); await wait(50); out.one = JSON.stringify(M());
     row('first').querySelector('[data-st-del]').click(); await wait(50); out.none = JSON.stringify(editor._config.panels.media ?? null);
     if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep); editor._emit(); editor._render(); await wait(50);
     const base = { watch_timer: 'sensor.tv_watched', watch_name: 'Living room TV' }, one = JSON.stringify({ ...base, limit_select: 'x.limit_select', unblock_switch: 'x.unblock_switch' });
     const want = { folds: 'tvs,screen,buttons', first: JSON.stringify({ ...base, limit_select: 'x.limit_select', block_switch: 'x.block_switch', unblock_switch: 'x.unblock_switch' }), cleared: one, fresh: true,
-      list: JSON.stringify([{ name: 'Sara B', watch_timer: 'sensor.sara_watched', block_switch: 'switch.sara_block', limit_selects: [{ entity: 'select.sara_weekend', name: 'Weekend' }] }]), one, none: 'null' };
+      list: JSON.stringify([{ name: 'Sara B', watch_timer: 'sensor.sara_watched', block_switch: 'switch.sara_block', limit_selects: ['select.sara_weekend'] }]), picker: 'Weekend', one, none: 'null' };
     return JSON.stringify(out) === JSON.stringify(want) || JSON.stringify(out);
   }); check('editor, Media: three folds; screen times get a name, entities and more pickers, more are added and removed', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -2202,12 +2224,12 @@ try {
     ps().value = '2'; ps().dispatchEvent(new Event('change')); const two = JSON.stringify(M().buttons);
     ps().value = '1'; ps().dispatchEvent(new Event('change'));
     f('name').value = 'Kettle'; f('name').dispatchEvent(new Event('change')); f('icon').value = 'mdi:kettle'; f('icon').dispatchEvent(new Event('change'));
-    const named = JSON.stringify(M().buttons);
+    const named = JSON.stringify([...M().buttons, editor._config.names?.['switch.kettle']]);
     if (presses0 !== '1' || two !== JSON.stringify([{ entity: 'switch.kettle', presses: 2 }])) return JSON.stringify({ presses0, two });
     inp().value = 'switch.kettle,script.movie'; inp().dispatchEvent(new Event('change')); const kept = JSON.stringify(M().buttons);
     inp().value = ''; inp().dispatchEvent(new Event('change')); const cleared = M()?.buttons;
     editor._render(); await wait(50);
-    return (named === JSON.stringify([{ entity: 'switch.kettle', name: 'Kettle', icon: 'mdi:kettle' }]) && kept === JSON.stringify([{ entity: 'switch.kettle', name: 'Kettle', icon: 'mdi:kettle' }, 'script.movie'])
+    return (named === JSON.stringify([{ entity: 'switch.kettle', icon: 'mdi:kettle' }, 'Kettle']) && kept === JSON.stringify([{ entity: 'switch.kettle', icon: 'mdi:kettle' }, 'script.movie'])
       && (cleared === undefined || (Array.isArray(cleared) && !cleared.length))) || JSON.stringify({ named, kept, cleared });
   }); check('editor, Media: buttons are picked, their row shows at once, each gets its own name, icon and presses, and they stay when the list changes', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -2605,7 +2627,7 @@ try {
   await p.evaluate(() => { editor._render(); const d = [...editor.querySelectorAll('details.sh-panel')].find(x => x.textContent.includes('Batteries of phones'));
     const n = [...d.querySelectorAll('ha-form input[name=name]')][1]; n.value = 'Front door'; n.dispatchEvent(new Event('change'));
     const c = [...d.querySelectorAll('ha-form input[name=charging]')][0]; c.value = 'sensor.ipad_battery_state'; c.dispatchEvent(new Event('change')); });
-  check('…a device gets a name, and a text sensor as its charging state', await p.evaluate(() => JSON.stringify(editor._config.panels.devices.entities) === '[{"battery":"sensor.ipad_battery_level","charging_state":"sensor.ipad_battery_state"},{"battery":"sensor.door_sensor_battery","name":"Front door"}]'));
+  check('…a device gets a name, and a text sensor as its charging state', await p.evaluate(() => JSON.stringify(editor._config.panels.devices.entities) === '[{"battery":"sensor.ipad_battery_level","charging_state":"sensor.ipad_battery_state"},"sensor.door_sensor_battery"]' && editor._config.names?.['sensor.door_sensor_battery'] === 'Front door'));
   await p.evaluate(() => settle());
   check('…and the card shows the new name', await p.evaluate(() => { card._setTab('system'); return (card.shadowRoot.getElementById('devices')?.textContent || '').includes('Front door'); }));
   await p.evaluate(() => { const d = [...editor.querySelectorAll('details.sh-panel')].find(x => x.textContent.includes('Batteries of phones'));
@@ -2690,7 +2712,7 @@ try {
     const set = (n, v) => { const i = row.querySelector(`ha-form input[name=${n}]`); i.value = v; i.dispatchEvent(new Event('change')); };
     set('name', 'Ring Mode'); set('icon', 'mdi:bell-alert');
   });
-  check('…a button gets a name and icon of its own in the editor', await p.evaluate(() => JSON.stringify(editor._config.people['person.alex'].buttons[0]) === '{"entity":"button.ipad_ring_mod","name":"Ring Mode","icon":"mdi:bell-alert"}'));
+  check('…a button gets a name and icon of its own in the editor', await p.evaluate(() => JSON.stringify(editor._config.people['person.alex'].buttons[0]) === '{"entity":"button.ipad_ring_mod","icon":"mdi:bell-alert"}' && editor._config.names?.['button.ipad_ring_mod'] === 'Ring Mode'));
   await p.evaluate(() => settle());
   check('…and the phone panel shows them', await p.evaluate(async () => { card._openInfo('phone:person.alex'); await new Promise(r => setTimeout(r, 100)); const e = card.shadowRoot.querySelector('#sheet .phbtn[data-id="button.ipad_ring_mod"]'); const ok = e?.textContent.trim() === 'Ring Mode' && e.querySelector('ha-icon').getAttribute('icon') === 'mdi:bell-alert'; card._closeSheet(); return ok; }));
   check('…in edit mode the phone panel has a pencil that lists its rows and buttons to rename', await p.evaluate(async () => {
@@ -2774,7 +2796,7 @@ try {
   await p.evaluate(() => { editor._render(); const S = editor.querySelector('section.sh-tg[data-tab=security]'), k = [...S.querySelectorAll('ha-form [name=kind]')]; const n = [...S.querySelectorAll('ha-form input[name=name]')];
     k[2].value = 'garage'; k[2].dispatchEvent(new Event('change')); n[2].value = 'Back garage'; n[2].dispatchEvent(new Event('change')); });
   await p.evaluate(() => { const i = editor.querySelector('section.sh-tg[data-tab=security] ha-form input[name=sensor]'); i.value = 'binary_sensor.gate'; i.dispatchEvent(new Event('change')); });
-  check('a gate gets a name and a kind, kept when its sensor is picked after', await p.evaluate(() => JSON.stringify(editor._config.panels.security.entrances) === '[{"entity":"switch.gate_relay","kind":"garage","name":"Back garage","sensor":"binary_sensor.gate"}]'));
+  check('a gate gets a name and a kind, kept when its sensor is picked after', await p.evaluate(() => JSON.stringify(editor._config.panels.security.entrances) === '[{"entity":"switch.gate_relay","kind":"garage","sensor":"binary_sensor.gate"}]' && editor._config.names?.['switch.gate_relay'] === 'Back garage'));
   await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=extra]'); i.value = 'sensor.water_flow'; i.dispatchEvent(new Event('change'));
     const x = editor.querySelector('ha-form input[name=exclude]'); x.value = 'sensor.ev_power'; x.dispatchEvent(new Event('change')); });
   check('the Energy panel takes extra rows and meters to leave out', await p.evaluate(() => JSON.stringify(editor._config.panels.energy?.extra) === '["sensor.water_flow"]' && JSON.stringify(editor._config.panels.energy?.exclude) === '["sensor.ev_power"]'));
