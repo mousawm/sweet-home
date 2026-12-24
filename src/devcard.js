@@ -1,0 +1,340 @@
+/*
+ * Sweet Home — device cards: which Home Assistant devices are appliances (a fridge, a dishwasher, a kettle…) and what each
+ * of their entities is for: the state, the program, the time left, temperatures, start / stop, options, what needs care.
+ * Pure (unit-tested); panels/device.js draws it.
+ *
+ * Every integration names its entities its own way, but Home Assistant keeps a key for each (`translation_key`) that stays
+ * the same in every language; those of Samsung SmartThings, Home Connect (Bosch, Siemens, Neff, Gaggenau…), LG ThinQ, Miele,
+ * Electrolux / AEG, Whirlpool, VeSync (Cosori), Liebherr, La Marzocco, Midea, Tuya and Matter are known here. Integrations
+ * without keys (Xiaomi, Haier hOn, GE Home…) are read from the entity's own id and what it measures.
+ */
+import { stageOf, stateWord } from './appliances.js';
+
+// kind: [name, icon]
+export const DEV_KINDS = {
+  fridge: ['Refrigerator', 'mdi:fridge-outline'], freezer: ['Freezer', 'mdi:snowflake'], wine: ['Wine cooler', 'mdi:glass-wine'],
+  dishwasher: ['Dishwasher', 'mdi:dishwasher'], washer: ['Washing machine', 'mdi:washing-machine'], dryer: ['Dryer', 'mdi:tumble-dryer'], washdry: ['Washer dryer', 'mdi:washing-machine'],
+  oven: ['Oven / range', 'mdi:stove'], microwave: ['Microwave', 'mdi:microwave'], cooktop: ['Cooktop', 'mdi:gas-burner'], hood: ['Extractor hood', 'mdi:fan-chevron-up'],
+  airfryer: ['Air fryer', 'mdi:toaster-oven'], cooker: ['Multicooker', 'mdi:pot-steam-outline'], coffee: ['Coffee machine', 'mdi:coffee-maker-outline'], kettle: ['Kettle', 'mdi:kettle-outline'],
+  vacuum: ['Robot vacuum', 'mdi:robot-vacuum'], purifier: ['Air purifier', 'mdi:air-purifier'], humidifier: ['Humidifier', 'mdi:air-humidifier'], dehumidifier: ['Dehumidifier', 'mdi:air-humidifier-off'],
+};
+export const COLD = ['fridge', 'freezer', 'wine'];
+export const HOT = ['oven', 'microwave', 'cooktop', 'airfryer', 'cooker'];
+// their own temperature, humidity and fan say nothing about the room's air (a purifier's or a humidifier's do)
+export const CLOSED = Object.keys(DEV_KINDS).filter(k => !['vacuum', 'purifier', 'humidifier', 'dehumidifier'].includes(k));
+// a tap on the row's button turns these on and off; the others open their card for that
+export const QUICK = ['vacuum', 'purifier', 'humidifier', 'dehumidifier'];
+// the kinds a 3D piece can stand for (its type first)
+export const PIECE_KINDS = { fridge: ['fridge'], freezer: ['freezer'], dishwasher: ['dishwasher'], washer: ['washer', 'washdry'], dryer: ['dryer'], oven: ['oven'], cooktop: ['cooktop'], hood: ['hood'], airfryer: ['airfryer'], coffee: ['coffee'], kettle: ['kettle'], vacuum: ['vacuum'] };
+
+const BADV = ['unavailable', 'unknown', 'none', 'None', '', null, undefined];
+const dom = id => String(id).split('.')[0];
+const slug = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '');
+export const devName = d => d?.name_by_user || d?.name || '';
+const isNum = v => v !== '' && v != null && !isNaN(Number(v));
+const unitOf = st => String(st?.attributes?.unit_of_measurement || '').trim();
+const isTemp = st => /^°?[CF]$/.test(unitOf(st)) || st?.attributes?.device_class === 'temperature';
+
+/* ---------------- which entities belong to a device ---------------- */
+// a child device (Home Assistant's `parent_device_id`: one compartment, one channel) is a part of its parent
+export function rootOf(devs, d) { const seen = new Set(); while (d && devs?.[d]?.parent_device_id && devs[devs[d].parent_device_id] && !seen.has(d)) { seen.add(d); d = devs[d].parent_device_id; } return d; }
+// device id → its entities (its parts' too), without the hidden ones
+export function deviceIndex(H) {
+  const out = new Map();
+  for (const [id, e] of Object.entries(H.entities || {})) {
+    if (!e?.device_id || e.hidden) continue;
+    const r = rootOf(H.devices, e.device_id); (out.get(r) || out.set(r, []).get(r)).push(id);
+  }
+  return out;
+}
+// the start all of a device's entity ids share (sensor.xiaomi_cn_123_maf65_status, …_left_time → xiaomi_cn_123_maf65)
+const SHARED = new WeakMap();
+function prefixOf(H, dev) {
+  if (!H.entities || !dev) return '';
+  let m = SHARED.get(H.entities);
+  if (!m) {
+    SHARED.set(H.entities, m = new Map());
+    const by = new Map(); for (const [id, e] of Object.entries(H.entities)) if (e?.device_id) (by.get(e.device_id) || by.set(e.device_id, []).get(e.device_id)).push(id.split('.')[1].split('_'));
+    for (const [d, l] of by) { let n = l.length > 1 ? Math.min(...l.map(w => w.length)) : 0, i = 0; while (i < n && l.every(w => w[i] === l[0][i])) i++; m.set(d, l[0].slice(0, i).join('_')); }
+  }
+  return m.get(dev) || '';
+}
+// what an entity is called inside its device: the integration's key for it, else its id without the device's name
+export function keyOf(H, id) {
+  const e = H.entities?.[id]; if (e?.translation_key) return e.translation_key;
+  const o = String(id).split('.')[1] || '', d = H.devices?.[e?.device_id];
+  for (const n of [d?.name, d?.name_by_user].map(slug)) { const i = n ? `_${o}_`.indexOf(`_${n}_`) : -1; if (i >= 0) return o.slice(i + n.length + 1); }
+  const p = prefixOf(H, e?.device_id); return p ? o.slice(p.length + 1) : o;
+}
+
+/* ---------------- what each entity is for ---------------- */
+// a part of a bigger appliance (the second cavity, an upper washer, one basket): shown with the rest, never as the main reading
+const PART = /_(cavity_0?1|for_location|basket(_\d+)?|lower|upper|zone_\d)$|^(bottomoven|upperoven|extracavity|washer_sub|hobzone\d*|icemaker|sub)_/;
+// [role, domains, test(key, state, device class)] : the first that fits
+const time = st => st?.attributes?.device_class === 'timestamp';
+const RULES = [
+  ['doors', ['binary_sensor'], (k, st, dc) => (['door', 'opening'].includes(dc) || /(^|_)door(_state|_status|_open)?$/.test(k)) && !/alarm|lock|warn|overtime|assist/.test(k)],
+  ['doors', ['sensor'], k => /(^|_)door(_state|_status)?$/.test(k)],
+  ['remoteOn', ['binary_sensor'], k => /^(sub_)?(remote_control|remote_start|mobile_start|remote_control_enabled)(_for_location)?$/.test(k)],
+  ['status', ['sensor'], (k, st) => !isNum(st?.state) && /^(operation_state|operational_state|appliance_state|current_state|status|state|run_state|machine_status|machine_state|cycle_state|running_state|device_status|work_status|working_status|cook_status|cooking_status|washer_state|dryer_state|oven_state|cooktop_operating_state|(dishwasher|washer|dryer|oven)_machine_state)$/.test(k)],
+  ['phase', ['sensor'], (k, st) => !isNum(st?.state) && /^(.*_job_state|program_phase|cycle_phase|current_phase|wash_progress|sub_cycle|phase|(dishwasher_)?sub_cycle)$/.test(k)],
+  ['finish', ['sensor'], (k, st) => time(st) && /finish|completion|complete|(^|_)end(_time|_at)?$|cook_end|estimated_end|ready_time|countdown_end|end_time/.test(k)],
+  ['progress', ['sensor'], (k, st) => unitOf(st) === '%' && /(^|_)progress$/.test(k)],
+  ['remain', ['sensor'], (k, st) => !time(st) && /^(.*_)?(remain|remaining|remain_time|remaining_time|time_remaining|time_left|left_time|remaining_program_time|cook_time_remaining)$/.test(k) && !/filter|battery|days|life|brush|mop|sensor|descal|clean|maintenance|warranty/.test(k) && !/^(%|d|kWh|L|l)$/.test(unitOf(st))],
+  ['elapsed', ['sensor'], (k, st) => !time(st) && /^(elapsed_time|time_elapsed|running|running_time|run_time)$/.test(k)],
+  ['total', ['sensor'], (k, st) => !time(st) && /^(total|total_time|initial_time|cook_set_time|program_duration)$/.test(k)],
+  ['op', ['select'], (k, st) => /^(operating_state|operation_mode|operation)$/.test(k) && (st?.attributes?.options || []).some(o => /^(run|start)$/i.test(o))],
+  ['programs', ['select', 'input_select'], k => /(^|_)(selected_program|program|programs|washing_course|course|cycle|recipe|cook_mode|cooking_mode|cooktop_mode)$|^mode$/.test(k) && k !== 'active_program'],
+  ['program', ['sensor', 'select'], (k, st) => !isNum(st?.state) && /^(active_program|program_id|program|program_name|current_dish_washing_course|current_course|course|cycle_name|cycle|cooking_mode|oven_mode|cook_mode|oven_cook_mode|wash_program|dry_program|washer_mode|dryer_mode|recipe|recipe_name)$/.test(k)],
+  ['start', ['button'], k => /^(start|start_program|start_cooking|start_cycle|appliance_start|oven_start|begin)$/.test(k)],
+  ['pause', ['button'], k => /^(pause|pause_program|pause_cooking|pause_cycle)$/.test(k)],
+  ['resume', ['button'], k => /^(resume|resume_program|resume_cooking|resume_cycle)$/.test(k)],
+  ['stop', ['button'], k => /^(stop|stop_program|stop_cooking|oven_stop|cancel|abort|stop_cycle|cancel_and_drain)$/.test(k)],
+  ['main', ['vacuum', 'humidifier', 'water_heater', 'fan'], () => true],
+  ['climate', ['climate'], () => true],
+  ['lights', ['light'], () => true],
+  ['temps', ['sensor'], (k, st) => isTemp(st) && !/calibration|offset|compensat|cpu|chip|board|coil|condenser|evaporator|compressor|discharge/.test(k)],
+  ['targets', ['number', 'input_number'], (k, st) => isTemp(st) && !/calibration|offset|compensat|alarm|hyster|max|min/.test(k)],
+  ['targets', ['select'], k => /^(refrigerator_temperature_level|temperature_level|cooktop_temperature_level)$/.test(k)],
+  ['power', ['switch', 'input_boolean'], k => /^(|power|switch|main|start|on|on_off|operation_power|power_switch|outlet|relay|socket)$/.test(k)],
+];
+const ORDER = { status: ['operation_state', 'operational_state', 'appliance_state', 'current_state', 'status'], programs: ['selected_program'], program: ['active_program', 'program_id'] };
+export function rolesOf(H, ids) {
+  const R = { doors: [], remoteOn: [], status: [], phase: [], finish: [], progress: [], remain: [], elapsed: [], total: [], programs: [], program: [], start: [], pause: [], resume: [], stop: [], op: [], main: [], climate: [], lights: [], temps: [], targets: [], power: [], rest: [] };
+  for (const id of ids) {
+    const st = H.states?.[id]; if (!st) continue;
+    const k = keyOf(H, id), d = dom(id), dc = st.attributes?.device_class, part = PART.test(k);
+    const hit = RULES.find(([role, ds, ok]) => ds.includes(d) && ok(k, st, dc) && (!part || ['doors', 'temps', 'targets', 'lights'].includes(role)));
+    R[hit ? hit[0] : 'rest'].push(id);
+  }
+  for (const [role, keys] of Object.entries(ORDER)) R[role].sort((a, b) => { const i = x => { const n = keys.indexOf(keyOf(H, x)); return n < 0 ? 99 : n; }; return i(a) - i(b); });
+  return R;
+}
+
+/* ---------------- what kind of appliance a device is ---------------- */
+// by its name or model (English, French, Arabic, German, Spanish, Italian, Dutch): the more exact word first
+const NAMES = [
+  ['dishwasher', /dish ?washer|lave[- ]?vaisselle|geschirrsp|sp[uü]lmaschine|lavavajillas|lavastoviglie|vaatwasser|غسالة (ال)?(صحون|أطباق|اطباق|مواعين)|جلاية/],
+  ['washdry', /washer[- ]?dryer|wash ?dry|waschtrockner|lavante[- ]?s[eé]chante|lavasciuga|غسالة ونشافة/],
+  ['dryer', /tumble|dryer|s[eè]che[- ]?linge|w[aä]schetrockner|secadora|asciugatrice|droger|نشافة|مجفف(ة)?/],
+  ['washer', /washing machine|washer|lave[- ]?linge|waschmaschine|lavadora|lavatrice|wasmachine|غسالة/],
+  ['microwave', /micro[- ]?wave|micro[- ]?ondes|mikrowelle|microondas|magnetron|ميكروويف|مايكرويف/],
+  ['airfryer', /air ?fryer|airfryer|friteuse|hei(ss|ß)luftfritteuse|freidora|friggitrice|قلاية/],
+  ['hood', /(range|cooker|kitchen|extractor)[- ]?hood|\bhood\b|hotte|dunstabzug|campana extractora|\bcappa\b|afzuigkap|شفاط/],
+  ['wine', /wine|cave [aà] vin|weinschrank|vinoteca|cantinetta/],
+  ['fridge', /fridge|refrigerat|r[eé]frig[eé]rateur|frigo|k[uü]hl(schrank|[- ]?gefrier)|nevera|frigor[ií]fico|koelkast|ثلاجة|براد(?!ة| ?شاي)/],
+  ['freezer', /freezer|cong[eé]lateur|gefrier(schrank|truhe)|congelador|congelatore|vriezer|فريزر|مجمد/],
+  ['cooktop', /cook ?top|\bhob\b|plaque (de cuisson|[aà] induction)|table de cuisson|induction hob|kochfeld|placa de (inducci|cocina)|vitrocer|piano cottura|kookplaat/],
+  ['oven', /\boven\b|\bstove\b|\b(gas|electric|induction|cooking) range\b|^ range $|\(range\)|backofen|\bhorno\b|\bforno\b|فرن|طباخ/],
+  ['coffee', /coffee|espresso|\bcaf[eé](ti[eè]re)?\b|kaffee|cafetera|macchina (da|del) caff|koffie|قهوة|اسبريسو|إسبريسو/],
+  ['kettle', /kettle|bouilloire|wasserkocher|hervidor|bollitore|waterkoker|غلاية/],
+  ['cooker', /multi[- ]?cooker|rice cooker|pressure cooker|slow cooker|cooking pot|cuiseur|multicuiseur|طنجرة/],
+  ['dehumidifier', /dehumidif|d[eé]shumidif|entfeuchter|مزيل رطوبة/],
+  ['humidifier', /humidif|luftbefeuchter|مرطب/],
+  ['purifier', /purif|air ?cleaner|luftreiniger|منقي|تنقية/],
+];
+export const nameKind = s => { const t = ` ${String(s || '').toLowerCase().replace(/[_.]+/g, ' ')} `; return (NAMES.find(([, re]) => re.test(t)) || [null])[0]; };
+// by its entities' keys: [kind, test]
+const KEYS = [
+  ['dishwasher', /dish_?wash|dishcare|(^|_)rinse_refill$|brilliance_dry/], ['coffee', /coffee|espresso|bean_(amount|container)|backflush|brew_active|milk_(counter|tank)/],
+  ['kettle', /kettle|temperature_after_boiling|quick_heat_temperature/],
+  ['washer', /^washer_|laundry_care_washer|laundry_washer|spin_(level|speed)$|^wash_program$|whirlpool_tank/], ['dryer', /^dryer_|laundry_care_dryer|drying_target|^dry_program$/],
+  ['airfryer', /cook_set_temp|air_?fryer/],
+  ['oven', /^oven_|oven_(program|temperature)|cooking_oven|current_cavity|cavity_light|bottomoven|upperoven/],
+  ['cooktop', /^cooktop_|hobzone|^plate(_\d+)?$/],
+  ['hood', /^hood_|venting_level|intensive_level|grease_filter|cooking_hood/],
+  ['fridge', /fridge|refrigerat|^cooler_(temp|door)|power_cool|super_?cool|chiller/], ['freezer', /freezer|super_?freez|super_frost|rapid_freeze|power_freeze/],
+];
+// integrations whose status sensors are an appliance's, whatever it says now
+const BRANDS = ['smartthings', 'home_connect', 'home_connect_alt', 'lg_thinq', 'smartthinq_sensors', 'miele', 'electrolux', 'electrolux_status', 'whirlpool', 'vesync', 'liebherr', 'lamarzocco', 'midea', 'midea_ac_lan', 'xiaomi_miot', 'hon', 'ge_home', 'smeg', 'candy', 'hoover', 'dreame_vacuum', 'cosori'];
+const isBox = H => id => { const a = H.states[id].attributes || {}; return a.run_state !== undefined || a.remain_time !== undefined; };
+const FAMILY = [['oven', 'microwave', 'airfryer', 'cooktop', 'hood', 'cooker'], ['fridge', 'freezer', 'wine'], ['washer', 'dryer', 'washdry']];
+// The kind of one device, or null. A plug, a contact sensor or a thermometer named "Fridge" is not an appliance: a name counts
+// only when the device also says what it does (a state, a program, the time left…) or can be set.
+export function kindOf(H, dev, ids) {
+  const D = H.devices?.[dev] || {}, seen = ids.filter(id => H.states?.[id]); if (!seen.length) return null;
+  if (seen.some(id => dom(id) === 'vacuum')) return 'vacuum';
+  const R = rolesOf(H, seen), keys = seen.map(id => keyOf(H, id));
+  // Home Connect's programs carry the appliance in their name (dishcare_dishwasher_program_…)
+  for (const id of R.programs.concat(seen.filter(i => keyOf(H, i) === 'active_program'))) keys.push(String((H.states[id].attributes?.options || [])[0] || ''));
+  const has = k => KEYS.find(x => x[0] === k)[1], hit = k => keys.some(x => has(k).test(x));
+  const known = R.status.some(id => stageOf(H.states[id].state) || (H.states[id].attributes?.options || []).some(stageOf) || BRANDS.includes(H.entities[id]?.platform) || /^(operation|appliance|machine|run_state|cook)|_state$/.test(H.entities[id]?.translation_key || '')) || seen.some(isBox(H));
+  const says = known || [R.phase, R.finish, R.remain, R.progress, R.targets, R.op, R.programs.filter(id => keyOf(H, id) !== 'mode'), R.program].some(l => l.length);
+  let sig = null;
+  if (says || R.doors.length > 1 || R.main.length || R.climate.length || keys.some(k => /power_cool|power_freeze|super_?(cool|frost|freez)|express_fridge/.test(k))) {
+    sig = (KEYS.find(([k]) => hit(k)) || [null])[0];
+    if (sig === 'washer' && hit('dryer') && keys.some(k => /^dryer_(machine|job)_state$|washer_dryer/.test(k))) sig = 'washdry';
+  }
+  // a name: not for an air conditioner or a thermostat ("Wine room"); a fan may be a hood, a water heater a kettle
+  const word = nameKind(devName(D)) || nameKind(D.name) || nameKind(D.model) || nameKind(prefixOf(H, dev));
+  const named = says && !R.climate.length ? word : R.main.some(id => (dom(id) === 'fan' && ['hood', 'purifier'].includes(word)) || (dom(id) === 'water_heater' && ['kettle', 'oven'].includes(word))) ? word : null;
+  const hum = seen.find(id => dom(id) === 'humidifier'), airy = ['humidifier', 'dehumidifier', 'purifier'];
+  if (named && !airy.includes(named) && (!sig || FAMILY.some(f => f.includes(sig) && f.includes(named)))) return named;
+  if (sig) return sig;
+  if (hum) return H.states[hum].attributes?.device_class === 'dehumidifier' || word === 'dehumidifier' ? 'dehumidifier' : 'humidifier';
+  if (seen.some(id => dom(id) === 'fan') && (word === 'purifier' || keys.some(k => /filter_life|filter_lifetime|hepa|pm_?2_?5|purif/.test(k)))) return 'purifier';
+  return airy.includes(word) && R.main.length && !R.climate.length ? word : null;
+}
+// every appliance: [{ device, kind, ids }]. `area` (a function: entity id → its area) keeps those of one area.
+export function appliancesIn(H, idx = deviceIndex(H)) {
+  const out = [];
+  for (const [device, ids] of idx) {
+    const kind = H.devices?.[device] && kindOf(H, device, ids); if (!kind) continue;
+    const e = ids.map(id => H.entities[id]?.area_id).filter(Boolean);
+    out.push({ device, kind, ids, area: H.devices[device].area_id || (e.length && e.every(a => a === e[0]) ? e[0] : null) });
+  }
+  return out;
+}
+// the entities a 3D piece follows when none was picked: what it is doing, and its doors
+export function pieceLinks(H, a) {
+  const R = rolesOf(H, a.ids);
+  const cold = COLD.includes(a.kind), lead = cold ? [] : [R.status, R.main, a.ids.filter(id => H.states?.[id] && isBox(H)(id)), R.phase, R.power].find(l => l.length) || [];
+  const l = [...new Set([lead[0], ...R.doors, ...(a.kind === 'hood' ? R.lights.slice(0, 1) : [])].filter(Boolean))];
+  return l.length ? l : [[...R.temps, ...R.climate, ...R.targets, ...a.ids.filter(id => H.states?.[id])][0]].filter(Boolean);
+}
+// What one piece's card shows. Its entities' own appliance (`device`) when one is recognised; else just the entities, with the
+// power and energy of a plug that has a single outlet (a kettle on a smart plug).
+export function pieceDevice(H, type, ids, idx = deviceIndex(H)) {
+  const own = ids.filter(id => H.states?.[id]), kinds = PIECE_KINDS[type] || [], found = [];
+  let all = [...own];
+  for (const id of own) {
+    const e = H.entities?.[id], dev = e?.device_id && rootOf(H.devices, e.device_id); if (!dev || found.some(f => f.device === dev)) continue;
+    const di = idx.get(dev) || [], k = kindOf(H, dev, di); found.push({ device: dev, kind: k });
+    if (k) { all.push(...di); continue; }
+    if (dom(id) === 'switch' && di.filter(x => ['switch', 'light', 'cover'].includes(dom(x)) && !/led|indicator|child_?lock|lock|backlight/.test(keyOf(H, x))).length === 1) all.push(...di.filter(x => dom(x) === 'sensor' && ['power', 'energy'].includes(H.states[x]?.attributes?.device_class)));
+  }
+  const best = found.find(f => kinds.includes(f.kind)) || found.find(f => f.kind) || null;
+  return { device: best?.device || null, kind: kinds.length ? (best && kinds.includes(best.kind) ? best.kind : kinds[0]) : best?.kind || null, ids: [...new Set(all)] };
+}
+
+/* ---------------- what it is doing ---------------- */
+// minutes, from a duration sensor in any unit, or a text such as "1:05" (hours and minutes) or "0:42:00"
+export function toMinutes(st) {
+  const v = st?.state; if (BADV.includes(v)) return null;
+  const m = /^(\d+):([0-5]?\d)(?::([0-5]?\d))?$/.exec(String(v).trim());
+  if (m) return Number(m[1]) * 60 + Number(m[2]) + (m[3] ? Number(m[3]) / 60 : 0);
+  if (!isNum(v)) return null;
+  const u = unitOf(st).toLowerCase(), k = /^(s|sec|secs|seconds?)$/.test(u) ? 1 / 60 : /^(h|hr|hrs|hours?)$/.test(u) ? 60 : /^(ms)$/.test(u) ? 1 / 60000 : 1;
+  return Number(v) * k;
+}
+const zoneOf = k => (/freez|frost/.test(k) ? 'freezer' : /cooler|fridge|refrigerat/.test(k) ? 'fridge' : /cool_select|flex/.test(k) ? 'flex' : /chiller_left|left_chiller/.test(k) ? 'chiller_left' : /chiller_right|right_chiller/.test(k) ? 'chiller_right' : /chiller/.test(k) ? 'chiller' : /wine/.test(k) ? 'wine' : (/(top|middle|bottom)_zone/.exec(k) || /zone_[123]/.exec(k) || [''])[0]);
+const isTarget = k => /target|setpoint|set_temp|setting_temp/.test(k);
+// entities that ask for something: [id, level] with 'bad' (stops it working) or 'warn'
+const ALERT = /alarm|failure|fault|(^|_)error$|blockage|blocked|(^|_)full$|empty|lack|shortage|overdue|should_be|nearly|refill|water_lacks|reminder|overtime|door_warn|leak|(^|_)no_water$|descaling_in|calc_n_clean_in|salt_low|rinse_aid$|filter_status|dirty|water_tank$/;
+const NOT_ALERT = /alarm_clock|child_lock|threshold|sensitivity|network|radio|config/;
+function alertOf(H, id) {
+  const st = H.states[id], d = dom(id), k = keyOf(H, id), v = stateWord(st.state), dc = st.attributes?.device_class;
+  if (NOT_ALERT.test(k)) return null;
+  const bad = /alarm|failure|fault|error|blockage|blocked|lack$|leak|overdue/.test(k) && !/nearly|reminder/.test(k);
+  if (d === 'binary_sensor') return v === 'on' && (dc === 'problem' || ALERT.test(k)) ? (bad || (dc === 'problem' && !ALERT.test(k)) ? 'bad' : 'warn') : null;
+  if (d !== 'sensor') return null;
+  if (ALERT.test(k) && v === 'present') return bad ? 'bad' : 'warn'; // Home Connect's events: present until confirmed on the appliance
+  if (/^(operational_error|error)$/.test(k) && !isNum(st.state) && !['no_error', 'none', 'ok', 'normal', 'no', 'unknown', 'unavailable', ''].includes(v)) return 'bad';
+  if (/filter/.test(k) && /remain|life/.test(k) && unitOf(st) === '%' && isNum(st.state) && Number(st.state) <= 10) return 'warn';
+  if (/^filter_state/.test(k) && ['buy', 'change', 'clean'].includes(v)) return 'warn';
+  return null;
+}
+const isAlertKey = (H, id) => { const k = keyOf(H, id), d = dom(id); return ['binary_sensor', 'sensor'].includes(d) && !NOT_ALERT.test(k) && ALERT.test(k) && !isNum(H.states[id].state); };
+const USAGE_DC = ['energy', 'power', 'water', 'volume', 'gas', 'weight'], USAGE = /counter|count$|_made$|_done$|consumption|usage|forecast|cycles?$|energy|water_(used|total)/;
+const CARE = /filter|descal|clean|salt|rinse_aid|rinse_level|softening|detergent|dust|brush|mop|water_level|water_tank|tank|twin_dos|i_dos|battery/;
+const SKIP = ['event', 'update', 'calendar', 'image', 'camera', 'notify', 'todo', 'conversation', 'scene', 'remote', 'device_tracker', 'media_player', 'tts', 'stt', 'assist_satellite'];
+
+// Everything a card needs, from its entities now. `now` in ms.
+export function readDevice(H, { ids, kind = null }, now = Date.now()) {
+  const S = H.states || {}, live = ids.filter(id => S[id] && !SKIP.includes(dom(id))), up = live.filter(id => !BADV.includes(S[id].state) || (['button', 'input_button', 'select'].includes(dom(id)) && S[id].state === 'unknown')); // never pressed, or nothing picked: still usable
+  const offline = live.length > 0 && !up.some(id => S[id].state !== 'unknown') || (() => { const c = live.filter(id => !['button', 'light', 'switch'].includes(dom(id))); return c.length > 1 && c.every(id => S[id].state === 'unavailable'); })();
+  const R = rolesOf(H, up), first = l => l[0] || null, st = id => S[id];
+  const out = { kind, offline, R, stage: null, word: null, phase: null, program: null, left: null, end: null, progress: null, temps: [], alerts: [], options: [], buttons: [], usage: [], care: [], more: [], ctl: {} };
+  // integrations that keep it all in one entity's attributes (LG through HACS): run_state, current_course, remain_time, door_open
+  const box = up.find(id => S[id].attributes?.run_state !== undefined || S[id].attributes?.remain_time !== undefined), A = box ? S[box].attributes : {};
+
+  /* the state: the status word, sharpened by the phase; else the thing itself (a plug, a kettle, a hood's fan) */
+  const word = first(R.status), phase = R.phase.find(id => !['none', 'normal', 'no'].includes(stateWord(S[id].state))) || null;
+  let stage = word ? stageOf(S[word].state) || (stateWord(S[word].state) === 'on' ? 'on' : null) : null, src = word;
+  const ph = phase && stageOf(S[phase].state);
+  if ((!stage || stage === 'run') && ph && ['run', 'done', 'wait', 'pause'].includes(ph) && (!word || ph !== 'wait' || stage !== 'run')) { if (!word || ph !== 'run') stage = ph; }
+  if (stage === 'idle' && ph === 'done') stage = 'done'; // stopped, its last phase says finished
+  if (box && (!stage || !word)) { stage = stageOf(A.run_state) || (S[box].state === 'on' ? 'run' : S[box].state === 'off' ? 'off' : stage); src = null; out.word = A.run_state && !BADV.includes(A.run_state) && String(A.run_state) !== '-' ? { text: String(A.run_state) } : null; }
+  if (!word && phase && stage) src = phase;
+  if (!stage && !word) {
+    const m = first(R.main) || first(R.power), p = up.find(id => dom(id) === 'sensor' && S[id].attributes?.device_class === 'power' && isNum(S[id].state));
+    if (m) {
+      const v = stateWord(S[m].state), d = dom(m); src = m;
+      if (d === 'vacuum') stage = { cleaning: 'run', returning: 'run', paused: 'pause', error: 'error', docked: 'idle', idle: 'idle' }[v] || null;
+      else if (['off', 'idle'].includes(v)) stage = 'off';
+      else {
+        stage = 'on';
+        if (p && d === 'switch') { const w = Number(S[p].state) * (unitOf(S[p]) === 'kW' ? 1000 : 1); stage = w > 5 ? 'run' : 'idle'; } // a plug left on: is it really working?
+      }
+    } else if (p) { const w = Number(S[p].state) * (unitOf(S[p]) === 'kW' ? 1000 : 1); stage = w > 5 ? 'run' : 'idle'; }
+  }
+  const act = ['on', 'idle'].includes(stage) && up.find(id => dom(id) === 'binary_sensor' && S[id].attributes?.device_class === 'running' && S[id].state === 'on');
+  if (act) { stage = 'run'; src = act; } // a coffee machine, brewing now
+  // cold appliances are always on: a state of theirs is worth words only when something is wrong
+  if (COLD.includes(kind) && !['error', 'action'].includes(stage)) { stage = null; src = null; out.word = null; }
+  out.stage = stage; if (src && !out.word) out.word = { id: src };
+  const busy = ['run', 'pause', 'wait', 'action', 'error'].includes(stage);
+  if (phase && ['run', 'pause'].includes(stage) && phase !== src) out.phase = phase;
+
+  /* the program, and how long is left */
+  const dash = x => BADV.includes(x) || ['-', 'none', 'off', 'no_program'].includes(stateWord(x));
+  const prog = R.program.find(id => !dash(S[id].state)) || R.programs.find(id => !dash(S[id].state)) || null;
+  if (COLD.includes(kind)) R.programs.splice(0).forEach(id => out.options.push(id)); // a fridge's mode is a setting, not a program
+  out.program = COLD.includes(kind) ? null : prog ? { id: prog } : !dash(A.current_course) ? { text: String(A.current_course) } : null;
+  if (busy) {
+    const mins = R.remain.map(id => toMinutes(S[id])).find(x => x != null) ?? toMinutes({ state: A.remain_time, attributes: {} });
+    const end = R.finish.map(id => Date.parse(S[id].state)).find(x => !isNaN(x) && x > now && x - now < 48 * 36e5) ?? null;
+    if (mins != null && mins > 0) { out.left = Math.max(1, Math.round(mins)); out.end = stage === 'pause' ? null : now + mins * 6e4; }
+    else if (end) { out.left = Math.max(1, Math.round((end - now) / 6e4)); out.end = stage === 'pause' ? null : end; }
+    if (stage !== 'wait') {
+      const pc = R.progress.map(id => Number(S[id].state)).find(x => !isNaN(x)), el = R.elapsed.map(id => toMinutes(S[id])).find(x => x != null), tot = R.total.map(id => toMinutes(S[id])).find(x => x != null) ?? toMinutes({ state: A.initial_time, attributes: {} });
+      if (pc != null) out.progress = pc; else if (out.left && tot > out.left) out.progress = (1 - out.left / tot) * 100; else if (mins > 0 && el > 0) out.progress = el / (el + mins) * 100;
+      if (out.progress != null) out.progress = Math.max(0, Math.min(100, Math.round(out.progress)));
+    }
+  }
+  if (stage === 'done') out.progress = 100;
+
+  /* doors, the light, remote control */
+  out.doors = R.doors.map(id => ({ id, open: doorIs(S[id]) }));
+  if (!out.doors.length && ['on', 'off', true, false].includes(A.door_open)) out.doors.push({ id: box, open: A.door_open === 'on' || A.door_open === true });
+  out.remoteOff = R.remoteOn.length > 0 && R.remoteOn.every(id => S[id].state === 'off');
+
+  /* start, pause, stop: a button each, or one select that does it all (Samsung, LG) */
+  const op = first(R.op), opts = op ? S[op].attributes?.options || [] : [], pick = (role, re) => { const o = opts.find(x => re.test(x)); return first(R[role]) ? { id: first(R[role]) } : o ? { id: op, opt: o } : null; };
+  const go = pick('start', /^(start|run)$/i), pause = pick('pause', /^pause$/i), resume = pick('resume', /^(resume|start|run)$/i) || go, stop = pick('stop', /^(stop|cancel)$/i);
+  if (!offline) {
+    if (stage === 'run') out.ctl.pause = pause;
+    if (stage === 'pause') out.ctl.resume = resume; else if (!['run', 'action', 'error'].includes(stage)) out.ctl.start = go;
+    if (['run', 'pause', 'wait', 'action'].includes(stage)) out.ctl.stop = stop;
+  }
+
+  /* temperatures: one line a compartment, with its reading and what sets it */
+  const Z = new Map(), zone = k => { const z = zoneOf(k); return Z.get(z) || Z.set(z, { zone: z, cur: null, set: null, goal: null }).get(z); };
+  for (const id of R.temps) { const k = keyOf(H, id), z = zone(k); if (isTarget(k)) z.goal ??= id; else z.cur ??= id; }
+  for (const id of R.targets) zone(keyOf(H, id)).set ??= id;
+  for (const id of [...R.climate, ...R.main.filter(x => dom(x) === 'water_heater')]) { const z = zone(R.climate.length > 1 || /freez|refrig|fridge|wine|zone/.test(keyOf(H, id)) ? keyOf(H, id) : ''); z.set ??= id; if (S[id].attributes?.current_temperature != null) z.own = id; }
+  // a reading with no compartment in its name belongs to the only compartment there is
+  if (Z.size === 2 && Z.has('')) { const g = Z.get(''), o = [...Z.values()].find(z => z !== g); if ((!g.cur || !o.cur) && (!g.set || !o.set) && (!g.goal || !o.goal)) { for (const k of ['cur', 'set', 'goal', 'own']) o[k] ??= g[k]; Z.delete(''); } }
+  out.temps = [...Z.values()].filter(z => z.cur || z.set || z.goal || z.own).sort((a, b) => ['fridge', 'chiller', 'flex', 'freezer'].indexOf(a.zone) - ['fridge', 'chiller', 'flex', 'freezer'].indexOf(b.zone));
+
+  /* the rest, by what it is for */
+  const taken = new Set([...R.status, ...R.phase, ...R.finish, ...R.progress, ...R.remain, ...R.elapsed, ...R.total, ...R.doors, ...R.remoteOn, ...R.programs.slice(0, 1), ...R.program, ...R.start, ...R.pause, ...R.resume, ...R.stop, ...(opts.every(o => /^(start|run|stop|pause|resume|cancel)$/i.test(o)) ? R.op : []), ...R.main, ...R.power,
+    ...out.temps.flatMap(z => [z.cur, z.set, z.goal])].filter(Boolean));
+  const diag = id => H.entities?.[id]?.entity_category === 'diagnostic';
+  for (const id of up) {
+    if (taken.has(id)) continue;
+    const d = dom(id), k = keyOf(H, id), a = alertOf(H, id);
+    if (id === act) continue;
+    if (a) { out.alerts.push({ id, level: a }); continue; }
+    if (isAlertKey(H, id)) { out.more.push(id); continue; } // nothing to say now
+    if (['switch', 'input_boolean', 'light', 'select', 'input_select', 'number', 'input_number', 'cover', 'fan', 'lock', 'valve', 'humidifier'].includes(d)) { out.options.push(id); continue; }
+    if (d === 'button' || d === 'input_button') { out.buttons.push(id); continue; }
+    if (d === 'sensor' && (USAGE_DC.includes(st(id).attributes?.device_class) || USAGE.test(k)) && !CARE.test(k)) out.usage.push(id);
+    else if (d === 'sensor' && CARE.test(k)) out.care.push(id);
+    else if (d === 'sensor' && !diag(id) && ['pm25', 'pm10', 'pm1', 'aqi', 'humidity', 'carbon_dioxide', 'volatile_organic_compounds'].includes(st(id).attributes?.device_class)) out.usage.push(id);
+    else out.more.push(id);
+  }
+  out.alerts.sort((a, b) => (a.level === 'warn') - (b.level === 'warn'));
+  return out;
+}
+const doorIs = st => ['on', 'open', 'opened', 'ajar', 'true'].includes(stateWord(st?.state));

@@ -10,6 +10,8 @@ import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calend
 import { carFind, carModel, guessModel, carKind } from './car.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
+import { placeAppliances } from './appliances.js';
+import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS } from './devcard.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -67,7 +69,8 @@ export const toColor = (c, d) => {
 /* ------------------------------------------------------------------ */
 /* registry helpers                                                    */
 /* ------------------------------------------------------------------ */
-export function registry(hass) {
+// `cards: false` (the card's `device_cards: false`): appliances are not told apart from a room's other devices
+export function registry(hass, cards = true) {
   const states = hass?.states || {}, ents = hass?.entities || {}, devs = hass?.devices || {}, areas = hass?.areas || {};
   const floors = hass?.floors || {};
   const areaOf = id => ents[id]?.area_id || devs[ents[id]?.device_id]?.area_id || null;
@@ -100,7 +103,10 @@ export function registry(hass) {
   const PLUG_RE = /plug|socket|outlet|charger|power ?strip|extension|مقبس|قابس|شاحن/i;
   const isPlug = id => String(id).startsWith('switch.') && (dc(id) === 'outlet' || PLUG_RE.test(id) || PLUG_RE.test(name(id)) || !!powerOf(id));
   const plugIcon = id => /charger|شاحن/i.test(`${id} ${name(id)}`) ? 'mdi:cellphone-charging' : 'mdi:power-socket-eu';
-  return { states, ents, devs, areas, floors, areaOf, dc, name, visible, platform, byArea, sameDevice, ofPlatform, powerOf, isPlug, plugIcon };
+  // the appliances (devcard.js), looked for once, when a room asks
+  let aps = null;
+  const appliances = () => (aps ||= cards ? appliancesIn({ states, entities: ents, devices: devs }) : []);
+  return { states, ents, devs, areas, floors, areaOf, dc, name, visible, platform, byArea, sameDevice, ofPlatform, powerOf, isPlug, plugIcon, appliances };
 }
 
 // the level of each Home Assistant floor (its `level`, or its place in the list when it has none)
@@ -114,10 +120,14 @@ export const areaLevel = (R, a) => { const f = R.areas[a]?.floor_id; return f !=
 
 /* entities of one area, sorted into what a room needs */
 export function discoverRoom(R, areaId) {
-  const ids = R.byArea[areaId] || [];
+  const all = R.byArea[areaId] || [];
+  // an appliance keeps its own entities (its card shows them): a fridge's thermometer is not the room's, its door not a door of
+  // the room. Only a hood's light lights the room (an oven's or a fridge's lamp is inside it). A purifier's or a humidifier's thermometer does read the room.
+  const appliances = (R.appliances?.() || []).filter(a => a.area === areaId), own = new Map(appliances.flatMap(a => a.ids.map(id => [id, a.kind])));
+  const ids = all.filter(id => { const k = own.get(id), dom = id.split('.')[0]; return !k || (dom === 'light' && (k === 'hood' || !CLOSED.includes(k))) || (dom === 'sensor' && !CLOSED.includes(k)); });
   const d = id => id.split('.')[0];
   const lc = id => R.name(id).toLowerCase();
-  const temps = ids.filter(id => d(id) === 'sensor' && R.dc(id) === 'temperature' && !/cpu|battery|device temp|processor|chip|board|water|outdoor/.test(lc(id)));
+  const temps = ids.filter(id => d(id) === 'sensor' && R.dc(id) === 'temperature' && !/cpu|battery|device temp|processor|chip|board|water|outdoor|fridge|freezer|refrigerat|\boven\b|k[uü]hlschrank|gefrier|r[eé]frig[eé]|cong[eé]l|ثلاجة|فريزر/.test(lc(id))); // a thermometer kept in the fridge is not the room's
   const hums = ids.filter(id => d(id) === 'sensor' && R.dc(id) === 'humidity');
   const plugs = ids.filter(id => R.isPlug(id)).map(id => ({
     id, name: R.name(id), icon: R.plugIcon(id),
@@ -136,6 +146,7 @@ export function discoverRoom(R, areaId) {
     media: ids.find(id => d(id) === 'media_player') || null,
     // everything else worth a button in the room popup: blinds, plain switches, valves, vacuums…
     entities: ids.filter(id => OTHER_DOMAINS.includes(d(id)) && !R.isPlug(id)),
+    appliances,
   };
 }
 const OTHER_DOMAINS = ['cover', 'switch', 'valve', 'vacuum', 'humidifier', 'siren', 'water_heater'];
@@ -171,6 +182,10 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   car: ['Car', 'mdi:car'], tree: ['Tree', 'mdi:tree'], hedge: ['Hedge', 'mdi:grass'], pool: ['Pool', 'mdi:pool'], sprinkler: ['Sprinkler', 'mdi:sprinkler-variant'], ac: ['AC', 'mdi:air-conditioner'],
   toilet: ['Toilet', 'mdi:toilet'], sink: ['Sink', 'mdi:faucet'], shower: ['Shower', 'mdi:shower-head'], bathtub: ['Bathtub', 'mdi:bathtub-outline'],
   washer: ['Washing machine', 'mdi:washing-machine'], towel: ['Towel warmer', 'mdi:radiator'],
+  // kitchen and laundry appliances (appliances.js)
+  fridge: ['Refrigerator', 'mdi:fridge-outline'], freezer: ['Freezer', 'mdi:snowflake'], oven: ['Oven / range', 'mdi:stove'], cooktop: ['Cooktop', 'mdi:gas-burner'],
+  hood: ['Extractor hood', 'mdi:fan-chevron-up'], dishwasher: ['Dishwasher', 'mdi:dishwasher'], dryer: ['Dryer', 'mdi:tumble-dryer'], airfryer: ['Air fryer', 'mdi:toaster-oven'],
+  coffee: ['Coffee machine', 'mdi:coffee-maker-outline'], kettle: ['Kettle', 'mdi:kettle-outline'],
   // garden pieces
   path: ['Path / paving', 'mdi:road-variant'], planter: ['Raised bed', 'mdi:flower-outline'], bench: ['Garden bench', 'mdi:bench'], picnic: ['Picnic table', 'mdi:table-picnic'],
   shed: ['Garden shed', 'mdi:home-outline'], bbq: ['BBQ', 'mdi:grill'] };
@@ -283,7 +298,7 @@ export function autoFurniture(room) {
     else if (d >= 1.9) { const s = Math.min(0.9, w * 0.5, d - 1.0); f.push({ type: 'shower', room: R, x: x1 + s / 2 + 0.06, z: z2 - s / 2 - 0.06, w: s, d: s, facing: 'n' }); }
   } else if (/laundry|utility/.test(n)) {
     f.push({ type: 'washer', room: R, x: x1 + 0.37, z: z1 + 0.37, w: 0.6, d: 0.6, h: 0.85, facing: 's' });
-    if (w >= 1.5) f.push({ type: 'washer', room: R, x: x1 + 1.0, z: z1 + 0.37, w: 0.6, d: 0.6, h: 0.85, facing: 's', name: 'Dryer' });
+    if (w >= 1.5) f.push({ type: 'dryer', room: R, x: x1 + 1.0, z: z1 + 0.37, w: 0.6, d: 0.6, h: 0.85, facing: 's' });
   } else if (/bed|room|kid|nursery|guest/.test(n) && !/bath|living|dining/.test(n)) {
     const big = /master|parent|main/.test(n);
     f.push({ type: 'rug', room: R, x: cx, z: cz + 0.3, w: w * 0.6, d: d * 0.5, color: 0xa5a9b2 });
@@ -310,13 +325,28 @@ export function autoFurniture(room) {
   return f;
 }
 
+// a kitchen's appliances along its counter (a set that starts with one): a fridge at its end, a range under a hood in the
+// middle, a dishwasher beside it, a kettle and a coffee machine on top, as far as they fit
+function kitchenSet(set, [x1, z1, x2]) {
+  const tops = set.filter(f => f.type === 'block'); if (set[0]?.type !== 'block' || set[0].h !== 0.88) return set;
+  const z = z1 + 0.4, w = x2 - x1, out = []; let end = x2 - 0.1;
+  if (w >= 2.6) { out.push({ type: 'fridge', x: end - 0.35, z: z1 + 0.45, w: 0.7, d: 0.7, facing: 's' }); end -= 0.74; for (const b of tops) b.x1 = end; }
+  const a = x1 + 0.1, L = end - a, m = a + L / 2;
+  if (L >= 1.2) out.push({ type: 'oven', x: m, z, w: 0.6, d: 0.6, facing: 's' }, { type: 'hood', x: m, z: z1 + 0.35, w: 0.6, d: 0.5, facing: 's' });
+  if (L >= 2) out.push({ type: 'dishwasher', x: m - 0.64, z, w: 0.6, d: 0.6, facing: 's' });
+  if (L >= 2.4) out.push({ type: 'kettle', x: a + 0.25, z: z - 0.05 }, { type: 'coffee', x: end - 0.4, z: z - 0.06, w: 0.28, d: 0.38, facing: 's' });
+  return [...set, ...out];
+}
+
 // The automatic set for one room config, written the way YAML writes furniture (from / to corners, #hex colours),
-// so the card editor can turn it into pieces the user can move and change.
-export function autoFurnitureConfig(rc, name) {
+// so the card editor can turn it into pieces the user can move and change. `suggest`: the set the editor suggests, where
+// a kitchen gets its appliances too (automatic kitchens stay as they are).
+export function autoFurnitureConfig(rc, name, suggest = false) {
   const poly = roomOutline(rc), rects = poly ? polyRects(poly) : arr(rc.rects || (rc.rect ? [rc.rect] : [])); if (!rects.length) return [];
   const r2 = x => Math.round(x * 100) / 100;
   const hex = c => '#' + Number(c).toString(16).padStart(6, '0');
-  return autoFurniture({ id: 'x', name: name || rc.name || rc.area || '', garage: garageOf(rc), rects, media: typeof rc.media === 'string' ? rc.media : null }).map(f => {
+  const set = autoFurniture({ id: 'x', name: name || rc.name || rc.area || '', garage: garageOf(rc), rects, media: typeof rc.media === 'string' ? rc.media : null });
+  return (suggest ? kitchenSet(set, rects[0]) : set).map(f => {
     const o = {};
     for (const [k, v] of Object.entries(f)) {
       if (k === 'room' || v === undefined) continue;
@@ -784,7 +814,7 @@ export function cleanConfig(cfg) {
 const MODE_ICON = { scene: 'mdi:palette', script: 'mdi:script-text-play', automation: 'mdi:robot', input_boolean: 'mdi:toggle-switch-outline', switch: 'mdi:toggle-switch-outline', light: 'mdi:lightbulb', fan: 'mdi:fan', input_button: 'mdi:gesture-tap-button', button: 'mdi:gesture-tap-button' };
 export function buildModel(cfg = {}, hass) {
   cfg = cleanConfig(cfg);
-  const R = registry(hass), ownNames = dashNames(cfg); // the names given on this dashboard (names.js)
+  const R = registry(hass, cfg.device_cards !== false), ownNames = dashNames(cfg); // the names given on this dashboard (names.js)
   const house = cfg.house || {};
   const states = R.states;
   const first = (domain, pred = () => true) => Object.keys(states).find(id => id.startsWith(domain + '.') && R.visible(id) && pred(id)) || null;
@@ -829,7 +859,7 @@ export function buildModel(cfg = {}, hass) {
       lightPlace: rc.light_place || undefined,
       tvGlow: rc.tv_glow || rc.tvGlow || undefined, colorLights: arr(rc.color_lights || rc.colorLights),
       simpleLights: arr(rc.simple_lights || rc.simpleLights), labelY: rc.label_height, noLabel: rc.label === false, zoom: rc.zoom, allLights: rc.lights_switch !== false, // lights_switch: false hides the room's all-lights switch
-      ac: rc.ac, auto: !!rc.auto, furniture: rc.furniture,
+      ac: rc.ac, auto: !!rc.auto, furniture: rc.furniture, appliances: rc.appliances === false ? [] : found.appliances || [], // `appliances: false`: no Appliances in this room's panel
       // anything else to show in the room popup ("Other"): `entity_id` or {entity, name, icon}
       entities: arr(rc.entities !== undefined ? rc.entities : found.entities).map(e => (typeof e === 'string' ? { id: e } : { id: e.entity || e.id, name: e.name, icon: e.icon })).filter(e => e.id),
     };
@@ -1058,6 +1088,13 @@ export function buildModel(cfg = {}, hass) {
   }
   // a plant put in a raised bed (no `y` of its own) sits on the bed's fill
   for (const f of furniture) if (f.type === 'plant' && f.y == null) { const b = furniture.find(p => p.type === 'planter' && p.room === f.room && f.x >= Math.min(p.x0, p.x1) && f.x <= Math.max(p.x0, p.x1) && f.z >= Math.min(p.z0, p.z1) && f.z <= Math.max(p.z0, p.z1)); if (b) f.y = num(b.h, 0.45) - 0.05; }
+  // an appliance piece with no entity of its own, in a room with one device of its kind: it follows that device
+  const devOf = id => rootOf(R.devs, R.ents[id]?.device_id), taken = new Set(furniture.flatMap(f => furnEntities(f)).map(devOf).filter(Boolean));
+  for (const r of rooms) for (const type of Object.keys(PIECE_KINDS)) {
+    const list = type === 'vacuum' ? [] : furniture.filter(f => f.type === type && f.room === r.id && !furnEntities(f).length), found = list.length === 1 ? r.appliances.filter(a => PIECE_KINDS[type].includes(a.kind) && !taken.has(a.device)) : [];
+    if (found.length === 1) { list[0].entities = pieceLinks({ states: R.states, entities: R.ents, devices: R.devs }, found[0]); taken.add(found[0].device); }
+  }
+  placeAppliances(furniture); // a kettle on its counter, a range as high as the one it is in…
   furniture.forEach((f, i) => { f.idx = i; f.level = f.room ? lvOfRoom[f.room] ?? lvOf(f.level) : lvOf(f.level); if (!Array.isArray(f.entities)) f.entities = furnEntities(f); });
   for (const r of rooms) r.furnEnts = furniture.filter(f => f.room === r.id).flatMap(f => f.entities);
   // where each light goes (exact points shifted like the rest of the plan); hanging lights go over the room's tables
@@ -1108,7 +1145,7 @@ export function buildModel(cfg = {}, hass) {
     };
   }
   const roomOfEntity = id => rooms.find(r => r.climate === id || r.lights.includes(id) || r.locks.includes(id))?.id || null;
-  const climates = arr(P.climate?.entities).length ? arr(P.climate.entities) : allOf('climate');
+  const climates = arr(P.climate?.entities).length ? arr(P.climate.entities) : allOf('climate', id => !R.appliances().some(a => a.ids.includes(id))); // a freezer's own thermostat is no air conditioner
   const acs = climates.map(id => ({
     id, name: R.name(id), room: roomOfEntity(id),
     power: R.powerOf(id),
@@ -1490,7 +1527,7 @@ export function buildModel(cfg = {}, hass) {
     phoneBadges: cfg.phone_badges == null ? [...PHONE_BADGES_DEFAULT] : arr(cfg.phone_badges).filter(b => PHONE_BADGES.includes(b)),
     viewModes: cfg.view_modes == null ? [...VIEW_MODES] : arr(cfg.view_modes).filter(m => VIEW_MODES.includes(m)),
     cardOrder: cfg.card_order && typeof cfg.card_order === 'object' && !Array.isArray(cfg.card_order) ? cfg.card_order : {},
-    startTab: cfg.start_tab || 'home',
+    startTab: cfg.start_tab || 'home', deviceCards: cfg.device_cards !== false,
     names: ownNames, // the names given on this dashboard: shown as typed (core.js, tc)
   };
 }

@@ -21,6 +21,9 @@ import { screenTimeFlow } from './nodered.js';
 import { t, setLang, isRTL } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
+import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
+import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
+import { PIECE_GROUPS, groupPieces, groupsOnce, groupFor, findPieces } from './palette.js';
 import { movePiece, buildModel, registry, roomWords, roomIcon, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // the full card's themes (`theme`), and what each looks like (the Theme dropdown's help)
@@ -118,13 +121,15 @@ const NEW_PIECE = {
   bathtub: { w: 1.7, d: 0.75, facing: 's' }, washer: { w: 0.6, d: 0.6, h: 0.85, facing: 's' }, towel: { w: 0.5, d: 0.08, y: 0.4, facing: 's' }, ac: { facing: 's', style: 'wall' }, charger: { y: 0.75 }, nightstand: { w: 0.5, d: 0.4, h: 0.55, facing: 's' }, box: { w: 0.8, d: 0.5, h: 0.9 }, block: { w: 2, d: 0.6, h: 0.9 }, vacuum: {},
   car: { facing: 'n', color: '#2563eb' }, tree: { size: 1 }, sprinkler: { radius: 2 },
   hedge: { _span: [1, 0.2], h: 0.9 }, pool: { _span: [1.5, 1] },
+  // kitchen and laundry appliances: standing on the floor, or (no height: they sit on it by themselves) on a counter
+  fridge: { w: 0.7, d: 0.7, facing: 's', style: 'bottom' }, freezer: { w: 0.6, d: 0.65, facing: 's', style: 'upright' }, oven: { w: 0.6, d: 0.6, facing: 's', style: 'range' }, cooktop: { w: 0.6, d: 0.52, facing: 's' },
+  hood: { w: 0.6, d: 0.5, facing: 's', style: 'chimney' }, dishwasher: { w: 0.6, d: 0.6, h: 0.85, facing: 's' }, dryer: { w: 0.6, d: 0.6, h: 0.85, facing: 's' }, airfryer: { w: 0.3, d: 0.36, facing: 's' }, coffee: { w: 0.28, d: 0.38, facing: 's', style: 'espresso' }, kettle: {},
   // garden pieces
   path: { w: 1, d: 3, surface: 'stone' }, planter: { w: 2, d: 0.8, h: 0.45, fill: 'bark' }, bench: { w: 1.6, d: 0.6, back: 'n' }, picnic: { w: 1.6, d: 1.8 },
   shed: { w: 2, d: 1.2, h: 2, facing: 's' }, bbq: {},
   // pieces given by corners: [half width, half depth] around the tap
   stairs: { _span: [1, 0.5], axis: 'x', steps: 8 }, blinds: { _span: [0.6, 0] }, curtain: { _span: [0.8, 0] },
 };
-const PALETTE = ['bed', 'sofa', 'table', 'chair', 'tv', 'ac', 'lamp', 'fan', 'blinds', 'curtain', 'vacuum', 'marker', 'plant', 'rug', 'nightstand', 'charger', 'toilet', 'sink', 'shower', 'bathtub', 'towel', 'washer', 'box', 'block', 'stairs', 'car', 'tree', 'hedge', 'pool', 'sprinkler', 'path', 'planter', 'bench', 'picnic', 'shed', 'bbq'];
 const COLOR_KEY = { table: 'top', bed: 'duvet', lamp: 'shade', fan: 'blade', blinds: 'shade', curtain: 'color' };
 // pieces made of several parts: a colour for each of the other parts too, with the colour the 3D view uses by default
 const PART_COLORS = {
@@ -141,7 +146,7 @@ const UNAVAIL_DEFAULT = ['light', 'switch', 'lock', 'climate', 'cover', 'fan'];
 const UNAVAIL_DOMAINS = [...UNAVAIL_DEFAULT, 'media_player', 'camera', 'sensor', 'binary_sensor', 'vacuum', 'valve', 'humidifier', 'water_heater', 'alarm_control_panel', 'device_tracker', 'number', 'select', 'button'];
 const LOCK_KINDS = [['', 'Automatic (from its name)'], ['padlock', 'Padlock'], ['door', 'Door'], ['sliding', 'Sliding door'], ['gate', 'Gate'], ['garage', 'Garage door'], ['window', 'Window'], ['safe', 'Safe'], ['car', 'Car'], ['locker', 'Locker']];
 // pieces with a front (`facing`) and a size given as w (x) × d (z): a quarter turn swaps the two
-const FRONTED = ['toilet', 'sink', 'shower', 'bathtub', 'washer', 'towel'];
+const FRONTED = ['toilet', 'sink', 'shower', 'bathtub', 'washer', 'towel', ...APPLIANCES.filter(k => k !== 'kettle')];
 const DIR_OPTS = [['n', 'North (up)'], ['e', 'East (right)'], ['s', 'South (down)'], ['w', 'West (left)']];
 // option lists are translated when a form is drawn
 const trOpts = schema => schema.map(x => (x.schema ? { ...x, schema: trOpts(x.schema) } : x.selector?.select ? { ...x, selector: { select: { ...x.selector.select, options: x.selector.select.options.map(o => ({ ...o, label: t(o.label) })) } } } : x));
@@ -149,6 +154,7 @@ const num = (o, step = 0.05, min = 0, max = 10, unit = 'm') => ({ number: { min,
 const sel = opts => ({ select: { mode: 'dropdown', options: opts.map(([value, label]) => ({ value, label })) } });
 // kiosk mode: what is hidden from someone
 const KIOSK_SEL = sel([['none', 'Show everything'], ['header', 'Hide the top bar'], ['sidebar', 'Hide the sidebar'], ['both', 'Hide the top bar and the sidebar']]);
+const HOBS = [['induction', 'Glass (induction)'], ['gas', 'Gas']];
 const PIECE_FIELDS = {
   toilet: [['facing', sel(DIR_OPTS)]], sink: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)]], shower: [['w', num()], ['d', num()], ['facing', sel(DIR_OPTS)]],
   bathtub: [['w', num()], ['d', num()], ['facing', sel(DIR_OPTS)]], washer: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)]], towel: [['w', num()], ['y', num()], ['facing', sel(DIR_OPTS)]],
@@ -157,6 +163,14 @@ const PIECE_FIELDS = {
   table: [['w', num()], ['d', num()], ['h', num()]], chair: [['face', sel(DIR_OPTS)]],
   sofa: [['back', sel(DIR_OPTS)], ['arms', sel([['both', 'Both'], ['start', 'Start'], ['end', 'End'], ['none', 'None']])]],
   bed: [['width', num()], ['length', num()], ['head', sel(DIR_OPTS)]], plant: [['kind', sel([['pot', 'Pot plant'], ['palm', 'Palm (fan palm)'], ['banana', 'Banana'], ['fern', 'Fern'], ['shrub', 'Shrub'], ['grass', 'Ornamental grass']])], ['size', num(0, 0.1, 0.2, 3, '×')], ['stems', num(0, 1, 1, 7, '')], ['y', num()]],
+  fridge: [['style', sel([['bottom', 'Freezer below'], ['top', 'Freezer on top'], ['side', 'Side by side'], ['single', 'One door']])], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()]],
+  freezer: [['style', sel([['upright', 'Upright'], ['chest', 'Chest']])], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()]],
+  oven: [['style', sel([['range', 'Range (oven and hob)'], ['built-in', 'Built-in oven']])], ['hob', sel(HOBS)], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()], ['y', num()]],
+  cooktop: [['hob', sel(HOBS)], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['y', num()]],
+  hood: [['style', sel([['chimney', 'Chimney'], ['slim', 'Slim']])], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['y', num()]],
+  dishwasher: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)]], dryer: [['w', num()], ['d', num()], ['h', num()], ['y', num()], ['facing', sel(DIR_OPTS)]],
+  airfryer: [['w', num()], ['d', num()], ['h', num()], ['y', num()], ['facing', sel(DIR_OPTS)]],
+  coffee: [['style', sel([['espresso', 'Espresso machine'], ['drip', 'Filter coffee maker']])], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()], ['y', num()]], kettle: [['h', num()], ['y', num()]],
   // garden pieces
   path: [['surface', sel(SURFACES.map(([v, l]) => [v, l]))], ['w', num()], ['d', num()]], planter: [['fill', sel(SURFACES.map(([v, l]) => [v, l]))], ['h', num()], ['edge', num(0, 0.01, 0.02, 0.4)], ['w', num()], ['d', num()]],
   bench: [['back', sel([...DIR_OPTS, ['none', 'No back']])], ['w', num()], ['d', num()], ['h', num()]], picnic: [['w', num()], ['d', num()]], shed: [['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()]],
@@ -167,16 +181,20 @@ const PIECE_FIELDS = {
 };
 const ENTITY_FILTER = { ac: { domain: 'climate' }, sink: { domain: ['light', 'switch'] }, towel: { domain: ['switch', 'climate', 'input_boolean'] },
   washer: { domain: ['switch', 'sensor', 'binary_sensor', 'input_boolean'] }, shower: { domain: ['switch', 'sensor', 'binary_sensor', 'water_heater', 'input_boolean'] }, lamp: { domain: 'light' }, nightstand: { domain: ['light', 'switch', 'sensor', 'binary_sensor', 'media_player'] }, fan: { domain: 'fan' }, tv: { domain: 'media_player' }, blinds: { domain: 'cover' }, curtain: { domain: 'cover' }, vacuum: { domain: 'vacuum' },
-  car: { domain: ['binary_sensor', 'device_tracker', 'person', 'sensor', 'input_boolean'] }, sprinkler: { domain: ['valve', 'switch', 'input_boolean'] } };
-const ENT_LABEL = { sink: 'Mirror light (the mirror glows while it is on)', washer: 'Plug, power sensor or status (the drum turns while it runs)',
+  car: { domain: ['binary_sensor', 'device_tracker', 'person', 'sensor', 'input_boolean'] }, sprinkler: { domain: ['valve', 'switch', 'input_boolean'] },
+  ...Object.fromEntries(APPLIANCES.map(k => [k, { domain: [...(k === 'hood' ? ['fan', 'light'] : []), 'switch', 'sensor', 'binary_sensor', 'input_boolean', ...(['kettle', 'fridge', 'freezer', 'oven'].includes(k) ? ['water_heater', 'climate'] : []), 'select', 'number', 'button'] }])) };
+const ENT_LABEL = { fridge: 'Door sensor (the door opens in 3D), temperatures…', freezer: 'Door sensor (the door opens in 3D), temperatures…', oven: 'Plug, power sensor or status (it glows while it runs)', cooktop: 'Plug, power sensor or status (the zones glow while it runs)',
+  hood: 'Fan, switch or light (steam rises while it runs, its light glows)', dishwasher: 'Plug, power sensor or status (its light shows while it runs)', dryer: 'Plug, power sensor or status (the drum turns while it runs)', airfryer: 'Plug, power sensor or status (it glows while it runs)',
+  coffee: 'Plug, power sensor or status (steam while it runs)', kettle: 'Plug, power sensor or status (steam while it runs)', sink: 'Mirror light (the mirror glows while it is on)', washer: 'Plug, power sensor or status (the drum turns while it runs)',
   shower: 'Water heater, switch or humidity sensor (steam while it is on, or above 70 %)', towel: 'Switch (the rails glow warm while it is on)' };
-const PIECE_LABELS = { w: 'Width', surface: 'Surface', fill: 'Filled with', edge: 'Border thickness', plug: 'Phone charger plug (the phone shows while it charges)', power: 'Charger power sensor (found from the plug when empty)', charging_w: 'Charging above', drawers: 'Drawers', lamp: 'Table lamp on top', trunk: 'Trunk colour', d: 'Depth', h: 'Height', y: 'Height above the floor', width: 'Width', length: 'Length', head: 'Head of the bed', back: 'Back side', arms: 'Arms', face: 'Faces', facing: 'Front faces', size: 'Size', radius: 'Radius', axis: 'Direction', mode: 'Mode', steps: 'Steps', side: 'Curtain panels', inset: 'Distance from the wall', reverse: 'Climbs the other way' };
+const PIECE_LABELS = { w: 'Width', surface: 'Surface', fill: 'Filled with', edge: 'Border thickness', plug: 'Phone charger plug (the phone shows while it charges)', power: 'Charger power sensor (found from the plug when empty)', charging_w: 'Charging above', drawers: 'Drawers', lamp: 'Table lamp on top', trunk: 'Trunk colour', d: 'Depth', h: 'Height', y: 'Height above the floor', width: 'Width', length: 'Length', head: 'Head of the bed', back: 'Back side', arms: 'Arms', face: 'Faces', facing: 'Front faces', size: 'Size', radius: 'Radius', axis: 'Direction', mode: 'Mode', steps: 'Steps', side: 'Curtain panels', inset: 'Distance from the wall', hob: 'Hob', reverse: 'Climbs the other way' };
 
 // garden pieces. Clearer labels for their fields and main colour; the palette of an outdoor room starts with them
-const GARDEN_LABELS = { planter: { h: 'Height', edge: 'Border thickness', fill: 'Filled with' }, bench: { h: 'Seat height', back: 'Back side' }, shed: { facing: 'Door faces', h: 'Wall height' },
+const ON_TOP = 'Height above the floor (empty: sits on the counter under it)';
+const GARDEN_LABELS = { ...Object.fromEntries(COUNTERTOP.map(k => [k, { y: ON_TOP }])), dryer: { y: 'Height above the floor (empty: sits on the washing machine under it)' },
+  ...Object.fromEntries(['fridge', 'freezer', 'oven', 'hood', 'coffee'].map(k => [k, { style: 'Type', ...(k === 'coffee' ? { y: ON_TOP } : {}) }])), planter: { h: 'Height', edge: 'Border thickness', fill: 'Filled with' }, bench: { h: 'Seat height', back: 'Back side' }, shed: { facing: 'Door faces', h: 'Wall height' },
   plant: { kind: 'Kind of plant', stems: 'Stems (more than 1: a clump, palms)', y: 'Raised by (empty: sits on a raised bed by itself)' }, path: { surface: 'Surface' } };
 const MAIN_LABEL = { sofa: 'Colour (frame and back)', planter: 'Border colour', bench: 'Timber colour', picnic: 'Timber colour', shed: 'Wall colour', plant: 'Leaf colour' };
-const GARDEN_PAL = ['path', 'planter', 'plant', 'tree', 'hedge', 'bench', 'picnic', 'shed', 'bbq', 'pool', 'sprinkler', 'lamp', 'table', 'chair'];
 const clone = o => JSON.parse(JSON.stringify(o || {}));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const r2 = v => Math.round(v * 100) / 100;
@@ -210,12 +228,14 @@ function footprint(f) {
   if (t === 'car') { const L = N(f.length, 4.3), W = N(f.width, 1.8), ew = ['e', 'w'].includes(f.facing); return { rect: ew ? [x - L / 2, z - W / 2, x + L / 2, z + W / 2] : [x - W / 2, z - L / 2, x + W / 2, z + L / 2] }; }
   if (t === 'plant') return circ(0.4 * N(f.size, 1));
   if (t === 'bbq') return circ(0.35);
+  if (t === 'kettle') return circ(0.1);
   if (t === 'cylinder' || t === 'ball') return circ(N(f.radius, 0.2));
   let w, d;
   if (t === 'bed') { const across = N(f.width, 1.4), along = N(f.length, 2); [w, d] = ['e', 'w'].includes(f.head) ? [along, across] : [across, along]; }
   else if (t === 'chair') { w = d = 0.46; }
   else if (t === 'tv') { const s = N(f.w, 1.6); [w, d] = ['e', 'w'].includes(f.facing) ? [0.1, s] : [s, 0.1]; }
   else if (t === 'charger') { w = 0.1; d = 0.17; }
+  else if (APPLIANCES.includes(t)) [w, d] = applianceBox({ ...f, type: t });
   else { const D = { table: [1.2, 0.8], rug: [2, 1.5], sofa: [2, 0.9], nightstand: [0.5, 0.4], toilet: [0.4, 0.65], sink: [0.8, 0.5], shower: [0.9, 0.9], bathtub: [1.7, 0.75], washer: [0.6, 0.6], towel: [0.5, 0.08], path: [1, 3], planter: [2, 0.8], bench: [1.6, 0.6], picnic: [1.6, 1.8], shed: [2, 1.2] }[t] || [t === 'box' ? 0.5 : 1, t === 'box' ? 0.5 : 1]; w = N(f.w, D[0]); d = N(f.d, D[1]); }
   return { rect: [x - w / 2, z - d / 2, x + w / 2, z + d / 2] };
 }
@@ -236,7 +256,7 @@ function sizePiece(f, x1, z1, x2, z2) {
     return;
   }
   if (f.from && f.to) { f.from = [r2(Math.min(x1, x2)), r2(Math.min(z1, z2))]; f.to = [r2(Math.max(x1, x2)), r2(Math.max(z1, z2))]; return; }
-  if (['lamp', 'fan', 'marker', 'plant', 'cylinder', 'ball', 'chair', 'charger', 'vacuum', 'tree', 'sprinkler', 'ac', 'bbq'].includes(t)) return;
+  if (['lamp', 'fan', 'marker', 'plant', 'cylinder', 'ball', 'chair', 'charger', 'vacuum', 'tree', 'sprinkler', 'ac', 'bbq', 'kettle'].includes(t)) return;
   if (t === 'car') { const ew = ['e', 'w'].includes(f.facing); f.x = cx; f.z = cz; f.length = ew ? w : d; f.width = ew ? d : w; return; } // fixed size (or set in the form)
   f.x = cx; f.z = cz;
   if (t === 'bed') { const ew = ['e', 'w'].includes(f.head); f.width = ew ? d : w; f.length = ew ? w : d; }
@@ -245,7 +265,7 @@ function sizePiece(f, x1, z1, x2, z2) {
 }
 // turn a piece a quarter to the right
 // round pieces look the same whichever way they face: there is nothing to turn
-const ROUND = ['lamp', 'fan', 'marker', 'plant', 'tree', 'sprinkler', 'cylinder', 'ball', 'bbq'];
+const ROUND = ['lamp', 'fan', 'marker', 'plant', 'tree', 'sprinkler', 'cylinder', 'ball', 'bbq', 'kettle'];
 // a quarter turn clockwise: the side a piece faces moves on (n → e → s → w), its footprint swaps width and depth
 function turnPiece(f) {
   const t = String(f.type || 'box').toLowerCase(); if (ROUND.includes(t)) return false;
@@ -294,7 +314,7 @@ class SweetHomeCardEditor extends HTMLElement {
     if (this._config.view_allow !== undefined) { delete this._config.view_allow; setTimeout(() => { this._emit(); this._render(); }, 0); }
   }
   set hass(h) { const first = !this._hass; this._hass = h; setLang(this._config?.language || h?.locale?.language || h?.language); this._R = null; if (first) this._render(); else this.querySelectorAll('ha-form').forEach(f => { f.hass = h; }); }
-  get _reg() { return (this._R ||= registry(this._hass)); }
+  get _reg() { return (this._R ||= registry(this._hass, this._config?.device_cards !== false)); }
 
   /* ---------------- config changes, undo / redo ---------------- */
   // `typing`: a change from a text field; changes within 0.8 s are one undo step
@@ -575,6 +595,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-sugg{display:flex;flex-wrap:wrap;gap:6px}.sh-sugg .sh-chip ha-icon{--mdc-icon-size:16px}
       .sh-pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
       .sh-pal button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:10px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;font-size:12px;cursor:pointer}
+      .sh-add .sh-chips{margin-bottom:10px}.sh-chips button ha-icon{--mdc-icon-size:16px;margin-inline-end:6px;vertical-align:-3px}.sh-pals{display:flex;flex-direction:column}
       .sh-pal button.on{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 14%,transparent)}
       .sh-search{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
       .sh-cols{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px 12px;border:1px solid var(--divider-color);border-radius:12px}.sh-cols button[disabled]{opacity:.4;cursor:default}
@@ -677,6 +698,7 @@ class SweetHomeCardEditor extends HTMLElement {
     if (n) return [t(n > 1 ? '{0} things to check' : '{0} thing to check', n), true];
     const R = this._reg, found = r.area ? discoverRoom(R, r.area) : {}, ids = new Set();
     for (const [key, , fkey] of ROLES) for (const id of this._roleList(r, key, fkey, found)[0]) ids.add(id);
+    for (const a of found.appliances || []) ids.add(a.device); // an appliance counts once
     const f = arr(r.furniture).length;
     return [[r.outdoor ? t('Outdoor') : t('Shape ✓'), ids.size ? t(ids.size > 1 ? '{0} devices' : '{0} device', ids.size) : t('No devices'), ...(f ? [t(f > 1 ? '{0} pieces' : '{0} piece', f)] : [])].join(' · '), false];
   }
@@ -809,7 +831,7 @@ class SweetHomeCardEditor extends HTMLElement {
       if (k === 'wizard') return this._wizStart();
       if (k === 'open') { this._guideOpen = true; return this._render(); }
       if (k === 'off') { this._guideOff = true; store.set('sweet-home-guide-off', '1'); return this._render(); }
-      if (k === 'suggest-all') { for (const [i, x] of rooms.entries()) if (!Array.isArray(x.furniture) && hasShape(x)) x.furniture = autoFurnitureConfig(x, this._roomName(x, i)); this._emit(); this._mode = 'furniture'; return this._render(); }
+      if (k === 'suggest-all') { for (const [i, x] of rooms.entries()) if (!Array.isArray(x.furniture) && hasShape(x)) x.furniture = autoFurnitureConfig(x, this._roomName(x, i), true); this._emit(); this._mode = 'furniture'; return this._render(); }
       this._mode = { 'go-shape': 'shape', 'go-ent': 'entities', 'go-furn': 'furniture' }[k];
       if (this._mode === 'entities') this._seenEnt = true;
       this._render();
@@ -1536,7 +1558,11 @@ class SweetHomeCardEditor extends HTMLElement {
         ${ids.length ? ids.map(id => this._entRowHtml(r, key, id)).join('') : `<div class="sh-hint">${t('None.')}</div>`}</div>`);
     }
     // area entities that aren't shown anywhere yet
-    const sugg = (R.byArea[r.area] || []).filter(id => !assigned.has(id));
+    const aps = r.appliances === false ? [] : found.appliances || [], inAp = new Set(aps.flatMap(a => a.ids));
+    if (aps.length) html.push(`<div class="sh-role" data-aps><h4><ha-icon icon="mdi:fridge-outline"></ha-icon>${t('Appliances')}<small>${t('found in area')}</small></h4>
+      <div class="sh-sugg">${aps.map(a => `<span class="sh-chip"><ha-icon icon="${DEV_KINDS[a.kind][1]}"></ha-icon>${esc(devName(R.devs[a.device]) || t(DEV_KINDS[a.kind][0]))}</span>`).join('')}</div>
+      <div class="sh-hint" style="margin-top:6px">${t('Each has a row in the room’s panel that opens its own card: what it is doing, its temperatures, programs and options.')}</div></div>`);
+    const sugg = (R.byArea[r.area] || []).filter(id => !assigned.has(id) && !inAp.has(id));
     html.push(`<div class="sh-role"><h4><ha-icon icon="mdi:plus-circle-outline"></ha-icon>${t('Add')}</h4>
       ${sugg.length ? `<div class="sh-hint" style="margin-bottom:6px">${t('Also in this area:')}</div><div class="sh-sugg">${sugg.slice(0, 30).map(id => `<button class="sh-chip" data-addent="${id}"><ha-icon icon="mdi:plus"></ha-icon>${nm(id)}</button>`).join('')}</div>` : ''}
       <div class="sh-anyslot" style="margin-top:8px"></div></div>`);
@@ -2531,8 +2557,8 @@ class SweetHomeCardEditor extends HTMLElement {
   // A piece close to a wall (up to 35 cm) is pulled flat against it: counters, cabinets, sofas, beds… go where a wall
   // is, not a grid step away from it. It stops at the wall's inner face (walls are drawn on the room's edge lines).
   _toWall(f, again = false) {
-    const t = String(f.type || 'box'); if (t === 'ac' && f.style === 'cassette') return; if (['lamp', 'fan', 'marker', 'plant', 'cylinder', 'ball', 'tree', 'sprinkler', 'rug', 'pool', 'car', 'blinds', 'curtain', 'stairs'].includes(t)) return;
-    const b = fpBox(footprint(f)), MAG = 0.35, IN = 0.06; let dx = 0, dz = 0, bx = MAG, bz = MAG, fx = null, fz = null;
+    const t = String(f.type || 'box'); if (t === 'ac' && f.style === 'cassette') return; if (['lamp', 'fan', 'marker', 'plant', 'cylinder', 'ball', 'tree', 'sprinkler', 'kettle', 'rug', 'pool', 'car', 'blinds', 'curtain', 'stairs'].includes(t)) return;
+    const b = fpBox(footprint(f)), MAG = APPLIANCES.includes(t) ? 0.45 : 0.35, IN = 0.06; /* a fridge is deep: tapped on the wall's line, it still goes against it */ let dx = 0, dz = 0, bx = MAG, bz = MAG, fx = null, fz = null;
     for (const [x1, z1, x2, z2] of this._wallSegsHere()) {
       if (Math.abs(x1 - x2) < 1e-6) { // a wall along z at x = x1: the piece's left or right side goes to it
         if (Math.min(z1, z2) > b[3] - 0.05 || Math.max(z1, z2) < b[1] + 0.05) continue;
@@ -2548,36 +2574,77 @@ class SweetHomeCardEditor extends HTMLElement {
     }
     if (dx || dz) movePiece(f, r2(dx), r2(dz));
   }
+  // Top to bottom: the piece picked on the plan and its settings, the list to add from (search, groups), what is in the room
   _mFurniture(box, r) {
     const auto = !Array.isArray(r.furniture) && this._H.auto_furniture && r.furniture !== false;
     const list = arr(Array.isArray(r.furniture) ? r.furniture : []);
-    const f = list[this._fsel];
+    const f = list[this._fsel], name = this._roomName(r, this._sel);
+    const at = `${this._sel}|${name}`; if (this._palRoom !== at) { this._palRoom = at; this._palGroup = groupFor(r, name); this._palQ = ''; } // each room starts on its own group
+    const tile = k => `<button data-pal="${k}" class="${this._place === k ? 'on' : ''}" aria-pressed="${this._place === k}"><ha-icon icon="${FURN_TYPES[k][1]}"></ha-icon>${t(FURN_TYPES[k][0])}</button>`;
+    const head = txt => `<div class="sh-esec"><small>${esc(txt)}</small></div>`;
     box.innerHTML = `<div class="sh-ed">
       ${auto ? '<div class="sh-hint">This room uses automatic furniture (from its name). Placing, moving or suggesting a piece turns it into pieces you can change.</div>' : ''}
-      ${r.outdoor ? `<div class="sh-hint">${t('Garden: lay paths, paving and patios with Path / paving and pick the surface; Raised bed makes a bordered bed of bark, soil or gravel. Plants and garden lights put in a raised bed sit on top of it. For fences, go to Shape, Draw with: Separate walls, then pick Fence or Trellis fence as its kind.')} <br><button class="sh-btn" data-gofence style="margin-top:6px"><ha-icon icon="mdi:fence"></ha-icon>${t('Fences & trellis')}</button></div>` : ''}
-      <div class="sh-pal">${(r.outdoor ? [...GARDEN_PAL, ...PALETTE.filter(k => !GARDEN_PAL.includes(k))] : PALETTE).map(k => `<button data-pal="${k}" class="${this._place === k ? 'on' : ''}"><ha-icon icon="${FURN_TYPES[k][1]}"></ha-icon>${t(FURN_TYPES[k][0])}</button>`).join('')}</div>
-      <div class="sh-row"><button data-suggest><ha-icon icon="mdi:auto-fix"></ha-icon>${t(list.length ? 'Replace with a suggested set' : 'Suggest furniture')}</button>
-        ${list.length ? `<button data-clear class="del"><ha-icon icon="mdi:delete-sweep-outline"></ha-icon>${t('Remove all')}</button>` : ''}
-        ${r.furniture === false ? '' : `<button data-none><ha-icon icon="mdi:cancel"></ha-icon>${t('No furniture')}</button>`}</div>
       <div class="sh-piece"></div>
-      ${list.length ? `<div class="sh-sugg">${list.map((p, k) => `<button class="sh-chip" data-pick="${k}" style="${k === this._fsel ? 'border-color:var(--primary-color)' : ''}"><ha-icon icon="${FURN_TYPES[p.type]?.[1] || 'mdi:shape-outline'}"></ha-icon>${esc(p.name || t(FURN_TYPES[p.type]?.[0] || p.type))}${furnEntities(p).length ? ` <span class="sh-tag">${t('linked')}</span>` : ''}</button>`).join('')}</div>` : ''}
+      <div class="sh-add">${head(t('Add a piece'))}
+        <div class="sh-search"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" data-palq value="${esc(this._palQ)}" placeholder="${esc(t('Find a piece: fridge, sofa, lamp…'))}" aria-label="${esc(t('Find a piece: fridge, sofa, lamp…'))}"></div>
+        <div class="sh-chips" role="group" aria-label="${esc(t('Groups'))}">${[...PIECE_GROUPS, ['all', 'All', 'mdi:view-grid-outline']].map(([k, n, i]) => `<button data-palg="${k}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>
+        <div class="sh-pals"></div></div>
+      ${r.outdoor ? `<div class="sh-hint">${t('Garden: lay paths, paving and patios with Path / paving and pick the surface; Raised bed makes a bordered bed of bark, soil or gravel. Plants and garden lights put in a raised bed sit on top of it. For fences, go to Shape, Draw with: Separate walls, then pick Fence or Trellis fence as its kind.')} <br><button class="sh-btn" data-gofence style="margin-top:6px"><ha-icon icon="mdi:fence"></ha-icon>${t('Fences & trellis')}</button></div>` : ''}
+      <div>${head(t('In this room ({0})', list.length))}
+        ${list.length ? `<div class="sh-sugg" style="margin-bottom:10px">${list.map((p, k) => `<button class="sh-chip" data-pick="${k}" aria-pressed="${k === this._fsel}" style="${k === this._fsel ? 'border-color:var(--primary-color)' : ''}"><ha-icon icon="${FURN_TYPES[p.type]?.[1] || 'mdi:shape-outline'}"></ha-icon>${esc(p.name || t(FURN_TYPES[p.type]?.[0] || p.type))}${furnEntities(p).length ? ` <span class="sh-tag">${t('linked')}</span>` : ''}</button>`).join('')}</div>` : ''}
+        <div class="sh-row"><button data-suggest><ha-icon icon="mdi:auto-fix"></ha-icon>${t(list.length ? 'Replace with a suggested set' : 'Suggest furniture')}</button>
+        ${list.length ? `<button data-clear class="del"><ha-icon icon="mdi:delete-sweep-outline"></ha-icon>${t('Remove all')}</button>` : ''}
+        ${r.furniture === false ? '' : `<button data-none><ha-icon icon="mdi:cancel"></ha-icon>${t('No furniture')}</button>`}</div></div>
     </div>`;
-    box.querySelectorAll('[data-pal]').forEach(b => b.addEventListener('click', () => { this._place = this._place === b.dataset.pal ? null : b.dataset.pal; this._fsel = null; this._render(); }));
-    box.querySelector('[data-suggest]').addEventListener('click', () => { r.furniture = autoFurnitureConfig(r, this._roomName(r, this._sel)); this._fsel = null; this._emit(); this._render(); });
+    // the list: what the search finds, else the group picked (All: every group under its name). Typing redraws only this.
+    const pals = box.querySelector('.sh-pals'), grid = ks => `<div class="sh-pal">${ks.map(tile).join('')}</div>`;
+    const draw = () => {
+      const q = this._palQ.trim(), hits = q ? findPieces(q, t) : null;
+      box.querySelectorAll('[data-palg]').forEach(b => { const on = !q && b.dataset.palg === this._palGroup; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      pals.innerHTML = hits ? (hits.length ? grid(hits) : `<div class="sh-hint" style="margin-bottom:6px">${t('No piece by that name. A Device stands for anything else: a sensor, a plug, a speaker…')}</div>${grid(['marker'])}`)
+        : this._palGroup === 'all' ? groupsOnce().map(([, n, , ks]) => head(t(n)) + grid(ks)).join('') : grid(groupPieces(this._palGroup));
+      pals.querySelectorAll('[data-pal]').forEach(b => b.addEventListener('click', () => { this._place = this._place === b.dataset.pal ? null : b.dataset.pal; this._fsel = null; this._render(); this._showPlan(); }));
+    };
+    draw();
+    box.querySelector('[data-palq]').addEventListener('input', e => { this._palQ = e.target.value; draw(); });
+    box.querySelectorAll('[data-palg]').forEach(b => b.addEventListener('click', () => { this._palGroup = b.dataset.palg; this._palQ = box.querySelector('[data-palq]').value = ''; draw(); }));
+    box.querySelector('[data-suggest]').addEventListener('click', () => { r.furniture = autoFurnitureConfig(r, name, true); this._fsel = null; this._emit(); this._render(); });
     box.querySelector('[data-clear]')?.addEventListener('click', () => { r.furniture = []; this._fsel = null; this._emit(); this._render(); });
     box.querySelector('[data-none]')?.addEventListener('click', () => { r.furniture = false; this._fsel = null; this._emit(); this._render(); });
     box.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { this._fsel = +b.dataset.pick; this._render(); }));
     box.querySelector('[data-gofence]')?.addEventListener('click', () => { this._mode = 'shape'; this._stool = 'wall'; this._wsel = null; this._place = null; this._fsel = null; this._render(); });
-    if (f) this._pieceForm(box.querySelector('.sh-piece'), r, f);
+    if (f) { this._pieceForm(box.querySelector('.sh-piece'), r, f); this._pieceFollows(box.querySelector('.sh-piece'), r, f, list); } else box.querySelector('.sh-piece').remove();
+  }
+  // an appliance piece with nothing linked: says which device of the room it follows by itself (as the model does)
+  _pieceFollows(slot, r, f, list) {
+    const kinds = f.type !== 'vacuum' && PIECE_KINDS[f.type]; if (!kinds || !r.area || r.appliances === false || furnEntities(f).length || this._config?.device_cards === false) return;
+    if (list.filter(p => p.type === f.type && !furnEntities(p).length).length !== 1) return;
+    const R = this._reg, dev = id => rootOf(R.devs, R.ents[id]?.device_id), taken = new Set(arr(this._rooms).flatMap(x => arr(Array.isArray(x.furniture) ? x.furniture : [])).flatMap(furnEntities).map(dev));
+    const found = (discoverRoom(R, r.area).appliances || []).filter(a => kinds.includes(a.kind) && !taken.has(a.device)); if (found.length !== 1) return;
+    const h = document.createElement('div'); h.className = 'sh-hint'; h.dataset.follows = '1'; slot.appendChild(h);
+    h.textContent = t('Nothing linked: it follows {0}, the only one found in this area. A tap on it in 3D opens its card.', devName(R.devs[found[0].device]) || t(DEV_KINDS[found[0].kind][0]));
+  }
+  // a piece picked from the list while the plan is scrolled out of sight: back to it, to tap where it goes
+  _showPlan() {
+    const svg = this._place && this.querySelector('.sh-plan'), b = svg?.getBoundingClientRect();
+    if (b?.height && b.bottom < 120) (this.querySelector('.sh-modehint') || svg).scrollIntoView({ block: 'start' });
+  }
+  // another type of an appliance (a chest freezer, a side by side fridge): its usual size, unless a size of its own was set
+  _styleSize(f, was) {
+    const ew = f.facing === 'e' || f.facing === 'w', swap = ([a, d]) => (ew ? [d, a] : [a, d]), [w0, d0] = swap(applianceSize(f.type, was)), [w1, d1] = swap(applianceSize(f.type, f.style));
+    if ((w0 === w1 && d0 === d1) || N(f.w, w0) !== w0 || N(f.d, d0) !== d0) return;
+    f.w = w1; f.d = d1; this._toWall(f);
   }
   _pieceForm(slot, r, f) {
-    const ty = f.type, ck = COLOR_KEY[ty] || 'color', fields = (PIECE_FIELDS[ty] || []).filter(([k]) => !(ty === 'plant' && k === 'stems' && f.kind !== 'palm')), mainLabel = MAIN_LABEL[ty] || 'Colour'; // Stems only for a palm
+    const ty = f.type, ck = COLOR_KEY[ty] || 'color', fields = (PIECE_FIELDS[ty] || []).filter(([k]) => !(ty === 'plant' && k === 'stems' && f.kind !== 'palm') && !(ty === 'oven' && k === (f.style === 'built-in' ? 'hob' : 'y'))), mainLabel = MAIN_LABEL[ty] || 'Colour'; // Stems only for a palm
     const ents = furnEntities(f);
     const parts = PART_COLORS[ty] || [];
     const data = { name: f.name || '', entities: ents, badge: f.badge !== false, color: hex2rgb(f[ck]) };
     for (const [k, , d] of parts) data['c_' + k] = hex2rgb(typeof f[k] === 'string' ? f[k] : d);
     for (const [k] of fields) if (f[k] !== undefined) data[k] = f[k];
     if (ty === 'nightstand') { data.lamp = f.lamp !== false; data.drawers ??= 2; }
+    if (DEFAULT_STYLE[ty]) data.style ??= DEFAULT_STYLE[ty];
+    if (fields.some(([k]) => k === 'hob')) data.hob ??= 'induction';
     // a car with a text sensor (a camera's state, "parked" / "away"…): the exact state that means parked
     const carState = ty === 'car' && ents.length ? this._hass.states[ents[0]]?.state : undefined;
     if (ty === 'car' && ents.length) data.parked_state = f.parked_state != null ? String(f.parked_state) : '';
@@ -2603,14 +2670,15 @@ class SweetHomeCardEditor extends HTMLElement {
       if (ids.length === 1) f.entity = ids[0]; else if (ids.length > 1) f.entities = ids;
       if (v.name) f.name = v.name; else delete f.name;
       if (ty === 'car') { const ps = String(v.parked_state ?? '').trim(); if (ps && ids.length) f.parked_state = ps; else delete f.parked_state; } // empty: on, home, parked… count as parked
-      const kind0 = f.kind;
-      for (const [k] of fields) { if (v[k] !== undefined && v[k] !== '' && v[k] !== null) f[k] = v[k]; else if (k === 'stems') delete f[k]; } // cleared: back to the default
+      const kind0 = f.kind, style0 = f.style || DEFAULT_STYLE[ty];
+      for (const [k] of fields) { if (v[k] !== undefined && v[k] !== '' && v[k] !== null) f[k] = v[k]; else if (k === 'stems' || APPLIANCES.includes(ty)) delete f[k]; } // cleared: back to the default
       if (ty === 'plant' && (v.y === undefined || v.y === '' || v.y === null)) delete f.y; // cleared: back to sitting on the ground or a raised bed
       for (const k of ['plug', 'power']) if (fields.some(([n]) => n === k) && !v[k]) delete f[k]; // a cleared entity is gone
       const hx = rgb2hex(v.color); if (hx) f[ck] = hx;
       for (const [k, , d] of parts) { const c = rgb2hex(v['c_' + k]); if (c && (c !== d || typeof f[k] === 'string')) f[k] = c; } // the other parts' colours
       if (v.badge === false && (ids.length || ty === 'ac')) f.badge = false; else delete f.badge;
-      const relink = (ids.length > 0) !== (ents.length > 0) || (ty === 'plant' && f.kind !== kind0); // a new kind of plant redraws the form (Stems for a palm)
+      if (APPLIANCES.includes(ty) && f.style !== style0) this._styleSize(f, style0);
+      const relink = (ids.length > 0) !== (ents.length > 0) || (APPLIANCES.includes(ty) && f.style !== style0) || (ty === 'plant' && f.kind !== kind0); // a new kind of plant redraws the form (Stems for a palm)
       this._emit(typing);
       if (relink) this._render(); else { const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); this._colourCodes(slot, f, mainLabel); } // a picked colour shows its code
     }, { ...PIECE_LABELS, ...(GARDEN_LABELS[ty] || {}), parked_state: carState != null ? t('State that means parked (empty: on, home, parked…; the sensor reads “{0}” now)', carState) : 'State that means parked (empty: on, home, parked…)', entities: ty === 'car' ? 'Car sensor (shows the car while it is parked)' : ty === 'sprinkler' ? 'Valve or switch (sprays water while it is on)' : 'Linked entities (tap the piece in 3D to control them)', badge: 'Show a badge over it in 3D', ...(ty === 'nightstand' ? { facing: 'Drawers face', entities: 'Linked entities (a light makes its lamp glow)' } : {}), ...(ty === 'tv' ? { facing: 'Screen faces' } : {}), ...(ENT_LABEL[ty] ? { entities: ENT_LABEL[ty] } : {}), ...(ty === 'ac' ? { facing: 'Blows towards', style: 'Type', entities: 'Climate entity (empty: the room\'s own)' } : {}), ...(ty === 'charger' ? { entities: 'Linked entities (tap the phone in 3D to control them)' } : {}), ...(f.plug && !f.power ? { power: this._reg.powerOf(f.plug) ? t('Charger power sensor (empty: uses {0})', this._reg.name(this._reg.powerOf(f.plug))) : 'Charger power sensor (none found: the phone shows while the plug is on)' } : {}), color: mainLabel, ...Object.fromEntries(parts.map(([k, l]) => ['c_' + k, l])) }, true));
@@ -3346,7 +3414,7 @@ class SweetHomeCardEditor extends HTMLElement {
         .finally(() => { this._usersBusy = false; if (this._step === 'look') this._render(); });
     }
     const data = { view_only: voMode, view_users: voMode === 'users' ? arr(C.view_only) : [], view_lock_tabs: arr(C.view_lock_tabs), view_lock_cards: arr(C.view_lock_cards), view_lock_entities: arr(C.view_lock_entities), view_allow_entities: arr(C.view_allow_entities), view_pin: C.view_pin != null ? String(C.view_pin) : '', view_pin_seconds: Number(C.view_pin_seconds) || 30, view_pin_close_seconds: Number(C.view_pin_close_seconds) || 15,
-      kiosk: kOn ? 'on' : '', kiosk_admins: K.admins, kiosk_others: K.others, kiosk_people: Object.keys(K.users), kiosk_people_hide: Object.values(K.users)[0] || 'both', kiosk_devices: K.devices.length ? K.devices : KIOSK_DEVICES, kiosk_entity: K.entity, kiosk_tile: K.tile, view_modes: arr(C.view_modes ?? VIEW_MODES), header_chips: arr(C.header_chips ?? HEADER_CHIPS), phone_badges: arr(C.phone_badges ?? PHONE_BADGES_DEFAULT), title: C.title || '', weather: C.weather || '', language: C.language || '', start_tab: C.start_tab || 'home', tab_labels: tabLabels(C.tab_labels), tab_badge: tabBadge(C.tab_badge), type: H.type === 'gltf' ? 'gltf' : 'floorplan', url: H.url || '', wall_height: H.wall_height ?? 1.35, auto_furniture: !!H.auto_furniture, hide_hint: C.hint === false, fit_view: C.fit_view === true, label_fade: C.label_fade === true, wall_fade: C.wall_fade === true ? 'fade' : C.wall_fade === 'cutaway' ? 'cutaway' : 'off', door_flash: C.door_flash !== false, room_backdrop: C.room_backdrop !== false, lights_switch: C.lights_switch === true, smart_icons: C.smart_icons !== false, height: Number(C.height) || 0, room: C.room || '', appearance: C.appearance || 'dark', theme: ['terracotta', 'winter', 'frieren', 'carbon', 'home-assistant'].includes(C.theme) ? C.theme : 'classic', christmas: xmasMode(C.christmas) || 'off' };
+      kiosk: kOn ? 'on' : '', kiosk_admins: K.admins, kiosk_others: K.others, kiosk_people: Object.keys(K.users), kiosk_people_hide: Object.values(K.users)[0] || 'both', kiosk_devices: K.devices.length ? K.devices : KIOSK_DEVICES, kiosk_entity: K.entity, kiosk_tile: K.tile, view_modes: arr(C.view_modes ?? VIEW_MODES), header_chips: arr(C.header_chips ?? HEADER_CHIPS), phone_badges: arr(C.phone_badges ?? PHONE_BADGES_DEFAULT), title: C.title || '', weather: C.weather || '', language: C.language || '', start_tab: C.start_tab || 'home', tab_labels: tabLabels(C.tab_labels), tab_badge: tabBadge(C.tab_badge), type: H.type === 'gltf' ? 'gltf' : 'floorplan', url: H.url || '', wall_height: H.wall_height ?? 1.35, auto_furniture: !!H.auto_furniture, hide_hint: C.hint === false, fit_view: C.fit_view === true, label_fade: C.label_fade === true, wall_fade: C.wall_fade === true ? 'fade' : C.wall_fade === 'cutaway' ? 'cutaway' : 'off', door_flash: C.door_flash !== false, room_backdrop: C.room_backdrop !== false, lights_switch: C.lights_switch === true, device_cards: C.device_cards !== false, smart_icons: C.smart_icons !== false, height: Number(C.height) || 0, room: C.room || '', appearance: C.appearance || 'dark', theme: ['terracotta', 'winter', 'frieren', 'carbon', 'home-assistant'].includes(C.theme) ? C.theme : 'classic', christmas: xmasMode(C.christmas) || 'off' };
     for (const d of ['phone', 'tablet', 'pc']) { // My view (saved on the card: edit mode → 📷 → Save what I see) shows as the fourth choice
       const mv = myViewOk(C.my_view?.[d]) || (angleOk(C.default_angle?.[d]) ? myViewOk({ view: '3d', floor: C.default_floor?.[d], angle: C.default_angle[d] }) : null);
       data['my_' + d] = mv; data['view_' + d] = mv ? 'mine' : C.default_view?.[d] || 'auto'; data['floor_' + d] = C.default_floor?.[d] != null ? String(C.default_floor[d]) : 'auto'; }
@@ -3407,6 +3475,7 @@ class SweetHomeCardEditor extends HTMLElement {
         ...(KIOSK_TOGGLE.includes(K.entity.split('.')[0]) ? [{ name: 'kiosk_tile', selector: { boolean: {} } }] : [])] : []),
       ...(this.solo ? [] : [{ name: 'room_backdrop', selector: { boolean: {} } }]),
       { name: 'lights_switch', selector: { boolean: {} } }, // All on / All off in room pop-ups (hidden per room: edit mode → the room → its eye)
+      { name: 'device_cards', selector: { boolean: {} } }, // an appliance opens its own card (panels/device.js)
       { name: 'smart_icons', selector: { boolean: {} } },
       { name: 'start_on', matrix: true }, // where the 3D view starts on phones, tablets and computers: a small table (_startMatrix)
     ];
@@ -3427,6 +3496,7 @@ class SweetHomeCardEditor extends HTMLElement {
       if (v.wall_fade === 'fade' || v.wall_fade === true) C.wall_fade = true; else if (v.wall_fade === 'cutaway') C.wall_fade = 'cutaway'; else delete C.wall_fade;
       if (v.door_flash === false) C.door_flash = false; else delete C.door_flash;
       if (v.lights_switch === true) C.lights_switch = true; else delete C.lights_switch;
+      if (v.device_cards === false) C.device_cards = false; else delete C.device_cards; this._R = null;
       if (!this.solo) { if (v.room_backdrop === false) C.room_backdrop = false; else delete C.room_backdrop; } // off = no blur behind a room on phones; a tap switches rooms
       { // View only (the mode field comes and goes with the others)
         const was = voMode, mode = v.view_only || '';
@@ -3479,7 +3549,7 @@ class SweetHomeCardEditor extends HTMLElement {
       this._emit(typing);
       if (was !== H.type) this._render();
     };
-    const labels = { type: 'The 3D house comes from', appearance: 'Appearance', theme: 'Theme', language: 'Language', christmas: 'Christmas decorations', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', fit_view: 'Fill the window: zoom the 3D view so the floor shown fills it (the house is turned to match the window’s shape, in the 3D view and the floor plan alike). Off: the whole plan, north up, as before', door_flash: 'Open doors flash red: a door whose sensor says it is open pulses red in 3D. Off: open doors are only shown open', label_fade: 'Fade crowded room labels: a label that overlaps a more important one (the selected room, motion, lights on, a bigger room) fades back; hover or tap brings it up. Off: every label as it is', wall_fade: 'Walls (they follow the view as you turn it; seen from above every wall stands)', header_chips: 'Header chips', view_modes: 'Modes on the 3D view', phone_badges: 'Phones: room labels show while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_lock_tabs: 'Lock whole tabs', view_lock_cards: 'Lock whole cards', view_lock_entities: 'Always locked devices (on every tab and card)', view_allow_entities: 'Always allowed devices (even in a locked tab or card)', view_pin: 'PIN to unlock the locked controls (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', kiosk_tile: 'Show this switch in the Modes card (admins only): one tap turns kiosk mode off', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', lights_switch: 'All on / All off button in room pop-ups (rooms with 2 or more lights). To hide it in one room: on the dashboard, tap Edit, open the room, then the eye by Lights', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' };
+    const labels = { type: 'The 3D house comes from', appearance: 'Appearance', theme: 'Theme', language: 'Language', christmas: 'Christmas decorations', tab_labels: 'Tab bar labels', tab_badge: 'Tab counters', height: 'Height of the 3D view (empty: 420 px; in a sections view, the card’s size is used)', room: 'Zoom on one room (its floor buttons are hidden; closing its pop-up comes back to it)', url: '3D file URL (e.g. /local/home.glb)', wall_height: 'Wall height', auto_furniture: 'Add furniture automatically to rooms without their own (bedrooms, kitchen, living room…)', fit_view: 'Fill the window: zoom the 3D view so the floor shown fills it (the house is turned to match the window’s shape, in the 3D view and the floor plan alike). Off: the whole plan, north up, as before', door_flash: 'Open doors flash red: a door whose sensor says it is open pulses red in 3D. Off: open doors are only shown open', label_fade: 'Fade crowded room labels: a label that overlaps a more important one (the selected room, motion, lights on, a bigger room) fades back; hover or tap brings it up. Off: every label as it is', wall_fade: 'Walls (they follow the view as you turn it; seen from above every wall stands)', header_chips: 'Header chips', view_modes: 'Modes on the 3D view', phone_badges: 'Phones: room labels show while', view_only: 'View only (look, don’t control)', view_users: 'People who only view', view_allow: 'They can still control', view_lock_tabs: 'Lock whole tabs', view_lock_cards: 'Lock whole cards', view_lock_entities: 'Always locked devices (on every tab and card)', view_allow_entities: 'Always allowed devices (even in a locked tab or card)', view_pin: 'PIN to unlock the locked controls (digits; empty: no unlocking)', view_pin_seconds: 'Stays unlocked for (seconds after the last tap)', view_pin_close_seconds: 'The PIN pad closes after (seconds without a key)', kiosk: 'Kiosk mode', kiosk_admins: 'For admins', kiosk_others: 'For everyone else', kiosk_people: 'People with their own setting', kiosk_people_hide: 'For them', kiosk_devices: 'Only on', kiosk_entity: 'Only while this is on (empty: always)', kiosk_tile: 'Show this switch in the Modes card (admins only): one tap turns kiosk mode off', hide_hint: 'Hide the “tap a room” tip', room_backdrop: 'Phones: blur the 3D view behind an open room (a tap outside closes it). Off: tap another room to switch to it', device_cards: 'Device cards: a tap on an appliance (in 3D, or its row in the room’s panel) opens its own card, with what its brand reports', lights_switch: 'All on / All off button in room pop-ups (rooms with 2 or more lights). To hide it in one room: on the dashboard, tap Edit, open the room, then the eye by Lights', smart_icons: 'Automatic icons: pick icons from names (a fan, a heater, a guest mode…). Off: the icons set in Home Assistant', view_phone: 'Start view on phones', view_tablet: 'Start view on tablets', view_pc: 'Start view on computers', floor_phone: 'Start floor on phones', floor_tablet: 'Start floor on tablets', floor_pc: 'Start floor on computers' };
     const parts = this._lookSections(body, all, data, apply, labels, { voMode, kOn, floors });
     { const h = document.createElement('div'); h.className = 'sh-hint'; parts.house.appendChild(h); h.textContent = t('To set My view: on the dashboard, tap Edit, set up the 3D view the way you want it (floor plan or 3D, floor, angle and zoom), then tap the camera button in its header and Save what I see. Only this phone (or tablet, computer) or all of them.'); }
     if (kOn) { // kiosk mode, in one panel: a warning when admins lose the bars too, the ways back, then who decides

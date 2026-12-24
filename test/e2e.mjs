@@ -1552,6 +1552,81 @@ try {
   }
   if (part('extras')) {
 
+  // kitchen appliances in the 3D view: what each does while it runs (a plug, a status, a power sensor), a fridge's door, a tap on one
+  p = await open('?config=demo');
+  { const r = await p.evaluate(async () => {
+    const st = (id, state, attributes = {}) => ({ entity_id: id, state, attributes: { friendly_name: id, ...attributes }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() });
+    const put = o => { card.hass = { ...window.hassObj, states: { ...window.hassObj.states, ...Object.fromEntries(Object.entries(o).map(([k, [s, at]]) => [k, st(k, s, at)])) } }; };
+    const W = { unit_of_measurement: 'W' }, D = { device_class: 'door' }, piece = (type, x, entity, o = {}) => ({ type, x, z: 0.4, facing: 's', entity, ...o });
+    card.setConfig({ ...card._config, house: { rooms: [{ name: 'Kitchen', rects: [[0, 0, 9, 4]], furniture: [{ type: 'block', x: 5, z: 0.4, w: 4, d: 0.6, h: 0.9 }, piece('fridge', 0.6, 'binary_sensor.fr'), piece('oven', 1.6, 'sensor.ov'), piece('dishwasher', 2.4, 'sensor.dw'),
+      piece('kettle', 4, 'switch.k'), piece('hood', 5, null, { entities: ['fan.h', 'light.h'] }), piece('dryer', 8, 'sensor.dr'), piece('freezer', 8, 'binary_sensor.fr', { z: 3, style: 'chest' }), piece('coffee', 6, null)] }] } });
+    put({ 'binary_sensor.fr': ['off', D], 'sensor.ov': ['Ready'], 'sensor.dw': ['1', W], 'switch.k': ['off'], 'fan.h': ['off'], 'light.h': ['off'], 'sensor.dr': ['off'] }); await settle();
+    const s = () => card._three, A = t => s().appls.find(a => a.type === t), out = {}, idle = () => s().appls.every(a => !a.t && !a.openT) && s().steams.every(x => !x.t) && s().washers.every(w => !w.on);
+    out.built = s().appls.map(a => a.type).join() === 'fridge,oven,dishwasher,kettle,hood,dryer,freezer' && s().washers.length === 1 && s().steams.length === 2; out.idle = idle();
+    put({ 'binary_sensor.fr': ['on', D], 'sensor.ov': ['Run'], 'sensor.dw': ['1800', W], 'switch.k': ['on'], 'fan.h': ['on'], 'light.h': ['off'], 'sensor.dr': ['drying'] });
+    out.moves = await until(() => A('fridge').door.g.rotation.y < -1.5 && A('freezer').door.g.rotation.x < -0.9 && A('oven').glow[0][0].emissiveIntensity > 1 && A('dishwasher').a > 0.9);
+    out.on = s().steams.every(x => x.t === 1) && s().washers[0].on === 1 && A('hood').t === 0; // the hood's light is off while its fan runs
+    out.counter = card._model.furniture.find(f => f.type === 'kettle').y === 0.9;
+    card._selectFurn(card._model.furniture.find(f => f.type === 'fridge').idx); await settle(); out.popup = /Refrigerator/.test(card.shadowRoot.querySelector('.sheet .sh-h')?.textContent || '') && /Door open/.test(card.shadowRoot.querySelector('.sheet .apart')?.textContent || ''); card._closeSheet();
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('kitchen appliances: doors open, windows glow, steam and drums run with their entities; a kettle sits on the counter; a tap opens the piece', r === true, r); }
+  check('no page errors (appliances)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+
+  // device cards: each brand's appliances (brands.mjs) in the room panel and in 3D, their cards and what is tapped on them
+  p = await open('?config=demo');
+  { const r = await p.evaluate(async () => {
+    const { brands } = await import('/test/brands.mjs'), B = brands(), base = window.hassObj, out = {}, calls = (window.calls = []);
+    const area = (a, n) => ({ [a]: { area_id: a, name: n } });
+    const mk = (over = {}, user = base.user) => ({ ...base, user, states: { ...base.states, ...B.states, ...Object.fromEntries(Object.entries(over).map(([k, v]) => [k, { ...B.states[k], ...v, attributes: { ...B.states[k].attributes, ...(v.attributes || {}) } }])) }, entities: { ...base.entities, ...B.entities }, devices: { ...base.devices, ...B.devices },
+      areas: { ...base.areas, ...area('kitchen', 'Kitchen'), ...area('laundry', 'Laundry'), ...area('living', 'Living') } });
+    const last = () => JSON.stringify(calls[calls.length - 1] || null), R = card.shadowRoot, sheet = () => R.querySelector('#sheet .sheet'), q = s => sheet()?.querySelector(s), txt = () => sheet()?.textContent || '';
+    const cfg = { ...card._config, house: { rooms: [{ name: 'Kitchen', area: 'kitchen', rects: [[0, 0, 5, 4]], furniture: [{ type: 'fridge', x: 0.6, z: 0.5, entity: 'binary_sensor.sam_fridge_fridge_door' }, { type: 'kettle', x: 3, z: 0.4, entity: 'switch.plug_kettle' }, { type: 'hood', x: 4, z: 0.4 }] },
+      { name: 'Laundry', area: 'laundry', rects: [[5, 0, 9, 4]], furniture: [{ type: 'dryer', x: 6, z: 0.5 }] }, { name: 'Living', area: 'living', rects: [[0, 4, 9, 8]] }] } };
+    card.setConfig(cfg); card.hass = mk(); await settle();
+    const F = t => card._model.furniture.find(f => f.type === t), row = k => R.querySelector(`#drawer .aprow[data-k="${k}"]`);
+    // the room's panel: a row for each, the rest of the panel without the appliances' own entities
+    card._select('laundry'); await settle(); const rows = [...R.querySelectorAll('#drawer .aprow')];
+    out.rows = rows.length === 5 && /12 min left/.test(row('ap:' + F('dryer').idx)?.textContent || '') && /42 min left/.test(row('dev:sam_washer').textContent) && !row('dev:lg_dryer');
+    out.quick = !!row('dev:dehum')?.querySelector('.pow.on'); row('dev:dehum').querySelector('.pow').click(); out.quickCall = /"humidifier","turn_off"/.test(last()) && !sheet();
+    row('dev:sam_washer').click(); await settle(); out.open = /Machine à laver/.test(txt()) && /Rinse/.test(txt()) && /Remote start is off/.test(txt());
+    // stop asks to be tapped again, also when the card is redrawn between the two taps
+    const n = calls.length, stop = () => q('[data-op="opt"][data-o="stop"]'); stop().click(); card.hass = mk(); await settle(); out.asks = calls.length === n && stop().classList.contains('confirm'); stop().click(); out.stops = /"select","select_option".*"option":"stop"/.test(last());
+    // a tap on the piece in 3D; temperatures sent once after the last tap; a toggle
+    card._selectFurn(F('fridge').idx); await settle(); out.fridge = card._info === 'ap:' + F('fridge').idx && /Family Hub/.test(txt()) && /Freezer door · Open/.test(txt()) && !!q('svg.apsvg .in');
+    const up = () => q('[data-op="temp"][data-id="number.sam_fridge_freezer_temperature"][data-d="1"]'), c0 = calls.length; up().click(); up().click(); out.shown = [...sheet().querySelectorAll('.vtv')].some(x => x.textContent === '-16°') && calls.length === c0;
+    out.sent = await until(() => /"number","set_value".*"value":-16/.test(last())) && calls.length === c0 + 1;
+    q('[data-op="toggle"][data-id="switch.sam_fridge_power_cool"]').click(); out.toggle = /"homeassistant","turn_on".*power_cool/.test(last());
+    // a hood found by itself (no entity picked), its speed; a kettle on a smart plug
+    out.follows = F('hood').entities[0] === 'sensor.miele_hood'; card._selectFurn(F('hood').idx); await settle(); const sl = q('[data-pct]'); sl.value = 75; sl.dispatchEvent(new Event('change', { bubbles: true })); out.speed = /"fan","set_percentage".*75/.test(last());
+    card._selectFurn(F('kettle').idx); await settle(); out.plug = /Running/.test(txt()) && /1840/.test(txt()) && /Switch off/.test(txt());
+    // off asks twice for a wash under way, once for a kettle; a cooler switched off has no target (not 0°); a vacuum going home is paused by its row
+    { const c = () => calls.length, off = () => q('[data-op="power"]'); let k = c(); off().click(); out.kettleOff = c() === k + 1 && /turn_off/.test(last());
+      card._openInfo('dev:bosch_dw'); await settle(); k = c(); off().click(); out.washAsks = c() === k; off().click(); out.washOff = c() === k + 1 && /turn_off/.test(last());
+      const cl = Object.keys(B.states).find(x => x.startsWith('climate.miele')); card.hass = mk({ [cl]: { attributes: { temperature: null } }, 'vacuum.roomba': { state: 'returning' } }); card._openInfo('dev:miele_fridge'); await settle(); out.noTarget = ![...sheet().querySelectorAll('.vtv')].some(x => x.textContent === '0°');
+      card._closeSheet(); card._select('living'); await settle(); row('dev:roomba').querySelector('.pow').click(); out.home = /"vacuum","pause"/.test(last()); card.hass = mk(); await settle(); }
+    // the program: picked in the list, back on the card after it
+    card._openInfo('dev:bosch_dw'); await settle(); out.dw = /1 h 25 min left/.test(txt()) && /Eco 50/.test(txt()) && !/dishcare/i.test(txt()); q('[data-act="pick"]').click(); await settle(); out.opts = !/dishcare/i.test(txt()) && R.querySelectorAll('#sheet .opt').length === 3;
+    R.querySelectorAll('#sheet .opt')[2].click(); await settle(); out.back = /quick_45/.test(last()) && card._info === 'dev:bosch_dw' && !!q('.apart');
+    q('[data-op="more"]').click(); await settle(); out.more = sheet().querySelectorAll('.mrow').length > 3;
+    // it goes offline while its card is open
+    card.hass = mk(Object.fromEntries(Object.keys(B.states).filter(k => k.includes('bosch_dw')).map(k => [k, { state: 'unavailable' }]))); await settle(); out.offline = /Offline/.test(txt()) && !q('.cbtn');
+    // the vacuum
+    card.hass = mk(); card._openInfo('dev:roomba'); await settle(); q('[data-svc="return_to_base"]').click(); out.dock = /"vacuum","return_to_base"/.test(last());
+    q('[data-kind="suction"]').click(); await settle(); R.querySelector('#sheet .opt').click(); await settle(); out.suction = /"set_fan_speed".*"quiet"/.test(last());
+    // view only: the card opens, nothing on it acts
+    card._closeSheet(); card.setConfig({ ...cfg, view_only: 'non_admins', view_allow: ['lights'] }); card.hass = mk({}, { ...base.user, is_admin: false }); await settle(); card._selectFurn(F('fridge').idx); await settle(); const c1 = calls.length;
+    q('[data-op="toggle"]').click(); await settle(); out.viewOnly = calls.length === c1 && /Family Hub/.test(txt()) && !q('[data-op="page"]');
+    // a dashboard's own name for a device's entity, every device's card without an error
+    card.setConfig({ ...cfg, names: { 'switch.sam_fridge_power_cool': 'Turbo cold' } }); card.hass = mk(); await settle(); card._selectFurn(F('fridge').idx); await settle(); out.named = /Turbo cold/.test(txt());
+    out.all = []; for (const d of Object.keys(B.devices)) { card._apMore = true; card._openInfo('dev:' + d); await settle(); const t = txt(); if (/undefined|NaN|null|\[object/.test(t)) out.all.push(d + ': ' + t.slice(0, 200)); } if (!out.all.length) out.all = true;
+    // switched off: as before (a tap opens the room, no Appliances)
+    card._closeSheet(); card.setConfig({ ...cfg, device_cards: false }); card.hass = mk(); await settle(); card._selectFurn(F('fridge').idx); await settle(); out.off = !sheet() && !!R.querySelector('#drawer .fgrp.focus') && !R.querySelector('#drawer .aprow');
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('device cards: a tap in 3D or on the room’s row opens the appliance’s own card, whose controls act (twice for start / stop), and return to it; offline, view only and switched off', r === true, r); }
+  check('no page errors (device cards)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+
   // a home with no rooms yet: say what to do; a panel switched off is hidden. Another card on the page keeps running
   // (it switches the shared model to its own house), as on a dashboard with two cards
   p = await open('?config=demo');
@@ -1827,6 +1902,27 @@ try {
     editor._sel = i; editor._render(); const pal = [...editor.querySelectorAll('[data-pal]')].map(b => b.dataset.pal).slice(0, 3).join(), go = !!editor.querySelector('[data-gofence]');
     editor._sel = was; editor._render(); return (pal === 'path,planter,plant' && go) || pal;
   }) === true);
+  // the furniture list: groups, a search over all of them, and a new appliance placed from it
+  check('the furniture list opens on the room\'s group; a group and All (each piece once, under its group) can be picked', await p.evaluate(() => {
+    const i = editor._config.house.rooms.findIndex(r => /kitchen/i.test(r.area || r.name || '')); if (i < 0) return 'no kitchen'; const was = editor._sel, q = s => [...editor.querySelectorAll(s)];
+    editor._sel = i; editor._render(); const on = () => q('[data-palg].on').map(b => b.dataset.palg).join(), pals = () => q('[data-pal]').map(b => b.dataset.pal), out = { on: on(), first: pals().slice(0, 2).join() };
+    editor.querySelector('[data-palg=bath]').click(); out.bath = on() + ':' + pals()[0]; editor.querySelector('[data-palg=all]').click(); const all = pals(); out.all = all.length === new Set(all).size && all.length > 40 && q('.sh-pals .sh-esec').length === 5;
+    editor._sel = was; editor._render(); out.back = on(); const ok = out.on === 'kitchen' && out.first === 'block,fridge' && out.bath === 'bath:toilet' && out.all && out.back === 'furniture'; return ok || JSON.stringify(out);
+  }) === true);
+  await p.evaluate(() => { const i = editor.querySelector('[data-palq]'); i.value = 'refrig'; i.dispatchEvent(new Event('input')); });
+  check('…the search looks in every group, by name or other words, and offers a Device when nothing matches', await p.evaluate(() => {
+    const i = editor.querySelector('[data-palq]'), pals = () => [...editor.querySelectorAll('[data-pal]')].map(b => b.dataset.pal).join(), a = pals(), none = !editor.querySelector('[data-palg].on');
+    i.value = 'zzz'; i.dispatchEvent(new Event('input')); const b = pals(); i.value = 'refrig'; i.dispatchEvent(new Event('input')); return (a === 'fridge' && b === 'marker' && none) || JSON.stringify({ a, b, none });
+  }) === true);
+  await p.click('[data-pal="fridge"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
+  { const r = await p.evaluate(() => {
+    const f = editor._config.house.rooms[2].furniture.at(-1), form = editor.querySelector('.sh-piece ha-form'), pos = editor.querySelector('.sh-piece')?.compareDocumentPosition(editor.querySelector('.sh-add'));
+    return (f.type === 'fridge' && (f.facing === 's' ? Math.abs(f.z - f.d / 2 - 5.06) : Math.abs(f.z + f.d / 2 - 4.94)) < 0.011 && !!form && !!(pos & Node.DOCUMENT_POSITION_FOLLOWING)) || JSON.stringify(f);
+  }); check('placing a fridge: flat against the wall, facing the room, its settings right under the plan', r === true, r); }
+  check('…another type takes its usual size, unless it was given one', await p.evaluate(() => {
+    const f = () => editor._config.house.rooms[2].furniture.at(-1), set = v => { const s = editor.querySelector('.sh-piece ha-form select[name=style]'); s.value = v; s.dispatchEvent(new Event('change')); };
+    set('side'); const a = f().w; f().w = 1.1; editor._render(); set('top'); const b = f().w; editor._config.house.rooms[2].furniture.pop(); editor._fsel = null; editor._palQ = ''; editor._emit(); editor._render(); return (a === 0.9 && b === 1.1) || [a, b].join();
+  }) === true);
   await p.click('[data-pal="blinds"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
   check('placing blinds', await p.evaluate(() => editor._config.house.rooms[2].furniture.at(-1).type === 'blinds'));
   await p.click('[data-pal="curtain"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
@@ -1891,6 +1987,24 @@ try {
     await p.evaluate(() => editor.querySelector('[data-rlsw]').click());
     check('…All-lights switch (only with the lights_switch option on): off writes lights_switch: false, on removes it', lswHidden && lswOff === false && !('lights_switch' in (await room0())));
     await p.evaluate(() => { delete editor._config.lights_switch; editor._render(); });
+  { const r = await p.evaluate(async () => {
+    // device cards: the option, and what a room's Devices and Furniture say about the appliances found
+    const { brands } = await import('/test/brands.mjs'), B = brands(), h = window.hassObj, keep = JSON.stringify(editor._config), out = {};
+    const E = document.createElement(editor.localName); // (not on the page: the card would take its removal for the end of editing)
+    E.hass = { ...h, states: { ...h.states, ...B.states }, entities: { ...h.entities, ...B.entities }, devices: { ...h.devices, ...B.devices }, areas: { ...h.areas, laundry: { area_id: 'laundry', name: 'Laundry' }, kitchen: { area_id: 'kitchen', name: 'Kitchen' } } };
+    E.setConfig({ type: 'custom:sweet-home-card', house: { rooms: [{ name: 'Laundry', area: 'laundry', rects: [[0, 0, 4, 4]], furniture: [{ type: 'dryer', x: 1, z: 1 }, { type: 'washer', x: 2, z: 1 }] }] } });
+    const r = E._rooms[0], box = document.createElement('div'); E._mEntities(box, r);
+    const a = box.querySelector('[data-aps]'); out.list = a?.querySelectorAll('.sh-chip').length === 5 && /Whirlpool/.test(a.textContent); out.notTwice = ![...box.querySelectorAll('[data-addent]')].some(b => /lg_dryer|sam_washer|dehum/.test(b.dataset.addent));
+    const hint = (type, list = r.furniture) => { const s = document.createElement('div'); E._pieceFollows(s, r, list.find(f => f.type === type), list); return s.textContent; };
+    out.follows = /it follows/.test(hint('dryer')); out.several = hint('washer') === ''; // three washing machines there: none is guessed
+    E._config.device_cards = false; E._R = null; const b2 = document.createElement('div'); E._mEntities(b2, r); out.off = !b2.querySelector('[data-aps]') && hint('dryer') === '';
+    // the option in Look & access
+    editor._config = JSON.parse(keep); const find = () => { for (const f of editor.querySelectorAll('ha-form')) if (JSON.stringify(f.schema || '').includes('"device_cards"')) return f; return null; }, step = editor._step;
+    editor._step = 'look'; editor._render(); await settle(); const f = find(); out.form = f?.data.device_cards === true;
+    if (f) { f.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...f.data, device_cards: false } } })); await settle(); out.saved = editor._config.device_cards === false; const g = find(); g.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...g.data, device_cards: true } } })); await settle(); out.removed = !('device_cards' in editor._config); }
+    editor._step = step; editor._config = JSON.parse(keep); editor._render(); await settle();
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('device cards in the editor: the option (off is saved, on is the default), the appliances found, the device a piece follows', r === true, r); }
     await p.evaluate(() => editor.querySelector('[data-level="1"]').click());
     check('…Floor moves the room to another floor (and the editor follows it)', await p.evaluate(() => editor._config.house.rooms[0].level === 1 && editor._lvl === 1));
     await p.evaluate(k => { editor._config.house.rooms = JSON.parse(k); editor._goLevel(0); editor._sel = 0; editor._emit(); editor._render(); }, keep);
@@ -3272,6 +3386,21 @@ try {
     card._setTab('home');
     return !left.size || JSON.stringify([...left]);
   }); check('Arabic: no translatable English text left on any tab', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // device cards in Arabic: every brand's card and the room's rows, no text the dictionary has left in English; a minus stays before its number
+    const { t } = await import('/src/i18n.js'), { brands } = await import('/test/brands.mjs'), B = brands(), h = window.hassObj, was = card._config, left = new Set(), out = {};
+    card.setConfig({ ...was, house: { rooms: [{ name: 'K', area: 'kitchen', rects: [[0, 0, 5, 4]] }] } });
+    card.hass = { ...h, states: { ...h.states, ...B.states }, entities: { ...h.entities, ...B.entities }, devices: { ...h.devices, ...B.devices }, areas: { ...h.areas, kitchen: { area_id: 'kitchen', name: 'K' } } }; await settle();
+    const scan = (el, skip) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const x = n.textContent.trim(); if (x && /[A-Za-z]/.test(x) && t(x) !== x && !n.parentElement.closest(skip)) left.add(x); } };
+    card._select(card._model.rooms[0].id); await settle(); const d = card.shadowRoot.querySelector('#drawer'); out.rows = d.querySelectorAll('.aprow').length > 3; d.querySelectorAll('.aprow .vl, .aprow .v').forEach(x => scan(x, 'style'));
+    // names given by the device (its entities' own names) stay as they are
+    const names = new Set(Object.values(B.states).map(s => s.attributes.friendly_name || '').flatMap(n => [n, ...n.split(' ').map((_, i, a) => a.slice(i).join(' '))]).map(x => x.toLowerCase()));
+    for (const k of Object.keys(B.devices)) { card._apMore = true; card._openInfo('dev:' + k); await settle(); scan(card.shadowRoot.querySelector('#sheet .sheet'), 'style, .sh-h'); }
+    card._openInfo('dev:sam_fridge'); await settle(); out.minus = /\u2066-18°\u2069/.test(card.shadowRoot.querySelector('#sheet .sheet').textContent);
+    card._closeSheet(); card.setConfig(was); card.hass = h; await settle();
+    out.left = [...left].filter(x => !names.has(x.toLowerCase())); if (!out.left.length) out.left = true;
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('Arabic: device cards are translated, and -18° keeps its minus in front', r === true, r); }
   { const r = await p.evaluate(async () => {
     const R = card.shadowRoot, out = {}, main = R.querySelector('main');
     // swiping: in Arabic the next tab is to the left, so a swipe to the right opens it
