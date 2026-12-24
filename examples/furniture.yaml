@@ -18,3 +18,12 @@ house:
         - { type: tv, x: 2.5, z: 0.15, w: 1.2, h: 0.7, y: 0.8, facing: s, entity: media_player.bedroom_tv }
         - { type: marker, name: Window sensor, x: 4.8, z: 2, y: 1, entity: binary_sensor.bedroom_window }
         - { type: rug, x: 2.5, z: 1.8, w: 2.6, d: 1.4, color: '#a5a9b2' }    # not linked: decoration only
+    - area: kitchen
+      rects: [[5, 0, 10, 4]]
+      furniture:
+        - { type: block, x: 7, z: 0.4, w: 3.6, d: 0.6, h: 0.9 }                                     # the counter
+        - { type: oven, x: 7, z: 0.4, facing: s, entity: sensor.oven_operation_state }              # glows while it runs
+        - { type: hood, x: 7, z: 0.35, facing: s, entities: [fan.kitchen_hood, light.kitchen_hood] }
+        - { type: dishwasher, x: 6.3, z: 0.4, facing: s, entity: sensor.dishwasher_power }
+        - { type: kettle, x: 5.5, z: 0.4, entity: switch.kettle }                                   # stands on the counter
+        - { type: fridge, x: 9.4, z: 0.45, facing: s, entities: [binary_sensor.fridge_door, sensor.fridge_temperature] }   # its door opens

@@ -6,6 +6,8 @@ import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayL
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
 import { carSide } from '../src/carart.js';
+import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUnder } from '../src/appliances.js';
+import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
 import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
@@ -1689,6 +1691,66 @@ test("Energy: the power chart's hidden legend items are kept as text", () => {
   assert.equal(spkHideWrite(h), 'export,home');
   assert.equal(spkHideWrite(new Set()), null, 'nothing hidden: nothing kept');
   assert.equal(spkHideRead(null).size, 0);
+});
+
+test('appliances: when one runs, and when its door is open', () => {
+  const S = (state, unit, device_class) => ({ state: String(state), attributes: { unit_of_measurement: unit, device_class } });
+  for (const [id, s, want] of [['switch.a', S('on'), true], ['switch.a', S('off'), false], ['sensor.a', S('Run'), true], ['sensor.a', S('In use'), true], ['sensor.a', S('ready'), false], ['sensor.a', S('unavailable'), false],
+    ['sensor.w', S(900, 'W'), true], ['sensor.w', S(2, 'W'), false], ['sensor.w', S(1.2, 'kW'), true], ['sensor.w', S(12), true], ['sensor.e', S(320, 'kWh'), false], ['sensor.t', S(180, '°C'), false], ['sensor.m', S(3, 'min'), true], ['sensor.m', S(0, 'min'), false],
+    ['water_heater.k', S('eco'), true], ['water_heater.k', S('off'), false], ['switch.gone', undefined, false]]) assert.equal(runs(id, s), want, `${id} ${s?.state} ${s?.attributes.unit_of_measurement || ''}`);
+  assert.equal(doorOpen('binary_sensor.d', S('on', undefined, 'door')), true);
+  assert.equal(doorOpen('binary_sensor.d', S('off', undefined, 'door')), false);
+  assert.equal(doorOpen('binary_sensor.p', S('on', undefined, 'problem')), false);
+  assert.equal(doorOpen('switch.d', S('on')), false);
+});
+
+test('appliances: sizes turn with the front, a style has its own, low walls keep tall ones low', () => {
+  assert.deepEqual(applianceBox({ type: 'cooktop', facing: 's' }), [0.6, 0.52]);
+  assert.deepEqual(applianceBox({ type: 'cooktop', facing: 'e' }), [0.52, 0.6]);
+  assert.deepEqual(applianceBox({ type: 'freezer', style: 'chest' }), [1, 0.65]);
+  assert.deepEqual(applianceBox({ type: 'fridge', w: 0.8, d: 0.6, facing: 'e' }), [0.8, 0.6]);
+  assert.equal(applianceH({ type: 'fridge' }, 2.6), 1.8); assert.equal(applianceH({ type: 'fridge' }, 1.35), 1.5); assert.equal(applianceH({ type: 'fridge', h: 2 }, 1.35), 2);
+  assert.ok(applianceY({ type: 'hood' }, 1.35) > 0.93 && applianceY({ type: 'hood' }, 1.35) < 1.35); assert.equal(applianceY({ type: 'hood' }, 2.6), 1.5);
+});
+
+test('appliances: what they stand on: a counter (with its worktop), not a wall cabinet; a dryer on its washer; a range as high as its counter', () => {
+  const F = furniture => buildModel({ house: { rooms: [{ name: 'Kitchen', rects: [[0, 0, 5, 4]], furniture }] } }, hass).furniture;
+  const counter = { type: 'block', from: [0.1, 0.1], to: [3, 0.7], h: 0.88 }, top = { type: 'block', from: [0.1, 0.1], to: [3, 0.7], h: 0.05, y: 0.88 }, wall = { type: 'box', x: 1, z: 0.3, w: 1, d: 0.35, h: 0.6, y: 1.4 };
+  const f = F([counter, top, wall, { type: 'kettle', x: 1, z: 0.4 }, { type: 'coffee', x: 2, z: 0.4, y: 0.5 }, { type: 'kettle', x: 4, z: 3 }, { type: 'oven', x: 2.5, z: 0.4 }, { type: 'hood', x: 2.5, z: 0.35 },
+    { type: 'washer', x: 4.5, z: 0.4, h: 0.85 }, { type: 'dryer', x: 4.5, z: 0.4 }, { type: 'oven', x: 4, z: 2 }]), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+  near(f[3].y, 0.93); assert.equal(f[4].y, 0.5, 'its own height is kept'); assert.equal(f[5].y, 0, 'nothing under it: on the floor');
+  near(f[6].h, 0.93); near(f[7].over, 0.93); assert.equal(f[9].y, 0.85); assert.equal(f[10].h, undefined, 'a range on its own keeps its height');
+  assert.equal(topUnder(0, 0, []), 0);
+});
+
+test('a suggested kitchen gets its appliances inside the room; an automatic one stays as it was', () => {
+  const rc = { name: 'Kitchen', rects: [[0, 0, 4.6, 4]] }, T = (r, s) => autoFurnitureConfig(r, r.name, s).map(p => p.type);
+  assert.ok(!T(rc).some(k => APPLIANCES.includes(k)));
+  for (const k of ['fridge', 'oven', 'hood', 'dishwasher', 'kettle', 'coffee']) assert.ok(T(rc, true).includes(k), k);
+  assert.ok(T({ name: 'Cuisine', rects: rc.rects }, true).includes('fridge'));
+  assert.deepEqual(T({ name: 'Bedroom', rects: rc.rects }, true), T({ name: 'Bedroom', rects: rc.rects }));
+  for (const w of [1.2, 1.6, 2.4, 2.8, 3.4, 4.6, 7]) {
+    const set = autoFurnitureConfig({ name: 'Kitchen', rects: [[0, 0, w, 4]] }, 'Kitchen', true).filter(p => APPLIANCES.includes(p.type)).map(p => [p.type, p.x, applianceBox(p)[0]]);
+    for (const [k, x, b] of set) assert.ok(x - b / 2 >= 0 && x + b / 2 <= w, `${k} sticks out of ${w} m`);
+    const floor = set.filter(p => ['fridge', 'oven', 'dishwasher'].includes(p[0])).sort((a, b) => a[1] - b[1]);
+    for (let i = 1; i < floor.length; i++) assert.ok(floor[i][1] - floor[i][2] / 2 >= floor[i - 1][1] + floor[i - 1][2] / 2 - 1e-6, `${floor[i][0]} overlaps ${floor[i - 1][0]} in ${w} m`);
+  }
+  assert.ok(autoFurnitureConfig({ name: 'Laundry', rects: [[0, 0, 2, 2]] }).some(p => p.type === 'dryer'));
+});
+
+test('furniture list: every piece is in a group, once under All; a room starts on its own group', () => {
+  assert.deepEqual(ALL_PIECES.filter(k => !FURN_TYPES[k]), []);
+  assert.deepEqual(Object.keys(FURN_TYPES).filter(k => !ALL_PIECES.includes(k)), ['cylinder', 'ball'], 'only the plain shapes are YAML-only');
+  assert.deepEqual(groupsOnce().flatMap(g => g[3]).sort(), [...ALL_PIECES].sort());
+  for (const k of APPLIANCES) assert.ok(groupPieces(k === 'dryer' ? 'bath' : 'kitchen').includes(k), k);
+  for (const [rc, g] of [[{ name: 'Kitchen' }, 'kitchen'], [{ name: 'المطبخ' }, 'kitchen'], [{ name: 'Buanderie' }, 'bath'], [{ name: 'Guest WC' }, 'bath'], [{ name: 'Bedroom' }, 'furniture'], [{ name: 'Anything', outdoor: true }, 'outdoor'], [{ name: 'Box', garage: 'building' }, 'outdoor'], [{}, 'furniture']]) assert.equal(groupFor(rc), g, JSON.stringify(rc));
+});
+
+test('furniture list: the search finds a piece by its name, other words for it, and in the card language', () => {
+  for (const [q, k] of [['fridge', 'fridge'], ['Refrig', 'fridge'], ['range', 'oven'], ['hob', 'cooktop'], ['extractor', 'hood'], ['espresso', 'coffee'], ['air fryer', 'airfryer'], ['couch', 'sofa'], ['tumble', 'dryer'], ['dish wash', 'dishwasher'], ['ثلاجة', 'fridge'], ['réfrig', 'fridge'], ['sensor', 'marker']]) assert.equal(findPieces(q)[0], k, q);
+  assert.equal(findPieces('bouil', s => ({ Kettle: 'Bouilloire' })[s] || s)[0], 'kettle');
+  assert.equal(findPieces('table')[0], 'table', 'the name first'); assert.deepEqual(findPieces('  '), []); assert.deepEqual(findPieces('zzz'), []);
+  for (const l of ['fr', 'ar']) for (const [, name] of [...PIECE_GROUPS, ...ALL_PIECES.map(k => [k, FURN_TYPES[k][0]])]) assert.ok(name in DICTS[l], `${l}: ${name}`);
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

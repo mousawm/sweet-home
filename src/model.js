@@ -10,6 +10,7 @@ import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calend
 import { carFind, carModel, guessModel, carKind } from './car.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
+import { placeAppliances } from './appliances.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -171,6 +172,10 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   car: ['Car', 'mdi:car'], tree: ['Tree', 'mdi:tree'], hedge: ['Hedge', 'mdi:grass'], pool: ['Pool', 'mdi:pool'], sprinkler: ['Sprinkler', 'mdi:sprinkler-variant'], ac: ['AC', 'mdi:air-conditioner'],
   toilet: ['Toilet', 'mdi:toilet'], sink: ['Sink', 'mdi:faucet'], shower: ['Shower', 'mdi:shower-head'], bathtub: ['Bathtub', 'mdi:bathtub-outline'],
   washer: ['Washing machine', 'mdi:washing-machine'], towel: ['Towel warmer', 'mdi:radiator'],
+  // kitchen and laundry appliances (appliances.js)
+  fridge: ['Refrigerator', 'mdi:fridge-outline'], freezer: ['Freezer', 'mdi:snowflake'], oven: ['Oven / range', 'mdi:stove'], cooktop: ['Cooktop', 'mdi:gas-burner'],
+  hood: ['Extractor hood', 'mdi:fan-chevron-up'], dishwasher: ['Dishwasher', 'mdi:dishwasher'], dryer: ['Dryer', 'mdi:tumble-dryer'], airfryer: ['Air fryer', 'mdi:toaster-oven'],
+  coffee: ['Coffee machine', 'mdi:coffee-maker-outline'], kettle: ['Kettle', 'mdi:kettle-outline'],
   // garden pieces
   path: ['Path / paving', 'mdi:road-variant'], planter: ['Raised bed', 'mdi:flower-outline'], bench: ['Garden bench', 'mdi:bench'], picnic: ['Picnic table', 'mdi:table-picnic'],
   shed: ['Garden shed', 'mdi:home-outline'], bbq: ['BBQ', 'mdi:grill'] };
@@ -283,7 +288,7 @@ export function autoFurniture(room) {
     else if (d >= 1.9) { const s = Math.min(0.9, w * 0.5, d - 1.0); f.push({ type: 'shower', room: R, x: x1 + s / 2 + 0.06, z: z2 - s / 2 - 0.06, w: s, d: s, facing: 'n' }); }
   } else if (/laundry|utility/.test(n)) {
     f.push({ type: 'washer', room: R, x: x1 + 0.37, z: z1 + 0.37, w: 0.6, d: 0.6, h: 0.85, facing: 's' });
-    if (w >= 1.5) f.push({ type: 'washer', room: R, x: x1 + 1.0, z: z1 + 0.37, w: 0.6, d: 0.6, h: 0.85, facing: 's', name: 'Dryer' });
+    if (w >= 1.5) f.push({ type: 'dryer', room: R, x: x1 + 1.0, z: z1 + 0.37, w: 0.6, d: 0.6, h: 0.85, facing: 's' });
   } else if (/bed|room|kid|nursery|guest/.test(n) && !/bath|living|dining/.test(n)) {
     const big = /master|parent|main/.test(n);
     f.push({ type: 'rug', room: R, x: cx, z: cz + 0.3, w: w * 0.6, d: d * 0.5, color: 0xa5a9b2 });
@@ -310,13 +315,28 @@ export function autoFurniture(room) {
   return f;
 }
 
+// a kitchen's appliances along its counter (a set that starts with one): a fridge at its end, a range under a hood in the
+// middle, a dishwasher beside it, a kettle and a coffee machine on top, as far as they fit
+function kitchenSet(set, [x1, z1, x2]) {
+  const tops = set.filter(f => f.type === 'block'); if (set[0]?.type !== 'block' || set[0].h !== 0.88) return set;
+  const z = z1 + 0.4, w = x2 - x1, out = []; let end = x2 - 0.1;
+  if (w >= 2.6) { out.push({ type: 'fridge', x: end - 0.35, z: z1 + 0.45, w: 0.7, d: 0.7, facing: 's' }); end -= 0.74; for (const b of tops) b.x1 = end; }
+  const a = x1 + 0.1, L = end - a, m = a + L / 2;
+  if (L >= 1.2) out.push({ type: 'oven', x: m, z, w: 0.6, d: 0.6, facing: 's' }, { type: 'hood', x: m, z: z1 + 0.35, w: 0.6, d: 0.5, facing: 's' });
+  if (L >= 2) out.push({ type: 'dishwasher', x: m - 0.64, z, w: 0.6, d: 0.6, facing: 's' });
+  if (L >= 2.4) out.push({ type: 'kettle', x: a + 0.25, z: z - 0.05 }, { type: 'coffee', x: end - 0.4, z: z - 0.06, w: 0.28, d: 0.38, facing: 's' });
+  return [...set, ...out];
+}
+
 // The automatic set for one room config, written the way YAML writes furniture (from / to corners, #hex colours),
-// so the card editor can turn it into pieces the user can move and change.
-export function autoFurnitureConfig(rc, name) {
+// so the card editor can turn it into pieces the user can move and change. `suggest`: the set the editor suggests, where
+// a kitchen gets its appliances too (automatic kitchens stay as they are).
+export function autoFurnitureConfig(rc, name, suggest = false) {
   const poly = roomOutline(rc), rects = poly ? polyRects(poly) : arr(rc.rects || (rc.rect ? [rc.rect] : [])); if (!rects.length) return [];
   const r2 = x => Math.round(x * 100) / 100;
   const hex = c => '#' + Number(c).toString(16).padStart(6, '0');
-  return autoFurniture({ id: 'x', name: name || rc.name || rc.area || '', garage: garageOf(rc), rects, media: typeof rc.media === 'string' ? rc.media : null }).map(f => {
+  const set = autoFurniture({ id: 'x', name: name || rc.name || rc.area || '', garage: garageOf(rc), rects, media: typeof rc.media === 'string' ? rc.media : null });
+  return (suggest ? kitchenSet(set, rects[0]) : set).map(f => {
     const o = {};
     for (const [k, v] of Object.entries(f)) {
       if (k === 'room' || v === undefined) continue;
@@ -1058,6 +1078,7 @@ export function buildModel(cfg = {}, hass) {
   }
   // a plant put in a raised bed (no `y` of its own) sits on the bed's fill
   for (const f of furniture) if (f.type === 'plant' && f.y == null) { const b = furniture.find(p => p.type === 'planter' && p.room === f.room && f.x >= Math.min(p.x0, p.x1) && f.x <= Math.max(p.x0, p.x1) && f.z >= Math.min(p.z0, p.z1) && f.z <= Math.max(p.z0, p.z1)); if (b) f.y = num(b.h, 0.45) - 0.05; }
+  placeAppliances(furniture); // a kettle on its counter, a range as high as the one it is in…
   furniture.forEach((f, i) => { f.idx = i; f.level = f.room ? lvOfRoom[f.room] ?? lvOf(f.level) : lvOf(f.level); if (!Array.isArray(f.entities)) f.entities = furnEntities(f); });
   for (const r of rooms) r.furnEnts = furniture.filter(f => f.room === r.id).flatMap(f => f.entities);
   // where each light goes (exact points shifted like the rest of the plan); hanging lights go over the room's tables

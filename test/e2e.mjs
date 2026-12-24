@@ -1552,6 +1552,27 @@ try {
   }
   if (part('extras')) {
 
+  // kitchen appliances in the 3D view: what each does while it runs (a plug, a status, a power sensor), a fridge's door, a tap on one
+  p = await open('?config=demo');
+  { const r = await p.evaluate(async () => {
+    const st = (id, state, attributes = {}) => ({ entity_id: id, state, attributes: { friendly_name: id, ...attributes }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() });
+    const put = o => { card.hass = { ...window.hassObj, states: { ...window.hassObj.states, ...Object.fromEntries(Object.entries(o).map(([k, [s, at]]) => [k, st(k, s, at)])) } }; };
+    const W = { unit_of_measurement: 'W' }, D = { device_class: 'door' }, piece = (type, x, entity, o = {}) => ({ type, x, z: 0.4, facing: 's', entity, ...o });
+    card.setConfig({ ...card._config, house: { rooms: [{ name: 'Kitchen', rects: [[0, 0, 9, 4]], furniture: [{ type: 'block', x: 5, z: 0.4, w: 4, d: 0.6, h: 0.9 }, piece('fridge', 0.6, 'binary_sensor.fr'), piece('oven', 1.6, 'sensor.ov'), piece('dishwasher', 2.4, 'sensor.dw'),
+      piece('kettle', 4, 'switch.k'), piece('hood', 5, null, { entities: ['fan.h', 'light.h'] }), piece('dryer', 8, 'sensor.dr'), piece('freezer', 8, 'binary_sensor.fr', { z: 3, style: 'chest' }), piece('coffee', 6, null)] }] } });
+    put({ 'binary_sensor.fr': ['off', D], 'sensor.ov': ['Ready'], 'sensor.dw': ['1', W], 'switch.k': ['off'], 'fan.h': ['off'], 'light.h': ['off'], 'sensor.dr': ['off'] }); await settle();
+    const s = () => card._three, A = t => s().appls.find(a => a.type === t), out = {}, idle = () => s().appls.every(a => !a.t && !a.openT) && s().steams.every(x => !x.t) && s().washers.every(w => !w.on);
+    out.built = s().appls.map(a => a.type).join() === 'fridge,oven,dishwasher,kettle,hood,dryer,freezer' && s().washers.length === 1 && s().steams.length === 2; out.idle = idle();
+    put({ 'binary_sensor.fr': ['on', D], 'sensor.ov': ['Run'], 'sensor.dw': ['1800', W], 'switch.k': ['on'], 'fan.h': ['on'], 'light.h': ['off'], 'sensor.dr': ['drying'] });
+    out.moves = await until(() => A('fridge').door.g.rotation.y < -1.5 && A('freezer').door.g.rotation.x < -0.9 && A('oven').glow[0][0].emissiveIntensity > 1 && A('dishwasher').a > 0.9);
+    out.on = s().steams.every(x => x.t === 1) && s().washers[0].on === 1 && A('hood').t === 0; // the hood's light is off while its fan runs
+    out.counter = card._model.furniture.find(f => f.type === 'kettle').y === 0.9;
+    card._selectFurn(card._model.furniture.find(f => f.type === 'fridge').idx); await settle(); out.popup = /Refrigerator/.test(card.shadowRoot.querySelector('.fgrp')?.textContent || '');
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('kitchen appliances: doors open, windows glow, steam and drums run with their entities; a kettle sits on the counter; a tap opens the piece', r === true, r); }
+  check('no page errors (appliances)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+
   // a home with no rooms yet: say what to do; a panel switched off is hidden. Another card on the page keeps running
   // (it switches the shared model to its own house), as on a dashboard with two cards
   p = await open('?config=demo');
@@ -1826,6 +1847,27 @@ try {
     const i = editor._config.house.rooms.findIndex(r => r.outdoor); if (i < 0) return 'no outdoor room'; const was = editor._sel;
     editor._sel = i; editor._render(); const pal = [...editor.querySelectorAll('[data-pal]')].map(b => b.dataset.pal).slice(0, 3).join(), go = !!editor.querySelector('[data-gofence]');
     editor._sel = was; editor._render(); return (pal === 'path,planter,plant' && go) || pal;
+  }) === true);
+  // the furniture list: groups, a search over all of them, and a new appliance placed from it
+  check('the furniture list opens on the room\'s group; a group and All (each piece once, under its group) can be picked', await p.evaluate(() => {
+    const i = editor._config.house.rooms.findIndex(r => /kitchen/i.test(r.area || r.name || '')); if (i < 0) return 'no kitchen'; const was = editor._sel, q = s => [...editor.querySelectorAll(s)];
+    editor._sel = i; editor._render(); const on = () => q('[data-palg].on').map(b => b.dataset.palg).join(), pals = () => q('[data-pal]').map(b => b.dataset.pal), out = { on: on(), first: pals().slice(0, 2).join() };
+    editor.querySelector('[data-palg=bath]').click(); out.bath = on() + ':' + pals()[0]; editor.querySelector('[data-palg=all]').click(); const all = pals(); out.all = all.length === new Set(all).size && all.length > 40 && q('.sh-pals .sh-esec').length === 5;
+    editor._sel = was; editor._render(); out.back = on(); const ok = out.on === 'kitchen' && out.first === 'block,fridge' && out.bath === 'bath:toilet' && out.all && out.back === 'furniture'; return ok || JSON.stringify(out);
+  }) === true);
+  await p.evaluate(() => { const i = editor.querySelector('[data-palq]'); i.value = 'refrig'; i.dispatchEvent(new Event('input')); });
+  check('…the search looks in every group, by name or other words, and offers a Device when nothing matches', await p.evaluate(() => {
+    const i = editor.querySelector('[data-palq]'), pals = () => [...editor.querySelectorAll('[data-pal]')].map(b => b.dataset.pal).join(), a = pals(), none = !editor.querySelector('[data-palg].on');
+    i.value = 'zzz'; i.dispatchEvent(new Event('input')); const b = pals(); i.value = 'refrig'; i.dispatchEvent(new Event('input')); return (a === 'fridge' && b === 'marker' && none) || JSON.stringify({ a, b, none });
+  }) === true);
+  await p.click('[data-pal="fridge"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
+  { const r = await p.evaluate(() => {
+    const f = editor._config.house.rooms[2].furniture.at(-1), form = editor.querySelector('.sh-piece ha-form'), pos = editor.querySelector('.sh-piece')?.compareDocumentPosition(editor.querySelector('.sh-add'));
+    return (f.type === 'fridge' && (f.facing === 's' ? Math.abs(f.z - f.d / 2 - 5.06) : Math.abs(f.z + f.d / 2 - 4.94)) < 0.011 && !!form && !!(pos & Node.DOCUMENT_POSITION_FOLLOWING)) || JSON.stringify(f);
+  }); check('placing a fridge: flat against the wall, facing the room, its settings right under the plan', r === true, r); }
+  check('…another type takes its usual size, unless it was given one', await p.evaluate(() => {
+    const f = () => editor._config.house.rooms[2].furniture.at(-1), set = v => { const s = editor.querySelector('.sh-piece ha-form select[name=style]'); s.value = v; s.dispatchEvent(new Event('change')); };
+    set('side'); const a = f().w; f().w = 1.1; editor._render(); set('top'); const b = f().w; editor._config.house.rooms[2].furniture.pop(); editor._fsel = null; editor._palQ = ''; editor._emit(); editor._render(); return (a === 0.9 && b === 1.1) || [a, b].join();
   }) === true);
   await p.click('[data-pal="blinds"]'); await p.mouse.click(...await pt(3, 5.2)); await p.waitForTimeout(150);
   check('placing blinds', await p.evaluate(() => editor._config.house.rooms[2].furniture.at(-1).type === 'blinds'));

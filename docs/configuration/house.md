@@ -146,7 +146,17 @@ furniture:
 | `sink` | `x z w d h facing color top entity`: a vanity with a basin, tap and mirror; the mirror glows while its light is on |
 | `shower` | `x z w d facing entity`: a tray with glass; steam rises while a switch / water heater is on, or a humidity sensor is above 70 % |
 | `bathtub` | `x z w d facing water (false: empty)` |
-| `washer` | `x z w d h facing entity`: a front-loader whose drum turns while it runs (a power sensor above 5 W, or a running / on state) |
+| `washer` | `x z w d h facing entity`: a front-loader whose drum turns while it runs (a power sensor above 5 W, minutes left, or a running / on state) |
+| `fridge` | `x z w d h facing style color entity`: `style` is `bottom` (freezer below, the default), `top` (freezer on top), `side` (side by side) or `single` (one door). Its door opens while a linked door sensor is on |
+| `freezer` | `x z w d h facing style color entity`: `style` is `upright` (default) or `chest`; its door or lid opens with a door sensor, as for `fridge` |
+| `oven` | `x z w d h y facing style hob color entity`: a `range` (an oven with a hob on top, the default) or a `built-in` oven; the window and hob glow while it runs. A range in a counter takes the counter's height |
+| `cooktop` | `x z w d y facing hob color entity`: `hob` is `induction` (glass, the default) or `gas`; the zones or flames light up while it runs |
+| `hood` | `x z w d y facing style color entity`: an extractor hood, `chimney` (default) or `slim`: steam rises to it while its fan or switch is on, and its light glows (with its `light` entity, when one is linked) |
+| `dishwasher` | `x z w d h facing color entity`: its display and a spot on the floor light up while it runs |
+| `dryer` | `x z w d h y facing color entity`: its drum turns while it runs; put over a washing machine, it stands on it |
+| `airfryer` | `x z w d h y facing color entity`: its display glows while it runs |
+| `coffee` | `x z w d h y facing style color entity`: an `espresso` machine (default) or a filter coffee maker (`drip`); steam while it runs |
+| `kettle` | `x z h y color entity`: a lit ring and steam while it heats |
 | `towel` | `x z w y facing color entity`: a towel warmer whose rails glow warm while it is on |
 | `tree` | `x z size color trunk` |
 | `hedge` | `from to h color` |
@@ -162,7 +172,21 @@ furniture:
 
 `facing` is the side a piece's front looks to; `w` and `d` are its size along x and z. In the editor, a toilet, sink, washer…
 placed near a wall sits flat against it and turns to face into the room. Automatic bathrooms get a toilet, a sink and a
-bathtub (or a shower when the room is small); laundries get a washing machine.
+bathtub (or a shower when the room is small); laundries get a washing machine and a dryer.
+
+An appliance **runs** while a linked plug or switch is on, a power sensor reads above 5 W (or 0.005 kW), a sensor counts
+minutes left, or a status sensor says so (`running`, `Run`, `heating`, `brewing`…). Other readings (°C, %, kWh) show in its popup and change
+nothing in 3D. A cooktop, air fryer, coffee machine or kettle with no `y` sits on the counter, table or low appliance under it.
+
+```yaml
+furniture:
+  - { type: block, x: 2, z: 0.4, w: 3.6, d: 0.6, h: 0.9 }
+  - { type: oven, x: 2, z: 0.4, facing: s, hob: gas, entity: sensor.oven_operation_state }
+  - { type: hood, x: 2, z: 0.35, facing: s, entities: [fan.hood, light.hood] }
+  - { type: dishwasher, x: 1.3, z: 0.4, facing: s, entity: sensor.dishwasher_power }
+  - { type: kettle, x: 0.5, z: 0.4, entity: switch.kettle }
+  - { type: fridge, x: 4.2, z: 0.45, facing: s, style: side, w: 0.9, entities: [binary_sensor.fridge_door, sensor.fridge_temperature] }
+```
 
 ### Move furniture in 3D
 

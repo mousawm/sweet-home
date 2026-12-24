@@ -59,6 +59,11 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   grid's layout, the New event form's data, to-do sorting; pure, unit-tested); `src/panels/calendar.js` loads and draws them.
 - `src/repairs.js`: the entities the card's config names → which are broken → the Spook `repairs.create` / `repairs.remove`
   calls for Home Assistant's Repairs (pure, unit-tested); `_syncHaRepairs` in `src/panels/system.js` sends them.
+- `src/appliances.js`: kitchen and laundry appliances (`fridge`, `oven`, `hood`…): sizes, what they stand on (`placeAppliances`,
+  called by the model), when one runs (`runs`, also for washing machines) and its door is open (pure, unit-tested), and
+  `buildAppliance`, their 3D shapes; scene.js turns, places and animates them (`appls`).
+- `src/palette.js`: the editor's furniture list: its groups, the group a room starts on and the search's other words for a piece
+  (pure, unit-tested). A new piece needs a line in a group and in `WORDS`.
 - `src/christmas.js`: the optional Christmas decorations (`christmas`): when they show, the outside walls' string lights,
   where the tree stands, and the cards' pictures (garland, holly, snow… as SVG) with their CSS, `xmasCss` (pure, unit-tested);
   drawn by `setXmas` in `src/scene.js`, and on the cards by the `xmas` attribute (`src/styles.js`) and the `#xcss` style the card fills.

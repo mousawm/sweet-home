@@ -8,8 +8,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- Card editor → Furniture: pieces are easier to find. A search box (by name or other words: “fridge”, “couch”, “hob”, in English, French or Arabic) and groups (Furniture, Kitchen & appliances, Bathroom & laundry, Lights & devices, Garden & car, All) replace the one long list, and each room starts on its own group. The settings of the piece you tapped now come right under the plan, and the room's pieces have their own list below.
+- *Suggest furniture* gives a kitchen its appliances too: a fridge, a range under a hood, a dishwasher, a kettle and a coffee machine, as far as they fit. Automatic kitchens stay as they are; automatic laundries show a real dryer beside the washing machine.
+- Washing machines: a power sensor in kW works, and an energy (kWh) or temperature reading no longer counts as running.
 
 ### Added
+- 3D furniture: kitchen and laundry appliances that react to their entities. Refrigerator (four types) and freezer (upright or chest) whose door opens with its door sensor; oven / range and cooktop (glass or gas) that glow; extractor hood with its light and rising steam; dishwasher, dryer, air fryer, coffee machine (espresso or filter) and kettle. Small ones sit on the counter under them by themselves, a dryer on its washing machine.
 
 ## v0.6.90-beta.1 — 2026-12-23
 

@@ -74,9 +74,13 @@ The dashboard is generated for you until you take control of it:
         dashboard (Home Assistant is not changed). Set how each light is drawn (ceiling
         light, spots, LED strip, TV backlight), with or without colours. For an LED strip, pick the walls it runs along and
         whether it stops where a wall is missing. A list shows devices that are in no room yet.
-      - **Furniture**: pick a piece, then tap the plan to place it. Drag to move, use the corner dot to resize, and
+      - **Furniture**: find a piece by name with the search box (other words work too: *fridge*, *couch*, *hob*), or in
+        its group: Furniture, Kitchen & appliances, Bathroom & laundry, Lights & devices, Garden & car. A room starts on its own
+        group. Pick the piece, then tap the plan to place it. Small appliances (a kettle, a coffee machine, a cooktop) put on a
+        counter stand on it, and a dryer put over a washing machine stands on top of it. Drag to move, use the corner dot to resize, and
         **Turn** to rotate. Link a piece to one or more entities, such as a lamp to its light or a bed to the bedside
-        lights, so it can be tapped in the 3D view. **Suggest furniture** fills a room from its name.
+        lights, so it can be tapped in the 3D view. **Suggest furniture** fills a room from its name
+        (a kitchen with its appliances).
         Two sofas (or two counters) placed at a right angle with their ends overlapping become one L-shaped corner sofa
         (or corner counter; worktops at the same height join too). Pieces made of several parts have a colour for each:
         a sofa's frame and back, seat cushions and pillows; a bed's duvet, frame, headboard and pillows; a table's top and
