@@ -6,6 +6,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+
+### Changed
+
+### Added
+
+## v0.6.90-beta.2 — 2026-12-24
+
+### Fixed
 - An appliance's own sensors are no longer taken for the room's: a fridge's thermometer as the room temperature, a freezer's thermostat as an air conditioner, a hood's fan as the room's fan, an oven's lamp among the room's lights. A hood's light stays with the room's lights.
 
 ### Changed
