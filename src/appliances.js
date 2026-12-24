@@ -59,21 +59,45 @@ export function placeAppliances(pieces) {
   }
 }
 
-// An appliance runs: a plug or switch that is on, a power reading above 5 W, minutes left, or a status that says so (Home Connect,
-// SmartThings, LG, Miele… each have their own words). Other readings (°C, %, kWh) say nothing.
-const RUNS = ['on', 'run', 'running', 'in_use', 'active', 'washing', 'wash', 'rinse', 'rinsing', 'spin', 'spinning', 'drying', 'cooling_down', 'heat', 'heating', 'preheat', 'preheating', 'cooking', 'baking', 'roasting', 'grilling', 'air_frying', 'airfry', 'brewing', 'boiling', 'grinding'];
+// What an appliance is doing, from its status word. Each brand has its own words (Home Assistant's SmartThings, Home Connect, LG
+// ThinQ, Miele, Electrolux, Whirlpool, VeSync, Midea, Matter… integrations): 'run', 'pause', 'wait' (a delayed start), 'done', 'error',
+// 'idle' (on, or ready), 'off'; null for a word that says none of these.
+const STAGE_WORDS = {
+  error: 'error failure fault alarm exception hard_stop_or_error power_fail power_failure aborting program_interrupted blocked_brushes blocked_drive_wheels blocked_front_wheel motor_overload vacuum_internal_fault wheel_lifted dirty_sensors dust_box_missing blocked stuck service',
+  action: 'actionrequired action_required customer_focus_mode pull_out',
+  pause: 'pause paused paused_program delay_paused delay_pause smart_grid_pause rinse_hold pause_cancel cooking_stop preheat_stop frozen_prevent_pause vacuum_cleaning_paused uv_paused hold stopping',
+  wait: 'delayedstart delayed_start reserved reservation programmed waiting_to_start waiting_for_start delay_countdown smart_delay delay_wash scheduled_start scheduled_end appointing delay delay_choosing order automatic_start waiting scheduled',
+  done: 'finished finish complete completed done end ended end_of_cycle program_ended process_finished cook_complete cooking_end cooking_complete running_end cleaning_is_done end_cooling cycle_complete cycle_finished washing_complete drying_complete prevent_wrinkle_end',
+  off: 'off power_off inactive not_running not_connected powered_off',
+  idle: 'idle ready standby stop stopped initial initializing ready_to_start none power_on on_idle setting oven_setting setdate system_initialize lock sleep cancel cancelled preference stay docked demo_mode monitoring_detecting energy_save save_power normal',
+  run: 'run start running in_use active working process_running program_running smart_grid_run wash washing main_wash main_dishwash pre_wash prewash pre_dishwash mainwash ai_wash ai_rinse ai_spin ai_drying air_wash rinse rinsing rinses coldrinse hotrinse extrarinse interim_rinse final_rinse rinse_out_lint '
+    + 'spin spinning hi_speed_spin thermo_spin drain draining pre_drain add_drain dry drying pre_drying ado_drying timed_drying extra_dry hygiene_drying night_dry warm_air slightly_dry machine_iron hand_iron hand_iron_1 hand_iron_2 normal_plus smoothing moisten steam_smoothing perfect_dry_active steam_reduction '
+    + 'anticrease anti_crease wrinkle_prevent wrinkle_care refreshing sanitizing disinfecting hygiene sterilize soak soaking softening starch_stop venting freshen_up_and_moisten flex_load_active comfort_cooling safety_cooling dehumidifying continuous_dehumidifying internal_care freeze_protection frozen_prevent_initial frozen_prevent_running thawing_frozen_inside '
+    + 'weight_sensing weight sensing detecting detergent_amount display_loadsize checking_turbidity dispensing filtering cool cooling cooling_down cool_down cooling_phase steam steam_softening presteam shoes_module change_condition running_maincycle running_postcycle cycle_filling cycle_rinsing cycle_sensing cycle_soaking cycle_spinning cycle_washing '
+    + 'heat heating heating_up heating_up_phase pre_heating preheat preheating fast_preheat quick_preheat time_hold_preheat preheat_end preheat_complete preheating_is_done stone_heating superheating warming keep_warm keeping_warm warm_cups_glasses warm_dishes_plates cook cooking cooking_in_progress baking roasting slow_roasting grilling searing defrosting proofing air_frying airfry '
+    + 'brewing brew boiling grinding pre_brewing espresso hot_milk milk_foam 2nd_espresso 2nd_grinding 2nd_pre_brewing cleaning autocleaning self_cleaning temperature_stabilization as_pop_up boost simmer melt humidifying extracting_capsule',
+};
+const STAGE_OF = Object.fromEntries(Object.entries(STAGE_WORDS).flatMap(([k, w]) => w.split(' ').map(x => [x, k])));
+export const stateWord = v => String(v ?? '').trim().replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().replace(/[\s.-]+/g, '_');
+export const stageOf = v => STAGE_OF[stateWord(v)] || null;
+
+// An appliance runs: a plug or switch that is on, a power reading above 5 W, minutes left, or a status that says so. Other
+// readings (°C, %, kWh) say nothing.
 export function runs(id, st) {
-  const v = String(st?.state ?? '').toLowerCase().trim().replace(/[\s-]+/g, '_'), dom = String(id).split('.')[0];
+  const v = stateWord(st?.state), dom = String(id).split('.')[0];
   if (!v || v === 'unavailable' || v === 'unknown') return false;
   if (dom === 'water_heater') return !['off', 'idle'].includes(v); // a kettle: its mode while it heats
-  if (dom === 'sensor' && !isNaN(Number(v))) {
-    const u = String(st.attributes?.unit_of_measurement || '').trim();
-    return u === 'min' ? Number(v) > 0 : u === 'kW' ? Number(v) > 0.005 : !u || u === 'W' || u === 'VA' ? Number(v) > 5 : false;
+  if (dom === 'sensor' && !isNaN(Number(st.state))) {
+    const u = String(st.attributes?.unit_of_measurement || '').trim(), n = Number(st.state);
+    return u === 'min' ? n > 0 : u === 'kW' ? n > 0.005 : !u || u === 'W' || u === 'VA' ? n > 5 : false;
   }
-  return RUNS.includes(v);
+  if (st.attributes?.run_state !== undefined) return v !== 'off' && stageOf(st.attributes.run_state) === 'run'; // LG through HACS: on = switched on; what it does is in run_state
+  if (['select', 'input_select', 'number', 'input_number', 'button', 'event', 'light', 'lock'].includes(dom)) return dom === 'light' && v === 'on'; // a program that is only picked does not run
+  return v === 'on' || stageOf(v) === 'run';
 }
-// its door is open: a contact sensor (a door / opening / window one, or one with no class)
-export const doorOpen = (id, st) => /^(binary_sensor|input_boolean)\./.test(id) && st?.state === 'on' && [undefined, null, '', 'door', 'opening', 'window'].includes(st.attributes?.device_class);
+// its door is open: a contact sensor (a door / opening / window one, or one with no class), or a sensor that reads open (Home Connect)
+export const doorOpen = (id, st) => (/^(binary_sensor|input_boolean)\./.test(id) ? st?.state === 'on' && [undefined, null, '', 'door', 'opening', 'window'].includes(st.attributes?.device_class)
+  : /^sensor\./.test(id) && /^(open|opened|ajar)$/i.test(st?.state || ''));
 
 /* ---------------- 3D ---------------- */
 // M(colour, {r, m, op}) gives a shared material. Returns { g, meshes, glow: [[material, brightness]], light, door, drum, steam }:

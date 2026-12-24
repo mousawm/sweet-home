@@ -6,6 +6,8 @@ import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayL
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
 import { carSide } from '../src/carart.js';
+import { brands } from './brands.mjs';
+import { appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
 import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUnder } from '../src/appliances.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
@@ -15,7 +17,7 @@ import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energy
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
-import { buildModel, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts, FURN_TYPES } from '../src/model.js';
+import { buildModel, discoverRoom, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts, FURN_TYPES } from '../src/model.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
 const wallBeside = (walls, [x1, z1, x2, z2], lvl = 0) => { const gx = x2 - x1, gz = z2 - z1, gl = Math.hypot(gx, gz); return [0.4, 0.5, 0.6].some(f => { const px = x1 + gx * f, pz = z1 + gz * f; return walls.some(w => { if ((w[5] ?? 0) !== lvl) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz); if (!L || Math.abs(dx * gx + dz * gz) / (L * gl) < 0.5) return false; const t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (pz - w[1]) * dz) / (L * L))); return Math.hypot(w[0] + t * dx - px, w[1] + t * dz - pz) < 0.2; }); }); };
 
@@ -1703,6 +1705,65 @@ test('appliances: when one runs, and when its door is open', () => {
   assert.equal(doorOpen('binary_sensor.p', S('on', undefined, 'problem')), false);
   assert.equal(doorOpen('switch.d', S('on')), false);
 });
+
+// device cards (devcard.js): each brand's devices as its integration gives them (brands.mjs)
+{
+  const now = Date.parse('2026-12-24T10:00:00Z'), H = brands(now), all = appliancesIn(H), by = Object.fromEntries(all.map(a => [a.device, a])), rd = d => readDevice(H, by[d], now);
+  const ends = (x, s) => assert.ok(String(x).endsWith(s), `${x} ends with ${s}`), tail = l => l.map(x => (x.id || x).split('.')[1]);
+  test('device cards: every brand is recognised, by its keys or its name; a plug, a contact sensor, an AC… are not appliances', () => {
+    assert.deepEqual(Object.fromEntries(all.map(a => [a.device, a.kind])), { sam_fridge: 'fridge', sam_washer: 'washer', bosch_dw: 'dishwasher', siemens_coffee: 'coffee', lg_dryer: 'dryer', miele_oven: 'oven', miele_fridge: 'fridge', miele_hood: 'hood', aeg_oven: 'oven', whirl_washer: 'washer',
+      cosori: 'airfryer', marzocco: 'coffee', tuya_kettle: 'kettle', midea_dw: 'dishwasher', matter_dw: 'dishwasher', lgw: 'washer', xiaomi_cn_123_maf65: 'airfryer', xiaomi_kettle: 'kettle', ge_dw: 'dishwasher', roomba: 'vacuum', purifier: 'purifier', dehum: 'dehumidifier' });
+    for (const d of ['plug_kettle', 'door_fridge', 'thermo', 'ac_unit', 'ceiling_fan', 'charger']) assert.equal(by[d], undefined, d);
+    for (const [n, k] of [['U6 Long Range', null], ['Placas solares', null], ['Neighbourhood', null], ['Range Rover Evoque', null], ['Coven lamp', null], ['ثلاجة المطبخ', 'fridge'], ['غسالة الصحون', 'dishwasher'], ['غسالة', 'washer'], ['غلاية الماء', 'kettle'], ['Lave-vaisselle', 'dishwasher'], ['Sèche-linge', 'dryer'], ['Kühlschrank', 'fridge'], ['RC90V9 (DRYER)', 'dryer'], ['Air Fryer 5L', 'airfryer'], ['Dehumidifier', 'dehumidifier']]) assert.equal(nameKind(n), k, n);
+  });
+  test('device cards: what each is doing, the program, the time left in any unit, how far it is', () => {
+    const w = {}; for (const a of all) { const d = rd(a.device); w[a.device] = [d.stage, d.left, d.progress]; }
+    assert.deepEqual(w, { sam_fridge: [null, null, null], sam_washer: ['run', 42, null], bosch_dw: ['run', 85, 34], siemens_coffee: ['idle', null, null], lg_dryer: ['run', 12, 90], miele_oven: ['run', 25, 17], miele_fridge: [null, null, null], miele_hood: ['on', null, null], aeg_oven: ['run', 25, 38], whirl_washer: ['done', null, 100],
+      cosori: ['run', 9, 40], marzocco: ['on', null, null], tuya_kettle: ['on', null, null], midea_dw: ['run', 18, null], matter_dw: ['pause', 30, null], lgw: ['run', 8, 90], xiaomi_cn_123_maf65: ['run', 11, null], xiaomi_kettle: ['run', null, null], ge_dw: ['run', 72, null], roomba: ['run', null, null], purifier: ['on', null, null], dehum: ['on', null, null] });
+    ends(rd('sam_washer').phase, 'etat_du_travail'); ends(rd('bosch_dw').program.id, 'aktives_programm'); assert.equal(rd('lgw').program.text, 'Cotton'); assert.equal(rd('lgw').word.text, 'Spinning'); ends(rd('ge_dw').program.id, 'cycle_name');
+    assert.equal(rd('matter_dw').end, null, 'paused: no end time'); assert.equal(rd('bosch_dw').end, now + 85 * 6e4);
+    for (const [v, u, m] of [[90, 's', 1.5], [1.5, 'h', 90], [12, 'min', 12], ['1:05', '', 65], ['0:42:30', '', 42.5], ['unavailable', 'min', null], ['-', '', null]]) assert.equal(toMinutes({ state: String(v), attributes: { unit_of_measurement: u } }), m, `${v} ${u}`);
+  });
+  test('device cards: temperatures by compartment, doors, warnings, start / pause / stop, options and care', () => {
+    const f = rd('sam_fridge'); assert.deepEqual(f.temps.map(z => z.zone), ['fridge', 'freezer']); ends(f.temps[1].cur, 'freezer_temperature'); assert.ok(f.temps[1].set.startsWith('number.')); assert.deepEqual(f.doors.map(d => d.open), [false, true]);
+    assert.deepEqual(tail(f.options), ['sam_fridge_power_cool', 'sam_fridge_power_freeze', 'sam_fridge_ice_maker', 'sam_fridge_sabbath_mode']); assert.deepEqual(tail(f.care), ['sam_fridge_water_filter_usage']); assert.deepEqual(tail(f.usage), ['sam_fridge_power', 'sam_fridge_energy']); assert.deepEqual(f.alerts, []);
+    const m = rd('miele_fridge'); assert.ok(m.temps.every(z => z.set.startsWith('climate.') && z.own === z.set)); assert.equal(m.word, null);
+    const b = rd('bosch_dw'); ends(b.ctl.pause.id, 'programm_pausieren'); ends(b.ctl.stop.id, 'programm_stoppen'); assert.equal(b.ctl.start, undefined); assert.deepEqual(b.alerts, [{ id: 'sensor.bosch_dw_salzmangel', level: 'warn' }]); assert.equal(b.doors[0].open, false); assert.equal(b.remoteOff, false);
+    const w = rd('sam_washer'); assert.deepEqual([w.ctl.pause.opt, w.ctl.stop.opt], ['pause', 'stop']); assert.ok(!w.options.some(id => id.includes('operating_state')), 'the select that starts and stops it is not an option too'); assert.equal(w.remoteOff, true);
+    const x = rd('matter_dw'); ends(x.ctl.resume.id, 'resume'); assert.equal(x.ctl.pause, undefined);
+    for (const [d, z] of [['siemens_coffee', 'bean_container_empty'], ['marzocco', 'water_tank'], ['midea_dw', 'rinse_aid'], ['purifier', 'filter_life_remaining'], ['dehum', 'tank']]) assert.deepEqual(rd(d).alerts.map(a => a.id.endsWith(z)), [true], d);
+    // every entity of a device is on its card once, or is what the picture and the buttons show
+    for (const a of all) { const r = rd(a.device), l = [...r.options, ...r.buttons, ...r.usage, ...r.care, ...r.more, ...r.alerts.map(q => q.id)]; assert.equal(new Set(l).size, l.length, a.device); }
+    const off = { ...H, states: Object.fromEntries(Object.entries(H.states).map(([k, s]) => [k, k.includes('bosch_dw') ? { ...s, state: 'unavailable' } : s])) }, o = readDevice(off, by.bosch_dw, now);
+    assert.equal(o.offline, true); assert.deepEqual([o.stage, o.alerts.length, o.options.length], [null, 0, 0]); assert.equal(kindOf(off, 'bosch_dw', by.bosch_dw.ids), 'dishwasher', 'still recognised while it is offline');
+  });
+  test('device cards: a piece shows its device; on a smart plug, the plug and what it uses; another room’s things are left out', () => {
+    const P = (t, ...ids) => pieceDevice(H, t, ids);
+    assert.deepEqual([P('fridge', 'binary_sensor.sam_fridge_fridge_door').device, P('fridge', 'binary_sensor.sam_fridge_fridge_door').ids.length], ['sam_fridge', by.sam_fridge.ids.length]);
+    const k = P('kettle', 'switch.plug_kettle'); assert.equal(k.device, null); assert.equal(k.kind, 'kettle'); assert.deepEqual(k.ids.sort(), ['sensor.plug_kettle_energy', 'sensor.plug_kettle_power', 'switch.plug_kettle']); assert.equal(readDevice(H, k, now).stage, 'run');
+    const lo = { ...H, states: { ...H.states, 'sensor.plug_kettle_power': { ...H.states['sensor.plug_kettle_power'], state: '0.4' } } }; assert.equal(readDevice(lo, k, now).stage, 'idle', 'a plug left on, nothing drawn');
+    assert.deepEqual(P('fridge', 'binary_sensor.door_fridge_opening').ids, ['binary_sensor.door_fridge_opening']); assert.equal(P('marker', 'vacuum.roomba').kind, 'vacuum'); assert.equal(P('fridge', 'sensor.gone').ids.length, 0);
+    assert.deepEqual(pieceLinks(H, by.sam_fridge), ['binary_sensor.sam_fridge_fridge_door', 'binary_sensor.sam_fridge_freezer_door']); assert.deepEqual(pieceLinks(H, by.bosch_dw), ['sensor.bosch_dw_betriebszustand', 'sensor.bosch_dw_tur']);
+  });
+  test('device cards: an appliance’s own readings are not the room’s; a piece follows the only device of its kind', () => {
+    const h = { ...H, areas: { kitchen: { area_id: 'kitchen', name: 'Kitchen' }, laundry: { area_id: 'laundry', name: 'Laundry' }, living: { area_id: 'living', name: 'Living' } }, floors: {} };
+    const R = registry(h), k = discoverRoom(R, 'kitchen');
+    assert.deepEqual([k.temp, k.hum, k.climate, k.fan], ['sensor.thermo_temperature', 'sensor.thermo_humidity', 'climate.ac_unit', null]); assert.deepEqual(k.doors, ['binary_sensor.door_fridge_opening']); assert.deepEqual(k.plugs.map(p => p.id), ['switch.plug_kettle']); assert.deepEqual(k.lights, ['light.miele_hood_licht']); assert.deepEqual(k.entities, []);
+    const l = discoverRoom(R, 'living'); assert.equal(l.temp, 'sensor.purifier_temperature', 'a purifier reads the room'); assert.equal(l.fan, 'fan.ceiling_fan'); assert.deepEqual([l.entities, l.plugs.map(p => p.id)], [[], ['switch.charger_charge']]);
+    const cfg = (room = {}, c = {}) => ({ ...c, house: { rooms: [{ name: 'Laundry', area: 'laundry', rects: [[0, 0, 4, 4]], furniture: [{ type: 'dryer', x: 1, z: 1 }, { type: 'washer', x: 2, z: 1 }], ...room }] } });
+    const m = buildModel(cfg(), h), [dr, wa] = m.furniture; assert.deepEqual(dr.entities, ['sensor.lg_dryer_current_status']); assert.deepEqual(wa.entities, [], 'three washing machines here: none is guessed'); assert.equal(m.rooms[0].appliances.length, 5); assert.equal(m.deviceCards, true);
+    assert.ok(!m.E.acs.some(a => /miele/.test(a.id)), 'a freezer is no air conditioner'); assert.deepEqual(buildModel(cfg({ appliances: false }), h).rooms[0].appliances, []);
+    const two = buildModel(cfg({ furniture: [{ type: 'dryer', x: 1, z: 1 }, { type: 'dryer', x: 3, z: 1 }] }), h); assert.ok(two.furniture.every(f => !f.entities.length), 'two dryers drawn, one found: neither is guessed');
+    const own = buildModel(cfg({ furniture: [{ type: 'dryer', x: 1, z: 1, entity: 'switch.mine' }] }), h); assert.deepEqual(own.furniture[0].entities, ['switch.mine']);
+    const off = buildModel(cfg({}, { device_cards: false }), h); assert.equal(off.deviceCards, false); assert.deepEqual(off.furniture[0].entities, []); assert.deepEqual(off.rooms[0].appliances, []);
+  });
+  test('appliances: the brands’ own status words, a door sensor that says open', () => {
+    const S = (state, a = {}) => ({ state, attributes: a });
+    for (const [w, want] of [['running_maincycle', true], ['cycle_rinsing', true], ['cooking_in_progress', true], ['preheating', true], ['autocleaning', true], ['main-wash', true], ['end_of_cycle', false], ['standby', false], ['power_off', false], ['delayedstart', false], ['complete', false]]) assert.equal(runs('sensor.s', S(w)), want, w);
+    assert.equal(runs('sensor.w', S('on', { run_state: 'Standby' })), false); assert.equal(runs('sensor.w', S('on', { run_state: 'Rinsing' })), true); assert.equal(runs('select.p', S('wash')), false, 'a program picked is not running');
+    assert.equal(doorOpen('sensor.d', S('open')), true); assert.equal(doorOpen('sensor.d', S('locked')), false);
+  });
+}
 
 test('appliances: sizes turn with the front, a style has its own, low walls keep tall ones low', () => {
   assert.deepEqual(applianceBox({ type: 'cooktop', facing: 's' }), [0.6, 0.52]);

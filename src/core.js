@@ -201,6 +201,10 @@ export const PICK = {
     // ADB can't start the home screen as an app (no launcher activity), so press the Home key instead
     ? ['androidtv', 'adb_command', { command: 'HOME' }] : ['media_player', 'select_source', { source: o }] },
   sound: { title: 'Sound mode', list: st => st.attributes.sound_mode_list, cur: st => st.attributes.sound_mode, call: (id, o) => ['media_player', 'select_sound_mode', { sound_mode: o }] },
+  fanpreset: { title: 'Mode', list: st => st.attributes.preset_modes, cur: st => st.attributes.preset_mode, call: (id, o) => ['fan', 'set_preset_mode', { preset_mode: o }] },
+  hummode: { title: 'Mode', list: st => st.attributes.available_modes, cur: st => st.attributes.mode, call: (id, o) => ['humidifier', 'set_mode', { mode: o }] },
+  suction: { title: 'Suction', list: st => st.attributes.fan_speed_list, cur: st => st.attributes.fan_speed, call: (id, o) => ['vacuum', 'set_fan_speed', { fan_speed: o }] },
+  whmode: { title: 'Mode', list: st => st.attributes.operation_list, cur: st => st.attributes.operation_mode ?? st.state, call: (id, o) => ['water_heater', 'set_operation_mode', { operation_mode: o }] },
   effect: { title: 'Effect', list: st => st.attributes.effect_list, cur: st => st.attributes.effect, call: (id, o) => ['light', 'turn_on', { effect: o }] },
 };
 export const pretty = o => {

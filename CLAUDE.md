@@ -40,7 +40,7 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 ## Code layout
 
 - `src/card.js`: the card element (config, hass, build, tabs, clicks, room selection, sheets) and `SweetHome3DCard`.
-- `src/panels/*.js`: one file per area (home, security, energy, car, water, media, system, zigbee, access, rename). Each exports a class
+- `src/panels/*.js`: one file per area (home, security, energy, car, water, media, system, zigbee, access, rename, device). Each exports a class
   whose methods are installed on `SweetHomeCard.prototype` in `card.js`, so `this` is the card.
 - `src/scene.js`: the Three.js scene (`HouseScene`). `src/styles.js`: the stylesheet. `src/core.js`: shared helpers
   and the current model (`MODEL`, `E`, `ROOMS`…, switched with `useModel`); change `FAHR` / `SHARED` / `SMART` only
@@ -62,6 +62,10 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/appliances.js`: kitchen and laundry appliances (`fridge`, `oven`, `hood`…): sizes, what they stand on (`placeAppliances`,
   called by the model), when one runs (`runs`, also for washing machines) and its door is open (pure, unit-tested), and
   `buildAppliance`, their 3D shapes; scene.js turns, places and animates them (`appls`).
+- `src/devcard.js`: which devices are appliances and what each of their entities is for (state, program, time left, temperatures, start / stop,
+  options, care), by the integration's `translation_key`, else the entity id (pure, unit-tested with `test/brands.mjs`, made-up devices of
+  each brand); `src/devart.js` draws their pictures (SVG); `src/panels/device.js`: their rows in the room panel and their card
+  (sheet `ap:<piece number>` / `dev:<device id>`). The brands' status words are `STAGE_WORDS` in `src/appliances.js`.
 - `src/palette.js`: the editor's furniture list: its groups, the group a room starts on and the search's other words for a piece
   (pure, unit-tested). A new piece needs a line in a group and in `WORDS`.
 - `src/christmas.js`: the optional Christmas decorations (`christmas`): when they show, the outside walls' string lights,

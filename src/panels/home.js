@@ -280,12 +280,14 @@ export class HomePanels {
     // furniture with entities: the piece tapped in 3D comes first, highlighted
     // (an entity that already has its own row above — a light, a door, the TV… — is not repeated under Furniture / Other)
     const shown = new Set([...(r.lights || []), ...(r.locks || []), ...(r.doors || []), ...(r.motion || []), ...(r.plugs || []).map(p => p.id), r.climate, r.fan, r.media, r.temp, r.hum, r.count].filter(Boolean));
-    const pieces = FURN.filter(f => f.room === r.id && f.entities?.length);
+    // the appliances: a row each, that opens its card (panels/device.js); its entities are not repeated under Furniture
+    const apList = this._apList(r), apIds = new Set(apList.map(a => a.f?.idx)), aps = apList.map(a => [a.main, this._apRow(a)]);
+    const pieces = FURN.filter(f => f.room === r.id && f.entities?.length && !apIds.has(f.idx));
     const focus = pieces.find(f => f.idx === this._fsel);
     const carVal = (f, id) => (f.type === 'car' ? (this.carParked(id, f.parked_state) ? { val: tr('Parked'), on: true, icon: 'mdi:car' } : { val: tr('Away'), icon: 'mdi:car-off' }) : {});
     const piece = (f, ids, cls = '') => `<div class="fgrp ${cls}"><div class="fhd">${ic(furnIcon(f))}<span>${esc(furnName(f))}</span></div>${ids.map(id => this._entRow(id, { name: r.names?.[id], ...carVal(f, id) })).join('')}</div>`;
     const furn = pieces.filter(f => f !== focus).map(f => [f, f.entities.filter(id => !shown.has(id))]).filter(([, ids]) => ids.length).map(([f, ids]) => [null, piece(f, ids)]); // a piece's group keeps its place
-    const inFurn = new Set(pieces.flatMap(f => f.entities));
+    const inFurn = new Set([...pieces, ...apList.map(a => a.f).filter(Boolean)].flatMap(f => f.entities));
     // the rest: sensors (people counts, illuminance, power…) go with the room's other sensors, everything else under Other
     const rest = (r.entities || []).filter(e => !shown.has(e.id) && !inFurn.has(e.id)), isSensor = e => /^(binary_)?sensor\./.test(e.id);
     const row = e => [e.id, this._entRow(e.id, { ...e, name: e.name || r.names?.[e.id] })];
@@ -300,7 +302,8 @@ export class HomePanels {
     const O = this._pendOrder?.[r.id] || r.order || [], ordering = this._ordering === r.id && this._editing;
     const sorted = pairs => (O.length ? pairs.map((p, i) => [p, p[0] ? O.indexOf(p[0]) : -1, i]).sort((a, b) => (a[1] < 0) - (b[1] < 0) || a[1] - b[1] || a[2] - b[2]).map(x => x[0]) : pairs);
     if (ordering) this._ordSecs = {};
-    const ordIcon = id => { const st = this.s(id), d = id.split('.')[0]; return id === r.count ? 'mdi:account-multiple' : d === 'lock' ? 'mdi:lock' : (r.doors || []).includes(id) ? 'mdi:door' : st?.attributes?.icon || domIcon(d, st?.state, st?.attributes || {}); };
+    if (ordering) this._apOrd = Object.fromEntries(apList.map(a => [a.main, a]));
+    const ordIcon = id => { if (this._apOrd?.[id]) return this._apOrd[id].icon; const st = this.s(id), d = id.split('.')[0]; return id === r.count ? 'mdi:account-multiple' : d === 'lock' ? 'mdi:lock' : (r.doors || []).includes(id) ? 'mdi:door' : st?.attributes?.icon || domIcon(d, st?.state, st?.attributes || {}); };
     const ordRow = (id, i, n, key) => `<div class="mrow ordrow" data-ordk="${key}" data-ordid="${esc(id)}">${n < 2 ? '' : `<b class="ordg" data-act="ordgrip" title="${tr('Drag to reorder')}" aria-label="${tr('Drag to reorder')}">${ic('mdi:drag')}</b>`}${ic(ordIcon(id))}<span>${esc(this._ordName(r, id))}</span>${n < 2 ? '' : `<span class="ordb">`
       + `<button class="ibtn" data-act="ordmv" data-k="${key}" data-id="${id}" data-d="-1" ${i ? '' : 'disabled'} title="${tr('Move up')}" aria-label="${tr('Move up')}">${ic('mdi:chevron-up')}</button>`
       + `<button class="ibtn" data-act="ordmv" data-k="${key}" data-id="${id}" data-d="1" ${i < n - 1 ? '' : 'disabled'} title="${tr('Move down')}" aria-label="${tr('Move down')}">${ic('mdi:chevron-down')}</button></span>`}</div>`;
@@ -311,7 +314,7 @@ export class HomePanels {
       const ids = list.map(p => p[0]).filter(Boolean); if (!ids.length) return ''; this._ordSecs[key] = ids;
       return `<div class="dsec">${tr(title)}</div>${ids.map((id, i) => ordRow(id, i, ids.length, key)).join('')}`;
     };
-    const empty = !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !pieces.length && !other.length && !sensors.length;
+    const empty = !lights.length && !motion.length && !ac && !extra.length && !devs.length && t == null && !entry.length && !plugs.length && !pieces.length && !other.length && !sensors.length && !aps.length;
     return `<div class="dh">${ic(r.icon)}<h3>${esc(r.name)}</h3>${this._hass?.user?.is_admin && this._editing ? `<button class="ibtn edit-only ${ordering ? 'on' : ''}" data-act="reorder" title="${tr(ordering ? 'Save the order' : 'Reorder')}" aria-label="${tr(ordering ? 'Save the order' : 'Reorder')}">${ic(ordering ? 'mdi:check' : 'mdi:swap-vertical')}</button>` : ''}${this._hass?.user?.is_admin && this._editing && !ordering && this._roomRnIds(r).length ? `<button class="ibtn edit-only" data-act="names" title="${tr('Rename devices')}" aria-label="${tr('Rename devices')}">${ic('mdi:pencil-outline')}</button>` : ''}<button class="ibtn" data-act="close">${ic('mdi:close')}</button></div>
       ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Drag rows by their grip or use the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
       ${focus && !ordering ? piece(focus, focus.entities, 'focus') : ''}
@@ -322,6 +325,7 @@ export class HomePanels {
       ${ordering ? '' : ac}
       ${!ordering && lights.length > 1 && this._allLightsOn(r) ? this._allLightsHead(r) + fold('l', sorted(lights).map(p => p[1])) : sec('Lights', 'l', lights)}
       ${sec(r.locks?.length ? tr("Entrance") : tr("Doors"), 'd', entry)}
+      ${sec('Appliances', 'a', aps)}
       ${sec('Plugs', 'p', plugs)}
       ${sec('Furniture', 'f', furn)}
       ${sec('Devices', 'v', devs)}
@@ -357,6 +361,7 @@ export class HomePanels {
   // the name a row shows while reordering (the room's own name for it first)
   _ordName(r, id) {
     if (id === r.count) return tr('People Detected');
+    if (this._apOrd?.[id]) return this._apOrd[id].name; // an appliance's row stands for the whole device
     return r.names?.[id] || (r.plugs || []).find(p => p.id === id)?.name || DOOR_INFO[id]?.name || E.locks.find(x => x.id === id)?.name || tc(this.s(id)?.attributes.friendly_name || id);
   }
   // a row moved one place up or down in its section (▲ ▼ while reordering): kept until ✓, then saved by _saveOrder

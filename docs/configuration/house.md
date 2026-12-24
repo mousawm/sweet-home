@@ -66,6 +66,7 @@ Each item of `house.rooms`:
   climate: climate.bedroom_ac
   media: media_player.bedroom_tv
   plugs: [switch.bedside_plug]
+  appliances: false                      # no Appliances in this room's panel (see Device cards below)
   entities: [cover.bedroom_blinds, script.good_night]   # anything else, under "Other"
                                          # (a cover that can be set to a position gets a slider and a stop button)
                                          # (default: blinds, plain switches, valves… found in the area)
@@ -187,6 +188,32 @@ furniture:
   - { type: kettle, x: 0.5, z: 0.4, entity: switch.kettle }
   - { type: fridge, x: 4.2, z: 0.45, facing: s, style: side, w: 0.9, entities: [binary_sensor.fridge_door, sensor.fridge_temperature] }
 ```
+
+### Device cards
+
+An appliance has its own card: tap it in 3D, or its row under **Appliances** in the room's panel. The card is filled from what
+the brand's integration gives Home Assistant, so it differs from one appliance to the next:
+
+- what it is doing, the program and phase, the time left, when it is done and how far it is;
+- open doors and anything that needs attention (salt, rinse aid, an empty water tank, a filter to change, a fault);
+- temperatures, with − and + where they can be set (each compartment of a fridge);
+- the program, Start, Pause and Stop (Start and Stop ask for a second tap; Pause and Resume act at once), and its options;
+- energy, water, counters and care, then every other detail.
+
+Refrigerators, freezers, wine coolers, dishwashers, washing machines, dryers, ovens, microwaves, cooktops, hoods, air fryers,
+multicookers, coffee machines, kettles, robot vacuums, air purifiers, humidifiers and dehumidifiers are recognised. Known by
+their integration: Samsung SmartThings, Home Connect (Bosch, Siemens, Neff, Gaggenau), LG ThinQ, Miele, Electrolux / AEG,
+Whirlpool, VeSync (Cosori), Midea, Liebherr, La Marzocco, Tuya and Matter. Others (Xiaomi, Haier, GE…) are read from the names and
+readings of their entities. Which buttons there are depends on the integration and on the appliance: many only start from a
+distance once *remote start* is switched on at the appliance.
+
+- An appliance piece with no entity follows the only device of its kind in the room's area. With none or several, link it yourself:
+  any one entity of the device is enough for its card.
+- An appliance on a smart plug shows the plug's switch, power and energy: link the piece to the plug.
+- An appliance's own thermometer, thermostat, fan, door and lamp are no longer taken for the room's (a hood's light still is). To
+  have one there, add it to the room yourself.
+- `appliances: false` in a room hides its Appliances rows. `device_cards: false` at the top level (card editor: **Look & access**)
+  switches the cards off: a tap opens the room as before.
 
 ### Move furniture in 3D
 

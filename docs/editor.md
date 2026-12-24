@@ -80,7 +80,7 @@ The dashboard is generated for you until you take control of it:
         counter stand on it, and a dryer put over a washing machine stands on top of it. Drag to move, use the corner dot to resize, and
         **Turn** to rotate. Link a piece to one or more entities, such as a lamp to its light or a bed to the bedside
         lights, so it can be tapped in the 3D view. **Suggest furniture** fills a room from its name
-        (a kitchen with its appliances).
+        (a kitchen with its appliances). An appliance follows the only device of its kind in the room's area by itself.
         Two sofas (or two counters) placed at a right angle with their ends overlapping become one L-shaped corner sofa
         (or corner counter; worktops at the same height join too). Pieces made of several parts have a colour for each:
         a sofa's frame and back, seat cushions and pillows; a bed's duvet, frame, headboard and pillows; a table's top and
@@ -156,7 +156,7 @@ Each 3D view uses the device's graphics. One or two on a dashboard is fine; it p
 | Long press | More-info of the button's own entity |
 | Swipe sideways | Next or previous tab |
 | 3D view | Drag to rotate, two fingers or right-drag to pan, pinch or wheel to zoom, tap a room to open it |
-| 3D furniture | Tap a linked piece (or its badge) to open its room with the piece at the top |
+| 3D furniture | Tap a linked piece (or its badge) to open its room with the piece at the top; an appliance opens [its own card](configuration/house.md#device-cards) |
 | Floors | The floor buttons on the 3D view switch floors; opening a room on another floor switches to it |
 | Hold the 3D view's title | Kiosk mode: Home Assistant's top bar and sidebar come back for a minute (admins; anyone else needs the View only PIN) |
 | Rename | While the dashboard is in edit mode (admins): the pencil in a room's popup renames its devices, and the pencil next to each panel's title (At a glance, Security, Climate, Energy, Water, Media, System…) renames what that panel shows. An entity has one name on the dashboard: one given here shows in the editor's name fields and on every card, and the other way round. Names apply on this dashboard only (Done saves; Home Assistant is not changed) |
