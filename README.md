@@ -26,7 +26,7 @@
 - **It builds itself.** Your Home Assistant areas become rooms, and each tab fills with the devices it finds.
 - **No YAML needed.** Draw your floor plan and choose what shows in a visual editor.
 - **It only shows what you have.** No car, no solar, no pool pump? Those tabs stay out of the way.
-- **It fits every screen.** Phone, tablet or wall panel, dark or light, in English, French or Arabic.
+- **It fits every screen.** Phone, tablet or wall panel, dark or light, in English, Spanish, French or Arabic.
 
 ---
 
@@ -314,7 +314,7 @@ no extra plugin.
 
 - **Made for one hand**: swipe between tabs, pull sheets down to close them, and feel each tap.
 - **Easy on the battery**: the 3D view sleeps when nothing moves.
-- **English, French and Arabic**: it follows your Home Assistant language.
+- **English, Spanish, French and Arabic**: it follows your Home Assistant language.
 
 ### Gestures
 
