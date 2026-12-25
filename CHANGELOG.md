@@ -6,10 +6,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Card editor, Media Server: a TV name just typed is no longer lost when another Media Server option is changed right after.
 
 ### Changed
+- Playing on the TV: the Shows / Movies browser's subtitle and the messages while the app opens are in Arabic and French too.
 
 ### Added
+- Media Server: choose the app that opens a movie or an episode on the TV. Card editor → Media Server → *Open videos on the TV with*: Jellyfin, Moonfin, or *Choose in the Shows / Movies list*, which adds a Jellyfin / Moonfin switch above the posters. Moonfin (2.5 or newer on Android TV, Google TV or Fire TV) gets the video directly: if it is already open, the video starts with no new PIN; if it asks for its PIN, who's watching or to sign in, answer on the TV and the video starts by itself.
 
 ## v0.6.90-beta.2 — 2026-12-24
 

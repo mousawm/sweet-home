@@ -1,6 +1,7 @@
 // Sweet Home — Media, Music and Media Server (Jellyfin, Plex, Sonarr, Radarr, qBittorrent), TV light.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
+import { TV_APPS, LINK_MS, tvApp, isApp, isMoonfin, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../tvapp.js';
 import { durSec, textSec, fmtDur, stStatus } from '../screentime.js';
 import { E, tc, esc, ic, clamp, BAD, skl, skPill, pretty, bidi, ago, domIcon, devGet, devSet, lightCss } from '../core.js';
 
@@ -50,18 +51,27 @@ export class MediaPanels {
   // 3. The TV's Jellyfin session is the one that becomes playable after that (Jellyfin's session entity ids change
   //    with every app start, so they are never stored). A configured name (`jellyfin_tv.session`) and TV-type clients
   //    (device model "Jellyfin for Android TV", Roku, webOS …) only rank the candidates.
+  // Moonfin (`jellyfin_tv.app`: moonfin, or ask and picked in the sheet) goes the same way, with its own source, package and
+  // sessions, except on an Android TV: there the video goes to it as a link (_mfPlay), which also gets past its PIN.
   // 4. While waiting, Jellyfin's session list is refreshed every 4 s; after 15 s the sheet shows what is going on,
   //    with Reconnect (reloads the Jellyfin integration — admins) for when Home Assistant has stopped seeing sessions.
+  _jfApp() { return tvApp(E.mserver.jellyfin.tv, devGet('jfapp')); }
   _jfLauncher() {
-    const T = E.mserver.jellyfin.tv || {}, ents = this._hass?.entities || {};
+    const T = E.mserver.jellyfin.tv || {}, ents = this._hass?.entities || {}, app = this._jfApp();
     const plat = id => ents[id]?.platform || '';
-    const src = st => (st?.attributes.source_list || []).find(s => /jellyfin/i.test(s));
-    if (T.app_player) { const st = this.s(T.app_player); return st ? { id: T.app_player, plat: plat(T.app_player), source: T.source || src(st) || 'Jellyfin' } : null; }
+    const src = st => (st?.attributes.source_list || []).find(s => isApp(app, s));
+    if (T.app_player) { const st = this.s(T.app_player); return st ? { id: T.app_player, plat: plat(T.app_player), source: appSource(T, app) || src(st) || TV_APPS[app] } : null; }
     const rank = p => p === 'androidtv' ? 0 : p === 'androidtv_remote' ? 1 : 2;
     const c = Object.keys(this._hass?.states || {}).filter(id => id.startsWith('media_player.') && !['jellyfin', 'jellyha'].includes(plat(id)))
       .map(id => this.s(id)).filter(st => !BAD.includes(st.state) && src(st))
       .sort((a, b) => rank(plat(a.entity_id)) - rank(plat(b.entity_id)) || (a.state === 'off') - (b.state === 'off'));
-    return c[0] ? { id: c[0].entity_id, plat: plat(c[0].entity_id), source: src(c[0]) } : null;
+    if (c[0]) return { id: c[0].entity_id, plat: plat(c[0].entity_id), source: src(c[0]) };
+    // Moonfin needs no source to be opened, and Android TV lists only the apps that are running: the home's only Android TV
+    if (app === 'moonfin') for (const p of ['androidtv', 'androidtv_remote']) {
+      const tvs = Object.keys(this._hass?.states || {}).filter(id => id.startsWith('media_player.') && plat(id) === p && !BAD.includes(this.v(id)));
+      if (tvs.length) return tvs.length === 1 ? { id: tvs[0], plat: p, source: TV_APPS[app] } : null;
+    }
+    return null;
   }
   // Jellyfin players that can be sent a video now (available + PLAY_MEDIA, bit 512), best first:
   // configured name, then TV apps, then the most recently updated. Playing always goes through the official Jellyfin
@@ -77,64 +87,69 @@ export class MediaPanels {
         const tv = /\btv\b|android ?tv|google ?tv|roku|webos|tizen|kodi|xbox|playstation|fire|shield|nvidia|chromecast|apple ?tv|tvos/i.test(what);
         // a phone or tablet app (Jellyfin Android / iOS / mobile web): never the TV
         const mobile = !tv && /\bios\b|iphone|ipad|android|mobile|phone|tablet/i.test(what);
-        return { st, mobile, score: (re && re.test(a.friendly_name || st.entity_id) ? 4 : 0) + (tv ? 2 : 0) - (mobile ? 3 : 0) };
+        return { st, mobile, app: isMoonfin(what) ? 'moonfin' : 'jellyfin', score: (re && re.test(a.friendly_name || st.entity_id) ? 4 : 0) + (tv ? 2 : 0) - (mobile ? 3 : 0) };
       })
       .sort((a, b) => b.score - a.score || new Date(b.st.last_updated) - new Date(a.st.last_updated));
   }
   // "Living Room TV" from the TV's own name, without an IP address the integration put in it
   _jfTvName(L) {
     const n = (this.s(L?.id)?.attributes.friendly_name || '').replace(/\s*\d{1,3}(\.\d{1,3}){3}\s*/g, ' ').trim();
-    return n && !/^android tv$/i.test(n) ? n : 'your TV';
+    return n && !/^android tv$/i.test(n) ? n : tr('your TV');
   }
   _jfPlayable() { return new Set(this._jfSessions().map(x => x.st.entity_id)); }
-  // where a video may go: with a TV to open Jellyfin on, never a phone or tablet app
-  _jfTargets(L) { const all = this._jfSessions(); return L ? all.filter(x => !x.mobile) : all; }
+  // where a video may go: with a TV to open the app on, only that app and never a phone or tablet; else the app's own sessions first
+  _jfTargets(L) {
+    const all = this._jfSessions(), app = this._jfApp(), mine = all.filter(x => x.app === app);
+    return L ? mine.filter(x => !x.mobile) : [...mine, ...all.filter(x => x.app !== app)];
+  }
   async _jfPlay(item, kind, title) {
     if (!item || this._jfBusy) return;
     this._jfBusy = true; this._jfCancel = false;
-    const T = E.mserver.jellyfin.tv || {}, name = title || 'it';
-    let tvName = tc(T.name || 'your TV');
+    if (this._jfRun) { this._jfRun = this._jfWait = this._jfAgain = null; this._renderInfo(); } // a video Moonfin was still waiting to play: this one replaces it
+    const T = E.mserver.jellyfin.tv || {}, name = title || tr('the video'), app = this._jfApp(), appName = TV_APPS[app];
+    let tvName = T.name ? tc(T.name) : tr('your TV');
     const send = async st => {
       if (await this.call('media_player', 'play_media', { entity_id: st.entity_id, media_content_id: item, media_content_type: kind || 'video' })) {
-        this.haptic('success'); this._toast(`Playing ${name} on ${tvName}`); this._closeSheet();
+        this.haptic('success'); this._toast(tr('Playing {0} on {1}', name, tvName)); this._closeSheet();
       }
     };
     try {
       const L = this._jfLauncher(), all = this._jfTargets(L);
       if (L && !T.name) tvName = this._jfTvName(L);
       const best = all[0], live = all.find(x => x.score > 0 && ['playing', 'paused'].includes(x.st.state));
-      // something already plays on the TV's Jellyfin app: send it straight there
+      // something already plays on the TV's app: send it straight there
       if (live) return await send(live.st);
-      // no TV to open Jellyfin on: use a Jellyfin app that is open now
+      // no TV to open it on: use an app that is open now
       if (!L) {
         if (best) return await send(best.st);
-        this.haptic('failure'); this._toast(`Open the Jellyfin app on ${tvName} first`, true); return;
+        this.haptic('failure'); this._toast(tr('Open {0} on {1} first', appName, tvName), true); return;
       }
-      // a TV we can't restart Jellyfin on, with its Jellyfin app already open: play there
+      if (app === 'moonfin' && ['androidtv', 'androidtv_remote'].includes(L.plat)) return await this._mfPlay(L, item, name, tvName);
+      // a TV we can't restart the app on, with the app already open: play there
       if (L.plat !== 'androidtv' && best && best.score > 0) return await send(best.st);
       const before = this._jfPlayable();
-      this._toast(`Starting Jellyfin on ${tvName}…`);
+      this._toast(tr('Starting {0} on {1}…', appName, tvName));
       let t0 = Date.now();
       if (this.v(L.id) === 'off' && !(await this.call('media_player', 'turn_on', { entity_id: L.id }))) return;
       if (L.plat === 'androidtv') {
-        await this.call('androidtv', 'adb_command', { entity_id: L.id, command: `am force-stop ${T.package || 'org.jellyfin.androidtv'}` });
+        await this.call('androidtv', 'adb_command', { entity_id: L.id, command: `am force-stop ${appPackage(T, app)}` });
         await new Promise(r => setTimeout(r, 800));
       }
       const listed = (this.s(L.id)?.attributes.source_list || []).includes(L.source);
       const opened = L.plat === 'androidtv_remote' && !listed
-        ? await this.call('media_player', 'play_media', { entity_id: L.id, media_content_type: 'app', media_content_id: T.package || 'org.jellyfin.androidtv' })
+        ? await this.call('media_player', 'play_media', { entity_id: L.id, media_content_type: 'app', media_content_id: appPackage(T, app) })
         : await this.call('media_player', 'select_source', { entity_id: L.id, source: L.source });
       if (!opened) return;
       // Quick Connect: the TV's Jellyfin starts on its sign-in screen with a code to approve; wait until the user says
       // they are signed in (tap Play in the banner), then look for the TV's session and send the video as below
-      if (T.quick_connect) {
+      if (T.quick_connect && app === 'jellyfin') {
         this._jfQcDone = false;
         this._jfWait = { qc: true, msg: tr('Sign in to Jellyfin on {0} with Quick Connect, then tap Play to start {1}.', tvName, name) }; this._renderInfo();
         await this._waitFn(() => this._jfQcDone || this._jfCancel, 900e3);
         this._jfWait = null; this._renderInfo();
         if (this._jfCancel) { this._toast(tr("Stopped")); return; }
-        if (!this._jfQcDone) { this._toast(`Jellyfin did not connect on ${tvName}`, true); return; }
-        this._toast(`Opening ${name} on ${tvName}…`);
+        if (!this._jfQcDone) { this._toast(tr('{0} did not connect on {1}', appName, tvName), true); return; }
+        this._toast(tr('Opening {0} on {1}…', name, tvName));
       }
       // the TV's session: one that became playable after the app was opened (or after a reconnect)
       let ses = null, after = t0;
@@ -146,35 +161,82 @@ export class MediaPanels {
       const ref = E.mserver.jellyfin.playClients || this._jfPlayers('jellyfin')[0];
       const nudge = setInterval(() => { if (ref) this._hass.callService('homeassistant', 'update_entity', { entity_id: ref }).catch(() => {}); }, 4e3);
       this._jfReconnect = async () => {
-        this._jfWait = { msg: 'Reconnecting Home Assistant to Jellyfin…', busy: true }; this._renderInfo();
+        this._jfWait = { msg: tr('Reconnecting Home Assistant to Jellyfin…'), busy: true }; this._renderInfo();
         try {
           const [entry] = await this._hass.callWS({ type: 'config_entries/get', domain: 'jellyfin' });
           if (entry) { after = Date.now(); before.clear(); await this._hass.callService('homeassistant', 'reload_config_entry', { entry_id: entry.entry_id }); }
-        } catch (e) { this._toast(e?.message || 'Reconnect failed', true); }
-        this._jfWait = { msg: 'Reconnected — waiting for Jellyfin on the TV…', busy: true }; this._renderInfo();
+        } catch (e) { this._toast(e?.message || tr('Reconnect failed'), true); }
+        this._jfWait = { msg: tr('Reconnected. Waiting for {0} on the TV…', appName), busy: true }; this._renderInfo();
       };
       let ok;
       try {
         ok = await this._waitFn(fresh, 15e3);
         if (!ok) {
-          const front = /jellyfin/i.test(`${this.s(L.id)?.attributes.app_id || ''} ${this.s(L.id)?.attributes.source || ''}`);
+          const front = isApp(app, `${this.s(L.id)?.attributes.app_id || ''} ${this.s(L.id)?.attributes.source || ''}`);
           this._jfWait = { msg: front
-            ? `Jellyfin is open on ${tvName}, but Home Assistant can't see it yet. If it asks who's watching, pick a user there — ${name} starts after that.`
-            : `Waiting for Jellyfin on ${tvName}… If it asks who's watching, pick a user there — ${name} starts after that.` };
+            ? tr("{0} is open on {1}, but Home Assistant can't see it yet. If it asks who's watching, pick a user there: {2} starts after that.", appName, tvName, name)
+            : tr("Waiting for {0} on {1}… If it asks who's watching, pick a user there: {2} starts after that.", appName, tvName, name) };
           this._renderInfo();
           ok = await this._waitFn(fresh, 180e3);
         }
       } finally { clearInterval(nudge); this._jfWait = null; this._jfReconnect = null; this._renderInfo(); }
       if (this._jfCancel) { this._toast(tr("Stopped")); return; }
-      if (!ok) { this.haptic('failure'); this._toast(`Jellyfin did not connect on ${tvName}`, true); return; }
-      this._toast(`Opening ${name}…`);
+      if (!ok) { this.haptic('failure'); this._toast(tr('{0} did not connect on {1}', appName, tvName), true); return; }
+      this._toast(tr('Opening {0} on {1}…', name, tvName));
       await new Promise(r => setTimeout(r, 2500)); // let the app finish loading its home screen
       await send(ses);
     } finally { this._jfBusy = false; }
   }
+  // Moonfin on an Android TV: the video goes to it as a link (src/tvapp.js), over ADB or the Android TV Remote. The app is not
+  // restarted, so an open one plays at once with no PIN; one that starts on its PIN, "who's watching" or sign-in screen keeps
+  // the link and plays the video after it. The banner says so and goes away when the video plays; another video can be
+  // tapped meanwhile.
+  async _mfPlay(L, item, name, tvName) {
+    const T = E.mserver.jellyfin.tv || {}, adb = L.plat === 'androidtv', run = this._jfRun = {};
+    const resp = () => this.s(L.id)?.attributes.adb_response;
+    const playsIt = () => [...new Set([...this._jfPlayers('jellyfin'), ...this._jfPlayers()])].filter(id => { const st = this.s(id); return ['playing', 'paused', 'buffering'].includes(st?.state) && sameItem(st.attributes.media_content_id, item); });
+    const onTv = () => { const st = this.s(L.id); return st?.state === 'playing' && isMoonfin(`${st.attributes.app_id || ''} ${st.attributes.source || ''}`); };
+    const had = new Set(playsIt()), wasOn = onTv(); // a phone playing the same film, or the TV playing another one
+    if (this.v(L.id) === 'off') {
+      if (!(await this.call('media_player', 'turn_on', { entity_id: L.id }))) return;
+      await this._waitFn(() => this.v(L.id) !== 'off', 10e3);
+    }
+    let until = 0;
+    const send = async () => {
+      const was = resp();
+      if (!(await (adb ? this.call('androidtv', 'adb_command', { entity_id: L.id, command: moonfinAdb(T, item) })
+        : this.call('media_player', 'play_media', { entity_id: L.id, media_content_type: 'url', media_content_id: moonfinLink(item) })))) return false;
+      until = Date.now() + LINK_MS;
+      if (!adb) return true;
+      await this._waitFn(() => resp() !== was, 1500); // Android's answer comes back as the TV's adb_response
+      if (!linkRefused(resp())) return true;
+      this.haptic('failure'); this._toast(tr('Moonfin could not open the video: install Moonfin 2.5 or newer on {0}', tvName), true, 6000); return false;
+    };
+    if (!(await send())) return;
+    this.haptic('success'); this._jfBusy = false;
+    this._jfAgain = async () => { this._toast(tr('Opening {0} on {1}…', name, tvName)); if (!(await send())) this._jfCancel = true; };
+    this._jfWait = { app: 'moonfin', msg: tr('Opening {0} in Moonfin on {1}…', name, tvName) }; this._renderInfo();
+    const over = () => this._jfRun !== run, played = () => playsIt().some(id => !had.has(id)) || (!wasOn && onTv());
+    await this._waitFn(() => over() || this._jfCancel || played() || Date.now() > until, 60 * 60e3);
+    if (over()) return; // another video was tapped: its own banner is up
+    this._jfWait = this._jfAgain = this._jfRun = null;
+    if (!this._jfCancel && played()) { this._toast(tr('Playing {0} on {1}', name, tvName)); if (this._info?.startsWith('jf')) this._closeSheet(); return; }
+    this._renderInfo();
+  }
+  // `app: ask`: which app the videos open in, at the top of the Shows / Movies sheets; kept on this device
+  _jfAppHTML() {
+    if (E.mserver.jellyfin.tv?.app !== 'ask') return '';
+    const cur = this._jfApp();
+    return `<div class="jfseas mtabs jfapps" role="group" aria-label="${tr('Open videos on the TV with')}">${Object.entries(TV_APPS).map(([k, n]) =>
+      `<button class="${k === cur ? 'on' : ''}" aria-pressed="${k === cur}" data-act="jfapp" data-k="${k}">${ic(k === 'moonfin' ? 'mdi:moon-waning-crescent' : 'mdi:jellyfish')}${tr('Play in {0}', n)}</button>`).join('')}</div>`;
+  }
   // the waiting banner at the top of the Jellyfin sheets
   _jfWaitHTML() {
     const w = this._jfWait; if (!w) return '';
+    // Moonfin has the video: what to do if it asks for something first, and Send again (it keeps the video for 5 minutes)
+    if (w.app === 'moonfin') return `<div class="jfwait jfmf" role="status"><div class="jfwm">${ic('mdi:loading', 'spin')}<span>${esc(w.msg)}</span></div>
+      <div class="jfwh">${tr("If Moonfin asks for a PIN, who's watching or to sign in, answer on the TV: the video starts by itself after that.")}</div>
+      <div class="jfwb"><button class="pill" data-act="jfagain">${ic('mdi:refresh')}<span>${tr('Send again')}</span></button><button class="pill" data-act="jfcancel"><span>${tr('Close')}</span></button></div></div>`;
     const admin = this._hass?.user?.is_admin;
     // Quick Connect (jellyfin_tv.quick_connect): the TV's Jellyfin asks for a code; Play once it is signed in
     if (w.qc) return `<div class="jfwait jfqc" role="status"><div class="jfwm">${ic('mdi:account-key')}<span>${esc(w.msg)}</span></div>
@@ -182,7 +244,7 @@ export class MediaPanels {
       <div class="jfwh">${tr('Approve the code shown on the TV in Jellyfin on your phone or in a browser: Settings → Quick Connect.')}</div></div>`;
     return `<div class="jfwait" role="status"><div class="jfwm">${ic('mdi:loading', 'spin')}<span>${esc(w.msg)}</span></div>
       ${w.busy ? '' : `<div class="jfwb">${admin && this._jfReconnect ? `<button class="pill" data-act="jfreconnect">${ic('mdi:refresh')}<span>${tr("Reconnect")}</span></button>` : ''}<button class="pill" data-act="jfcancel"><span>${tr("Cancel")}</span></button></div>
-      <div class="jfwh">${admin ? 'Reconnect reloads the Jellyfin integration, for when Home Assistant has stopped seeing Jellyfin apps.' : tr("Still nothing? Ask an admin to reload the Jellyfin integration.")}</div>`}</div>`;
+      <div class="jfwh">${admin ? tr('Reconnect reloads the Jellyfin integration, for when Home Assistant has stopped seeing Jellyfin apps.') : tr("Still nothing? Ask an admin to reload the Jellyfin integration.")}</div>`}</div>`;
   }
   _waitFn(pred, ms) {
     return new Promise(res => { const t0 = Date.now(); const chk = () => { if (pred()) return res(true); if (Date.now() - t0 > ms) return res(false); setTimeout(chk, 300); }; chk(); });
@@ -214,7 +276,7 @@ export class MediaPanels {
         }).join('');
         return `${libs.length > 1 ? `<div class="dsec">${esc(tc(l.title))} · ${items.length}</div>` : ''}<div class="jfgrid">${grid}</div>`;
       }).join('');
-      return H(`${loading ? tr("Loading…") : `${n} in Jellyfin`} · ${movies ? `tap to play on ${tc(E.mserver.jellyfin.tv?.name || this._jfTvName(this._jfLauncher()))}` : 'tap a show for its episodes'}`) + (secs || wait);
+      return H(`${loading ? tr("Loading…") : tr('{0} in Jellyfin', n)} · ${movies ? tr('tap to play on {0}', E.mserver.jellyfin.tv?.name ? tc(E.mserver.jellyfin.tv.name) : this._jfTvName(this._jfLauncher())) : tr('tap a show for its episodes')}`) + (secs || wait);
     }
     if (k.startsWith('jfshow:')) {
       const sid = k.slice(7), show = this._jfBrowse(ha ? decodeURIComponent(sid) : 'media-source://jellyfin/' + sid);
@@ -225,7 +287,7 @@ export class MediaPanels {
       const si = clamp(this._jfSeason?.[sid] ?? 0, 0, Math.max(0, seasons.length - 1));
       let eps = direct, loading = false;
       if (!direct.length && seasons.length) { const d = this._jfBrowse(seasons[si].media_content_id); if (d) eps = d.children || []; else loading = true; }
-      const top = `<div class="jfshowh">${img(show.thumbnail, 'mdi:television-classic')}<div><b>${esc(tt(show.title))}</b><span>${seasons.length ? `${seasons.length} season${seasons.length > 1 ? 's' : ''}` : ''}${eps.length ? `${seasons.length ? ' · ' : ''}${eps.length} episodes${seasons.length > 1 ? ' in this season' : ''}` : ''}</span><em>${tr("Tap an episode to play it on")} ${esc(tc(E.mserver.jellyfin.tv?.name || 'your TV'))}</em></div></div>`;
+      const top = `<div class="jfshowh">${img(show.thumbnail, 'mdi:television-classic')}<div><b>${esc(tt(show.title))}</b><span>${seasons.length ? `${seasons.length} season${seasons.length > 1 ? 's' : ''}` : ''}${eps.length ? `${seasons.length ? ' · ' : ''}${eps.length} episodes${seasons.length > 1 ? ' in this season' : ''}` : ''}</span><em>${tr("Tap an episode to play it on")} ${esc(E.mserver.jellyfin.tv?.name ? tc(E.mserver.jellyfin.tv.name) : this._jfTvName(this._jfLauncher()))}</em></div></div>`;
       const chips = seasons.length > 1 ? `<div class="jfseas">${seasons.map((c, i) => `<button class="${i === si ? 'on' : ''}" data-act="jfseason" data-show="${sid}" data-i="${i}">${esc(c.title)}</button>`).join('')}</div>` : '';
       const epT = c => ha ? String(c.title || '').replace(/^\d+\.\s*/, '') : c.title; // JellyHA numbers its episodes itself ("3. Name")
       const list = eps.map((c, i) => `<button class="jfep" data-act="jfplay" data-mk="episode" data-item="${id8(c.media_content_id)}" data-title="${esc(epT(c))}">

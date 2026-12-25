@@ -6,6 +6,7 @@ import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayL
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
 import { carSide } from '../src/carart.js';
+import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
 import { brands } from './brands.mjs';
 import { appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
 import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUnder } from '../src/appliances.js';
@@ -1812,6 +1813,26 @@ test('furniture list: the search finds a piece by its name, other words for it, 
   assert.equal(findPieces('bouil', s => ({ Kettle: 'Bouilloire' })[s] || s)[0], 'kettle');
   assert.equal(findPieces('table')[0], 'table', 'the name first'); assert.deepEqual(findPieces('  '), []); assert.deepEqual(findPieces('zzz'), []);
   for (const l of ['fr', 'ar']) for (const [, name] of [...PIECE_GROUPS, ...ALL_PIECES.map(k => [k, FURN_TYPES[k][0]])]) assert.ok(name in DICTS[l], `${l}: ${name}`);
+});
+
+test('TV app: Jellyfin, Moonfin or the one picked on this device; a package or source only for its own app', () => {
+  assert.deepEqual([null, {}, { app: 'moonfin' }, { app: 'ask' }, { package: 'org.moonfin.androidtv.beta' }, { source: 'Moonfin' }, { app: 'jellyfin', source: 'Moonfin' }, { app: 'x' }].map(T => tvApp(T)),
+    ['jellyfin', 'jellyfin', 'moonfin', 'jellyfin', 'moonfin', 'moonfin', 'jellyfin', 'jellyfin']);
+  assert.equal(tvApp({ app: 'ask' }, 'moonfin'), 'moonfin'); assert.equal(tvApp({ app: 'ask' }, 'plex'), 'jellyfin'); assert.equal(tvApp({}, 'moonfin'), 'jellyfin', 'what was picked counts only with ask');
+  assert.ok(isApp('jellyfin', 'Jellyfin') && !isApp('jellyfin', 'Moonfin for Android TV') && isApp('moonfin', 'org.moonfin.androidtv'));
+  assert.equal(appPackage({ package: 'org.jellyfin.androidtv.debug' }, 'moonfin'), 'org.moonfin.androidtv'); assert.equal(appPackage({ package: 'org.jellyfin.androidtv.debug' }, 'jellyfin'), 'org.jellyfin.androidtv.debug');
+  assert.equal(appSource({ source: 'Jellyfin (TV)' }, 'moonfin'), null);
+});
+
+test('Moonfin: the play link, the ADB command (nothing but the id gets in it) and what Android answers', () => {
+  const id = 'f'.repeat(32);
+  assert.equal(moonfinLink(id), `moonfin://play?id=${id}`);
+  assert.equal(moonfinAdb({}, id), `am start -a android.intent.action.VIEW -d 'moonfin://play?id=${id}'`);
+  assert.ok(moonfinAdb({ package: 'org.moonfin.androidtv.beta' }, id).endsWith(' -p org.moonfin.androidtv.beta')); assert.ok(!moonfinAdb({ package: 'org.jellyfin.androidtv' }, id).includes(' -p '));
+  assert.equal(moonfinLink("a'; reboot; '"), 'moonfin://play?id=areboot');
+  assert.ok(linkRefused('Starting: Intent { act=android.intent.action.VIEW dat=moonfin://play }\nError: Activity not started, unable to resolve Intent { … }'));
+  assert.ok(!linkRefused('Starting: Intent { … }\nWarning: Activity not started, intent has been delivered to currently running top-most instance.') && !linkRefused(undefined));
+  assert.ok(sameItem('0f8fad5b-d9cb-469f-a165-70867728950e', '0F8FAD5BD9CB469FA16570867728950E') && !sameItem('', undefined) && !sameItem('a', 'b'));
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

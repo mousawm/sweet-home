@@ -10,6 +10,7 @@
  */
 import { configEntities, brokenEntities } from './repairs.js';
 import { dashNames, setDashName } from './names.js';
+import { TV_APPS, tvApp } from './tvapp.js';
 import { CAR_MODELS } from './car.js';
 import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel, OWN_KEYS } from './energysrc.js';
 import { xmasMode } from './christmas.js';
@@ -2968,6 +2969,7 @@ class SweetHomeCardEditor extends HTMLElement {
             return;
           }
           if (k === 'media_server') { // the TV that Jellyfin plays on: found by name (its entity id changes with each app session)
+            const ms0 = () => (typeof P[k] === 'object' && P[k] ? P[k] : {}); // as saved now: the forms below share it and are not redrawn while typing
             const tv = typeof cur.jellyfin_tv === 'object' && cur.jellyfin_tv ? cur.jellyfin_tv : {};
             // Jellyfin (the official integration) or Jellyfin + JellyHA (playing on the TV through the official integration,
             // the rest of the card from JellyHA); not set: the official one when installed, else Jellyfin + JellyHA
@@ -2976,12 +2978,12 @@ class SweetHomeCardEditor extends HTMLElement {
               : hasP('jellyfin') || !hasP('jellyha') ? 'jellyfin' : 'hybrid';
             det.appendChild(this._form([{ name: 'integration', selector: sel([['jellyfin', 'Jellyfin'], ['hybrid', 'Jellyfin + JellyHA']].map(([v, n]) => [v, t(n)])) }],
               { integration: integ }, v => {
-                const ms = { ...cur }; if (['jellyfin', 'hybrid'].includes(v.integration)) ms.integration = v.integration; else delete ms.integration;
+                const ms = { ...ms0() }; if (['jellyfin', 'hybrid'].includes(v.integration)) ms.integration = v.integration; else delete ms.integration;
                 set(k, Object.keys(ms).length ? ms : undefined); this._render();
               }, { integration: 'Jellyfin integration (Jellyfin + JellyHA: playing on the TV through Jellyfin, the rest from JellyHA)' }));
             // the "N clients" count next to Now Watching; empty: Jellyfin's active clients, or JellyHA's active sessions
             det.appendChild(this._form([{ name: 'clients_sensor', selector: { entity: { domain: 'sensor' } } }], { clients_sensor: cur.clients_sensor || '' }, v => {
-              const ms = { ...cur }; if (v.clients_sensor) ms.clients_sensor = v.clients_sensor; else delete ms.clients_sensor;
+              const ms = { ...ms0() }; if (v.clients_sensor) ms.clients_sensor = v.clients_sensor; else delete ms.clients_sensor;
               set(k, Object.keys(ms).length ? ms : undefined);
             }, { clients_sensor: integ === 'hybrid' ? 'Clients count (empty: JellyHA’s active sessions)' : 'Clients count (empty: Jellyfin’s active clients)' }));
             // the Shows / Movies numbers on the Library tiles: everything in Sonarr / Radarr (unreleased ones too), only what the
@@ -2995,24 +2997,36 @@ class SweetHomeCardEditor extends HTMLElement {
                 ? [['total', t('All in {0}, unreleased included', arr2)], ['library', t('Only what is in {0}', srv)], ['both', t('In {0} / all in {1}', srv, arr2)]]
                 : [['total', t('All in {0}, unreleased included', arr2)], ['library', t('Only downloaded movies')], ['both', t('Downloaded / all movies')]];
               det.appendChild(this._form([{ name: 'library_count', selector: sel(opts) }], { library_count: ['library', 'both'].includes(cur.library_count) ? cur.library_count : 'total' }, v => {
-                const ms = { ...cur }; if (['library', 'both'].includes(v.library_count)) ms.library_count = v.library_count; else delete ms.library_count;
+                const ms = { ...ms0() }; if (['library', 'both'].includes(v.library_count)) ms.library_count = v.library_count; else delete ms.library_count;
                 set(k, Object.keys(ms).length ? ms : undefined);
               }, { library_count: 'Shows and Movies count' }));
             }
             // the TV's Jellyfin app: always an official Jellyfin player (playing goes through the official integration)
             const players = Object.keys(this._hass.states).filter(x => x.startsWith('media_player.') && this._reg.platform(x) === 'jellyfin');
             const pick = players.find(x => tv.session && new RegExp(tv.session.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(this._reg.name(x)));
+            // the app the videos open in on the TV: Jellyfin, Moonfin, or picked in the Shows / Movies sheets
+            const app = tv.app === 'ask' ? 'ask' : tvApp(tv), an = app === 'ask' ? 'Jellyfin / Moonfin' : TV_APPS[app];
+            const tv0 = () => { const o = ms0().jellyfin_tv; return typeof o === 'object' && o ? o : {}; };
+            const saveTv = o => { const ms = { ...ms0() }; if (Object.keys(o).length) ms.jellyfin_tv = o; else delete ms.jellyfin_tv; set(k, Object.keys(ms).length ? ms : undefined); };
+            det.appendChild(this._form([{ name: 'tv_app', selector: sel([['jellyfin', 'Jellyfin'], ['moonfin', 'Moonfin'], ['ask', t('Choose in the Shows / Movies list')]]) }], { tv_app: app }, v => {
+              const o = { ...tv0() }; if (['moonfin', 'ask'].includes(v.tv_app)) o.app = v.tv_app; else if (tvApp({ ...o, app: undefined }) === 'moonfin') o.app = 'jellyfin'; else delete o.app;
+              saveTv(o); this._render();
+            }, { tv_app: 'Open videos on the TV with' }));
+            if (app !== 'jellyfin') { const h = document.createElement('div'); h.className = 'sh-hint'; h.textContent = t('Moonfin 2.5 or newer on Android TV, Google TV or Fire TV gets the video directly. If it asks for a PIN or who’s watching, answer on the TV and the video starts by itself.'); det.appendChild(h); }
             det.appendChild(this._form([
               { name: 'tv_player', selector: { entity: { domain: 'media_player', integration: 'jellyfin' } } }, { name: 'tv_name', selector: { text: {} } },
-              { name: 'app_player', selector: { entity: { domain: 'media_player' } } }, { name: 'quick_connect', selector: { boolean: {} } },
-            ], { tv_player: pick || '', tv_name: tv.name || '', app_player: tv.app_player || '', quick_connect: !!tv.quick_connect }, (v, typing) => {
-              const o = { ...tv }; delete o.session; delete o.name; delete o.app_player; delete o.quick_connect; delete o.on_tap; if (v.quick_connect) o.quick_connect = true;
+              { name: 'app_player', selector: { entity: { domain: 'media_player' } } }, ...(app === 'moonfin' ? [] : [{ name: 'quick_connect', selector: { boolean: {} } }]),
+            ], { tv_player: pick || '', tv_name: tv.name || '', app_player: tv.app_player || '', ...(app === 'moonfin' ? {} : { quick_connect: !!tv.quick_connect }) }, (v, typing) => {
+              const o = { ...tv0() }; delete o.session; delete o.name; delete o.app_player; delete o.on_tap;
+              if (app !== 'moonfin') { if (v.quick_connect) o.quick_connect = true; else delete o.quick_connect; } // Moonfin has no such step: kept for when Jellyfin is picked again
               // the player's name without the session number HA adds ("Living Room TV 3" → "Living Room TV")
               if (v.tv_player) o.session = this._reg.name(v.tv_player).replace(/\s*\d+$/, '').trim() || this._reg.name(v.tv_player);
               if (v.tv_name) o.name = v.tv_name; if (v.app_player) o.app_player = v.app_player;
-              const ms = { ...cur }; if (Object.keys(o).length) ms.jellyfin_tv = o; else delete ms.jellyfin_tv;
-              set(k, Object.keys(ms).length ? ms : undefined);
-            }, { tv_player: 'Jellyfin app on the TV (optional: only needed when several TVs run Jellyfin)', tv_name: 'Name of the TV (shown as “play on …”)', app_player: 'TV to open Jellyfin on (optional: found by itself from the TVs that list Jellyfin as a source)', quick_connect: 'The TV signs in to Jellyfin with Quick Connect (ask me to sign in before playing)' }));
+              saveTv(o);
+            }, {
+              tv_player: t('{0} app on the TV (optional: only needed when several TVs run it)', an), tv_name: 'Name of the TV (shown as “play on …”)',
+              app_player: app === 'jellyfin' ? t('TV to open {0} on (optional: found by itself from the TVs that list it as a source)', an) : t('TV to open {0} on (optional when you have one Android TV)', an),
+              quick_connect: 'The TV signs in to Jellyfin with Quick Connect (ask me to sign in before playing)' }));
             return;
           }
           if (k === 'irrigation' && (cur.zones || cur.valves)) { data.zones = arr(cur.zones ?? cur.valves).map(entityId).filter(Boolean); delete data.valves; }

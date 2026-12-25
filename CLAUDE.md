@@ -78,6 +78,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/screentime.js`: screen time's numbers: a timer, a duration sensor (History Stats) or a number helper → seconds, a limit
   picker's option ("1 hour") → seconds, "1 h 32 min", and a row's status (pure, unit-tested); `src/panels/media.js` draws the
   Media card's Screen time rows and their sheet.
+- `src/tvapp.js`: the app that plays Jellyfin's videos on the TV (`jellyfin_tv.app`: Jellyfin, Moonfin or ask): which one, Moonfin's play link
+  and ADB command, and reading Android's answer (pure, unit-tested); `_jfPlay` / `_mfPlay` in `src/panels/media.js` play with it.
 - `src/stsetup.js`: what the editor sends Home Assistant to set up a screen time: the History stats answers, the limit picker's options, and the
   time-limit automation, whose templates count as `src/screentime.js` does (pure, unit-tested); `_stSetup` in `src/editor.js` sends it.
   `src/stblock.js`: its network block (AdGuard Home, Pi-hole 6, a switch): the services, the `rest_command` text to paste and the

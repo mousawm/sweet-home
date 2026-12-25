@@ -271,6 +271,25 @@ Jellyfin on), `session` (the name of the TV's Jellyfin app, when several TVs run
 "play on …"), `source` / `package` (when the app has another name or package), `quick_connect` (the TV's Jellyfin
 signs in with Quick Connect: after opening Jellyfin on the TV, the sheet asks you to sign in there and sends the video
 when you tap **I've signed in · Play**).
+`app` (in `jellyfin_tv`): the app the videos open in on the TV: `jellyfin` (default), `moonfin`, or `ask` (a Jellyfin /
+Moonfin switch at the top of the Shows / Movies browser, remembered on each device). Card editor: *Open videos on the TV with*.
+With [Moonfin](https://github.com/Moonfin-Client/Moonfin-Core) 2.5 or newer on Android TV, Google TV or Fire TV, the card
+sends the video to the app as a `moonfin://play` link, over the Android TV integration (ADB, recommended) or Android TV Remote:
+- Moonfin is not restarted, so when it is already open and signed in the video starts with no PIN.
+- If it shows its PIN, "who's watching" or sign-in screen, answer on the TV: it keeps the video for 5 minutes and starts it
+  once you are in. The sheet says so meanwhile, with **Send again** if the time ran out. The card never asks for or stores the PIN.
+- `app_player` is optional with one Android TV. `package` is only for Moonfin Beta next to Moonfin (`org.moonfin.androidtv.beta`).
+
+On other TVs (webOS, Tizen …) Moonfin is opened as a source and the video goes to its session, as with Jellyfin.
+
+```yaml
+panels:
+  media_server:
+    jellyfin_tv:
+      app: moonfin
+      app_player: media_player.shield
+```
+
 `integration`: `jellyfin` (the official Jellyfin integration for everything) or `hybrid` (**Jellyfin + JellyHA**:
 Now Watching, the client count and the Shows / Movies library come from
 [JellyHA](https://github.com/zupancicmarko/JellyHA), and a tapped movie or episode is played on the TV through the
