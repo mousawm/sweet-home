@@ -11,6 +11,11 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.91 — 2026-12-25
+
+### Fixed
+- Card editor, a room's Devices: an appliance found in the area can be removed from the room (✕), and put back from *Also in this area* or with *Back to what the area has*. Before, Appliances could only be switched off for the whole room, in YAML (`appliances: false`), and then disappeared from the editor.
+
 ## v0.6.91-beta.1 — 2026-12-25
 
 ### Fixed
