@@ -831,7 +831,7 @@ export class SweetHomeCard extends HTMLElement {
     } else if (this._info.startsWith('mup:')) {
       html = this._mupHTML(head);
     } else if (this._info.startsWith('jf')) {
-      html = this._jfHTML((...a) => head(...a) + this._jfWaitHTML());
+      html = this._jfHTML((...a) => head(...a) + this._jfWaitHTML() + this._jfAppHTML());
     } else if (this._info === 'power') {
       html = this._powerHTML(head);
     } else if (this._info.startsWith('phone:')) {
@@ -1243,6 +1243,8 @@ export class SweetHomeCard extends HTMLElement {
       case 'jfplay': this._jfPlay(t.dataset.item, t.dataset.mk, t.dataset.title); break;
       case 'jfreconnect': this._jfReconnect?.(); break;
       case 'jfcancel': this._jfCancel = true; break;
+      case 'jfagain': this._jfAgain?.(); break;
+      case 'jfapp': devSet('jfapp', t.dataset.k); this._renderInfo(); break;
       case 'jfqc': this._jfQcDone = true; break;
       case 'mtab': this._mTab = { ...(this._mTab || {}), [t.dataset.s]: t.dataset.k }; this._renderInfo(); { const sh = this.$('sheet')?.querySelector('.sheet'); if (sh) sh.scrollTop = 0; } break;
       case 'jfseason': this._jfSeason = { ...(this._jfSeason || {}), [t.dataset.show]: Number(t.dataset.i) }; this._renderInfo(); break;

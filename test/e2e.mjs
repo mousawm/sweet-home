@@ -806,6 +806,41 @@ try {
     return ok || JSON.stringify(out);
   }, [jfSetup, qc]); check(qc ? 'Jellyfin + JellyHA with Quick Connect: Jellyfin opens on the TV, the sheet asks to sign in, the movie goes to the TV\'s official Jellyfin session only after Play'
     : 'Jellyfin + JellyHA: tapping a movie opens Jellyfin on the TV and plays it on the TV\'s official Jellyfin session (no JellyHA service)', r === true, r); }
+  { const r = await p.evaluate(async setup => {
+    // Moonfin on the Shield: the movie goes to it as a link, the app is not restarted (that would ask for its PIN again), the
+    // sheet says to answer a PIN on the TV, and closes once the TV plays. `ask`: the switch above the posters picks the app.
+    eval(setup); const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config)), G = 'f'.repeat(32), G2 = 'a'.repeat(32), calls = [];
+    let answer = 'Starting: Intent { act=android.intent.action.VIEW }'; const SH = 'media_player.shield', push = () => { card.hass = { ...h, states: { ...h.states } }; };
+    card._callNow = async (d, sv, x) => { calls.push([d, sv, x]); if (sv === 'adb_command') { h.states[SH] = { ...h.states[SH], attributes: { ...h.states[SH].attributes, adb_response: answer + calls.length } }; push(); } return true; };
+    const use = async (tv, plat = 'androidtv') => { h.entities[SH] = { entity_id: SH, platform: plat }; const c = JSON.parse(JSON.stringify(cfg)); c.panels = { ...(c.panels || {}), media_server: { integration: 'hybrid', jellyfin_tv: tv } }; card.setConfig(c); push(); await settle(); calls.length = 0; };
+    const $ = s => card.shadowRoot.querySelector('#sheet ' + s), until = async f => { for (let i = 0; i < 60 && !f(); i++) await new Promise(r => setTimeout(r, 100)); return !!f(); }, out = {};
+    const cmds = () => calls.filter(c => c[1] === 'adb_command').map(c => c[2].command), link = id => `am start -a android.intent.action.VIEW -d 'moonfin://play?id=${id}'`;
+    // a home whose Android TV doesn't list Moonfin (it lists only what runs): still found, being the only one
+    await use({ app: 'moonfin', name: 'Shield', quick_connect: true }); card._openInfo('jflib:movies');
+    let done = card._jfPlay(G, 'movie', 'Heat');
+    out.banner = await until(() => $('.jfmf')) && /PIN/.test($('.jfmf').textContent) && !$('.jfqc'); out.link = cmds().join('|') === link(G);
+    $('[data-act="jfagain"]').click(); out.again = await until(() => cmds().length === 2);
+    const done2 = card._jfPlay(G2, 'movie', 'Dune'); await done; out.other = await until(() => /Dune/.test($('.jfmf')?.textContent || '')) && cmds().pop() === link(G2);
+    // another film on the phone changes nothing; the TV's Moonfin playing this one (its id with dashes) does
+    h.states['media_player.pixel_8'] = { ...h.states['media_player.pixel_8'], state: 'playing', attributes: { friendly_name: 'Pixel 8', media_content_id: G } }; push(); await new Promise(r => setTimeout(r, 500)); out.waits = !!$('.jfmf');
+    h.devices.jfshield.model = 'Moonfin for Android TV'; window.jfShieldSession(); const S = h.states['media_player.shield_jellyfin']; S.state = 'playing'; S.attributes.media_content_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'; push();
+    await done2; out.closed = !card._info && !card._jfWait && !calls.some(c => ['select_source', 'play_media'].includes(c[1])) && !cmds().some(c => /force-stop/.test(c));
+    // it plays already: the next one goes to its session, also when an earlier film was still waiting (its banner goes)
+    card._jfRun = {}; card._jfWait = { app: 'moonfin', msg: '' }; await card._jfPlay(G, 'movie', 'Heat'); out.live = !card._jfWait && calls.at(-1)[1] === 'play_media' && calls.at(-1)[2].entity_id === 'media_player.shield_jellyfin';
+    delete h.states['media_player.shield_jellyfin']; delete h.entities['media_player.shield_jellyfin'];
+    // no Moonfin on the TV: said, no banner left
+    answer = 'Error: Activity not started, unable to resolve Intent { } '; await use({ app: 'moonfin' }); await card._jfPlay(G, 'movie', 'Heat'); out.missing = /2\.5/.test(card.shadowRoot.getElementById('toast').textContent) && !card._jfWait && !card._jfBusy;
+    // Android TV Remote: the same link as a url; Close ends it
+    await use({ app: 'moonfin' }, 'androidtv_remote'); card._openInfo('jflib:movies'); done = card._jfPlay(G, 'movie', 'Heat'); await until(() => $('.jfmf'));
+    out.remote = JSON.stringify(calls.find(c => c[1] === 'play_media')?.[2]) === JSON.stringify({ entity_id: SH, media_content_type: 'url', media_content_id: 'moonfin://play?id=' + G });
+    $('[data-act="jfcancel"]').click(); await done; out.cancel = !$('.jfmf') && !card._jfBusy; card._closeSheet();
+    // ask: Jellyfin first, then what is picked, remembered on this device
+    await use({ app: 'ask' }); card._openInfo('jflib:movies'); const on = () => $('.jfapps button.on')?.dataset.k; out.ask = on() === 'jellyfin' && card._jfApp() === 'jellyfin';
+    $('.jfapps [data-k="moonfin"]').click(); await settle(); out.picked = on() === 'moonfin' && card._jfApp() === 'moonfin'; card._closeSheet();
+    await use({}); card._openInfo('jflib:movies'); out.plain = !$('.jfapps') && card._jfApp() === 'jellyfin'; card._closeSheet();
+    (await import('/src/myview.js')).devSet('jfapp', null); delete card._callNow; window.jfCleanup(); card.setConfig(cfg); push(); await settle();
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }, jfSetup); check('Moonfin: a movie opens in it on the Android TV as a link, never restarted, with what to do about its PIN; Send again, another film, Close, a missing Moonfin, Android TV Remote, and the Jellyfin / Moonfin switch', r === true, r); }
   { const r = await p.evaluate(async () => {
     const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config));
     h.states['sensor.my_month'] = { entity_id: 'sensor.my_month', state: '999', attributes: { unit_of_measurement: 'kWh' } };
@@ -2483,6 +2518,17 @@ try {
     const j = editor.querySelector('ha-form input[name=quick_connect]'); j.checked = false; j.dispatchEvent(new Event('change'));
     return on && !editor._config.panels.media_server?.jellyfin_tv?.quick_connect;
   }));
+  { const r = await p.evaluate(async () => {
+    // Open videos on the TV with: Jellyfin (nothing saved), Moonfin (no Quick Connect switch, kept for later), or in the list
+    const q = n => editor.querySelector(`ha-form [name=${n}]`), tv = () => editor._config.panels?.media_server?.jellyfin_tv, out = {};
+    const pick = v => { const s = q('tv_app'); s.value = v; s.dispatchEvent(new Event('change')); };
+    if (!q('tv_app')) return 'no picker'; out.first = q('tv_app').value === 'jellyfin' && !!q('quick_connect') && !tv()?.app;
+    const i = q('quick_connect'); i.checked = true; i.dispatchEvent(new Event('change'));
+    pick('moonfin'); out.moonfin = tv().app === 'moonfin' && tv().quick_connect === true && !q('quick_connect') && q('tv_app').value === 'moonfin' && /PIN/.test(editor.textContent);
+    pick('ask'); out.ask = tv().app === 'ask' && !!q('quick_connect'); pick('jellyfin'); out.back = !('app' in tv()) && tv().quick_connect === true && q('quick_connect').checked;
+    const j = q('quick_connect'); j.checked = false; j.dispatchEvent(new Event('change')); out.clean = !tv()?.quick_connect;
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('media server: the app that opens videos on the TV (Jellyfin, Moonfin, or picked in the list) is saved, the TV settings are kept', r === true, r); }
   check('media server: Jellyfin or Jellyfin + JellyHA is picked in the editor and saved, the panel stays open', await p.evaluate(async () => {
     const sel = () => editor.querySelector('ha-form select[name=integration]'); if (!sel()) return 'no picker';
     const opts = [...sel().options].map(o => o.value).join();
