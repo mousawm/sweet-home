@@ -6,6 +6,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+
+### Changed
+
+### Added
+
+## v0.6.90-beta.3 — 2026-12-25
+
+### Fixed
 - Card editor, Media Server: a TV name just typed is no longer lost when another Media Server option is changed right after.
 
 ### Changed
