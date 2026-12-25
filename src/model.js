@@ -11,7 +11,7 @@ import { carFind, carModel, guessModel, carKind } from './car.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
-import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS } from './devcard.js';
+import { appliancesIn, shownAppliances, pieceLinks, rootOf, CLOSED, PIECE_KINDS } from './devcard.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -859,7 +859,7 @@ export function buildModel(cfg = {}, hass) {
       lightPlace: rc.light_place || undefined,
       tvGlow: rc.tv_glow || rc.tvGlow || undefined, colorLights: arr(rc.color_lights || rc.colorLights),
       simpleLights: arr(rc.simple_lights || rc.simpleLights), labelY: rc.label_height, noLabel: rc.label === false, zoom: rc.zoom, allLights: rc.lights_switch !== false, // lights_switch: false hides the room's all-lights switch
-      ac: rc.ac, auto: !!rc.auto, furniture: rc.furniture, appliances: rc.appliances === false ? [] : found.appliances || [], // `appliances: false`: no Appliances in this room's panel
+      ac: rc.ac, auto: !!rc.auto, furniture: rc.furniture, appliances: shownAppliances(found.appliances, rc), // `appliances: false`: none; `hidden_appliances`: all but these
       // anything else to show in the room popup ("Other"): `entity_id` or {entity, name, icon}
       entities: arr(rc.entities !== undefined ? rc.entities : found.entities).map(e => (typeof e === 'string' ? { id: e } : { id: e.entity || e.id, name: e.name, icon: e.icon })).filter(e => e.id),
     };

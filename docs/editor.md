@@ -73,7 +73,8 @@ The dashboard is generated for you until you take control of it:
         what you don't want, add other devices from the area, or add any entity. Edit a name to rename the entity on this
         dashboard (Home Assistant is not changed). Set how each light is drawn (ceiling
         light, spots, LED strip, TV backlight), with or without colours. For an LED strip, pick the walls it runs along and
-        whether it stops where a wall is missing. A list shows devices that are in no room yet.
+        whether it stops where a wall is missing. Under **Appliances**, the ✕ hides one appliance and keeps the others, and
+        **Back to what the area has** brings hidden ones back; one linked to a 3D piece keeps its row. A list shows devices that are in no room yet.
       - **Furniture**: find a piece by name with the search box (other words work too: *fridge*, *couch*, *hob*), or in
         its group: Furniture, Kitchen & appliances, Bathroom & laundry, Lights & devices, Garden & car. A room starts on its own
         group. Pick the piece, then tap the plan to place it. Small appliances (a kettle, a coffee machine, a cooktop) put on a

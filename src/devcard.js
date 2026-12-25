@@ -185,6 +185,13 @@ export function appliancesIn(H, idx = deviceIndex(H)) {
   }
   return out;
 }
+// the appliances a room shows, of those found in its area: none with `appliances: false`, else all but its `hidden_appliances`
+// (each a device ID, or any one entity of the device)
+export function shownAppliances(list, room) {
+  if (room?.appliances === false) return [];
+  const hide = [room?.hidden_appliances ?? []].flat();
+  return (list || []).filter(a => !hide.some(h => h === a.device || a.ids.includes(h)));
+}
 // the entities a 3D piece follows when none was picked: what it is doing, and its doors
 export function pieceLinks(H, a) {
   const R = rolesOf(H, a.ids);

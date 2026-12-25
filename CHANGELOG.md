@@ -6,10 +6,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Card editor → Rooms: a room's device count no longer includes appliances hidden with `appliances: false`.
 
 ### Changed
 
 ### Added
+- Card editor → Rooms → Devices: remove a single appliance from a room with its ✕, and bring removed ones back with *Back to what the area has*, also in a room with `appliances: false`. In YAML: `hidden_appliances`.
 
 ## v0.6.90 — 2026-12-25
 

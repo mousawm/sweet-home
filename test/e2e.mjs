@@ -1627,6 +1627,11 @@ try {
     card._select('laundry'); await settle(); const rows = [...R.querySelectorAll('#drawer .aprow')];
     out.rows = rows.length === 5 && /12 min left/.test(row('ap:' + F('dryer').idx)?.textContent || '') && /42 min left/.test(row('dev:sam_washer').textContent) && !row('dev:lg_dryer');
     out.quick = !!row('dev:dehum')?.querySelector('.pow.on'); row('dev:dehum').querySelector('.pow').click(); out.quickCall = /"humidifier","turn_off"/.test(last()) && !sheet();
+    // hidden ones have no row; a piece linked to one keeps its own
+    { const hide = async (x, link) => { const c = JSON.parse(JSON.stringify(cfg)); Object.assign(c.house.rooms[1], x); if (link) c.house.rooms[1].furniture[0].entity = link; card.setConfig(c); card.hass = mk(); await settle(); card._select('laundry'); await settle(); return [...R.querySelectorAll('#drawer .aprow')].map(x => x.dataset.k); };
+      const h1 = await hide({ hidden_appliances: ['sam_washer'] }); out.hide1 = h1.length === 4 && !h1.includes('dev:sam_washer');
+      const link = 'sensor.lg_dryer_current_status', h2 = await hide({ hidden_appliances: ['lg_dryer'] }, link), h3 = await hide({ appliances: false }, link); out.hideLinked = h2.length === 5 && h3.length === 1 && h3[0].startsWith('ap:');
+      card._closeSheet(); await hide({}); }
     row('dev:sam_washer').click(); await settle(); out.open = /Machine à laver/.test(txt()) && /Rinse/.test(txt()) && /Remote start is off/.test(txt());
     // stop asks to be tapped again, also when the card is redrawn between the two taps
     const n = calls.length, stop = () => q('[data-op="opt"][data-o="stop"]'); stop().click(); card.hass = mk(); await settle(); out.asks = calls.length === n && stop().classList.contains('confirm'); stop().click(); out.stops = /"select","select_option".*"option":"stop"/.test(last());
@@ -2032,9 +2037,18 @@ try {
     E.hass = { ...h, states: { ...h.states, ...B.states }, entities: { ...h.entities, ...B.entities }, devices: { ...h.devices, ...B.devices }, areas: { ...h.areas, laundry: { area_id: 'laundry', name: 'Laundry' }, kitchen: { area_id: 'kitchen', name: 'Kitchen' } } };
     E.setConfig({ type: 'custom:sweet-home-card', house: { rooms: [{ name: 'Laundry', area: 'laundry', rects: [[0, 0, 4, 4]], furniture: [{ type: 'dryer', x: 1, z: 1 }, { type: 'washer', x: 2, z: 1 }] }] } });
     const r = E._rooms[0], box = document.createElement('div'); E._mEntities(box, r);
-    const a = box.querySelector('[data-aps]'); out.list = a?.querySelectorAll('.sh-chip').length === 5 && /Whirlpool/.test(a.textContent); out.notTwice = ![...box.querySelectorAll('[data-addent]')].some(b => /lg_dryer|sam_washer|dehum/.test(b.dataset.addent));
+    const a = box.querySelector('[data-aps]'); out.list = a?.querySelectorAll('.sh-ent').length === 5 && /Whirlpool/.test(a.textContent); out.notTwice = ![...box.querySelectorAll('[data-addent]')].some(b => /lg_dryer|sam_washer|dehum/.test(b.dataset.addent));
     const hint = (type, list = r.furniture) => { const s = document.createElement('div'); E._pieceFollows(s, r, list.find(f => f.type === type), list); return s.textContent; };
     out.follows = /it follows/.test(hint('dryer')); out.several = hint('washer') === ''; // three washing machines there: none is guessed
+    // one removed, the others stay; back to what the area has; `appliances: false`; one linked to a piece keeps its row
+    { const draw = () => { const b = document.createElement('div'); E._mEntities(b, r); return b.querySelector('[data-aps]'); }, n = s => s.querySelectorAll('.sh-ent').length, count = () => E._roomStatus(r, 0, [])[0], all = count();
+      out.noReset = !a.querySelector('[data-apreset]'); a.querySelector('[data-aprm="lg_dryer"]').click(); let s = draw();
+      out.removed1 = n(s) === 4 && !s.querySelector('[data-aprm="lg_dryer"]') && JSON.stringify(E._config.house.rooms[0].hidden_appliances) === '["lg_dryer"]' && hint('dryer') === '' && count() !== all;
+      s.querySelector('[data-apreset]').click(); s = draw(); out.back = n(s) === 5 && !s.querySelector('[data-apreset]') && !('hidden_appliances' in E._config.house.rooms[0]) && count() === all;
+      while (s.querySelector('[data-aprm]')) { s.querySelector('[data-aprm]').click(); s = draw(); } out.noneLeft = n(s) === 0 && !!s.querySelector('[data-apreset]') && r.hidden_appliances.length === 5;
+      r.appliances = false; s = draw(); out.hiddenAll = n(s) === 0 && /Hidden in this room/.test(s.textContent) && !!s.querySelector('[data-apreset]');
+      r.furniture[0].entity = 'sensor.lg_dryer_current_status'; s = draw(); out.linked = n(s) === 1 && !s.querySelector('[data-aprm]') && /keeps its row/.test(s.textContent); delete r.appliances; r.hidden_appliances = ['lg_dryer']; s = draw(); out.linkedReset = n(s) === 5 && !!s.querySelector('[data-apreset]'); delete r.furniture[0].entity;
+      draw().querySelector('[data-apreset]').click(); out.backAll = n(draw()) === 5 && !('appliances' in r) && !('hidden_appliances' in r); }
     E._config.device_cards = false; E._R = null; const b2 = document.createElement('div'); E._mEntities(b2, r); out.off = !b2.querySelector('[data-aps]') && hint('dryer') === '';
     // the option in Look & access
     editor._config = JSON.parse(keep); const find = () => { for (const f of editor.querySelectorAll('ha-form')) if (JSON.stringify(f.schema || '').includes('"device_cards"')) return f; return null; }, step = editor._step;
