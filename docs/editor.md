@@ -70,7 +70,7 @@ The dashboard is generated for you until you take control of it:
           (wall, half wall, glass, fence or trellis fence), height and bend, or drag it to move it. Doors, gates and openings cut
           separate walls too.
       - **Devices**: what each room shows in its popup. Devices in the room's area are found on their own. Remove
-        what you don't want, add other devices from the area, or add any entity. Edit a name to rename the entity on this
+        what you don't want (appliances too: ✕, and *Back to what the area has* undoes it), add other devices from the area, or add any entity. Edit a name to rename the entity on this
         dashboard (Home Assistant is not changed). Set how each light is drawn (ceiling
         light, spots, LED strip, TV backlight), with or without colours. For an LED strip, pick the walls it runs along and
         whether it stops where a wall is missing. A list shows devices that are in no room yet.
