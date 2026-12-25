@@ -666,7 +666,7 @@ try {
     const mbox = card.shadowRoot.querySelector('#media'); mbox.querySelector('.tvt button[data-id="media_player.t_kids"]').click(); await wait(50);
     const picked = { shown: mbox.querySelector('.mplay .npt')?.dataset.id, kept: devGet('tv'), sel: mbox.querySelector('.tvt button.on')?.dataset.id };
     window.calls = []; mbox.querySelector('.mplay [data-svc="media_play_pause"]').click(); await wait(50); const acts = window.calls.map(c => c[2]?.entity_id).join();
-    put('media_player.t_living', 'playing'); card.hass = { ...h, states: { ...h.states } }; await wait(300);
+    put('media_player.t_living', 'playing'); card.hass = { ...h, states: { ...h.states } }; await wait(300); await settle();
     const stays = read().shown, badge = card.shadowRoot.querySelector('.tb[data-tab="media"] .bd')?.textContent;
     card._tvId = null; put('media_player.t_living', 'idle'); put('media_player.t_bed', 'off'); card.hass = { ...h, states: { ...h.states } }; await wait(300); const lastPicked = read().shown;
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: { ...(cfg0.panels?.media || {}), player: 'media_player.t_bed' } } }); card.hass = { ...h, states: { ...h.states } }; await settle(); const one = read().tabs.length;
@@ -736,14 +736,14 @@ try {
   })()`;
   { const r = await p.evaluate(async setup => {
     eval(setup); const h = window.hassObj, cfg = JSON.parse(JSON.stringify(card._config));
-    const M = 'media-source://jellyha', E1 = M + '/e1', G1 = 'a'.repeat(32), G2 = 'b'.repeat(32), SH = 'c'.repeat(32), SE = 'd'.repeat(32), EP = 'e'.repeat(32);
+    const M = 'media-source://jellyha', E1 = M + '/e1', G1 = 'a'.repeat(32), G2 = 'b'.repeat(32), SH = 'c'.repeat(32), SE = 'd'.repeat(32), EP = 'e'.repeat(32), pic = c => `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='2' height='3' fill='${c}'/>`;
     const dir = (title, id) => ({ title, media_content_id: id, can_play: false, can_expand: true });
     const tree = {
       [M]: { children: [dir('JellyHA (mousawm)', E1)] },
       [E1]: { children: [dir('📽️ Movies', E1 + '/movies'), dir('📺 TV Series', E1 + '/series'), dir('🆕 Recently Added', E1 + '/recent'), dir('❤️ Favorites', E1 + '/favorites')] },
       [E1 + '/movies']: { children: [{ title: 'Heat (1995)', media_content_id: E1 + '/item/' + G1, can_play: true, can_expand: false, media_class: 'movie' }, { title: 'No Year ()', media_content_id: E1 + '/item/' + G2, can_play: true, can_expand: false, media_class: 'movie' }] },
-      [E1 + '/series']: { children: [{ title: 'Show (2020)', media_content_id: E1 + '/show/' + SH, can_play: true, can_expand: true, media_class: 'tv_show' }] },
-      [E1 + '/show/' + SH]: { title: 'Show (2020)', children: [{ title: 'Season 1', media_content_id: E1 + '/season/' + SE, can_play: true, can_expand: true }] },
+      [E1 + '/series']: { children: [{ title: 'Show (2020)', media_content_id: E1 + '/show/' + SH, can_play: true, can_expand: true, media_class: 'tv_show', thumbnail: pic('red') }] },
+      [E1 + '/show/' + SH]: { title: 'Show (2020)', children: [{ title: 'Season 1', media_content_id: E1 + '/season/' + SE, can_play: true, can_expand: true, thumbnail: pic('blue') }] },
       [E1 + '/season/' + SE]: { children: [{ title: '1. Pilot', media_content_id: E1 + '/item/' + EP, can_play: true, can_expand: false, media_class: 'episode' }] } };
     const orig = h.callWS; h.callWS = async m => m.type === 'media_source/browse_media' && m.media_content_id.startsWith(M) ? tree[m.media_content_id] || { children: [] } : orig(m);
     const c2 = JSON.parse(JSON.stringify(cfg)); c2.panels = { ...(c2.panels || {}), media_server: { integration: 'hybrid' } };
@@ -771,13 +771,16 @@ try {
     card._openInfo('jflib:shows'); await new Promise(r => setTimeout(r, 300));
     const showBtn = sh().querySelector('.jfpo[data-kind^="jfshow:"]');
     card._openInfo(showBtn?.dataset.kind || 'jfshow:none'); await new Promise(r => setTimeout(r, 400));
+    // JellyHA sends an opened show with no poster: the one in its list is shown, also once the list has to be loaded again; else the season's
+    const poster = () => sh().querySelector('.jfshowh .jfimg img')?.getAttribute('src'), again = async () => { card._jfc = {}; card._renderInfo(); await new Promise(r => setTimeout(r, 500)); return poster(); };
+    const list = tree[E1 + '/series'].children[0]; out.poster = poster() === pic('red') && await again() === pic('red'); delete list.thumbnail; out.seasonPic = await again() === pic('blue');
     out.eps = [...sh().querySelectorAll('.jfep')].map(b => [b.dataset.item, b.querySelector('b')?.textContent]);
     card._closeSheet(); h.callWS = orig; window.jfCleanup();
     card.setConfig(cfg); card.hass = { ...h, states: { ...h.states } }; await settle(); card._jfc = {};
-    const ok = out.count && out.rows === 1 && /SHIELD/.test(out.rowTxt) && !/JellyHA/.test(out.rowTxt) && out.clients && out.sessions === 'media_player.pixel_8' && out.targets === ''
+    const ok = out.poster && out.seasonPic && out.count && out.rows === 1 && /SHIELD/.test(out.rowTxt) && !/JellyHA/.test(out.rowTxt) && out.clients && out.sessions === 'media_player.pixel_8' && out.targets === ''
       && JSON.stringify(out.items) === JSON.stringify([[G1, 'Heat (1995)'], [G2, 'No Year']]) && JSON.stringify(out.eps) === JSON.stringify([[EP, '1. Pilot']]);
     return ok || JSON.stringify(out);
-  }, jfSetup); check('Jellyfin + JellyHA: Now Watching, clients and Shows / Movies from JellyHA (library_count: in JellyHA, or in JellyHA / total); only the official Jellyfin players play (never JellyHA\'s, never the phone)', r === true, r); }
+  }, jfSetup); check('Jellyfin + JellyHA: Now Watching, clients and Shows / Movies from JellyHA (library_count: in JellyHA, or in JellyHA / total); only the official Jellyfin players play (never JellyHA\'s, never the phone); an opened show has its poster', r === true, r); }
   for (const qc of [false, true]) { const r = await p.evaluate(async ([setup, qc]) => {
     // tapping a movie: Jellyfin is opened on the Shield, its official session appears, the movie is sent there with
     // play_media (the Jellyfin item id from JellyHA's library); no JellyHA service is used. Quick Connect: only after Play.
@@ -2842,7 +2845,7 @@ try {
   await p.evaluate(() => { delete editor._config.panels.homelab.node; if (!Object.keys(editor._config.panels.homelab).length) delete editor._config.panels.homelab; editor._emit(); const h = editor._hass; const st = { ...h.states }; delete st['sensor.node_pve2_cpu_used']; editor.hass = { ...h, states: st }; });
   await p.evaluate(() => { card._setTab('home'); editor._step = 'rooms'; editor._render(); });
   // People: the phone panel found on the person's phone, then set up in the editor (name, more rows, buttons)
-  check('a person\'s phone panel is found on their phone', await p.evaluate(async () => { card._openInfo('phone:person.alex'); await new Promise(r => setTimeout(r, 100)); const t = card.shadowRoot.getElementById('sheet').textContent; card._closeSheet(); return t.includes('Mousa’s iPad') && t.includes('30%'); }));
+  check('a person\'s phone panel is found on their phone', await p.evaluate(async () => { await settle(); card._openInfo('phone:person.alex'); await settle(); const t = card.shadowRoot.getElementById('sheet').textContent; card._closeSheet(); return t.includes('Mousa’s iPad') && t.includes('30%'); }));
   await p.evaluate(() => { editor._step = 'panels'; editor._render(); const d = [...editor.querySelectorAll('details.sh-panel')].find(x => x.textContent.includes('Who shows at the top')); d.open = true; });
   await p.evaluate(() => {
     const f = [...editor.querySelectorAll('details.sh-panel details.sh-panel')].find(x => x.textContent.includes('Alex'));

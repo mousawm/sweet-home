@@ -11,6 +11,29 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.90 — 2026-12-25
+
+### Fixed
+- An appliance's own sensors are no longer taken for the room's: a fridge's thermometer as the room temperature, a freezer's thermostat as an air conditioner, a hood's fan as the room's fan, an oven's lamp among the room's lights. A hood's light stays with the room's lights.
+- Renaming is in sync everywhere: a name typed in the card editor (buttons, locks, gates, calendars, irrigation zones, devices…) shows in the pencil's Rename sheet and on every card, and a name given with the pencil shows in the editor's fields. Before, each could keep its own. A device that already had two different names now shows the one given with the pencil.
+- A name you give is shown as you typed it: “YT +1 h” no longer turns into “YT +1 H” on some cards.
+- Media Server with Jellyfin + JellyHA: an opened show shows its poster instead of a TV icon.
+- Card editor, Media Server: a TV name just typed is no longer lost when another Media Server option is changed right after.
+
+### Changed
+- Card editor → Furniture: pieces are easier to find. A search box (by name or other words: “fridge”, “couch”, “hob”, in English, French or Arabic) and groups (Furniture, Kitchen & appliances, Bathroom & laundry, Lights & devices, Garden & car, All) replace the one long list, and each room starts on its own group. The settings of the piece you tapped now come right under the plan, and the room's pieces have their own list below.
+- *Suggest furniture* gives a kitchen its appliances too: a fridge, a range under a hood, a dishwasher, a kettle and a coffee machine, as far as they fit. Automatic kitchens stay as they are; automatic laundries show a real dryer beside the washing machine.
+- Washing machines: a power sensor in kW works, and an energy (kWh) or temperature reading no longer counts as running.
+- 3D house: a new look for parking. The car has a shaped body with real windows, wheels, lamps and mirrors, on lighter asphalt in a painted bay with a wheel stop, and outdoor parking on the ground floor has a low kerb around it instead of a glass railing.
+- The project page is reorganised: one section for each thing the dashboard offers, new captioned pictures, and the YAML configuration on its own pages under [docs/configuration](https://github.com/mousawm/sweet-home/blob/main/docs/configuration/README.md), with the card editor guide in [docs/editor.md](https://github.com/mousawm/sweet-home/blob/main/docs/editor.md).
+- Playing on the TV: the Shows / Movies browser's subtitle and the messages while the app opens are in Arabic and French too.
+
+### Added
+- 3D furniture: kitchen and laundry appliances that react to their entities. Refrigerator (four types) and freezer (upright or chest) whose door opens with its door sensor; oven / range and cooktop (glass or gas) that glow; extractor hood with its light and rising steam; dishwasher, dryer, air fryer, coffee machine (espresso or filter) and kettle. Small ones sit on the counter under them by themselves, a dryer on its washing machine.
+- Device cards: tap an appliance in 3D, or its row under the new *Appliances* heading in a room, for its own card: what it is doing, the program and time left, temperatures, open doors, warnings, start / pause / stop, options, usage and care, as far as its brand provides them. For Samsung, Bosch / Siemens (Home Connect), LG, Miele, AEG / Electrolux, Whirlpool, Cosori, Midea, Xiaomi, Tuya, Matter and more, from refrigerators to kettles, robot vacuums and air purifiers. An appliance on a smart plug shows its switch and power. To switch it off: `device_cards: false`, or Look & access in the card editor.
+- A 3D appliance with nothing linked follows the only device of its kind in the room's area by itself.
+- Media Server: choose the app that opens a movie or an episode on the TV. Card editor → Media Server → *Open videos on the TV with*: Jellyfin, Moonfin, or *Choose in the Shows / Movies list*, which adds a Jellyfin / Moonfin switch above the posters. Moonfin (2.5 or newer on Android TV, Google TV or Fire TV) gets the video directly: if it is already open, the video starts with no new PIN; if it asks for its PIN, who's watching or to sign in, answer on the TV and the video starts by itself.
+
 ## v0.6.90-beta.3 — 2026-12-25
 
 ### Fixed
