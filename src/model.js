@@ -149,6 +149,12 @@ export function discoverRoom(R, areaId) {
     appliances,
   };
 }
+// the appliances of its area that a room shows: none with `appliances: false`, and not those in `exclude_appliances` (by device
+// ID, what the card editor writes, or by name)
+export function roomAppliances(R, room, list) {
+  const ex = arr(room.exclude_appliances).map(String), D = d => R.devs[d] || {};
+  return room.appliances === false ? [] : arr(list).filter(a => ![a.device, D(a.device).name_by_user, D(a.device).name].some(x => x && ex.includes(x)));
+}
 const OTHER_DOMAINS = ['cover', 'switch', 'valve', 'vacuum', 'humidifier', 'siren', 'water_heater'];
 
 // Which room setting an entity belongs to (the YAML key of the room). Anything else is shown under "Other" (`entities`).
@@ -859,7 +865,7 @@ export function buildModel(cfg = {}, hass) {
       lightPlace: rc.light_place || undefined,
       tvGlow: rc.tv_glow || rc.tvGlow || undefined, colorLights: arr(rc.color_lights || rc.colorLights),
       simpleLights: arr(rc.simple_lights || rc.simpleLights), labelY: rc.label_height, noLabel: rc.label === false, zoom: rc.zoom, allLights: rc.lights_switch !== false, // lights_switch: false hides the room's all-lights switch
-      ac: rc.ac, auto: !!rc.auto, furniture: rc.furniture, appliances: rc.appliances === false ? [] : found.appliances || [], // `appliances: false`: no Appliances in this room's panel
+      ac: rc.ac, auto: !!rc.auto, furniture: rc.furniture, appliances: roomAppliances(R, rc, found.appliances),
       // anything else to show in the room popup ("Other"): `entity_id` or {entity, name, icon}
       entities: arr(rc.entities !== undefined ? rc.entities : found.entities).map(e => (typeof e === 'string' ? { id: e } : { id: e.entity || e.id, name: e.name, icon: e.icon })).filter(e => e.id),
     };

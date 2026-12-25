@@ -25,7 +25,7 @@ import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIO
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
 import { PIECE_GROUPS, groupPieces, groupsOnce, groupFor, findPieces } from './palette.js';
-import { movePiece, buildModel, registry, roomWords, roomIcon, discoverRoom, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
+import { movePiece, buildModel, registry, roomWords, roomIcon, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // the full card's themes (`theme`), and what each looks like (the Theme dropdown's help)
 const THEMES = [['classic', 'Classic'], ['terracotta', 'Terracotta'], ['winter', 'Winter'], ['frieren', 'Frieren'], ['carbon', 'Carbon'], ['home-assistant', 'Home Assistant']];
@@ -699,7 +699,7 @@ class SweetHomeCardEditor extends HTMLElement {
     if (n) return [t(n > 1 ? '{0} things to check' : '{0} thing to check', n), true];
     const R = this._reg, found = r.area ? discoverRoom(R, r.area) : {}, ids = new Set();
     for (const [key, , fkey] of ROLES) for (const id of this._roleList(r, key, fkey, found)[0]) ids.add(id);
-    for (const a of found.appliances || []) ids.add(a.device); // an appliance counts once
+    for (const a of this._roomAps(r, found).shown) ids.add(a.device); // an appliance counts once
     const f = arr(r.furniture).length;
     return [[r.outdoor ? t('Outdoor') : t('Shape ✓'), ids.size ? t(ids.size > 1 ? '{0} devices' : '{0} device', ids.size) : t('No devices'), ...(f ? [t(f > 1 ? '{0} pieces' : '{0} piece', f)] : [])].join(' · '), false];
   }
@@ -1544,6 +1544,20 @@ class SweetHomeCardEditor extends HTMLElement {
     if (r[key] !== undefined) return [r[key] === null ? [] : arr(r[key]).map(entityId).filter(Boolean), true];
     return [arr(found[fkey]).map(entityId).filter(Boolean), false];
   }
+  // the devices (main device ids) that furniture is linked to, in any room
+  _linkedDevs() { const R = this._reg; return new Set(arr(this._rooms).flatMap(x => arr(Array.isArray(x.furniture) ? x.furniture : [])).flatMap(furnEntities).map(id => rootOf(R.devs, R.ents[id]?.device_id)).filter(Boolean)); }
+  // the appliances found in a room's area: those its panel shows, those removed from it, and the devices a piece is linked to (always shown, by the piece)
+  _roomAps(r, found) {
+    const all = found.appliances || [], keep = new Set(roomAppliances(this._reg, r, all)), linked = all.length ? this._linkedDevs() : new Set(), on = a => keep.has(a) || linked.has(a.device);
+    return { shown: all.filter(on), hidden: all.filter(a => !on(a)), linked };
+  }
+  // removes an appliance from a room's panel, or puts it back; the others stay as they are
+  _showAp(r, found, dev, show) {
+    const R = this._reg, D = R.devs[dev] || {}, was = r.appliances === false ? (found.appliances || []).map(a => a.device) : arr(r.exclude_appliances); // all hidden: from now on, all but this one
+    const ex = was.filter(x => ![dev, D.name_by_user, D.name].includes(x)); if (!show) ex.push(dev);
+    delete r.appliances; if (ex.length) r.exclude_appliances = ex; else delete r.exclude_appliances;
+    this._emit(); this._render();
+  }
   _mEntities(box, r) {
     const R = this._reg, found = r.area ? discoverRoom(R, r.area) : {};
     const lists = Object.fromEntries(ROLES.map(([key, , fkey]) => [key, this._roleList(r, key, fkey, found)]));
@@ -1559,13 +1573,14 @@ class SweetHomeCardEditor extends HTMLElement {
         ${ids.length ? ids.map(id => this._entRowHtml(r, key, id)).join('') : `<div class="sh-hint">${t('None.')}</div>`}</div>`);
     }
     // area entities that aren't shown anywhere yet
-    const aps = r.appliances === false ? [] : found.appliances || [], inAp = new Set(aps.flatMap(a => a.ids));
-    if (aps.length) html.push(`<div class="sh-role" data-aps><h4><ha-icon icon="mdi:fridge-outline"></ha-icon>${t('Appliances')}<small>${t('found in area')}</small></h4>
-      <div class="sh-sugg">${aps.map(a => `<span class="sh-chip"><ha-icon icon="${DEV_KINDS[a.kind][1]}"></ha-icon>${esc(devName(R.devs[a.device]) || t(DEV_KINDS[a.kind][0]))}</span>`).join('')}</div>
-      <div class="sh-hint" style="margin-top:6px">${t('Each has a row in the room’s panel that opens its own card: what it is doing, its temperatures, programs and options.')}</div></div>`);
+    const { shown: aps, hidden: apsOff, linked } = this._roomAps(r, found), inAp = new Set(aps.flatMap(a => a.ids)), apName = a => esc(devName(R.devs[a.device]) || t(DEV_KINDS[a.kind][0]));
+    if (aps.length || apsOff.length) html.push(`<div class="sh-role" data-aps><h4><ha-icon icon="mdi:fridge-outline"></ha-icon>${t('Appliances')}<small>${t(apsOff.length ? 'your list' : 'found in area')}</small>${apsOff.length ? `<a data-reset="appliances">${t('Back to what the area has')}</a>` : ''}</h4>
+      ${aps.map(a => `<div class="sh-ent"><ha-icon icon="${DEV_KINDS[a.kind][1]}"></ha-icon><span class="nm">${apName(a)}<small>${t(DEV_KINDS[a.kind][0])}${linked.has(a.device) ? ` · ${t('linked to a piece in Furniture')}` : ''}</small></span>${linked.has(a.device) ? '' : `
+        <button class="sh-x" data-rmap="${esc(a.device)}" title="${t('Remove')}" aria-label="${t('Remove')}: ${apName(a)}"><ha-icon icon="mdi:close"></ha-icon></button>`}</div>`).join('') || `<div class="sh-hint">${t('None.')}</div>`}
+      ${aps.length ? `<div class="sh-hint" style="margin-top:6px">${t('Each has a row in the room’s panel that opens its own card: what it is doing, its temperatures, programs and options.')}</div>` : ''}</div>`);
     const sugg = (R.byArea[r.area] || []).filter(id => !assigned.has(id) && !inAp.has(id));
     html.push(`<div class="sh-role"><h4><ha-icon icon="mdi:plus-circle-outline"></ha-icon>${t('Add')}</h4>
-      ${sugg.length ? `<div class="sh-hint" style="margin-bottom:6px">${t('Also in this area:')}</div><div class="sh-sugg">${sugg.slice(0, 30).map(id => `<button class="sh-chip" data-addent="${id}"><ha-icon icon="mdi:plus"></ha-icon>${nm(id)}</button>`).join('')}</div>` : ''}
+      ${sugg.length || apsOff.length ? `<div class="sh-hint" style="margin-bottom:6px">${t('Also in this area:')}</div><div class="sh-sugg">${apsOff.map(a => `<button class="sh-chip" data-addap="${esc(a.device)}"><ha-icon icon="mdi:plus"></ha-icon>${apName(a)}</button>`).join('')}${sugg.slice(0, 30).map(id => `<button class="sh-chip" data-addent="${id}"><ha-icon icon="mdi:plus"></ha-icon>${nm(id)}</button>`).join('')}</div>` : ''}
       <div class="sh-anyslot" style="margin-top:8px"></div></div>`);
     // entities in no room at all
     const free = this._unassigned();
@@ -1575,7 +1590,9 @@ class SweetHomeCardEditor extends HTMLElement {
     // any entity
     box.querySelector('.sh-anyslot').appendChild(this._form([{ name: 'add', selector: { entity: {} } }], { add: '' }, v => { if (v.add) { this._addEntity(r, v.add, found); } }, { add: t('Any entity') }));
     box.querySelectorAll('[data-addent]').forEach(b => b.addEventListener('click', () => this._addEntity(r, b.dataset.addent, found)));
-    box.querySelectorAll('[data-reset]').forEach(a => a.addEventListener('click', () => { delete r[a.dataset.reset]; this._emit(); this._render(); }));
+    box.querySelectorAll('[data-reset]').forEach(a => a.addEventListener('click', () => { delete r[a.dataset.reset]; if (a.dataset.reset === 'appliances') delete r.exclude_appliances; this._emit(); this._render(); }));
+    box.querySelectorAll('[data-rmap]').forEach(b => b.addEventListener('click', () => this._showAp(r, found, b.dataset.rmap, false)));
+    box.querySelectorAll('[data-addap]').forEach(b => b.addEventListener('click', () => this._showAp(r, found, b.dataset.addap, true)));
     box.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
       const key = b.dataset.key, id = b.dataset.rm, [ids] = lists[key];
       if (SINGLE_ROLES.includes(key)) r[key] = null; else r[key] = ids.filter(x => x !== id).map(x => this._keepObj(r, key, x));
@@ -2618,10 +2635,10 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   // an appliance piece with nothing linked: says which device of the room it follows by itself (as the model does)
   _pieceFollows(slot, r, f, list) {
-    const kinds = f.type !== 'vacuum' && PIECE_KINDS[f.type]; if (!kinds || !r.area || r.appliances === false || furnEntities(f).length || this._config?.device_cards === false) return;
+    const kinds = f.type !== 'vacuum' && PIECE_KINDS[f.type]; if (!kinds || !r.area || furnEntities(f).length || this._config?.device_cards === false) return;
     if (list.filter(p => p.type === f.type && !furnEntities(p).length).length !== 1) return;
-    const R = this._reg, dev = id => rootOf(R.devs, R.ents[id]?.device_id), taken = new Set(arr(this._rooms).flatMap(x => arr(Array.isArray(x.furniture) ? x.furniture : [])).flatMap(furnEntities).map(dev));
-    const found = (discoverRoom(R, r.area).appliances || []).filter(a => kinds.includes(a.kind) && !taken.has(a.device)); if (found.length !== 1) return;
+    const R = this._reg, taken = this._linkedDevs();
+    const found = roomAppliances(R, r, discoverRoom(R, r.area).appliances).filter(a => kinds.includes(a.kind) && !taken.has(a.device)); if (found.length !== 1) return;
     const h = document.createElement('div'); h.className = 'sh-hint'; h.dataset.follows = '1'; slot.appendChild(h);
     h.textContent = t('Nothing linked: it follows {0}, the only one found in this area. A tap on it in 3D opens its card.', devName(R.devs[found[0].device]) || t(DEV_KINDS[found[0].kind][0]));
   }

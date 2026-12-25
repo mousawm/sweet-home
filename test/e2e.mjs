@@ -2032,9 +2032,17 @@ try {
     E.hass = { ...h, states: { ...h.states, ...B.states }, entities: { ...h.entities, ...B.entities }, devices: { ...h.devices, ...B.devices }, areas: { ...h.areas, laundry: { area_id: 'laundry', name: 'Laundry' }, kitchen: { area_id: 'kitchen', name: 'Kitchen' } } };
     E.setConfig({ type: 'custom:sweet-home-card', house: { rooms: [{ name: 'Laundry', area: 'laundry', rects: [[0, 0, 4, 4]], furniture: [{ type: 'dryer', x: 1, z: 1 }, { type: 'washer', x: 2, z: 1 }] }] } });
     const r = E._rooms[0], box = document.createElement('div'); E._mEntities(box, r);
-    const a = box.querySelector('[data-aps]'); out.list = a?.querySelectorAll('.sh-chip').length === 5 && /Whirlpool/.test(a.textContent); out.notTwice = ![...box.querySelectorAll('[data-addent]')].some(b => /lg_dryer|sam_washer|dehum/.test(b.dataset.addent));
+    const a = box.querySelector('[data-aps]'); out.list = a?.querySelectorAll('.sh-ent [data-rmap]').length === 5 && /Whirlpool/.test(a.textContent); out.notTwice = ![...box.querySelectorAll('[data-addent]')].some(b => /lg_dryer|sam_washer|dehum/.test(b.dataset.addent));
     const hint = (type, list = r.furniture) => { const s = document.createElement('div'); E._pieceFollows(s, r, list.find(f => f.type === type), list); return s.textContent; };
     out.follows = /it follows/.test(hint('dryer')); out.several = hint('washer') === ''; // three washing machines there: none is guessed
+    // one removed, put back, all removed (also `appliances: false`), the area's again; one a piece is linked to has no ✕
+    const go = sel => { const b = document.createElement('div'); E._mEntities(b, r); if (sel) b.querySelector(sel).click(); return b; }, n = () => go().querySelectorAll('[data-rmap]').length, keys = () => JSON.stringify([r.appliances, r.exclude_appliances]), none = '[null,null]';
+    go('[data-rmap="lg_dryer"]'); out.removedOne = keys() === '[null,["lg_dryer"]]' && n() === 4 && !!go().querySelector('[data-addap="lg_dryer"]') && !!go().querySelector('[data-addent*="lg_dryer"]') && hint('dryer') === '';
+    go('[data-addap="lg_dryer"]'); out.back = keys() === none && n() === 5 && /it follows/.test(hint('dryer'));
+    for (let i = 0; i < 5; i++) go('[data-rmap]'); out.allGone = n() === 0 && go().querySelectorAll('[data-addap]').length === 5; go('[data-reset="appliances"]'); out.reset = keys() === none && n() === 5;
+    r.appliances = false; out.offShown = n() === 0 && !!go().querySelector('[data-aps] [data-reset]'); go('[data-addap="lg_dryer"]'); out.offBack = n() === 1 && r.appliances === undefined && r.exclude_appliances.length === 4; go('[data-reset="appliances"]');
+    r.exclude_appliances = [E._hass.devices.lg_dryer.name]; out.byName = n() === 4; go('[data-addap="lg_dryer"]'); out.byNameBack = keys() === none;
+    r.furniture[0].entity = 'sensor.lg_dryer_current_status'; out.linked = n() === 4 && /linked to a piece/.test(go().querySelector('[data-aps]').textContent); delete r.furniture[0].entity;
     E._config.device_cards = false; E._R = null; const b2 = document.createElement('div'); E._mEntities(b2, r); out.off = !b2.querySelector('[data-aps]') && hint('dryer') === '';
     // the option in Look & access
     editor._config = JSON.parse(keep); const find = () => { for (const f of editor.querySelectorAll('ha-form')) if (JSON.stringify(f.schema || '').includes('"device_cards"')) return f; return null; }, step = editor._step;

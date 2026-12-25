@@ -66,6 +66,7 @@ Each item of `house.rooms`:
   climate: climate.bedroom_ac
   media: media_player.bedroom_tv
   plugs: [switch.bedside_plug]
+  exclude_appliances: [Mi Kettle]        # appliances of the area left out of this room's panel, by device name or ID
   appliances: false                      # no Appliances in this room's panel (see Device cards below)
   entities: [cover.bedroom_blinds, script.good_night]   # anything else, under "Other"
                                          # (a cover that can be set to a position gets a slider and a stop button)
@@ -212,7 +213,9 @@ distance once *remote start* is switched on at the appliance.
 - An appliance on a smart plug shows the plug's switch, power and energy: link the piece to the plug.
 - An appliance's own thermometer, thermostat, fan, door and lamp are no longer taken for the room's (a hood's light still is). To
   have one there, add it to the room yourself.
-- `appliances: false` in a room hides its Appliances rows. `device_cards: false` at the top level (card editor: **Look & access**)
+- To take one out of a room's panel, use its ✕ in the card editor (the room's **Devices**), or list it in the room's
+  `exclude_appliances` (device name or ID). A furniture piece with no entity no longer follows it; an appliance that a piece is
+  linked to keeps its row. `appliances: false` in a room hides all its Appliances rows. `device_cards: false` at the top level (card editor: **Look & access**)
   switches the cards off: a tap opens the room as before.
 
 ### Move furniture in 3D
