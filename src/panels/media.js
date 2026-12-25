@@ -34,6 +34,14 @@ export class MediaPanels {
     // shows: every library that is not movies, music, books or photos
     return (root.children || []).filter(l => movies ? /movie/i.test(l.title) : !/movie|music|audio|book|photo|playlist/i.test(l.title));
   }
+  // an opened show's poster: JellyHA sends the show without one, so it is taken from the list the show was tapped in, else
+  // from the season shown
+  _jfPoster(show, id, season) {
+    if (show.thumbnail) return show.thumbnail;
+    const libs = this._jfLibs(false), lists = (libs || []).map(l => this._jfBrowse(l.media_content_id));
+    const hit = lists.flatMap(d => d?.children || []).find(c => c.media_content_id === id)?.thumbnail;
+    return hit || (libs && lists.every(Boolean) ? season?.thumbnail : null) || null; // still loading: no picture that would change
+  }
   // how many movies / shows Jellyfin (or JellyHA) has: what can be watched now; null while loading
   _jfCount(movies) {
     this._jfCountOn = true;
@@ -279,7 +287,7 @@ export class MediaPanels {
       return H(`${loading ? tr("Loading…") : tr('{0} in Jellyfin', n)} · ${movies ? tr('tap to play on {0}', E.mserver.jellyfin.tv?.name ? tc(E.mserver.jellyfin.tv.name) : this._jfTvName(this._jfLauncher())) : tr('tap a show for its episodes')}`) + (secs || wait);
     }
     if (k.startsWith('jfshow:')) {
-      const sid = k.slice(7), show = this._jfBrowse(ha ? decodeURIComponent(sid) : 'media-source://jellyfin/' + sid);
+      const sid = k.slice(7), id = ha ? decodeURIComponent(sid) : 'media-source://jellyfin/' + sid, show = this._jfBrowse(id);
       const back = `<button class="jfback" data-act="info" data-kind="jflib:shows">${ic('mdi:chevron-left')}${tr("Shows")}</button>`;
       if (!show) return head('mdi:television-classic', tr("Show"), 'Loading…') + back + wait;
       const kids = show.children || [];
@@ -287,7 +295,7 @@ export class MediaPanels {
       const si = clamp(this._jfSeason?.[sid] ?? 0, 0, Math.max(0, seasons.length - 1));
       let eps = direct, loading = false;
       if (!direct.length && seasons.length) { const d = this._jfBrowse(seasons[si].media_content_id); if (d) eps = d.children || []; else loading = true; }
-      const top = `<div class="jfshowh">${img(show.thumbnail, 'mdi:television-classic')}<div><b>${esc(tt(show.title))}</b><span>${seasons.length ? `${seasons.length} season${seasons.length > 1 ? 's' : ''}` : ''}${eps.length ? `${seasons.length ? ' · ' : ''}${eps.length} episodes${seasons.length > 1 ? ' in this season' : ''}` : ''}</span><em>${tr("Tap an episode to play it on")} ${esc(E.mserver.jellyfin.tv?.name ? tc(E.mserver.jellyfin.tv.name) : this._jfTvName(this._jfLauncher()))}</em></div></div>`;
+      const top = `<div class="jfshowh">${img(this._jfPoster(show, id, seasons[si]), 'mdi:television-classic')}<div><b>${esc(tt(show.title))}</b><span>${seasons.length ? `${seasons.length} season${seasons.length > 1 ? 's' : ''}` : ''}${eps.length ? `${seasons.length ? ' · ' : ''}${eps.length} episodes${seasons.length > 1 ? ' in this season' : ''}` : ''}</span><em>${tr("Tap an episode to play it on")} ${esc(E.mserver.jellyfin.tv?.name ? tc(E.mserver.jellyfin.tv.name) : this._jfTvName(this._jfLauncher()))}</em></div></div>`;
       const chips = seasons.length > 1 ? `<div class="jfseas">${seasons.map((c, i) => `<button class="${i === si ? 'on' : ''}" data-act="jfseason" data-show="${sid}" data-i="${i}">${esc(c.title)}</button>`).join('')}</div>` : '';
       const epT = c => ha ? String(c.title || '').replace(/^\d+\.\s*/, '') : c.title; // JellyHA numbers its episodes itself ("3. Name")
       const list = eps.map((c, i) => `<button class="jfep" data-act="jfplay" data-mk="episode" data-item="${id8(c.media_content_id)}" data-title="${esc(epT(c))}">

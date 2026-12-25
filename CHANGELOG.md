@@ -17,6 +17,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - An appliance's own sensors are no longer taken for the room's: a fridge's thermometer as the room temperature, a freezer's thermostat as an air conditioner, a hood's fan as the room's fan, an oven's lamp among the room's lights. A hood's light stays with the room's lights.
 - Renaming is in sync everywhere: a name typed in the card editor (buttons, locks, gates, calendars, irrigation zones, devices…) shows in the pencil's Rename sheet and on every card, and a name given with the pencil shows in the editor's fields. Before, each could keep its own. A device that already had two different names now shows the one given with the pencil.
 - A name you give is shown as you typed it: “YT +1 h” no longer turns into “YT +1 H” on some cards.
+- Media Server with Jellyfin + JellyHA: an opened show shows its poster instead of a TV icon.
 - Card editor, Media Server: a TV name just typed is no longer lost when another Media Server option is changed right after.
 
 ### Changed
