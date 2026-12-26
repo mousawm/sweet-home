@@ -11,6 +11,11 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.92-beta.2 — 2026-12-26
+
+### Fixed
+- Card editor: a dropdown left on its default showed an empty box. Language now says *Same as Home Assistant*, and the others say theirs too (car model, driving side, lock and gate type, doors view, timeline bars, door style, Zigbee integration, first node, Zoom on one room).
+
 ## v0.6.92-beta.1 — 2026-12-26
 
 ### Added

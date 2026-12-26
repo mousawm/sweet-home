@@ -152,6 +152,11 @@ const DIR_OPTS = [['n', 'North (up)'], ['e', 'East (right)'], ['s', 'South (down
 // option lists are translated when a form is drawn
 const trOpts = schema => schema.map(x => (x.schema ? { ...x, schema: trOpts(x.schema) } : x.selector?.select ? { ...x, selector: { select: { ...x.selector.select, options: x.selector.select.options.map(o => ({ ...o, label: t(o.label) })) } } } : x));
 const num = (o, step = 0.05, min = 0, max = 10, unit = 'm') => ({ number: { min, max, step, mode: 'box', unit_of_measurement: unit } });
+// Home Assistant's dropdown shows an empty box when '' is picked, so a default stored as '' ("Same as Home Assistant", "Automatic"…)
+// has a value of its own inside the form: DEFAULT in the form, '' outside it (_form)
+const DEFAULT = '__default__', emptyOpt = x => !!x.selector?.select && !x.selector.select.multiple && x.selector.select.options.some(o => o.value === '');
+const defOpts = schema => schema.map(x => (x.schema ? { ...x, schema: defOpts(x.schema) } : emptyOpt(x) ? { ...x, selector: { select: { ...x.selector.select, options: x.selector.select.options.map(o => (o.value === '' ? { ...o, value: DEFAULT } : o)) } } } : x));
+const defNames = schema => schema.flatMap(x => (x.schema ? defNames(x.schema) : emptyOpt(x) ? [x.name] : []));
 const sel = opts => ({ select: { mode: 'dropdown', options: opts.map(([value, label]) => ({ value, label })) } });
 // kiosk mode: what is hidden from someone
 const KIOSK_SEL = sel([['none', 'Show everything'], ['header', 'Hide the top bar'], ['sidebar', 'Hide the sidebar'], ['both', 'Hide the top bar and the sidebar']]);
@@ -407,8 +412,13 @@ class SweetHomeCardEditor extends HTMLElement {
     const f = document.createElement('ha-form');
     f.computeLabel = s => t(labels[s.name] || s.label || s.name.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()));
     f.computeHelper = s => (s.help ? t(s.help) : undefined); // a line of help under a field (the Theme dropdown's)
-    f.hass = this._hass; f.data = data; f.schema = trOpts(schema);
-    f.addEventListener('value-changed', e => { e.stopPropagation(); onChange(e.detail.value, typing); });
+    const defs = defNames(schema); // its dropdowns with an empty default
+    f.hass = this._hass; f.data = defs.length ? { ...data, ...Object.fromEntries(defs.filter(n => !data[n]).map(n => [n, DEFAULT])) } : data; f.schema = trOpts(defOpts(schema));
+    f.addEventListener('value-changed', e => {
+      e.stopPropagation(); let v = e.detail.value;
+      if (defs.length) { f.data = v; v = { ...v }; for (const n of defs) if (v[n] === DEFAULT) v[n] = data[n] ? '' : data[n]; } // left alone: as it was given
+      onChange(v, typing);
+    });
     return f;
   }
 
@@ -3053,7 +3063,7 @@ class SweetHomeCardEditor extends HTMLElement {
           let schema = enStats ? schemas[k].filter(f => !['month_sensor', 'year_sensor'].includes(f.name)) : schemas[k];
           if (k === 'calendar') { const m = data.mode; schema = schema.filter(f => !(m === 'todo' && ['entities', 'view', 'badge', 'days'].includes(f.name)) && !(m === 'calendar' && f.name === 'todo')); } // only what the tab holds
           if (k === 'security' && cur.doors_view === 'list') schema = schema.filter(f => !['doors_timeline', 'doors_hours'].includes(f.name)); // the bars' layout and span are for the timeline
-          if (k === 'security') data.doors_hours = String(cur.doors_hours || 24); // shown as the default (24 h) when not set
+          if (k === 'security') Object.assign(data, { doors_hours: String(cur.doors_hours || 24), doors_view: cur.doors_view || 'both', doors_timeline: cur.doors_timeline || 'fill' }); // shown as the defaults when not set
           if (k === 'water') data.trend_hours = String(cur.trend_hours || 6); // shown as the default (6 h) when not set
           if (k === 'attention') { // shown as the default list when none are picked; the integrations to pick from: the ones Home Assistant has
             data.unavailable_domains = arr(cur.unavailable_domains ?? UNAVAIL_DEFAULT);
@@ -3147,6 +3157,7 @@ class SweetHomeCardEditor extends HTMLElement {
               if (k === 'car' && kk === 'color') val = rgb2hex(vv);
               if (k === 'water' && kk === 'trend_hours') { const h = Number(vv); val = [2, 12, 24].includes(h) ? h : null; } // 6 h is the default: not stored
               if (k === 'security' && kk === 'doors_hours') { const h = Number(vv); val = [6, 12, 18].includes(h) ? h : null; } // 24 h is the default: not stored
+              if (k === 'security' && ((kk === 'doors_view' && vv === 'both') || (kk === 'doors_timeline' && vv === 'fill'))) { delete next[kk]; continue; } // …the other two defaults neither
               if (k === 'zigbee') { // the defaults are not stored: every view, both alert kinds, LQI 60, topic zigbee2mqtt
                 if (kk === 'source' && (vv || '') !== (next.source || '')) { if (vv) next.source = vv; else delete next.source; set(k, next); this._render(); return; } // the base topic field comes and goes
                 if (kk === 'views' || kk === 'alerts') {
