@@ -198,15 +198,16 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
 // surfaces for paths, raised beds and room floors: [value, label, plan colour]
 export const SURFACES = [['patio', 'Patio tiles', '#8b8f94'], ['slabs', 'Paving slabs', '#c9bba4'], ['stone', 'Stone', '#a8a29e'], ['gravel', 'Gravel', '#b9ae9c'], ['bark', 'Bark', '#7a4f36'], ['soil', 'Soil', '#5b4332'], ['decking', 'Decking', '#a0714b'], ['grass', 'Grass', '#3f7d3a']];
 
-// Spanish, French and Arabic room names: each adds the English word it stands for, so the name-based rules below (icon, floor, outdoor,
+// room names in the card's other languages: each adds the English word it stands for, so the name-based rules below (icon, floor, outdoor,
 // automatic furniture, stairs) and the card editor's match them too. Accents, case and the kind of apostrophe don't matter.
 const ROOM_WORDS = [
-  // Spanish room names (accents are stripped by roomWords, so salon/cocina/bano match Salón/Cocina/Baño):
-  [/\bsala de estar|\bsalon\b/, 'living'], [/\bcocina/, 'kitchen'], [/\bcomedor/, 'dining'],
+  // Spanish room names (accents are stripped by roomWords, so salon/cocina/bano match Salón/Cocina/Baño). "Cuarto" is a bedroom only
+  // when it does not say what else it is for, and "principal" a master bedroom only after a bedroom word. "Patio" is the English word already.
+  [/\bsala de estar|\bcuarto de estar|\bsalon\b/, 'living'], [/\bcocina/, 'kitchen'], [/\bcomedor/, 'dining'],
   [/\bbano/, 'bathroom'], [/\baseo\b/, 'toilet'], [/\bducha/, 'shower'],
-  [/\bdormitorio|\bhabitacion|\bcuarto\b/, 'bedroom'], [/\bcuarto de invitados|\bhabitacion de invitados/, 'guest room'],
-  [/\bprincipal\b/, 'master'], [/\bninos?\b/, 'kid'], [/\bbebes?\b/, 'nursery'], [/\bcuarto de juegos|sala de juegos/, 'playroom'],
-  [/\bdespacho|\boficina/, 'office'], [/\bgaraje|\bcochera/, 'garage'], [/\bjardin|\bcesped/, 'garden'], [/\bpatio\b/, 'yard'],
+  [/\bdormitorio|\bhabitacion|\bcuarto\b(?! de (?:la )?(?:estar|bano|aseo|ducha|lavado|plancha|juegos|limpieza|maquinas|herramientas)\b)/, 'bedroom'], [/\bcuarto de invitados|\bhabitacion de invitados/, 'guest room'],
+  [/\b(?:dormitorio|habitacion|cuarto|suite) principal\b/, 'master'], [/\bninos?\b/, 'kid'], [/\bbebes?\b/, 'nursery'], [/\bcuarto de juegos|sala de juegos/, 'playroom'],
+  [/\bdespacho|\boficina/, 'office'], [/\bgaraje|\bcochera/, 'garage'], [/\bjardin|\bcesped/, 'garden'],
   [/\bterraza/, 'terrace'], [/\bbalcon/, 'balcony'], [/\bexterior/, 'outdoor'], [/\bpasillo/, 'corridor'],
   [/\bentrada|\brecibidor|\bvestibulo/, 'entry'], [/\bdescansillo|\brellano/, 'landing'], [/\bdistribuidor/, 'hall'],
   [/\bescaleras?\b/, 'stairs'], [/\blavanderia|\blavadero|\bcuarto de lavado/, 'laundry'], [/\bbodega/, 'cellar'],
@@ -218,6 +219,28 @@ const ROOM_WORDS = [
   [/\bterrasse/, 'terrace'], [/\bbalcon/, 'balcony'], [/\bexterieur/, 'outdoor'], [/\bcouloir/, 'corridor'], [/\bentree/, 'entry'], [/\bpalier/, 'landing'],
   [/\bdegagement/, 'hall'], [/\bescalier/, 'stairs'], [/\bbuanderie|\blingerie|\bcellier/, 'laundry'], [/\bcave\b/, 'cellar'], [/\bsous-sol/, 'basement'],
   [/\bgrenier|\bdebarras|\brangement/, 'storage'],
+  // German, Italian, Dutch, Portuguese and Turkish (ı keeps its form after the clean-up; the others lose their accents). German and Dutch
+  // join words ("Elternschlafzimmer", "achtertuin"), so theirs match inside one; "Waschküche" and "bijkeuken" are laundries, not kitchens.
+  // No look-behind: older Safari can't read it.
+  [/wohnzimmer|wohnbereich|wohnraum|wohnkuche|\bstube\b|\bsoggiorno|\bsalotto|\bsalone\b|\bzona giorno|woonkamer|woonkeuken|huiskamer|zitkamer|^sala$|\boturma odas/, 'living'],
+  [/(?:^|[^h])kuche\b|\bcucin|\bangolo cottura|(?:^|[^j])keuken|\bcozinha|\bmutfa/, 'kitchen'],
+  [/\besszimmer|\bessbereich|\bessecke|\bsala da pranzo|\bzona pranzo|\beetkamer|\beethoek|\bsala de jantar|\byemek odas/, 'dining'],
+  [/badezimmer|\bbad\b|gastebad|badkamer|\bbagno|\bbanheiro|\bcasa de banho|\bbanyo/, 'bathroom'], [/\blavabo\b|\btuvalet/, 'toilet'], [/\bdusche|\bdoccia|\bdus\b/, 'shower'],
+  [/schlafzimmer|\belternzimmer|slaapkamer|\bcamera (?:da letto|padronale|matrimoniale|degli|dei|della|delle|di|ospiti)\b|^camera(?: \d+)?$|\bcameretta|\bquarto\b(?! de (?:brinquedos|brincar)\b)|\byatak odas|\bebeveyn odas/, 'bedroom'],
+  [/\beltern(?:schlaf)?zimmer|\bcamera (?:da letto )?(?:padronale|matrimoniale|principale)|hoofdslaapkamer|ouderslaapkamer|\bquarto (?:principal|master|d[eo] casal)|\bsuite (?:master|d[eo] casal)|\bebeveyn (?:yatak )?odas/, 'master'],
+  [/gastezimmer|\b(?:camera|stanza) (?:degli )?ospiti|logeerkamer|gastenkamer|\bhospedes|\bmisafir odas/, 'guest room'],
+  [/\bkinder(?!garten)|\bcameretta|\bbambin[aeio]\b|\bcriancas?\b|\bcocuk/, 'kid'], [/babyzimmer|babykamer|\bneonato|\bbebek/, 'nursery'],
+  [/spielzimmer|\b(?:sala|stanza)(?: dei)? giochi|speelkamer|\bsala de jogos|\bbrinquedoteca|\bquarto de (?:brinquedos|brincar)|\boyun odas/, 'playroom'],
+  [/\bburo\b|arbeitszimmer|\bufficio|werkkamer|kantoor|studeerkamer|\bescritorio|\bcal[ıi]sma odas|\bofis\b/, 'office'], [/\bgaraj\b|\bbox auto/, 'garage'],
+  [/stellplatz|parkplatz|\bposto auto|\bparcheggio|\bestacionamento|\botopark/, 'parking'], [/\beinfahrt|\bauffahrt|\boprit\b/, 'driveway'],
+  [/garten(?!haus)|\bgiardino|\bprato\b|tuin(?!huis)|\bjardim|\bgramado|\bbahce/, 'garden'], [/\bhof\b|innenhof|\bcortile|binnenplaats|\bquintal|\bavlu/, 'yard'],
+  [/\bterrazz|\bterras\b|\bterraco|\bteras\b/, 'terrace'], [/\bbalkon|\bvaranda\b|\bsacada/, 'balcony'],
+  [/\bau(?:ss|ß)en|\bdrau(?:ss|ß)en|\bestern[io]\b|\bbuiten|\barea externa|\bd[ıi]s mekan|\bd[ıi]sar[ıi]/, 'outdoor'],
+  [/flur\b|\bkorridor|\bdiele\b|\bgang\b|\bcorridoio|\bcorredor|\bkoridor/, 'corridor'], [/\beingang|\bvorraum|\bvorzimmer|\bingresso|\bingang|\bgiris|\bantre\b/, 'entry'],
+  [/\bpianerottolo|\boverloop/, 'landing'], [/\bdisimpegno|\bhal\b|\binkomhal|\bhol\b/, 'hall'], [/\btreppe|\bscal[ae]\b|\btrap\b|\btrappenhuis|\bescadas?\b|\bmerdiven/, 'stairs'],
+  [/waschkuche|waschraum|waschkeller|hauswirtschaft|\bhwr\b|wasruimte|washok|waskamer|bijkeuken|\blavandaria|\barea de servico|\bcamas[ıi]r/, 'laundry'], [/\bcantina|weinkeller|\badega/, 'cellar'],
+  [/keller\b|\bseminterrato|\bscantinato|\bkelder|\bsubsolo|\bporao|\bbodrum/, 'basement'],
+  [/abstellraum|abstellkammer|speisekammer|vorratsraum|vorratskammer|dachboden|\bankleide|\bripostiglio|\bsgabuzzino|\bdispensa|\bsoffitta|\bcabina armadio|\bberging|\bzolder|inloopkast|\bdeposito|\bsotao|\barrecadacao|\bkiler\b|\bdepo\b|\btavan aras|\bgiyinme odas/, 'storage'],
   // Arabic room names (written after the clean-up in roomWords: no short vowels, ا for أ / إ / آ, ه for ة, ي for ى and ئ):
   // whole words, with or without ال / و / لل in front, so a short word does not match inside a longer one
   ...[[/معيشه|جلوس|مجلس|صالون|صاله(?! ?(ال)?طعام)|ليوان/, 'living'], [/مطبخ/, 'kitchen'], [/طعام|سفره/, 'dining'],
@@ -227,12 +250,15 @@ const ROOM_WORDS = [
     [/تراس|سطح/, 'terrace'], [/شرفه|بلكون/, 'balcony'], [/خارج/, 'outdoor'], [/ممر|رواق|دهليز/, 'corridor'], [/بهو/, 'hall'], [/مدخل/, 'entry'],
     [/درج|سلم/, 'stairs'], [/غسيل|مغسله/, 'laundry'], [/مخزن|مستودع|تخزين/, 'storage'], [/قبو|سرداب|بدروم/, 'basement'], [/غرفه/, 'room']]
     .map(([re, en]) => [new RegExp(`(?:^|[^\u0621-\u064a])(?:وال|ال|لل|و)?(?:${re.source})`), en])];
+// just "a room" ("Annas Zimmer", "Ayşe'nin Odası"), when nothing says which: like an English "Anna's Room"
+const PLAIN_ROOM = /zimmer|\bstanza|kamer\b|\boda(?:s[ıi])?(?![a-zıi])/;
 // a room name for the rules: lower case, no accents, one kind of apostrophe; Arabic without its short vowels and with
 // one form of alef, ta marbuta and alef maqsura (أ / إ / آ → ا, ة → ه, ى → ي), so spelling variants match
 export const roomWords = n => {
   const s = String(n ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'")
     .replace(/[\u064b-\u065f\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
-  return ROOM_WORDS.reduce((w, [re, en]) => (re.test(s) ? `${w} ${en}` : w), s);
+  const w = ROOM_WORDS.reduce((w, [re, en]) => (re.test(s) ? `${w} ${en}` : w), s);
+  return w === s && PLAIN_ROOM.test(s) ? `${s} room` : w;
 };
 const ROOM_ICONS = [[/stair/, 'mdi:stairs'], [/parking|carport|driveway/, 'mdi:car'], [/living|lounge|family|salon/, 'mdi:sofa'], [/kitchen/, 'mdi:countertop'], [/dining/, 'mdi:table-chair'],
   [/bath|toilet|wc|shower/, 'mdi:shower'], [/master|bedroom|bed room|guest room/, 'mdi:bed'], [/office|study|work/, 'mdi:desk'],

@@ -13,7 +13,7 @@ import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUn
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
-import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
+import { t, setLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
 import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
@@ -576,6 +576,36 @@ test('roomWords: a room name with the English words it stands for, for the name-
   assert.equal(roomWords('Living Room'), 'living room');
 });
 
+test('Spanish room names: the same icon and furniture as the English names', () => {
+  const icon = n => buildModel({ house: { rooms: [{ name: n, rect: [0, 0, 4, 4] }] } }, hass).rooms[0].icon;
+  for (const [es, en] of [['Salón', 'Living room'], ['Cuarto de estar', 'Living room'], ['Cocina', 'Kitchen'], ['Comedor', 'Dining room'], ['Baño', 'Bathroom'], ['Cuarto de baño', 'Bathroom'],
+    ['Baño principal', 'Bathroom'], ['Dormitorio', 'Bedroom'], ['Cuarto de Ana', 'Bedroom'], ['Dormitorio principal', 'Master bedroom'], ['Habitación de invitados', 'Guest room'], ['Cuarto de lavado', 'Laundry'],
+    ['Cuarto de juegos', 'Playroom'], ['Despacho', 'Office'], ['Garaje', 'Garage'], ['Jardín', 'Garden'], ['Terraza', 'Terrace'], ['Pasillo', 'Corridor'], ['Entrada principal', 'Entrance'], ['Escalera', 'Stairs'], ['Trastero', 'Storage']]) {
+    assert.equal(icon(es), icon(en), `${es}: icon`);
+    const T = n => autoFurnitureConfig({ name: n, rects: [[0, 0, 4, 4]] }).map(p => p.type);
+    assert.deepEqual(T(es), T(en), `${es}: furniture`);
+  }
+  assert.doesNotMatch(roomWords('Cuarto de lavado'), /bed/); assert.doesNotMatch(roomWords('Baño principal'), /master/);
+  assert.equal(roomWords('Patio'), 'patio', 'an English Patio stays a patio, not a yard');
+});
+
+test('German, Italian, Dutch, Portuguese and Turkish room names: the same icon and furniture as the English names', () => {
+  const icon = n => buildModel({ house: { rooms: [{ name: n, rect: [0, 0, 4, 4] }] } }, hass).rooms[0].icon, T = n => autoFurnitureConfig({ name: n, rects: [[0, 0, 4, 4]] }).map(p => p.type);
+  const EN = ['Living room', 'Kitchen', 'Dining room', 'Bathroom', 'Bedroom', 'Master bedroom', 'Guest room', 'Playroom', 'Office', 'Garage', 'Garden', 'Terrace', 'Balcony', 'Corridor', 'Entrance', 'Stairs', 'Laundry', 'Basement', 'Storage'];
+  const BY = { de: ['Wohnzimmer', 'Küche', 'Esszimmer', 'Badezimmer', 'Schlafzimmer', 'Elternschlafzimmer', 'Gästezimmer', 'Spielzimmer', 'Arbeitszimmer', 'Garage', 'Garten', 'Terrasse', 'Balkon', 'Flur', 'Eingang', 'Treppe', 'Waschküche', 'Keller', 'Abstellraum'],
+    it: ['Soggiorno', 'Cucina', 'Sala da pranzo', 'Bagno', 'Camera da letto', 'Camera matrimoniale', 'Camera degli ospiti', 'Sala giochi', 'Ufficio', 'Garage', 'Giardino', 'Terrazzo', 'Balcone', 'Corridoio', 'Ingresso', 'Scale', 'Lavanderia', 'Seminterrato', 'Ripostiglio'],
+    nl: ['Woonkamer', 'Keuken', 'Eetkamer', 'Badkamer', 'Slaapkamer', 'Hoofdslaapkamer', 'Logeerkamer', 'Speelkamer', 'Werkkamer', 'Garage', 'Achtertuin', 'Terras', 'Balkon', 'Gang', 'Ingang', 'Trap', 'Bijkeuken', 'Kelder', 'Berging'],
+    pt: ['Sala de estar', 'Cozinha', 'Sala de jantar', 'Banheiro', 'Quarto', 'Quarto de casal', 'Quarto de hóspedes', 'Brinquedoteca', 'Escritório', 'Garagem', 'Jardim', 'Terraço', 'Varanda', 'Corredor', 'Entrada', 'Escada', 'Lavanderia', 'Porão', 'Despensa'],
+    tr: ['Oturma Odası', 'Mutfak', 'Yemek Odası', 'Banyo', 'Yatak Odası', 'Ebeveyn Yatak Odası', 'Misafir Odası', 'Oyun Odası', 'Çalışma Odası', 'Garaj', 'Bahçe', 'Teras', 'Balkon', 'Koridor', 'Giriş', 'Merdiven', 'Çamaşırlık', 'Bodrum', 'Kiler'] };
+  for (const l in BY) BY[l].forEach((n, i) => {
+    for (const x of [n, l === 'tr' ? n.toLocaleUpperCase('tr') : n.toUpperCase()]) assert.equal(icon(x), icon(EN[i]), `${l} ${x}: icon`);
+    assert.deepEqual(T(n), T(EN[i]), `${l} ${n}: furniture`);
+  });
+  for (const n of ['Annas Zimmer', 'Stanza di Anna', 'Anna’s kamer', 'Anna’nın Odası']) { assert.equal(icon(n), icon('Anna’s Room'), n); assert.deepEqual(T(n), T('Anna’s Room'), n); }
+  assert.doesNotMatch(roomWords('Waschküche') + roomWords('Bijkeuken'), /kitchen/); assert.doesNotMatch(roomWords('Ebeveyn Banyosu') + roomWords('Bagno padronale'), /master|bed/);
+  for (const n of ['Living Room', 'Kitchen', 'Bedroom', 'Master Bathroom', 'Hall', 'Studio', 'Camera Room', 'Storage', 'Patio']) assert.equal(roomWords(n), n.toLowerCase(), `${n}: an English name stays as it is`);
+});
+
 test('Plex: found by its integration, library sensors split into shows and movies, plex: false leaves it out', () => {
   const h = JSON.parse(JSON.stringify(hass));
   const add = (id, p, state = 'idle', attributes = {}) => { h.states[id] = { ...st(state), attributes }; h.entities[id] = { platform: p }; };
@@ -974,6 +1004,22 @@ test('French: every text translated to Arabic has a French translation too, with
   const marks = x => (x.match(/\{\d+\}/g) || []).sort().join();
   assert.deepEqual(Object.entries(DICTS.fr).filter(([k, v]) => marks(k) !== marks(v)).map(([k]) => k), [], 'placeholders differ');
   assert.deepEqual(Object.entries(DICTS.fr).filter(([, v]) => !String(v).trim()).map(([k]) => k), [], 'empty translations');
+});
+test('Every language has the same texts as French, with the same {0} placeholders, and shows for its regions too (es-MX, pt-BR…)', () => {
+  for (const [code, home] of [['es-MX', 'Inicio'], ['de-AT', 'Zuhause'], ['it', 'Casa'], ['nl-BE', 'Thuis'], ['pt-BR', 'Início'], ['tr', 'Ev']]) {
+    setLang(code); assert.equal(isRTL(), false, code); assert.equal(t('Home'), home, code);
+  }
+  setLang('en');
+  assert.deepEqual(LANGS.map(([k]) => k).sort(), ['en', ...Object.keys(DICTS)].sort(), 'the languages to pick from are the translated ones');
+  const marks = x => (x.match(/\{\d+\}/g) || []).sort().join();
+  for (const l of Object.keys(DICTS).filter(x => x !== 'fr' && x !== 'ar')) {
+    const D = DICTS[l];
+    assert.deepEqual(Object.keys(DICTS.fr).filter(k => !(k in D)), [], `missing in ${l}`);
+    assert.deepEqual(Object.keys(D).filter(k => !(k in DICTS.fr)), [], `${l}: not in the French dictionary`);
+    assert.deepEqual(Object.entries(D).filter(([k, v]) => marks(k) !== marks(v)).map(([k]) => k), [], `${l}: placeholders differ`);
+    assert.deepEqual(Object.entries(D).filter(([, v]) => !String(v).trim()).map(([k]) => k), [], `${l}: empty translations`);
+    assert.deepEqual(Object.entries(D).filter(([k, v]) => /<|&(?!amp;)/.test(v) && !/[<&]/.test(k)).map(([k]) => k), [], `${l}: markup in a text`);
+  }
 });
 
 test('Calendar: events sorted by day, over ones left out, colours from the name', () => {
@@ -1814,7 +1860,7 @@ test('furniture list: the search finds a piece by its name, other words for it, 
   for (const [q, k] of [['fridge', 'fridge'], ['Refrig', 'fridge'], ['range', 'oven'], ['hob', 'cooktop'], ['extractor', 'hood'], ['espresso', 'coffee'], ['air fryer', 'airfryer'], ['couch', 'sofa'], ['tumble', 'dryer'], ['dish wash', 'dishwasher'], ['ثلاجة', 'fridge'], ['réfrig', 'fridge'], ['sensor', 'marker']]) assert.equal(findPieces(q)[0], k, q);
   assert.equal(findPieces('bouil', s => ({ Kettle: 'Bouilloire' })[s] || s)[0], 'kettle');
   assert.equal(findPieces('table')[0], 'table', 'the name first'); assert.deepEqual(findPieces('  '), []); assert.deepEqual(findPieces('zzz'), []);
-  for (const l of ['fr', 'ar']) for (const [, name] of [...PIECE_GROUPS, ...ALL_PIECES.map(k => [k, FURN_TYPES[k][0]])]) assert.ok(name in DICTS[l], `${l}: ${name}`);
+  for (const l of Object.keys(DICTS)) for (const [, name] of [...PIECE_GROUPS, ...ALL_PIECES.map(k => [k, FURN_TYPES[k][0]])]) assert.ok(name in DICTS[l], `${l}: ${name}`);
 });
 
 test('TV app: Jellyfin, Moonfin or the one picked on this device; a package or source only for its own app', () => {

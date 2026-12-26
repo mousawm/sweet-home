@@ -19,7 +19,7 @@ import { durSec, textSec, fmtDur } from './screentime.js';
 import { LIMIT_OPTIONS, historyAnswers, homeAction, notifyTargets, autoId, autoEntity, screenTimeAutomation } from './stsetup.js';
 import { NET_KINDS, SERVICES, EVERYTHING, isAdguard, netConfig, netUrl, netYaml, netReady, findBlocker, findAddress } from './stblock.js';
 import { screenTimeFlow } from './nodered.js';
-import { t, setLang, isRTL } from './i18n.js';
+import { t, setLang, isRTL, uiLang, LANGS } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
@@ -604,7 +604,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-col input{width:92px;font:inherit;font-family:monospace;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
       .sh-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--divider-color);color:var(--secondary-text-color)}
     </style>
-    <div class="sh-ed" dir="${isRTL() ? 'rtl' : 'ltr'}">
+    <div class="sh-ed" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
       <div class="sh-steps">${STEPS.filter(([k]) => !(this.solo && k === 'panels')).map(([k, n, i]) => `<button data-step="${k}" class="${this._step === k ? 'on' : ''}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>
       <div class="sh-body"></div>
     </div>`;
@@ -3458,8 +3458,8 @@ class SweetHomeCardEditor extends HTMLElement {
     const all = [
       { name: 'title', selector: { text: {} } },
       { name: 'weather', selector: { entity: { domain: 'weather' } } },
-      // the card's language ('': Home Assistant's). Spanish, French and Arabic are translated (Arabic laid out right to left); others fall back to English
-      { name: 'language', seg: [['', 'Same as Home Assistant'], ['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية']] },
+      // the card's language ('': Home Assistant's): the translated ones (Arabic laid out right to left); others fall back to English. A dropdown, like the theme: too many for a row of buttons
+      { name: 'language', selector: { select: { mode: 'dropdown', options: [['', 'Same as Home Assistant'], ...LANGS].map(([value, label]) => ({ value, label })) } } },
       // Christmas decorations on the cards and the house (christmas.js): in the season only (the default), always, or off
       { name: 'christmas', seg: [['season', 'In season'], ['on', 'Always'], ['off', 'Off']], help: 'In season: 1 December to 6 January. Lights on the cards and the house, a tree, snow.' },
       // Sweet Home 3D: the height of its 3D view (in a sections view, the size picked there wins); the full card: its first tab
@@ -3647,7 +3647,7 @@ class SweetHomeCardEditor extends HTMLElement {
       start_tab: 'tabs', tab_labels: 'tabs', tab_badge: 'tabs', header_chips: 'tabs', hide_hint: 'advanced', smart_icons: 'advanced' })[name]
       || (/^(view_only|view_users|view_allow|view_lock|view_pin|kiosk)/.test(name) ? 'access' : 'house');
     const own = x => (x.type === 'grid' ? x.schema.map(y => y.name) : [x.name]);
-    const LANG = { '': 'Home Assistant’s language', en: 'English', es: 'Español', fr: 'Français', ar: 'العربية' }, LOOK = { dark: 'Dark', light: 'Light', auto: 'Follows Home Assistant' };
+    const LANG = { '': 'Home Assistant’s language', ...Object.fromEntries(LANGS) }, LOOK = { dark: 'Dark', light: 'Light', auto: 'Follows Home Assistant' };
     const renamed = Object.keys(dashNames(C)).length;
     const tabName = (TAB_KEYS.find(x => x[0] === data.start_tab) || TAB_KEYS[0])[1];
     const SECS = [

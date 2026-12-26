@@ -2972,9 +2972,9 @@ try {
     const x = editor.querySelector('ha-form input[name=exclude]'); x.value = 'sensor.ev_power'; x.dispatchEvent(new Event('change')); });
   check('the Energy panel takes extra rows and meters to leave out', await p.evaluate(() => JSON.stringify(editor._config.panels.energy?.extra) === '["sensor.water_flow"]' && JSON.stringify(editor._config.panels.energy?.exclude) === '["sensor.ev_power"]'));
   await p.evaluate(() => { delete editor._config.panels.energy.extra; delete editor._config.panels.energy.exclude; if (!Object.keys(editor._config.panels.energy).length) delete editor._config.panels.energy; editor._emit(); editor._step = 'look'; editor._render(); });
-  await p.evaluate(() => editor.querySelector('[data-seg=language] [data-v=ar]').click());
+  await p.evaluate(() => { const i = editor.querySelector('ha-form select[name=language]'); i.value = 'ar'; i.dispatchEvent(new Event('change')); });
   check('Look → Language sets the card\'s language, and the editor follows', await p.evaluate(() => editor._config.language === 'ar' && editor.textContent.includes('داكن')));
-  await p.evaluate(() => editor.querySelector('[data-seg=language] [data-v=""]').click());
+  await p.evaluate(() => { const i = editor.querySelector('ha-form select[name=language]'); i.value = ''; i.dispatchEvent(new Event('change')); });
   check('…and back to Home Assistant\'s language', await p.evaluate(() => !('language' in editor._config) && !editor.textContent.includes('داكن')));
   await p.evaluate(() => { editor._step = 'rooms'; editor._render(); });
   // turning furniture: the robot vacuum, a cabinet at its default size, stairs (they climb the other way); round pieces have no Turn
@@ -3277,9 +3277,9 @@ try {
     const S = card._three, vp = S.vp, w = vp.clientWidth, hh = vp.clientHeight, pr = S.renderer.getPixelRatio();
     return first >= 1 && all <= 3 && (!blur || blur === 'none') && w * hh * pr * pr <= 2.4e6 * 1.01 + (pr === 1 ? Infinity : 0) || JSON.stringify({ first, all, blur, w, hh, pr });
   }) === true);
-  check('editor, Look: French is one of the languages', await p.evaluate(async () => {
+  check('editor, Look: every translated language can be picked', await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
-    const s = editor.querySelector('[data-seg=language]'), ok = !!s && [...s.querySelectorAll('[data-v]')].map(b => b.dataset.v).includes('fr');
+    const s = editor.querySelector('ha-form select[name=language]'), ok = [...(s?.options || [])].map(b => b.value).join() === ',en,de,es,fr,it,nl,pt,tr,ar' || [...(s?.options || [])].map(b => b.value).join();
     editor._step = 'rooms'; editor._render();
     return ok;
   }));
