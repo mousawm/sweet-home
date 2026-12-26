@@ -200,7 +200,7 @@ if (new URLSearchParams(location.search).get('editor')) {
         else if (sel.select || sel.area) {
           inp = document.createElement('select');
           const opts = sel.select ? sel.select.options : [{ value: '', label: '—' }, ...Object.values(hassObj.areas).map(a => ({ value: a.area_id, label: a.name }))];
-          for (const o of opts) { const op = document.createElement('option'); op.value = o.value ?? o; op.textContent = o.label ?? o; inp.appendChild(op); } inp.value = v ?? '';
+          for (const o of opts) { const op = document.createElement('option'); op.value = o.value ?? o; op.textContent = o.label ?? o; inp.appendChild(op); } inp.value = v ?? ''; if (sel.select && !v) inp.selectedIndex = -1; // like Home Assistant: '' shows an empty box
         } else if (sel.color_rgb) { inp = document.createElement('input'); inp.type = 'color'; if (Array.isArray(v)) inp.value = '#' + v.map(x => x.toString(16).padStart(2, '0')).join(''); }
         else { inp = document.createElement('input'); inp.type = sel.number ? 'number' : 'text'; inp.value = Array.isArray(v) ? v.join(',') : v ?? ''; }
         inp.name = f.name;

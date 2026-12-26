@@ -1911,7 +1911,7 @@ try {
   check('a door\'s Type: Sliding glass door writes style: sliding (no swing side then), Door removes it', await p.evaluate(() => {
     const d = () => editor._config.house.doors.at(-1), set = v => { const i = editor.querySelector('ha-form select[name=style]'); if (!i) return false; i.value = v; i.dispatchEvent(new Event('change')); return true; };
     if (!set('sliding')) return 'no Type field'; const sl = d().style, side = !!editor.querySelector('ha-form select[name=side]'), head = editor.querySelector('.sh-ditem b')?.textContent;
-    set('glass'); const gl = d().style; set(''); return (sl === 'sliding' && !side && /Sliding glass door/.test(head) && gl === 'glass' && !('style' in d())) || JSON.stringify({ sl, side, head, gl });
+    set('glass'); const gl = d().style; set(editor.querySelector('ha-form select[name=style]').options[0].value); return (sl === 'sliding' && !side && /Sliding glass door/.test(head) && gl === 'glass' && !('style' in d())) || JSON.stringify({ sl, side, head, gl });
   }) === true);
   { // a window's "Bottom of the glass": a slider (0.75 m by default) that writes the window's 6th item, and drops it at 0.75
     const had = await p.evaluate(() => Array.isArray(editor._config.house.windows) ? editor._config.house.windows.length : null);
@@ -2411,7 +2411,7 @@ try {
     const saved = JSON.stringify({ b: M().buttons, s: M().screen_time });
     for (const k of ['buttons', 'screen_time', 'player']) delete editor._config.panels.media[k]; editor._emit(); editor._render(); await wait(50);
     const got = JSON.stringify({ none, two, saved });
-    const want = JSON.stringify({ none: { btn: null, st: null }, two: { btn: ',media_player.e_one,media_player.e_two', st: ',media_player.e_one,media_player.e_two' },
+    const want = JSON.stringify({ none: { btn: null, st: null }, two: { btn: '__default__,media_player.e_one,media_player.e_two', st: '__default__,media_player.e_one,media_player.e_two' },
       saved: JSON.stringify({ b: [{ entity: 'script.movie', tv: 'media_player.e_two' }], s: [{ tv: 'media_player.e_one' }] }) });
     return got === want || got;
   }); check('editor, Media: the TV of a button or a screen time is picked from the card\'s own TVs only, and the lists follow the TVs picked', r === true, r); }
@@ -2972,10 +2972,28 @@ try {
     const x = editor.querySelector('ha-form input[name=exclude]'); x.value = 'sensor.ev_power'; x.dispatchEvent(new Event('change')); });
   check('the Energy panel takes extra rows and meters to leave out', await p.evaluate(() => JSON.stringify(editor._config.panels.energy?.extra) === '["sensor.water_flow"]' && JSON.stringify(editor._config.panels.energy?.exclude) === '["sensor.ev_power"]'));
   await p.evaluate(() => { delete editor._config.panels.energy.extra; delete editor._config.panels.energy.exclude; if (!Object.keys(editor._config.panels.energy).length) delete editor._config.panels.energy; editor._emit(); editor._step = 'look'; editor._render(); });
-  await p.evaluate(() => editor.querySelector('[data-seg=language] [data-v=ar]').click());
+  await p.evaluate(() => { const i = editor.querySelector('ha-form select[name=language]'); i.value = 'ar'; i.dispatchEvent(new Event('change')); });
   check('Look → Language sets the card\'s language, and the editor follows', await p.evaluate(() => editor._config.language === 'ar' && editor.textContent.includes('داكن')));
-  await p.evaluate(() => editor.querySelector('[data-seg=language] [data-v=""]').click());
+  await p.evaluate(() => { const i = editor.querySelector('ha-form select[name=language]'); i.value = i.options[0].value; i.dispatchEvent(new Event('change')); });
   check('…and back to Home Assistant\'s language', await p.evaluate(() => !('language' in editor._config) && !editor.textContent.includes('داكن')));
+  // Home Assistant shows an empty box for a dropdown set to '' (the test form does too): every default has a value of its own in the form, and stays unsaved
+  { const r = await p.evaluate(async () => {
+    const was = JSON.stringify(editor._config), out = {}, seen = {};
+    editor._config.panels = { ...editor._config.panels, car: { ...editor._config.panels?.car, battery: 'sensor.ev_battery' } };
+    for (const st of ['look', 'panels']) {
+      editor._step = st; editor._render(); for (const d of editor.querySelectorAll('details')) d.open = true; await settle();
+      for (const x of editor.querySelectorAll('ha-form select')) {
+        const f = x.closest('ha-form').schema.flatMap(y => y.schema || [y]).find(y => y.name === x.name)?.selector?.select; if (!f || f.multiple || f.custom_value) continue; // lists of choices, and Card to add, may be empty
+        const o = x.selectedOptions[0]; (seen[x.name] ||= []).push(o?.textContent || ''); if (!o?.textContent) (out.empty ||= []).push(x.name);
+      }
+    }
+    if (seen.language?.[0] !== 'Same as Home Assistant') out.language = seen.language; for (const k of ['kind', 'model', 'drive', 'source']) if (!seen[k]?.some(x => /^Automatic|^Found/.test(x))) out[k] = seen[k] || 'not shown';
+    const car = [...editor.querySelectorAll('ha-form')].find(f => f.querySelector('select[name=drive]')), i = car?.querySelector('select[name=drive]');
+    if (i) { i.value = 'right'; i.dispatchEvent(new Event('change')); if (editor._config.panels.car?.drive !== 'right') out.picked = editor._config.panels.car; }
+    if (JSON.stringify(editor._config).includes('__default__')) out.saved = JSON.stringify(editor._config);
+    editor._config = JSON.parse(was); editor._emit(); editor._render();
+    return !Object.keys(out).length || JSON.stringify(out);
+  }); check('a dropdown left on its default says so: Same as Home Assistant, Automatic…, and saves nothing', r === true, r); }
   await p.evaluate(() => { editor._step = 'rooms'; editor._render(); });
   // turning furniture: the robot vacuum, a cabinet at its default size, stairs (they climb the other way); round pieces have no Turn
   check('Turn works for every piece that has a front or a long side', await p.evaluate(async () => {
@@ -3277,12 +3295,12 @@ try {
     const S = card._three, vp = S.vp, w = vp.clientWidth, hh = vp.clientHeight, pr = S.renderer.getPixelRatio();
     return first >= 1 && all <= 3 && (!blur || blur === 'none') && w * hh * pr * pr <= 2.4e6 * 1.01 + (pr === 1 ? Infinity : 0) || JSON.stringify({ first, all, blur, w, hh, pr });
   }) === true);
-  check('editor, Look: French is one of the languages', await p.evaluate(async () => {
+  check('editor, Look: every translated language can be picked', await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
-    const s = editor.querySelector('[data-seg=language]'), ok = !!s && [...s.querySelectorAll('[data-v]')].map(b => b.dataset.v).includes('fr');
+    const s = editor.querySelector('ha-form select[name=language]'), ls = [...(s?.options || [])].map(b => b.value).slice(1).join(), ok = ls === 'en,de,es,fr,it,nl,pt,tr,ar' || ls;
     editor._step = 'rooms'; editor._render();
     return ok;
-  }));
+  }) === true);
   check('no page errors (editor)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
@@ -3361,9 +3379,9 @@ try {
     card.setConfig(cfg0); await settle(); out.cleared = card._focus === null;
     editor._step = 'look'; editor._render(); await wait(30);
     const sel = editor.querySelector('ha-form select[name=room]'), opts = sel ? [...sel.options].map(o => o.value) : [];
-    out.picker = opts[0] === '' && opts.includes('kitchen') && opts.includes('Landing');
+    out.picker = sel.selectedOptions[0]?.textContent === 'Whole house' && opts.includes('kitchen') && opts.includes('Landing');
     sel.value = 'kitchen'; sel.dispatchEvent(new Event('change')); out.saved = editor._config.room === 'kitchen';
-    const sel2 = editor.querySelector('ha-form select[name=room]'); sel2.value = ''; sel2.dispatchEvent(new Event('change')); out.removed = editor._config.room === undefined;
+    const sel2 = editor.querySelector('ha-form select[name=room]'); sel2.value = sel2.options[0].value; sel2.dispatchEvent(new Event('change')); out.removed = editor._config.room === undefined;
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Sweet Home 3D room zoom: by name or area, on its floor without floor buttons; closing a room, 3D / floor plan come back to it', r === true, r); }
   { const r = await cardModSurvives(p); check('Sweet Home 3D: card-mod styles stay after the card is redrawn', r === true, r); }

@@ -86,7 +86,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   automation's steps; `src/nodered.js`: the same automation as a Node-RED flow (both pure, unit-tested; `_stNet` in `src/editor.js`)
   (the Media panel's folds: `_mediaForms`, `_medFold`, `_screenTimeOptions`).
 - `src/model.js`: config + Home Assistant → model (pure, unit-tested). `src/editor.js`: the card editor. `src/i18n.js`:
-  translations (`t()`).
+  translations (`t()`): Arabic, French and Spanish in the file, the other languages in `src/lang/*.js`. A new text needs a line in
+  every language (the model tests check it); a new language also needs its room names (`ROOM_WORDS` in `src/model.js`) and furniture words (`src/palette.js`).
 - Tests: `test/model.test.mjs` (model), `test/e2e.mjs` (card and editor in a browser, fake WebGL; in parts: `E2E_PARTS=card1,editor` runs only
   those, and it waits with the test page's `settle()` rather than fixed pauses), `test/visual.mjs`
   (real WebGL screenshots, pixel checks; in parts too: `VISUAL_PARTS=house,plan`).

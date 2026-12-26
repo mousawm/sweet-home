@@ -11,6 +11,21 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.92-beta.2 — 2026-12-26
+
+### Fixed
+- Card editor: a dropdown left on its default showed an empty box. Language now says *Same as Home Assistant*, and the others say theirs too (car model, driving side, lock and gate type, doors view, timeline bars, door style, Zigbee integration, first node, Zoom on one room).
+
+## v0.6.92-beta.1 — 2026-12-26
+
+### Added
+- Spanish: the whole card and its editor are translated. Spanish room names (*Cocina*, *Baño*, *Dormitorio*, *Cuarto de lavado*…) get their icon and automatic furniture, and the furniture search understands Spanish words.
+- German, Italian, Dutch, Portuguese and Turkish, in the same way: the card, its editor, room names and the furniture search. If a text reads oddly in your language, please open an issue with a better wording.
+- The card follows your Home Assistant language, or pick one in the card editor → Look & access → Language (now a dropdown).
+
+### Thanks
+Thanks to [@daviorh](https://github.com/daviorh) for the Spanish translation (#304).
+
 ## v0.6.91 — 2026-12-25
 
 ### Fixed
