@@ -198,9 +198,20 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
 // surfaces for paths, raised beds and room floors: [value, label, plan colour]
 export const SURFACES = [['patio', 'Patio tiles', '#8b8f94'], ['slabs', 'Paving slabs', '#c9bba4'], ['stone', 'Stone', '#a8a29e'], ['gravel', 'Gravel', '#b9ae9c'], ['bark', 'Bark', '#7a4f36'], ['soil', 'Soil', '#5b4332'], ['decking', 'Decking', '#a0714b'], ['grass', 'Grass', '#3f7d3a']];
 
-// French and Arabic room names: each adds the English word it stands for, so the name-based rules below (icon, floor, outdoor,
+// Spanish, French and Arabic room names: each adds the English word it stands for, so the name-based rules below (icon, floor, outdoor,
 // automatic furniture, stairs) and the card editor's match them too. Accents, case and the kind of apostrophe don't matter.
-const ROOM_WORDS = [[/\bsejour|\bpiece de vie/, 'living'], [/\bcuisine/, 'kitchen'], [/\bsalle a manger/, 'dining'],
+const ROOM_WORDS = [
+  // Spanish room names (accents are stripped by roomWords, so salon/cocina/bano match Salón/Cocina/Baño):
+  [/\bsala de estar|\bsalon\b/, 'living'], [/\bcocina/, 'kitchen'], [/\bcomedor/, 'dining'],
+  [/\bbano/, 'bathroom'], [/\baseo\b/, 'toilet'], [/\bducha/, 'shower'],
+  [/\bdormitorio|\bhabitacion|\bcuarto\b/, 'bedroom'], [/\bcuarto de invitados|\bhabitacion de invitados/, 'guest room'],
+  [/\bprincipal\b/, 'master'], [/\bninos?\b/, 'kid'], [/\bbebes?\b/, 'nursery'], [/\bcuarto de juegos|sala de juegos/, 'playroom'],
+  [/\bdespacho|\boficina/, 'office'], [/\bgaraje|\bcochera/, 'garage'], [/\bjardin|\bcesped/, 'garden'], [/\bpatio\b/, 'yard'],
+  [/\bterraza/, 'terrace'], [/\bbalcon/, 'balcony'], [/\bexterior/, 'outdoor'], [/\bpasillo/, 'corridor'],
+  [/\bentrada|\brecibidor|\bvestibulo/, 'entry'], [/\bdescansillo|\brellano/, 'landing'], [/\bdistribuidor/, 'hall'],
+  [/\bescaleras?\b/, 'stairs'], [/\blavanderia|\blavadero|\bcuarto de lavado/, 'laundry'], [/\bbodega/, 'cellar'],
+  [/\bsotano/, 'basement'], [/\bdespensa|\btrastero|\bdesvan|\baltillo|\bvestidor/, 'storage'],
+  [/\bsejour|\bpiece de vie/, 'living'], [/\bcuisine/, 'kitchen'], [/\bsalle a manger/, 'dining'],
   [/\bsalles? de bains?|\bsalles? d'eau/, 'bathroom'], [/\btoilettes?\b/, 'toilet'], [/\bdouches?\b/, 'shower'],
   [/\bchambres?\b/, 'bedroom'], [/\bchambres? d'amis/, 'guest room'], [/\benfants?\b/, 'kid'], [/\bbebes?\b/, 'nursery'], [/\bsalle de jeux/, 'playroom'],
   [/\bbureau/, 'office'], [/\ballee\b/, 'driveway'], [/\babri voiture/, 'carport'], [/\bjardin|\bpelouse/, 'garden'], [/\bcour\b/, 'yard'],
