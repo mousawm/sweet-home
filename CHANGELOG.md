@@ -6,13 +6,24 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
-- Card editor: fields no longer sit tight against the one above or below them (People in the room, the Jellyfin settings, doors, furniture, the Look & access sections and others): the same space everywhere.
 
 ### Changed
 
 ### Added
+
+## v0.6.92-beta.6 — 2026-12-27
+
+### Fixed
+- Card editor: fields no longer sit tight against the one above or below them (People in the room, the Jellyfin settings, doors, furniture, the Look & access sections and others): the same space everywhere.
+
+### Added
 - Doors, gates and garage doors can have a colour (card editor → Doors & windows → tap one → Colour). Copy it from one door and paste it onto the others; empty goes back to the default.
 - Doors, gates and garage doors can have a material: oak, pine, walnut, dark wood, wood planks, painted or metal, with its grain drawn in 3D (card editor → Doors & windows → tap one → Material). A colour tints the material and keeps its grain.
+
+Includes everything in beta 1 to 5 (the new languages, cameras of any brand, the last face and number plate, charging energy and cost worked out by the card, people detected in a room, apps used today).
+
+### Thanks
+Thanks to [@daviorh](https://github.com/daviorh) for the Spanish translation (#304).
 
 ## v0.6.92-beta.5 — 2026-12-27
 
