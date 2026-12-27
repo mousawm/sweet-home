@@ -6,12 +6,16 @@
 export const DOOR_MATERIALS = [
   ['oak', 'Oak', '#c69c6d', 0.6, 0], ['pine', 'Pine', '#ddb67f', 0.65, 0], ['walnut', 'Walnut', '#8a5a3a', 0.5, 0], ['dark', 'Dark wood', '#5a3d2e', 0.45, 0],
   ['planks', 'Wood planks', '#9a7048', 0.75, 0], ['painted', 'Painted', '#f1f1ee', 0.35, 0], ['metal', 'Metal', '#b4bac2', 0.3, 0.4]];
-// a cabinet's and a counter's (furniture `box` and `block`): the same, and stone
+// a cabinet's, a counter's (furniture `box` and `block`) and a table's: the same, and stone. `material`: the body, or a table's legs;
+// `top_material`: the top (none on a cabinet or counter: as its body)
 export const PIECE_MATERIALS = [...DOOR_MATERIALS, ['marble', 'Marble', '#efedea', 0.2, 0], ['granite', 'Granite', '#a9a7a6', 0.3, 0]];
 const find = (list, v) => list.find(m => m[0] === String(v ?? '').trim().toLowerCase()) || null;
 export const doorMaterial = v => find(DOOR_MATERIALS, v);
-export const pieceMaterial = f => (['box', 'block'].includes(f?.type) ? find(PIECE_MATERIALS, f.material) : null);
-export const pieceColor = f => pieceMaterial(f)?.[2] || '#8b6b45'; // a cabinet's or counter's when none is given
+export const TOPPED = ['box', 'block', 'table'];
+export const pieceMaterial = (f, key = 'material') => (TOPPED.includes(f?.type) ? find(PIECE_MATERIALS, f[key]) : null);
+// their colors when none is given: the body's (a table's legs'), and the top's
+export const pieceColor = f => pieceMaterial(f)?.[2] || (f.type === 'table' ? '#b7a684' : '#8b6b45');
+export const topColor = f => pieceMaterial(f, 'top_material')?.[2] || (f.type === 'table' ? '#d8ccb2' : f.color ?? pieceColor(f));
 export const isStone = kind => kind === 'marble' || kind === 'granite'; // no grain to run along
 
 // a door's colour when none is given (`color`): its material's, else a glass door's is its frame's, a garage door's its curtain's

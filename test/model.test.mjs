@@ -1,6 +1,6 @@
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
 import assert from 'node:assert/strict';
-import { DOOR_MATERIALS, PIECE_MATERIALS, pieceColor, pieceMaterial, doorMaterial, doorColor, grain, grainUV } from '../src/doormat.js';
+import { DOOR_MATERIALS, PIECE_MATERIALS, pieceColor, pieceMaterial, topColor, doorMaterial, doorColor, grain, grainUV } from '../src/doormat.js';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
@@ -2096,6 +2096,7 @@ test('Screen time: an app\'s limit without a sensor shows no row, but counts for
 test('door, cabinet and counter materials: the list, default colors, grain that repeats and keeps its size, and the model', () => {
   assert.equal(doorColor({}), '#6b4423'); assert.equal(doorColor({ main: true }), '#5b3a1e'); assert.equal(doorColor({ material: 'Oak ', main: true }), '#c69c6d'); assert.equal(doorColor({ material: 'cheese', garage: true }), '#cbd5e1');
   assert.equal(doorMaterial('marble'), null, 'stone is for cabinets and counters'); assert.equal(pieceMaterial({ type: 'block', material: 'Marble ' })[0], 'marble'); assert.equal(pieceMaterial({ type: 'sofa', material: 'oak' }), null); assert.deepEqual([{ type: 'box' }, { type: 'box', material: 'granite' }, { type: 'block', material: 'x' }].map(pieceColor), ['#8b6b45', '#a9a7a6', '#8b6b45']);
+  assert.deepEqual([{ type: 'block' }, { type: 'block', color: '#112233' }, { type: 'block', material: 'oak', top_material: 'marble' }, { type: 'block', material: 'oak' }, { type: 'table' }, { type: 'table', top_material: 'walnut', material: 'metal' }].map(topColor), ['#8b6b45', '#112233', '#efedea', '#c69c6d', '#d8ccb2', '#8a5a3a']); assert.deepEqual([{ type: 'table' }, { type: 'table', material: 'metal' }].map(pieceColor), ['#b7a684', '#b4bac2']);
   for (const [k, , c] of PIECE_MATERIALS) {
     assert.match(c, /^#[0-9a-f]{6}$/); const n = 128, g = grain(k, n); if (k === 'painted') { assert.equal(g, null); continue; }
     assert.equal(g.length, n * n); const mean = g.reduce((a, b) => a + b, 0) / g.length; assert.ok(mean > 140 && mean < 250, k + ' ' + mean); assert.ok(new Set(g).size > 10, k + ' has a grain');

@@ -1236,11 +1236,11 @@ try {
     check('doors, gates and garage doors take their `material`: its color and grain, tinted by `color`', r === 'c69c6d+,ff0000+,9a7048+,b4bac2+,f1f1ee,6b4423 true true 0.4', JSON.stringify(r));
     const f = await p.evaluate(async () => {
       const keep = JSON.stringify(card._config), c = JSON.parse(keep); const P = (type, x, o) => ({ type, x, z: 1, w: 0.5, d: 0.5, h: 0.9, ...o });
-      c.house.rooms[0].furniture = [P('block', 1, { material: 'marble' }), P('box', 2, { material: 'oak', color: '#ff0000' }), P('box', 3, { material: 'painted' }), P('block', 4, {}), P('sofa', 5, { material: 'oak' })]; card.setConfig(c); await settle({ still: true });
-      const at = i => card._three.pick.filter(m => m.userData.fi === card._model.furniture[i].idx).map(m => m.material), k = card._model.furniture.findIndex(x => x.type === 'block'), out = [0, 1, 2, 3].map(i => at(k + i)[0]).map(m => m.color.getHexString() + (m.map ? '+' : '')).join() + ' ' + at(k + 4).some(m => m.map);
+      c.house.rooms[0].furniture = [P('block', 1, { material: 'marble' }), P('box', 2, { material: 'oak', color: '#ff0000' }), P('box', 3, { material: 'painted' }), P('block', 4, {}), P('sofa', 5, { material: 'oak' }), P('block', 6, { material: 'oak', top_material: 'marble' }), P('block', 7, { top: '#00ff00' }), P('table', 8, { top_material: 'granite', material: 'metal' }), P('table', 9, {})]; card.setConfig(c); await settle({ still: true });
+      const at = i => card._three.pick.filter(m => m.userData.fi === card._model.furniture[i].idx).map(m => m.material), k = card._model.furniture.findIndex(x => x.type === 'block'), out = [0, 1, 2, 3].map(i => at(k + i)[0]).map(m => m.color.getHexString() + (m.map ? '+' : '')).join() + ' ' + at(k + 4).some(m => m.map) + ' ' + [5, 6, 7, 8].map(i => at(k + i).slice(0, 2).map(m => m.color.getHexString() + (m.map ? '+' : '')).join('/')).join();
       card.setConfig(JSON.parse(keep)); await settle({ still: true }); return out;
     });
-    check('a cabinet and a counter take their `material` too, stone included; other furniture does not', f === 'efedea+,ff0000+,f1f1ee,8b6b45 false', JSON.stringify(f));
+    check('a cabinet and a counter take their `material` too, stone included, and a top of its own (a table: top and legs); other furniture does not', f === 'efedea+,ff0000+,f1f1ee,8b6b45 false c69c6d+/efedea+,8b6b45/00ff00,a9a7a6+/b4bac2+,d8ccb2/b7a684', JSON.stringify(f));
   }
   { // door_flash: false: an open door is shown open without the red pulse (default: it pulses)
     const r = await p.evaluate(async () => {
@@ -3309,7 +3309,7 @@ try {
     const f = () => editor._config.house.rooms[0].furniture[0], keep = JSON.stringify(f()), reset = i => editor.querySelector(`.sh-cols [data-cr="${i}"]`), out = {}, q = n => editor.querySelector(`.sh-piece ha-form [name=${n}]`), pick = (n, v) => { const x = q(n); x.value = v; x.dispatchEvent(new Event('change')); };
     out.can = !reset(0).disabled && !reset(1).disabled && reset(2).disabled; reset(0).click(); reset(1).click(); out.reset = !('color' in f()) && !('cushion' in f()) && reset(0).disabled && reset(1).disabled;
     editor._config.house.rooms[0].furniture[0] = { type: 'block', x: 3, z: 3, w: 2, d: 0.6 }; editor._render(); out.plain = q('color').value === '#8b6b45' && !f().color; pick('material', 'marble'); out.marble = f().material === 'marble' && !f().color && q('color').value === '#efedea' && /239, 237, 234/.test(editor.querySelector('.sh-cols .sw').style.background);
-    pick('color', '#102030'); pick('material', 'oak'); out.kept = f().color === '#102030'; reset(0).click(); out.own = !f().color && q('color').value === '#c69c6d'; pick('material', ''); out.none = !('material' in f()) && !f().color;
+    pick('color', '#102030'); pick('material', 'oak'); out.kept = f().color === '#102030'; reset(0).click(); out.own = !f().color && q('color').value === '#c69c6d'; pick('top_material', 'granite'); out.top = f().top_material === 'granite' && !f().top && q('c_top').value === '#a9a7a6' && q('color').value === '#c69c6d'; pick('top_material', ''); out.same = !('top_material' in f()) && q('c_top').value === '#c69c6d'; pick('material', ''); out.none = !('material' in f()) && !f().color;
     editor._config.house.rooms[0].furniture[0] = JSON.parse(keep); editor._emit(); editor._render(); return Object.values(out).every(x => x === true) || JSON.stringify(out);
   }); check('Color codes: a tap brings back the default color; a counter\'s material sets its color until one is picked', r === true, r); }
   // the same for a counter (written with corners, as the suggested kitchen set writes it) and a counter at its default size
