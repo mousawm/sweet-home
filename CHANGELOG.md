@@ -8,6 +8,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+
+### Added
+
+## v0.6.92-beta.7 — 2026-12-27
+
+### Changed
 - The card, its editor and the documentation say "color" everywhere (it was "colour" in many places).
 
 ### Added
@@ -17,6 +23,11 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Color codes (furniture, doors, gates and garage doors): a button by each color puts it back to its default.
 - **Fireplace** for the 3D home (card editor → a room → Furniture): a mantelpiece, a wide modern one or a stove, with logs, crystals or stones. Its flames follow the settings of the real one (on / off, height, speed, brightness, color, front burner, pilot), and so do the embers, its lamp and the light the fire throws on the room.
 - A tap on it opens its own card, with the same fire and its controls: flame, colors, embers, light, thermostat, fan, the time it goes out and any problem. IntelliFire, Proflame 2, Escea, Flame Connect (Dimplex), Planika, and pellet stoves are recognised; a smart plug or a color light works too.
+
+Includes everything in beta 1 to 6 (the new languages, cameras of any brand, the last face and number plate, charging energy and cost worked out by the card, people detected in a room, apps used today, colors and materials for doors).
+
+### Thanks
+Thanks to [@sethraymond](https://github.com/sethraymond) for suggesting the fireplace (#306), and to [@daviorh](https://github.com/daviorh) for the Spanish translation (#304).
 
 ## v0.6.92-beta.6 — 2026-12-27
 
