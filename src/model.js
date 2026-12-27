@@ -8,6 +8,7 @@
 import { zbConfig } from './zigbee.js';
 import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
 import { carFind, carModel, guessModel, carKind } from './car.js';
+import { cameraSensors } from './cameras.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
@@ -1183,10 +1184,8 @@ export function buildModel(cfg = {}, hass) {
     .map(d => typeof d === 'string' ? { id: d, name: R.name(d) } : { id: d.entity || d.id, name: d.name || R.name(d.entity || d.id), open: d.open_state });
   const camList = (P.security === false ? [] : sec.cameras ? arr(sec.cameras) : secOwn ? [] : allOf('camera')).map(c => { // Security off: its cameras too
     const id = typeof c === 'string' ? c : c.entity || c.id;
-    const obj = id.split('.')[1].replace(/_(rtsp|stream|main|sub|high|low)$/, '');
-    const ex = s => states[`binary_sensor.${obj}_${s}`] ? `binary_sensor.${obj}_${s}` : null;
-    const face = c.face || (states[`sensor.${obj}_last_recognized_face`] ? `sensor.${obj}_last_recognized_face` : null); // Frigate face recognition
-    return { id, name: (typeof c === 'object' && c.name) || R.name(id), person: c.person || ex('person_occupancy'), car: c.car || ex('car_occupancy'), motion: c.motion || ex('motion'), face, faceSet: !!c.face, plate: c.plate, door: c.door, relay: c.relay };
+    const o = typeof c === 'object' ? c : {}, f = cameraSensors(id, R), of = k => (o[k] === false ? null : o[k] || f[k]); // set for this camera (false: none), else found (cameras.js)
+    return { id, name: o.name || R.name(id), person: of('person'), car: of('car'), motion: of('motion'), face: of('face'), faceSet: !!o.face, plate: of('plate'), door: o.door, relay: o.relay };
   });
 
   // Proxmox VE (custom integration "proxmoxve"): the first node

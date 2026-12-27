@@ -141,7 +141,7 @@ export class HomePanels {
     const home = this._homeW();
     const tank = this.n(E.water.tank);
     const ch = this.carCharging(), soc = this.n(E.car.battery) ?? (this.s(E.car.fuel)?.attributes.unit_of_measurement === '%' ? this.n(E.car.fuel) : null);
-    const det = E.cameras.filter(c => this.on(c.person)).length;
+    const det = new Set(E.cameras.map(c => c.person).filter(id => this.on(id))).size; // two streams of one camera share its sensor
     const tv = this.s(this._tvSel()); // the TV that plays (or the one picked), as on the Media card
     const cpu = this.n(E.lab.cpu);
     // each tile opens its tab and scrolls to the card it summarises (data-to = that card's id)

@@ -11,15 +11,16 @@ const LOOKS = /^sensor\..*(recogni[sz]ed_face|last_face(_name)?|face_name|person
 export const faceSensors = states => Object.keys(states || {}).filter(id => LOOKS.test(id)).sort();
 
 // points: { entity_id: [{ s: state, t: ms }] }, from the history and as seen live (in any order; the same change may be in both)
+// read: what a state says (faceName, or plateText for number plates)
 // → { id, name, at }: the newest name any of them gave and when it began, or null. A gap while a sensor was unavailable
 // (a restart) does not make the name after it a new one.
-export function lastFace(points) {
+export function lastFace(points, read = faceName) {
   let best = null;
   for (const [id, list] of Object.entries(points || {})) {
     let prev = null, seen = null;
     for (const p of [...list].sort((a, b) => a.t - b.t)) {
       if (p.s === 'unavailable') continue;
-      const name = faceName(p.s);
+      const name = read(p.s);
       if (name && name !== prev) seen = { id, name, at: p.t };
       prev = name;
     }

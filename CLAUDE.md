@@ -75,6 +75,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/car.js`: the car models list (body shape, size, colour), guessing the model, the car device's entities → roles,
   seat levels and steps, and Since last charge (pure, unit-tested); `src/carart.js` draws the car from above and its cabin
   (SVG); `src/panels/car.js` draws the Car tab (car, Climate & comfort, Charging, Since last charge).
+- `src/cameras.js`: a camera's person, car, motion, face and number plate sensors, found by its name or on its device for any brand (pure, unit-tested);
+  used by the model and the editor's `_cameraOptions`. Their last 7 days are read by `_loadSeen` / `_lastSeen` in `src/panels/security.js`.
 - `src/faces.js`: face recognition sensors (Frigate, any NVR): the name in a state, the sensors to suggest, and the last face recognised from their history
   (pure, unit-tested); `_faceBadge` in `src/panels/security.js` shows it, `_faceSuggest` in `src/editor.js` suggests them.
 - `src/screentime.js`: screen time's numbers: a timer, a duration sensor (History Stats) or a number helper → seconds, a limit

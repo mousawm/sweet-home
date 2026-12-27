@@ -1193,15 +1193,25 @@ try {
     const c0 = card._config, H = window.hassObj, id = 'sensor.driveway_last_recognized_face', now = Date.now(), sec = m => (now - m * 60e3) / 1000, out = [];
     const read = () => card.shadowRoot.querySelector('#cams .ch .pill')?.textContent || '', wait = ms => new Promise(r => setTimeout(r, ms));
     card.setConfig({ ...c0, panels: { ...(c0.panels || {}), security: { cameras: ['camera.driveway'], face: id } } }); await settle();
-    const run = async (pts, state = 'None') => { card._fc = null; card._fcLive = {};
+    const run = async (pts, state = 'None') => { card._sn = null; card._snLive = {};
       card.hass = { ...H, states: { ...H.states, [id]: { ...H.states[id], state, last_changed: new Date(now - 10 * 60e3).toISOString() } }, callWS: async m => m.type === 'history/history_during_period' && m.entity_ids.includes(id) ? { [id]: pts } : H.callWS(m) };
       card._setTab('security'); card._rerender('cams'); await wait(700); out.push(read()); };
     await run([{ s: 'None', lu: sec(600) }, { s: 'Sam <b>', lu: sec(12) }, { s: 'None', lu: sec(10) }]);
     await run([{ s: 'None', lu: sec(600) }]);
     await run([], 'Noor');
-    card._fc = null; card._fcLive = {}; card.setConfig(c0); card.hass = H; card._setTab('home'); await settle();
+    card._sn = null; card._snLive = {}; card.setConfig(c0); card.hass = H; card._setTab('home'); await settle();
     return out.join(' | ');
   }); check('Cameras: the badge keeps the last face recognised and how long ago; “No face” only when there was none', r === 'Sam <b> · 12 min | No face | Noor · 10 min', r); }
+  // …and each camera's person, car and motion tags and its last number plate, from another brand's sensors on its device
+  { const r = await p.evaluate(async () => {
+    const c0 = card._config, H = window.hassObj, now = Date.now(), at = new Date(now - 5 * 60e3).toISOString(), D = 'dev_gatecam', E2 = {}, S2 = {};
+    for (const [id, state] of [['camera.gatecam_fluent', 'idle'], ['binary_sensor.rl_9_person', 'on'], ['binary_sensor.rl_9_vehicle', 'on'], ['binary_sensor.rl_9_motion', 'on'], ['sensor.rl_9_license_plate', 'None']]) {
+      S2[id] = { entity_id: id, state, attributes: { friendly_name: id }, last_changed: at }; E2[id] = { entity_id: id, device_id: D }; }
+    const h = { ...H, states: { ...H.states, ...S2 }, entities: { ...H.entities, ...E2 }, callWS: async m => m.type === 'history/history_during_period' && m.entity_ids.includes('sensor.rl_9_license_plate') ? { 'sensor.rl_9_license_plate': [{ s: '12-34567', lu: now / 1000 - 1200 }, { s: 'None', lu: now / 1000 - 300 }] } : H.callWS(m) };
+    card.hass = h; card.setConfig({ ...c0, panels: { ...(c0.panels || {}), security: { cameras: ['camera.gatecam_fluent'] } } }); card.hass = h; card._setTab('security'); await settle(); await new Promise(r => setTimeout(r, 700));
+    const c = card.shadowRoot.querySelector('#cams .cam'), out = [c.querySelector('.live').textContent, ...[...c.querySelectorAll('.tag')].map(x => x.textContent), c.querySelector('.cam-bot span')?.textContent, card.shadowRoot.querySelectorAll('#cams .ch .pill').length].join(' | ');
+    card._sn = null; card._snLive = {}; card.hass = H; card.setConfig(c0); card.hass = H; card._setTab('home'); await settle(); return out;
+  }); check('Cameras: another brand’s person, car and motion show, and the last number plate stays with how long ago', r === 'MOTION | Person | Car | 12-34567·20 min | 0', r); }
   // Doors: a 24-hour timeline from Home Assistant's history; Show details opens more in the same rows (doors_view: both /
   // timeline / list; doors_timeline: fill / aligned)
   {
@@ -2937,6 +2947,15 @@ try {
   await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=face]'); i.value = 'sensor.street_last_recognized_face'; i.dispatchEvent(new Event('change')); });
   check('…one is stored as a plain entity', await p.evaluate(() => { const f = JSON.stringify(editor._config.panels.security); return f === '{"face":"sensor.street_last_recognized_face"}' || f; }));
   await p.evaluate(() => { delete editor._hass.states['sensor.street_last_recognized_face']; });
+  // each camera's own sensors in the editor: what was found shows under the empty field, one picked is kept on the camera
+  await p.evaluate(() => { editor._config.panels = { ...editor._config.panels, security: { cameras: [{ entity: 'camera.driveway', relay: 'switch.gate_relay' }] } }; editor._step = 'panels'; editor._render(); });
+  await openPanels();
+  check('each camera picked gets person, car, motion and plate pickers', await p.evaluate(() => ['person', 'car', 'motion', 'plate'].every(n => editor.querySelectorAll(`ha-form input[name=${n}]`).length === 1) && editor.querySelector('ha-form input[name=cameras]').value === 'camera.driveway'));
+  await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=plate]'); i.value = 'sensor.gate_plate'; i.dispatchEvent(new Event('change')); });
+  check('…one is kept on the camera, with its other options', await p.evaluate(() => { const c = JSON.stringify(editor._config.panels.security.cameras); return c === '[{"entity":"camera.driveway","relay":"switch.gate_relay","plate":"sensor.gate_plate"}]' || c; }));
+  await openPanels();
+  await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=cameras]'); i.value = 'camera.driveway,camera.yard'; i.dispatchEvent(new Event('change')); });
+  check('…and stays when another camera is added', await p.evaluate(() => { const c = JSON.stringify(editor._config.panels.security.cameras); return c === '[{"entity":"camera.driveway","relay":"switch.gate_relay","plate":"sensor.gate_plate"},"camera.yard"]' || c; }));
   // gate sensors in the editor: a picker per gate, with the Frigate sensor suggested by name
   await p.evaluate(() => { editor._config.panels = { ...editor._config.panels, security: { entrances: ['switch.gate_relay'] } }; editor._step = 'panels'; editor._render(); });
   await openPanels();

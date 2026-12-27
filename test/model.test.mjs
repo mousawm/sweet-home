@@ -7,6 +7,7 @@ import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEnti
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
 import { carSide } from '../src/carart.js';
 import { faceName, faceSensors, lastFace } from '../src/faces.js';
+import { camBase, cameraSensors, plateText } from '../src/cameras.js';
 import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
 import { brands } from './brands.mjs';
 import { appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
@@ -54,6 +55,39 @@ test('face recognition: the newest name of any sensor, kept after it goes back t
   assert.deepEqual(lastFace({ a: [{ s: 'Sam', t: 50 }, { s: 'Sam', t: 10 }, { s: 'unavailable', t: 40 }] }), { id: 'a', name: 'Sam', at: 10 }, 'a restart is not a new sighting; any order');
   assert.equal(lastFace({ a: [{ s: 'Sam', t: 10 }, { s: 'None', t: 20 }, { s: 'Sam', t: 30 }] }).at, 30, 'seen again');
   assert.equal(lastFace({ a: [{ s: 'None', t: 1 }], b: [] }), null); assert.equal(lastFace({}), null);
+});
+// cameras: { entity_id: device_id or null }; the state is `on` / a text, dc and translation key from [device, { … }]
+const camHome = list => { const states = {}, entities = {}; for (const [id, dev, x = {}] of list) { states[id] = st(x.s || 'off', x.dc ? { device_class: x.dc } : {}); entities[id] = { device_id: dev, translation_key: x.key, entity_category: x.cat }; } return { states, entities, devices: {}, areas: {}, floors: {} }; };
+const seenBy = (cam, list) => cameraSensors(cam, registry(camHome(list)));
+const b = 'binary_sensor.';
+test('cameras: the name without the stream', () => assert.deepEqual(['camera.door', 'camera.door_sub', 'camera.door_fluent', 'camera.door_main_stream', 'camera.door_high_resolution_channel', 'camera.door_low_resolution_channel_insecure', 'camera.main', 'camera.living_room'].map(camBase),
+  ['door', 'door', 'door', 'door', 'door', 'door', 'main', 'living_room']));
+test('cameras: Frigate, by name, for a picture of another integration too', () => {
+  const L = [['camera.street_main', null], ...['person_occupancy', 'car_occupancy', 'motion', 'dog_occupancy', 'all_occupancy'].map(x => [`${b}street_${x}`, 'f']), ['sensor.street_last_recognized_face', 'f'], ['sensor.street_last_recognized_plate', 'f'], ['sensor.street_person_count', 'f']];
+  assert.deepEqual(seenBy('camera.street_main', L), { person: b + 'street_person_occupancy', car: b + 'street_car_occupancy', motion: b + 'street_motion', face: 'sensor.street_last_recognized_face', plate: 'sensor.street_last_recognized_plate' });
+});
+test('cameras: Reolink and UniFi Protect, on the camera’s device', () => {
+  const reo = [['camera.gate_cam_fluent', 'd'], ['camera.gate_cam_clear', 'd'], ...['motion', 'person', 'vehicle', 'pet'].map(x => [`${b}reolink_7_${x}`, 'd'])];
+  assert.deepEqual(seenBy('camera.gate_cam_fluent', reo), { person: b + 'reolink_7_person', car: b + 'reolink_7_vehicle', motion: b + 'reolink_7_motion', face: null, plate: null });
+  const uni = [['camera.yard_high_resolution_channel', 'd'], [b + 'yard_motion', 'd', { dc: 'motion' }], [b + 'yard_person_detected', 'd'], [b + 'yard_vehicle_detected', 'd'], [b + 'yard_detections_person', 'd', { cat: 'diagnostic' }], ['sensor.yard_license_plate_detected', 'd']];
+  assert.deepEqual(seenBy('camera.yard_high_resolution_channel', uni), { person: b + 'yard_person_detected', car: b + 'yard_vehicle_detected', motion: b + 'yard_motion', face: null, plate: 'sensor.yard_license_plate_detected' });
+});
+test('cameras: entity IDs in another language: the translation key and the device class', () => {
+  const L = [['camera.eingang', 'd'], [b + 'eingang_fahrzeug', 'd', { key: 'vehicle' }], [b + 'eingang_mensch', 'd', { key: 'person', dc: 'motion' }], [b + 'eingang_bewegung', 'd', { dc: 'motion' }]];
+  const r = seenBy('camera.eingang', L); assert.deepEqual([r.person, r.car, r.motion], [b + 'eingang_mensch', b + 'eingang_fahrzeug', b + 'eingang_bewegung']);
+});
+test('cameras: never another camera’s sensors', () => {
+  const nvr = [['camera.front', 'n'], ['camera.front_door', 'n'], ['camera.back', 'n'], [b + 'front_door_person', 'n'], [b + 'front_door_motion', 'n'], [b + 'back_motion', 'n']];
+  assert.deepEqual(['camera.front', 'camera.front_door', 'camera.back'].map(c => { const r = seenBy(c, nvr); return [r.person, r.motion]; }), [[null, null], [b + 'front_door_person', b + 'front_door_motion'], [null, b + 'back_motion']]);
+  const two = [['camera.a', 'n'], ['camera.b', 'n'], [b + 'ch1_motion', 'n'], [b + 'ch2_motion', 'n']]; assert.equal(seenBy('camera.a', two).motion, null, 'no telling which');
+  assert.equal(seenBy('camera.hall', [['camera.hall', null], [b + 'kitchen_motion', null]]).motion, null);
+});
+test('cameras: sensors set by hand win, false hides one; a plate can be digits only', () => {
+  const H = camHome([['camera.street', null], [b + 'street_person_occupancy', null], [b + 'street_motion', null]]);
+  const c = buildModel({ panels: { security: { cameras: [{ entity: 'camera.street', person: 'binary_sensor.x', motion: false }] } } }, H).E.cameras[0];
+  assert.deepEqual([c.person, c.motion, c.car], ['binary_sensor.x', null, null]);
+  assert.deepEqual(['12-34567', '1234567', 'None', 'unknown', '', 'no plate', '0'].map(plateText), ['12-34567', '1234567', null, null, null, null, null]);
+  assert.equal(lastFace({ a: [{ s: '1234567', t: 5 }, { s: 'None', t: 9 }] }, plateText).name, '1234567');
 });
 test('face recognition: sensors found, and `face` as one or a list', () => {
   const S = { 'sensor.street_last_recognized_face': st('None'), 'sensor.street_last_recognized_plate': st('None'), 'sensor.door_last_face_name': st('Sam'), 'sensor.surface_temp': st('4'), 'binary_sensor.face_name': st('on') };

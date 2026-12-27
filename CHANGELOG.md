@@ -6,11 +6,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Card editor, Security: picking another camera keeps the sensors and options set for the others in YAML.
 
 ### Changed
 - Cameras: the face badge keeps the last face recognised and how long ago (*Sam · 12 min*) after the sensor goes back to *None*, instead of *No face*. In the card editor (Panels → Security), pick the face sensors of Frigate or any other NVR directly, one or several (the newest face shows), with suggestions of the ones found: no template sensor needed.
 
 ### Added
+- Cameras: person, car, motion and number plate work with any brand, not only Frigate: each camera's sensors are found on its device (Reolink, UniFi Protect…), and can be picked per camera in the card editor (Tabs & panels → Security). The last number plate stays on the camera with how long ago.
 
 ## v0.6.91 — 2026-12-25
 
