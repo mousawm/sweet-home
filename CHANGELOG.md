@@ -10,7 +10,16 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Changed
 
 ### Added
+
+## v0.6.92-beta.10 — 2026-12-27
+
+### Added
 - What the card editor makes in Home Assistant (the screen time tracker, limit picker, switches and automation, the Kiosk mode helper) is now named right after, with its entity id. Each screen time keeps the list (**Its entities in Home Assistant**): tap one to open it and edit it, or copy its id. Removing a screen time says what is still in Home Assistant.
+
+Includes everything in beta 1 to 9 (the new languages, cameras of any brand, the last face and number plate, charging energy and cost worked out by the card, people detected in a room, apps used today, the screen time tracker, colors and materials for doors, cabinets, counters and tables, the fireplace).
+
+### Thanks
+Thanks to [@sethraymond](https://github.com/sethraymond) for suggesting the fireplace (#306), and to [@daviorh](https://github.com/daviorh) for the Spanish translation (#304).
 
 ## v0.6.92-beta.9 — 2026-12-27
 
