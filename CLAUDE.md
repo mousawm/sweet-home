@@ -75,6 +75,9 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/car.js`: the car models list (body shape, size, colour), guessing the model, the car device's entities → roles,
   seat levels and steps, and Since last charge (pure, unit-tested); `src/carart.js` draws the car from above and its cabin
   (SVG); `src/panels/car.js` draws the Car tab (car, Climate & comfort, Charging, Since last charge).
+- `src/carcost.js`: what charging took and cost: the charger's energy meter, the price from the Energy settings, statistics (hours and
+  5 minutes) → charges, months from any day, years (pure, unit-tested); the `_cc…` methods in `src/panels/car.js` load them and draw the
+  Charging card's three numbers and the charging history popup (sheet `carhist:charge` / `month` / `year`).
 - `src/cameras.js`: a camera's person, car, motion, face and number plate sensors, found by its name or on its device for any brand (pure, unit-tested);
   used by the model and the editor's `_cameraOptions`. Their last 7 days are read by `_loadSeen` / `_lastSeen` in `src/panels/security.js`.
 - `src/faces.js`: face recognition sensors (Frigate, any NVR): the name in a state, the sensors to suggest, and the last face recognised from their history

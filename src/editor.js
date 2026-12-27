@@ -2066,6 +2066,15 @@ class SweetHomeCardEditor extends HTMLElement {
     }
     if (ha) box('sh-hint', `${esc(t('To change sources, prices or devices, go to Settings → Dashboards → Energy.'))}`);
   }
+  // Charging: what the card works energy and cost out from (the meter found, the price it takes when none is picked), under the fields
+  _carCost(schema, cur) {
+    const C = buildModel(this._config, this._hass).E.car, own = 'Empty: worked out by the card';
+    const HELP = { energy_meter: C.meterSet ? null : C.meter ? t('Found: {0}', this._reg.name(C.meter)) : 'Empty: worked out from the charging power',
+      price: 'Empty: the price in Home Assistant’s Energy settings', month_start_day: 'e.g. 15: from the 15th to the 15th of next month; a shorter month starts on its last day',
+      energy_per_charge: own, cost_per_charge: own, energy_month: own, cost_month: own, energy_year: own, cost_year: own };
+    const put = f => (f.type === 'grid' ? { ...f, schema: f.schema.map(put) } : { ...f, ...(HELP[f.name] ? { help: HELP[f.name] } : {}), ...(f.name === 'price' && typeof cur.price === 'number' ? { selector: { number: { min: 0, step: 'any', mode: 'box' } } } : {}) });
+    return schema.map(put);
+  }
   _carForms(det, cur, schema, data, onForm, labels, set) {
     const pick = (sc, names) => sc.flatMap(f => (f.type === 'grid' ? (g => (g.length ? [{ ...f, schema: g }] : []))(pick(f.schema, names)) : names(f.name) ? [f] : []));
     const form = names => { const sc = pick(schema, names); if (!sc.length) return null; const dt = {};
@@ -2073,7 +2082,7 @@ class SweetHomeCardEditor extends HTMLElement {
       return this._form(sc, dt, onForm, labels); };
     const TOP = ['device', 'model', 'name', 'color', 'drive', 'battery', 'range'];
     const CHARGE = ['charging', 'power', 'status', 'time', 'charge_switch', 'charge_start', 'charge_stop', 'charge_limit', 'charge_current',
-      'energy_per_charge', 'cost_per_charge', 'energy_month', 'cost_month', 'energy_year', 'cost_year'];
+      'energy_meter', 'price', 'month_start_day', 'energy_per_charge', 'cost_per_charge', 'energy_month', 'cost_month', 'energy_year', 'cost_year'];
     const TRIP = ['capacity'];
     const top = form(n => TOP.includes(n)); if (top) det.appendChild(top);
     for (const [key, title, icon, names, hint] of [
@@ -2907,9 +2916,10 @@ class SweetHomeCardEditor extends HTMLElement {
           ['charge_limit', ['number', 'input_number', 'sensor']], ['charge_current', ['number', 'input_number']]].map(([name, domain]) => ({ name, selector: { entity: { domain } } })) },
         { type: 'grid', name: '', schema: [['fuel', 'sensor'], ['fuel_range', 'sensor'], ['battery_12v', ['sensor', 'binary_sensor']], ['service', ['sensor', 'binary_sensor']],
           ['software', 'update']].map(([name, domain]) => ({ name, selector: { entity: { domain } } })) },
-        { type: 'grid', name: '', schema: [{ name: 'energy_per_charge', selector: { entity: { domain: 'sensor' } } }, { name: 'cost_per_charge', selector: { entity: { domain: 'sensor' } } },
-          { name: 'energy_month', selector: { entity: { domain: 'sensor' } } }, { name: 'cost_month', selector: { entity: { domain: 'sensor' } } },
-          { name: 'energy_year', selector: { entity: { domain: 'sensor' } } }, { name: 'cost_year', selector: { entity: { domain: 'sensor' } } }] },
+        // what charging took and cost, worked out by the card (their help texts: _carCost, below), and sensors of your own instead
+        { type: 'grid', name: '', schema: [{ name: 'energy_meter', selector: { entity: { domain: 'sensor', device_class: 'energy' } } },
+          { name: 'price', selector: { entity: { domain: ['sensor', 'input_number', 'number'] } } }, { name: 'month_start_day', selector: { number: { min: 1, max: 31, step: 1, mode: 'box' } } }] },
+        { type: 'grid', name: '', schema: ['energy_per_charge', 'cost_per_charge', 'energy_month', 'cost_month', 'energy_year', 'cost_year'].map(name => ({ name, selector: { entity: { domain: 'sensor' } } })) },
         { type: 'grid', name: '', schema: [['lock', 'lock'], ['location', 'device_tracker'], ['odometer', 'sensor'], ['inside_temp', 'sensor'], ['outside_temp', 'sensor'], ['pm25', 'sensor'],
           ['power_state', ['binary_sensor', 'sensor']], ['sentry', ['switch', 'input_boolean']], ['sunroof', ['cover', 'binary_sensor', 'sensor']], ['windows', ['cover', 'button', 'switch']],
           ['boot', ['cover', 'button', 'switch', 'lock', 'binary_sensor']], ['frunk', ['cover', 'button', 'switch', 'binary_sensor']], ['charge_port', ['cover', 'switch', 'button', 'binary_sensor', 'lock']],
@@ -3138,6 +3148,7 @@ class SweetHomeCardEditor extends HTMLElement {
             const options = [...new Set([...keys, ...data.pinned])].map(g => ({ value: g, label: nm(g) })).sort((a, b) => a.label.localeCompare(b.label));
             schema = schema.map(f => (f.name === 'pinned' ? { ...f, selector: { select: { multiple: true, mode: 'list', options } } } : f));
           }
+          if (k === 'car') { schema = this._carCost(schema, cur); data.month_start_day = buildModel(this._config, this._hass).E.car.monthDay; }
           const onForm = v => {
             const next = { ...(typeof P[k] === 'object' && P[k] ? P[k] : {}) };
             for (const [kk, vv] of Object.entries(v)) {
@@ -3199,6 +3210,9 @@ class SweetHomeCardEditor extends HTMLElement {
               if (k === 'security' && kk === 'entrances') val = arr(vv).map(id => arr(next.entrances).find(o => typeof o === 'object' && entityId(o) === id) || id); // a gate's sensor and name stay
               if (k === 'irrigation' && kk === 'zones') { val = arr(vv).map(id => arr(next.zones ?? next.valves).find(o => typeof o === 'object' && entityId(o) === id) || id); delete next.valves; } // a zone's name and duration are kept
               if (k === 'car' && kk === 'color') val = rgb2hex(vv);
+              if (k === 'car' && kk === 'month_start_day') { // the Energy card's day is the default: not stored
+                const d = Math.round(Number(vv)), def = Math.round(Number(P.energy?.month_start_day)) || 1; if (d >= 1 && d <= 31 && d !== def) next[kk] = d; else delete next[kk]; continue;
+              }
               if (k === 'water' && kk === 'trend_hours') { const h = Number(vv); val = [2, 12, 24].includes(h) ? h : null; } // 6 h is the default: not stored
               if (k === 'security' && kk === 'doors_hours') { const h = Number(vv); val = [6, 12, 18].includes(h) ? h : null; } // 24 h is the default: not stored
               if (k === 'security' && ((kk === 'doors_view' && vv === 'both') || (kk === 'doors_timeline' && vv === 'fill'))) { delete next[kk]; continue; } // …the other two defaults neither
@@ -3242,7 +3256,7 @@ class SweetHomeCardEditor extends HTMLElement {
           };
           const formLabels = { exclude_devices: 'Hidden devices', exclude_entities: 'Hidden entities', battery_exclude_devices: 'Hidden from low batteries only', battery_threshold: 'Battery alert below', wifi_threshold: 'Weak Wi-Fi below', tunnels: k === 'timeline' ? 'Include Cloudflare tunnels (down while not healthy)' : 'Cloudflare tunnels', device_pulse: 'Include Device Pulse devices (offline while their pings fail)',
             name: k === 'car' ? 'Name' : undefined, color: 'Colour', charging: 'Charging (on while it charges)', power: 'Charging power', battery: 'Battery level', range: 'Range',
-            status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
+            status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_meter: 'Charger’s energy meter', price: 'Price per kWh', month_start_day: 'Month starts on day', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
             cost_month: 'This month: cost', energy_year: 'This year: energy', cost_year: 'This year: cost',
             model: 'Car model (draws its picture)', device: 'The car’s device (empty: found from the entities below)', image: 'Your own picture of the car from above (URL, e.g. /local/car.png; empty: drawn)',
             cabin_image: 'Your own picture of the cabin (URL; empty: drawn)', drive: 'Steering wheel side', capacity: 'Battery capacity (for kWh used since the last charge)',

@@ -780,9 +780,10 @@ export class SweetHomeCard extends HTMLElement {
   _openInfo(kind) {
     this._closeSheet();
     this._info = kind;
-    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind.startsWith('mlib:') ? tr('Library') : kind === 'carclim' ? tr('Climate & comfort') : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind === 'startview' ? tr('Start view') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : kind.startsWith('st:') ? tr('Screen time') : /^(ap|dev):/.test(kind) ? esc(this._apGet(kind)?.name || tr('Device')) : tr("Phone")}"></div>`;
+    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind.startsWith('mlib:') ? tr('Library') : kind === 'carclim' ? tr('Climate & comfort') : kind.startsWith('carhist') ? tr('Charging history') : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind === 'startview' ? tr('Start view') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : kind.startsWith('st:') ? tr('Screen time') : /^(ap|dev):/.test(kind) ? esc(this._apGet(kind)?.name || tr('Device')) : tr("Phone")}"></div>`;
     sh.classList.add('open');
     if (kind === 'weather') this._wxSub();
+    if (kind.startsWith('carhist')) { this._ccSel = {}; this._ccDeep(); }
     if (kind.startsWith('wanted') && (!this._wanted || Date.now() - this._wanted.at > 5 * 60e3 || this._wanted.n !== String(this._wantedCount().tv))) this._loadWanted();
     if (kind.startsWith('wanted') || kind.startsWith('queue')) this._mTab = {}; // each opening starts on the tab it was opened for
     if (kind.startsWith('jf') && this._jfc && Date.now() - (this._jfcAt || 0) > 10 * 60e3) this._jfc = null; // library cache: 10 min
@@ -801,6 +802,7 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._info.startsWith('mlib:')) html = this._mlibHTML(head);
     else if (/^(ap|dev):/.test(this._info)) html = this._devSheet(head); // an appliance's card (panels/device.js)
     else if (this._info === 'carclim') html = this._carClimSheet(head);
+    else if (this._info.startsWith('carhist:')) html = this._ccSheet(head, this._info.slice(8)); // the charging history (panels/car.js)
     else if (this._info === 'startview') html = this._svSheet(head);
     else if (this._info === 'calev') html = this._calEvSheet(head);
     else if (this._info === 'caladd') html = this._calAddSheet(head);
@@ -1247,6 +1249,8 @@ export class SweetHomeCard extends HTMLElement {
       case 'jfreconnect': this._jfReconnect?.(); break;
       case 'jfcancel': this._jfCancel = true; break;
       case 'jfagain': this._jfAgain?.(); break;
+      case 'cchv': this._info = 'carhist:' + t.dataset.k; this._renderInfo(); break; // the charging history's tabs, and one of its bars or rows
+      case 'cchs': { (this._ccSel ||= {})[t.dataset.k] = Number(t.dataset.s); this._renderInfo(); const sh = this.$('sheet')?.querySelector('.sheet'); if (sh) sh.scrollTo({ top: 0, behavior: 'smooth' }); break; }
       case 'jfapp': devSet('jfapp', t.dataset.k); this._renderInfo(); break;
       case 'jfqc': this._jfQcDone = true; break;
       case 'mtab': this._mTab = { ...(this._mTab || {}), [t.dataset.s]: t.dataset.k }; this._renderInfo(); { const sh = this.$('sheet')?.querySelector('.sheet'); if (sh) sh.scrollTop = 0; } break;

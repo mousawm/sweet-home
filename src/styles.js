@@ -886,7 +886,7 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .ehchart .gl{stroke:rgba(var(--ink),.08);stroke-width:1;vector-effect:non-scaling-stroke}
 .ehchart .hit{fill:transparent;cursor:pointer}.ehchart g.sel rect:not(.hit){filter:brightness(1.35)}.ehchart g.sel .hit{fill:rgba(var(--ink),.07)}.ehchart g.dim rect:not(.hit){opacity:.4}
 .ehy{position:absolute;left:0;top:0;height:150px;width:26px}.ehy i{position:absolute;right:0;transform:translateY(-50%);font-style:normal;font-size:9.5px;color:var(--mu)}
-.ehx{display:grid;margin-top:4px}.ehx i{font-style:normal;font-size:9.5px;color:var(--mu);text-align:center;white-space:nowrap;overflow:visible}
+.ehx{display:grid;margin-top:4px;direction:ltr}.ehx i{font-style:normal;font-size:9.5px;color:var(--mu);text-align:center;white-space:nowrap;overflow:visible}
 .ehlg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}.ehlg .lg{display:flex;align-items:center;gap:5px;font-size:11px;padding:4px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
 .ehlg .lg i{width:9px;height:9px;border-radius:3px}.ehlg .rst{color:var(--teal)}.ehlg .rst ha-icon{--mdc-icon-size:13px}
 .crow.ehrow{grid-template-columns:20px minmax(70px,110px) 1fr 74px 34px;padding:5px 6px;border-radius:10px;border:1px solid transparent}
@@ -916,6 +916,11 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .ehcost>div{padding:9px 10px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
 .ehcost>div[data-act]{cursor:pointer}.ehcost span{font-size:10.5px;color:var(--mu)}.ehcost b{font-size:15px;font-weight:700;white-space:nowrap}.ehcost b.red{color:#f87171}.ehcost b.green{color:var(--green)}.ehcost b.amber{color:var(--amber)}
 .ehcost em{font-style:normal;font-size:10.5px;color:var(--green);margin-top:2px}
+.seg.ehseg.cchseg{grid-template-columns:repeat(3,1fr);margin-bottom:12px}
+.cchd{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin:0 2px 8px}.cchd b{font-size:15px;font-weight:700}.cchd span{font-size:12px;color:var(--mu)}
+.kpis.cchk div{cursor:default}.ehchart.cchc{margin:14px 0}.cchb{fill:var(--green)}.ehchart.cchc g.sel .cchb{filter:none}
+.mrow .cchv{color:var(--tx);font-size:13.5px;text-align:end;font-variant-numeric:tabular-nums}.cchv small{color:var(--mu);font-weight:600;margin-inline-start:2px}.cchv>small{opacity:1;display:block;font-size:11.5px;color:var(--amber);margin:1px 0 0}
+.cchl{margin-bottom:10px}.cchn{display:flex;align-items:flex-start;gap:8px;margin:8px 2px 2px;font-size:11.5px;line-height:1.4;color:var(--mu)}.cchn ha-icon{--mdc-icon-size:16px;flex:none}
 .gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin:0 0 22px}
 .gauge{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 6px 9px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);min-width:0}.gauge[data-act]{cursor:pointer}
 .gauge svg{width:58px;height:58px;transform:rotate(135deg)}.gauge circle{fill:none;stroke-width:4;stroke-linecap:round}.gtrack{stroke:rgba(var(--ink),.1);stroke-dasharray:75 100}

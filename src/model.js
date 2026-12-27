@@ -8,6 +8,7 @@
 import { zbConfig } from './zigbee.js';
 import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
 import { carFind, carModel, guessModel, carKind } from './car.js';
+import { chargeMeter } from './carcost.js';
 import { cameraSensors } from './cameras.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
@@ -1369,6 +1370,14 @@ export function buildModel(cfg = {}, hass) {
     const RHD = ['GB', 'IE', 'CY', 'MT', 'JP', 'AU', 'NZ', 'ZA', 'IN', 'PK', 'BD', 'LK', 'MY', 'SG', 'TH', 'ID', 'HK', 'MO', 'KE', 'UG', 'TZ', 'ZM', 'ZW', 'BW', 'NA', 'MZ', 'JM', 'TT', 'BS', 'BB', 'GY', 'SR', 'BN', 'NP', 'BT', 'MU', 'FJ', 'PG', 'MV'];
     const seat = (h, k) => pick(`seat_${h}_${k}`);
     const tire = c => (off ? null : CAR[`tire_${c}`] || F.tires?.[c] || null);
+    // the charger's energy meter: on the device of its switch, its power sensor or its charging state, the car's own device last
+    const foundMeter = () => {
+      if (off || CAR.auto === false) return null;
+      const near = [pick('charge_switch'), pick('power'), pick('charging')], sc = id => states[id]?.attributes?.state_class;
+      const devs = [...new Set([...near.map(devOf), dev])].filter(Boolean).sort((a, b) => (a === dev) - (b === dev));
+      for (const d of devs) { const id = chargeMeter(look(d).map(e => ({ ...e, sc: sc(e.id) })), near, d === dev); if (id) return id; }
+      return null;
+    };
     const E2 = {
       device: dev, model: M, modelKey: M?.key || null, image: given('image'), cabinImage: given('cabin_image'),
       name: CAR.name || (M ? M.model && M.brand ? `${M.brand} ${M.model}` : M.model : null) || D.name_by_user || D.name || null,
@@ -1381,6 +1390,10 @@ export function buildModel(cfg = {}, hass) {
       battery12: pick('battery_12v'), service: pick('service'), software: pick('software'), fuel: pick('fuel'), fuelRange: pick('fuel_range'),
       power: pick('power'), time: pick('time'), perCharge: given('energy_per_charge'), costCharge: given('cost_per_charge'),
       month: given('energy_month'), costMonth: given('cost_month'), year: given('energy_year'), costYear: given('cost_year'), parking: pick('status'),
+      // what charging took and cost, worked out by the card (carcost.js): the charger's energy meter, the price (not set: Home
+      // Assistant's Energy settings'), the day a month starts (not set: the Energy card's)
+      meter: given('energy_meter') || foundMeter(), meterSet: !!given('energy_meter'), price: CAR.price ?? null,
+      monthDay: Math.min(31, Math.max(1, Math.round(Number(CAR.month_start_day ?? (P.energy || {}).month_start_day)) || 1)),
       battery: pick('battery'), range: pick('range'), odometer: pick('odometer'), lock: pick('lock'), location: pick('location'),
       inside: pick('inside_temp'), outside: pick('outside_temp'), pm25: pick('pm25'), sunroof: pick('sunroof'), powerState: pick('power_state'), sentry: pick('sentry'),
       tires: { fl: tire('fl'), fr: tire('fr'), rl: tire('rl'), rr: tire('rr') },

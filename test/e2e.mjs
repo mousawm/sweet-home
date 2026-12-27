@@ -1054,6 +1054,44 @@ try {
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Car tab: the Charging card draws the picked model from the side; each card has its own switch (all off: no Car tab)', r === true, r); }
   { const r = await p.evaluate(async () => {
+    // Charging: energy and cost worked out from the charger's meter and the Energy settings' price; a tap on one opens the
+    // charging history (Charges / Months / Years), the month counted from its start day; own sensors stay when picked
+    const R = card.shadowRoot, out = {}, c0 = card._config, h0 = window.hassObj, H = 3600e3, q = s => R.querySelector(s), txt = s => (q(s)?.textContent || '').replace(/\s+/g, ' ');
+    const until = async f => { for (let i = 0; i < 60 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); };
+    // 4 kWh in two hours, 2, 40 and 400 days ago
+    const h = Math.floor(Date.now() / H) * H, at = [2, 40, 400].flatMap(d => [h - d * 24 * H, h - d * 24 * H + H]), asked = [];
+    const callWS = async m => {
+      if (m.type === 'energy/get_prefs') return { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.g', number_energy_price: 0.5 }], flow_to: [] }], device_consumption: [] };
+      if (m.type !== 'recorder/statistics_during_period') return h0.callWS(m);
+      asked.push(m); const a = Date.parse(m.start_time), e = Date.parse(m.end_time);
+      return { 'sensor.wb_total': m.period === '5minute' ? [] : at.filter(t => t >= a && t < e).map(t => ({ start: t, change: 2 })) };
+    };
+    const en = { ...h0.entities, 'switch.ev_charger': { entity_id: 'switch.ev_charger', device_id: 'wb' }, 'sensor.wb_total': { entity_id: 'sensor.wb_total', device_id: 'wb' } };
+    const hs = { ...h0, callWS, entities: en, devices: { ...h0.devices, wb: { id: 'wb', name: 'Wallbox' } }, states: { ...h0.states, 'switch.ev_charger': { ...h0.states['switch.ev_charger'], state: 'off' },
+      'sensor.wb_total': { entity_id: 'sensor.wb_total', state: '900', attributes: { friendly_name: 'Wallbox Total', device_class: 'energy', state_class: 'total_increasing', unit_of_measurement: 'kWh' } } } };
+    const { energy_per_charge, energy_month, ...own } = c0.panels.car;
+    const set = async o => { card._eprefs = undefined; card.hass = hs; card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...own, ...o } } }); card.hass = hs; await settle(); card._setTab('car'); return until(() => q('#car [data-kind="carhist:charge"]')); };
+    out.shown = await set({ month_start_day: 16 });
+    out.last = /Last charge/.test(txt('#car [data-kind="carhist:charge"]')) && /4\.0kWh/.test(txt('#car [data-kind="carhist:charge"]')) && /2\.00/.test(txt('#car [data-kind="carhist:charge"]'));
+    out.from16 = /16/.test(txt('#car [data-kind="carhist:month"] .efrom'));
+    q('#car [data-kind="carhist:charge"]').click(); out.opens = await until(() => card._cc.deep === true) && /Charging history/.test(txt('.sheet .sh-h'));
+    const rows = () => [...R.querySelectorAll('.sheet .cchl .mrow')];
+    out.three = rows().length === 3 && R.querySelectorAll('.sheet .cchc .cchb').length === 3;
+    rows()[2].click(); await settle(); out.picked = rows()[2].classList.contains('on') && !rows()[0].classList.contains('on') && !!q('.sheet .cchc g.sel');
+    q('.sheet [data-act="cchv"][data-k="month"]').click(); await settle(); out.months = rows().length === 12 && /16/.test(rows()[0].textContent) && rows().filter(x => /1 charge/.test(x.textContent)).length === 2;
+    q('.sheet [data-act="cchv"][data-k="year"]').click(); await settle(); out.years = rows().length >= 2 && rows().reduce((a, x) => a + parseFloat(x.querySelector('.cchv').textContent), 0) === 12;
+    out.source = [...R.querySelectorAll('.sheet .mrow[data-act="more"]')].some(x => x.dataset.id === 'sensor.wb_total');
+    out.noNull = asked.every(m => m.statistic_ids.length && m.statistic_ids.every(Boolean));
+    card._closeSheet();
+    // an energy sensor of the user's: its own number, at the average price; it stays in the popup
+    await set({ energy_month: 'sensor.ev_month_energy' }); out.own = /186kWh/.test(txt('#car [data-kind="carhist:month"]')) && !q('#car .efrom');
+    q('#car [data-kind="carhist:month"]').click(); await settle(); out.ownRow = !!q('.sheet .mrow[data-id="sensor.ev_month_energy"]'); card._closeSheet();
+    // no meter and no statistics: the sensors open as before
+    card._cc = null; card._eprefs = undefined; card.hass = h0; card.setConfig(c0); card.hass = h0; await settle(); card._setTab('car'); await settle();
+    out.plain = q('#car .kpis [data-act="more"]')?.dataset.id === 'sensor.ev_charge_energy';
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('Charging: energy and cost from the charger\'s meter and the Energy price; a tap opens the charging history (charges, months from the start day, years); own sensors stay', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // the Car tab: the car card (brand, picture, tyres, battery, actions), Climate & comfort (seat steps) and the device's entities found
     const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), C = card._model.E.car;
     const v = R.getElementById('vehicle'), t = v?.textContent.replace(/\s+/g, ' ') || '';
@@ -2322,6 +2360,19 @@ try {
     const i = editor.querySelector('ha-form input[name=tv_player]'); if (!i) return false; i.value = 'media_player.living_room_tv_3'; i.dispatchEvent(new Event('change'));
     return editor._config.panels.media_server?.jellyfin_tv?.session === 'Living Room TV';
   }));
+  { const r = await p.evaluate(async () => {
+    // Car → Charging: the meter, the price and the day a month starts (the Energy card's day unless changed)
+    const out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), P = (editor._config.panels ||= {}), car0 = P.car, en0 = P.energy;
+    const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('summary b')?.textContent === 'Car'), inp = n => det().querySelector(`input[name=${n}]`);
+    P.energy = { month_start_day: 16 }; editor._render(); await wait(50); det().open = true; await wait(50);
+    out.fields = !!inp('energy_meter') && !!inp('price') && inp('month_start_day')?.value === '16';
+    const put = (n, v) => { inp(n).value = v; inp(n).dispatchEvent(new Event('change')); };
+    put('month_start_day', '1'); out.first = editor._config.panels.car?.month_start_day === 1;
+    put('month_start_day', '16'); out.same = editor._config.panels.car?.month_start_day === undefined;
+    put('price', 'sensor.my_price'); out.price = editor._config.panels.car?.price === 'sensor.my_price';
+    const Q = editor._config.panels; if (car0) Q.car = car0; else delete Q.car; if (en0) Q.energy = en0; else delete Q.energy; editor._render(); await wait(50);
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('editor: Car → Charging has the energy meter, the price and Month starts on day (the Energy card\'s unless changed)', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Energy: one switch for the data source. On (a new dashboard): what Home Assistant's Energy settings hold, and only
     // Current / Meters to leave out / Battery level (and Stored, More rows) to pick. Off: the sensors grouped by kind;

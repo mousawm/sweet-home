@@ -160,6 +160,18 @@ editor). With no `device`, a car is found on its own (a device with an odometer 
   (`charge_current`), and this charge / month / year with their cost
   (`charging`, `power`, `battery`, `range`, `status`, `time`, `energy_per_charge`, `cost_per_charge`, `energy_month`,
   `cost_month`, `energy_year`, `cost_year`).
+  The energy and cost are **worked out by the card**, with no template or utility meter sensors:
+  - `energy_meter`: the charger's energy meter (kWh, one that only counts up). Not set: found on the device of the charger's switch
+    or power sensor, else the one Home Assistant's Energy settings link to that power sensor; with none, the charging power's
+    average is used.
+  - `price`: a price sensor or a number, per kWh. Not set: the price picked for the Energy card, else the one in Home Assistant's
+    Energy settings. Each hour's energy is counted at that hour's price (a price sensor without statistics: at its price now),
+    also when solar covered it.
+  - `month_start_day` (1–31): the day the car's month starts. Not set: the Energy card's.
+  - **Tap one of the three numbers** for the charging history: the last 60 charges, the last 12 months and the years since the meter was
+    added, with energy, cost and price per kWh, a chart, and the meter they are read from. Charges of about the last 9 days are timed to 5 minutes, older ones to the hour.
+  - A sensor of your own (`energy_per_charge`, `cost_per_charge`, `energy_month`…) shows its own number on the card in place of the
+    worked-out one; it is listed in the history too.
 - **Since last charge**: from the last 30 days of history: the level it was charged to, the battery used, the distance
   driven, kWh per 100 km and the range a full battery gives at that rate (`capacity`: the battery's usable kWh).
 - `model`: the car drawn (about 75 models: BYD, Tesla, Hyundai, Kia, Toyota, Nissan, Volkswagen, Geely, Zeekr, Deepal,

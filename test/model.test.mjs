@@ -16,6 +16,7 @@ import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
 import { t, setLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
+import { HOUR, MIN5, chargeMeter, gridPrice, pricePicked, priceFactor, powerFactor, kwhBy, meanBy, ratioBy, joinRows, sumRows, findCharges, monthsBack, yearsBack } from '../src/carcost.js';
 import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
@@ -1072,6 +1073,59 @@ test('Every language has the same texts as French, with the same {0} placeholder
     assert.deepEqual(Object.entries(D).filter(([, v]) => !String(v).trim()).map(([k]) => k), [], `${l}: empty translations`);
     assert.deepEqual(Object.entries(D).filter(([k, v]) => /<|&(?!amp;)/.test(v) && !/[<&]/.test(k)).map(([k]) => k), [], `${l}: markup in a text`);
   }
+});
+
+test('Car costs: the charger\'s energy meter is found, not a session, exported, driving or another channel\'s one', () => {
+  const e = (id, sc = 'total_increasing', dc = 'energy') => ({ id: 'sensor.' + id, dc, sc, text: '' });
+  assert.equal(chargeMeter([e('wb_session_energy'), e('wb_total_energy'), e('wb_energy_returned'), e('wb_power', 'measurement', 'power')], ['switch.wb']), 'sensor.wb_total_energy');
+  assert.equal(chargeMeter([e('pro4_1_energy'), e('pro4_3_energy'), e('pro4_2_energy')], ['switch.pro4_3', 'sensor.pro4_3_power']), 'sensor.pro4_3_energy', 'the channel of the charger\'s switch');
+  assert.equal(chargeMeter([e('wb_energy', 'measurement')]), null, 'one that does not count up');
+  assert.equal(chargeMeter([e('car_total_energy_consumption')], [], true), null, 'the car\'s own device: what it drives on is not a charge');
+  assert.equal(chargeMeter([e('car_total_energy_consumption'), e('car_charge_energy_added')], [], true), 'sensor.car_charge_energy_added');
+  const st = (state, a = {}) => ({ state, attributes: a }), kwh = { device_class: 'energy', state_class: 'total_increasing', unit_of_measurement: 'kWh' };
+  const hass = { states: { 'switch.wb': st('off'), 'sensor.wb_power': st('0', { device_class: 'power' }), 'sensor.wb_total_energy': st('10', kwh), 'sensor.other_energy': st('5', kwh) },
+    entities: { 'switch.wb': { device_id: 'd' }, 'sensor.wb_power': { device_id: 'd' }, 'sensor.wb_total_energy': { device_id: 'd' }, 'sensor.other_energy': { device_id: 'x' } }, devices: { d: { id: 'd' }, x: { id: 'x' } }, areas: {} };
+  const car = (c, energy) => buildModel({ panels: { car: c, ...(energy ? { energy } : {}) } }, hass).E.car;
+  assert.equal(car({ charge_switch: 'switch.wb' }).meter, 'sensor.wb_total_energy');
+  assert.equal(car({ power: 'sensor.wb_power', energy_meter: 'sensor.other_energy' }).meter, 'sensor.other_energy', 'the one picked wins');
+  assert.equal(car({ power: 'sensor.wb_power', auto: false }).meter, null);
+  assert.equal(car({}).monthDay, 1);
+  assert.equal(car({}, { month_start_day: 16 }).monthDay, 16, 'the Energy card\'s day when the car has none');
+  assert.equal(car({ month_start_day: 1 }, { month_start_day: 16 }).monthDay, 1, 'its own wins, the 1st too');
+});
+test('Car costs: the price from the Energy settings: a sensor, a number, a cost sensor, one per tariff', () => {
+  const P = (...flow_from) => ({ energy_sources: [{ type: 'grid', flow_from, flow_to: [] }] });
+  assert.deepEqual(gridPrice(P({ stat_energy_from: 'a', entity_energy_price: 'sensor.p' }), { cost_sensors: { a: 'sensor.a_cost' } }), { id: 'sensor.p' });
+  assert.deepEqual(gridPrice(P({ stat_energy_from: 'a', number_energy_price: 0.25 })), { num: 0.25 });
+  assert.deepEqual(gridPrice({ energy_sources: [{ type: 'grid', stat_energy_from: 'a', number_energy_price: 0.25 }] }), { num: 0.25 }, 'the newer form');
+  assert.deepEqual(gridPrice(P({ stat_energy_from: 'a', stat_cost: 'c' })), { cost: ['c'], energy: ['a'] });
+  assert.deepEqual(gridPrice(P({ stat_energy_from: 'lo', number_energy_price: 0.1 }, { stat_energy_from: 'hi', number_energy_price: 0.3 }), { cost_sensors: { lo: 'lc', hi: 'hc' } }), { cost: ['lc', 'hc'], energy: ['lo', 'hi'] });
+  assert.equal(gridPrice(P({ stat_energy_from: 'a' })), null);
+  assert.equal(gridPrice(null), null);
+  assert.deepEqual([pricePicked(''), pricePicked(null), pricePicked(0), pricePicked('0.2'), pricePicked('sensor.x')], [null, null, { num: 0 }, { num: 0.2 }, { id: 'sensor.x' }]);
+  assert.deepEqual([priceFactor('EUR/MWh'), priceFactor('EUR/kWh'), priceFactor(undefined), powerFactor('W'), powerFactor('kW')], [1e-3, 1, 1, 1e-3, 1]);
+  // two tariffs: each hour what it cost over what came in; an hour of solar keeps the last price
+  const r = ratioBy([[{ start: 0, change: 1 }], [{ start: HOUR, change: 3 }]], [[{ start: 0, change: 10 }], [{ start: HOUR, change: 10 }]], [2 * HOUR]);
+  assert.deepEqual(Object.values(r).map(x => +x.toFixed(3)), [0.1, 0.3, 0.3]);
+});
+test('Car costs: charges, their energy and cost, months from any day and years', () => {
+  const H0 = +new Date(2026, 11, 20, 0), at = h => H0 + h * HOUR;
+  assert.deepEqual(kwhBy([{ start: 1, change: 5 }, { start: 2, change: -5 }, { start: 3, change: 4000 }, { start: 4, change: 0 }, { start: new Date(9).toISOString(), change: 1 }], HOUR), { 1: 5, 9: 1 }, 'resets and jumps left out');
+  assert.deepEqual(kwhBy([{ start: 0, mean: 7200 }], MIN5, { mean: true, factor: 1e-3 }), { 0: 0.6 }, 'from a power sensor in W');
+  // hours 1–3 charging (known by the hour), an hour's pause, hour 5; then hour 20 known by 5 minutes; a few watts between
+  const hours = { [at(1)]: 3, [at(2)]: 7, [at(3)]: 7, [at(5)]: 2, [at(10)]: 0.01, [at(20)]: 99 }, five = { [at(20)]: 0.6, [at(20) + MIN5]: 0.6, [at(20) + 2 * MIN5]: 0.001 };
+  const rows = joinRows(hours, five), price = t => (t < at(3) ? 0.1 : 0.2);
+  assert.ok(!rows.some(r => r[2] === 99), 'an hour known by 5 minutes is not counted twice');
+  const C = findCharges(rows, price);
+  assert.deepEqual(C.map(c => [c.s, c.e, +c.kwh.toFixed(2), +c.cost.toFixed(2), c.exact]), [[at(1), at(6), 19, 2.8, false], [at(20), at(20) + 2 * MIN5, 1.2, 0.24, true]]);
+  assert.equal(findCharges(rows, null)[0].cost, null, 'no price: no cost');
+  const S = sumRows(rows, at(2), at(6), price); assert.deepEqual([S.kwh, +S.cost.toFixed(2)], [16, 2.5]);
+  assert.deepEqual(meanBy([{ start: 0, mean: 90 }, { start: 1, mean: null }], 1e-3), { 0: 0.09 });
+  const d = x => { const t = new Date(x); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; };
+  assert.deepEqual(monthsBack(+new Date(2027, 0, 5, 12), 16, 3).map(p => [d(p.s), d(p.e)]), [['2026-12-16', '2027-1-16'], ['2026-11-16', '2026-12-16'], ['2026-10-16', '2026-11-16']]);
+  assert.deepEqual(monthsBack(+new Date(2026, 2, 10), 31, 3).map(p => [d(p.s), d(p.e)]), [['2026-2-28', '2026-3-31'], ['2026-1-31', '2026-2-28'], ['2025-12-31', '2026-1-31']], 'short months');
+  assert.deepEqual(monthsBack(+new Date(2026, 11, 27), 1, 2).map(p => [d(p.s), d(p.e)]), [['2026-12-1', '2027-1-1'], ['2026-11-1', '2026-12-1']]);
+  assert.deepEqual(yearsBack(+new Date(2026, 5, 1), 2).map(p => [d(p.s), d(p.e)]), [['2026-1-1', '2027-1-1'], ['2025-1-1', '2026-1-1']]);
 });
 
 test('Calendar: events sorted by day, over ones left out, colours from the name', () => {

@@ -6,10 +6,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Energy history in Arabic: the hours and days under the chart are in the same order as its bars.
 
 ### Changed
 
 ### Added
+- Charging: energy and cost of the last charge, this month and this year are worked out by the card, from the charger's energy meter (found on its device) and the price in Home Assistant's Energy settings: no template or utility meter sensors needed. Tap one to open the **charging history**: every charge, month and year with its energy, cost and price per kWh. *Month starts on day* sets when the car's month begins (the Energy card's day unless changed). In the card editor: Tabs & panels → Car → Charging.
 
 ## v0.6.92-beta.3 — 2026-12-27
 
