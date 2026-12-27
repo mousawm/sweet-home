@@ -8,9 +8,18 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
-- Apps used today: the apps that don't count are folded under one **Not counted** button, and system screens (settings, voice search, notification overlays) and broken names are no longer listed among them.
 
 ### Added
+
+## v0.6.92-beta.11 — 2026-12-27
+
+### Changed
+- Apps used today: the apps that don't count are folded under one **Not counted** button, and system screens (settings, voice search, notification overlays) and broken names are no longer listed among them.
+
+Includes everything in beta 1 to 10 (the new languages, cameras of any brand, the last face and number plate, charging energy and cost worked out by the card, people detected in a room, apps used today, the screen time tracker, colors and materials for doors, cabinets, counters and tables, the fireplace).
+
+### Thanks
+Thanks to [@sethraymond](https://github.com/sethraymond) for suggesting the fireplace (#306), and to [@daviorh](https://github.com/daviorh) for the Spanish translation (#304).
 
 ## v0.6.92-beta.10 — 2026-12-27
 
