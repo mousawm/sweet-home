@@ -861,6 +861,8 @@ export function cleanConfig(cfg) {
 }
 
 const MODE_ICON = { scene: 'mdi:palette', script: 'mdi:script-text-play', automation: 'mdi:robot', input_boolean: 'mdi:toggle-switch-outline', switch: 'mdi:toggle-switch-outline', light: 'mdi:lightbulb', fan: 'mdi:fan', input_button: 'mdi:gesture-tap-button', button: 'mdi:gesture-tap-button' };
+// a door's colour when none is given (`color`): a glass door's is its frame's, a garage door's its curtain's
+export const doorColor = d => (!d.gate && d.garage ? '#cbd5e1' : !d.gate && (d.style === 'glass' || d.style === 'sliding') ? '#3f4752' : d.main ? '#5b3a1e' : '#6b4423');
 export function buildModel(cfg = {}, hass) {
   cfg = cleanConfig(cfg);
   const R = registry(hass, cfg.device_cards !== false), ownNames = dashNames(cfg); // the names given on this dashboard (names.js)
@@ -1000,7 +1002,7 @@ export function buildModel(cfg = {}, hass) {
     // `style: glass` (a glass door that swings) or `style: sliding` (a sliding glass door: two glass panes, the one
     // at `to` slides in front of the one at `from` while it is open)
     const style = d.gate || garage ? null : d.style === 'sliding' ? 'sliding' : d.style === 'glass' ? 'glass' : null;
-    return { id: d.entity || d.id || null, x, z, axis, dir, w, vx, vz, side: d.side ?? 1, main: !!d.main, level, gate: !!d.gate, garage, style, gh: d.gate ? num(d.height, null) : null,
+    return { id: d.entity || d.id || null, x, z, axis, dir, w, vx, vz, side: d.side ?? 1, main: !!d.main, level, gate: !!d.gate, garage, style, gh: d.gate ? num(d.height, null) : null, color: d.color != null ? toColor(d.color, null) ?? null : null,
       seg: [x, z, rnd4(x + vx * w), rnd4(z + vz * w)] };
   }).filter(Boolean);
 

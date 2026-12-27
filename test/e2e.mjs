@@ -1215,6 +1215,16 @@ try {
     });
     check('glass doors: a glass door swings; a sliding glass door slides its pane open (no swing) with its sensor', r.styles?.[0] === 'sliding' && r.styles[1] === 'glass' && r.slideRoll && r.slideAng === 0 && r.glassAng !== 0 && r.shut > -0.05 && r.open < -0.3 && r.rot === 0, JSON.stringify(r));
   }
+  { // `color`: the leaf, a glass door's frame, a gate's bars, a garage door's curtain; without it each has its default
+    const r = await p.evaluate(async () => {
+      const keep = JSON.stringify(card._config), c = JSON.parse(keep), D = c.house.doors.slice(0, 5); if (D.length < 5) return { doors: D.length };
+      D.forEach((d, i) => { for (const k of ['gate', 'garage', 'style', 'main', 'color']) delete d[k]; Object.assign(d, [{ color: '#ff0000' }, { color: '#00ff00', style: 'glass' }, { color: '#0000ff', gate: true }, { color: '#ffffff', garage: true }, { color: 'nonsense' }][i]); });
+      card.setConfig(c); await settle({ still: true });
+      const out = card._three.doors.slice(0, 5).map(x => x.mat.color.getHexString()).join();
+      card.setConfig(JSON.parse(keep)); await settle({ still: true }); return out;
+    });
+    check('doors, gates and garage doors take their `color`; one that can\'t be read keeps the default', r === 'ff0000,00ff00,0000ff,ffffff,6b4423', JSON.stringify(r));
+  }
   { // door_flash: false: an open door is shown open without the red pulse (default: it pulses)
     const r = await p.evaluate(async () => {
       // the test before put the house back, which builds a new 3D view: wait for it (a slow machine takes longer)
@@ -2014,6 +2024,21 @@ try {
     if (!set('sliding')) return 'no Type field'; const sl = d().style, side = !!editor.querySelector('ha-form select[name=side]'), head = editor.querySelector('.sh-ditem b')?.textContent;
     set('glass'); const gl = d().style; set(editor.querySelector('ha-form select[name=style]').options[0].value); return (sl === 'sliding' && !side && /Sliding glass door/.test(head) && gl === 'glass' && !('style' in d())) || JSON.stringify({ sl, side, head, gl });
   }) === true);
+  { // a door's Colour: the picker shows the default one and saves only another; its code can be copied onto another door, and emptied
+    const r = await p.evaluate(async () => {
+      const D = editor._config.house.doors, d = () => editor._config.house.doors.at(-1), keep = JSON.stringify(D), it = editor._dsel, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+      const pick = () => editor.querySelector('.sh-ditem ha-form input[name=color]'), code = () => editor.querySelector('.sh-ditem .sh-cols [data-ci]'), fire = (el, v) => { if (v !== undefined) el.value = v; el.dispatchEvent(new Event('change')); };
+      const at = i => { editor._dsel = { k: 'door', i }; editor._render(); };
+      out.def = pick()?.value; fire(editor.querySelector('.sh-ditem ha-form input[name=entity]')); out.none = 'color' in d();
+      const main = v => { const m = editor.querySelector('.sh-ditem ha-form input[name=main]'); m.checked = v; fire(m); }; main(true); out.main = [pick().value, 'color' in d()].join(); main(false);
+      fire(pick(), '#ff0000'); out.red = d().color; out.shown = code().value; fire(code(), '0af'); out.typed = d().color;
+      editor.querySelector('.sh-ditem [data-ccopy]').click(); at(0); editor.querySelector('.sh-ditem [data-cpaste]').click(); out.pasted = editor._config.house.doors[0].color;
+      at(D.length - 1); fire(code(), ''); out.empty = 'color' in d();
+      fire(pick(), '#112233'); fire(pick(), out.def); out.back = 'color' in d();
+      editor._config.house.doors = JSON.parse(keep); editor._dsel = it; editor._emit(); editor._render(); await wait(20);
+      const got = JSON.stringify(out), want = JSON.stringify({ def: '#6b4423', none: false, main: '#5b3a1e,false', red: '#ff0000', shown: '#ff0000', typed: '#00aaff', pasted: '#00aaff', empty: false, back: false });
+      return got === want || got;
+    }); check('a door\'s Colour: picked, typed, copied onto another door, back to the default (which is not saved)', r === true, r); }
   { // a window's "Bottom of the glass": a slider (0.75 m by default) that writes the window's 6th item, and drops it at 0.75
     const had = await p.evaluate(() => Array.isArray(editor._config.house.windows) ? editor._config.house.windows.length : null);
     await p.evaluate(() => { editor._dtool = 'window'; editor._dsel = null; editor._render(); }); // nothing selected, so the drag draws

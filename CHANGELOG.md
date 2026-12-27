@@ -10,6 +10,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Changed
 
 ### Added
+- Doors, gates and garage doors can have a colour (card editor → Doors & windows → tap one → Colour). Copy it from one door and paste it onto the others; empty goes back to the default.
 
 ## v0.6.92-beta.5 — 2026-12-27
 
