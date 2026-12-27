@@ -1188,6 +1188,20 @@ try {
     const row = card.shadowRoot.querySelector('#security .dv [data-k="sensor.gate_cam_gate_state"]'); card._setTab('home');
     return !!row && row.classList.contains('open') && row.textContent.includes('Gate');
   }));
+  // Cameras: the last face recognised, from the sensors' history once they are back to None
+  { const r = await p.evaluate(async () => {
+    const c0 = card._config, H = window.hassObj, id = 'sensor.driveway_last_recognized_face', now = Date.now(), sec = m => (now - m * 60e3) / 1000, out = [];
+    const read = () => card.shadowRoot.querySelector('#cams .ch .pill')?.textContent || '', wait = ms => new Promise(r => setTimeout(r, ms));
+    card.setConfig({ ...c0, panels: { ...(c0.panels || {}), security: { cameras: ['camera.driveway'], face: id } } }); await settle();
+    const run = async (pts, state = 'None') => { card._fc = null; card._fcLive = {};
+      card.hass = { ...H, states: { ...H.states, [id]: { ...H.states[id], state, last_changed: new Date(now - 10 * 60e3).toISOString() } }, callWS: async m => m.type === 'history/history_during_period' && m.entity_ids.includes(id) ? { [id]: pts } : H.callWS(m) };
+      card._setTab('security'); card._rerender('cams'); await wait(700); out.push(read()); };
+    await run([{ s: 'None', lu: sec(600) }, { s: 'Sam <b>', lu: sec(12) }, { s: 'None', lu: sec(10) }]);
+    await run([{ s: 'None', lu: sec(600) }]);
+    await run([], 'Noor');
+    card._fc = null; card._fcLive = {}; card.setConfig(c0); card.hass = H; card._setTab('home'); await settle();
+    return out.join(' | ');
+  }); check('Cameras: the badge keeps the last face recognised and how long ago; “No face” only when there was none', r === 'Sam <b> · 12 min | No face | Noor · 10 min', r); }
   // Doors: a 24-hour timeline from Home Assistant's history; Show details opens more in the same rows (doors_view: both /
   // timeline / list; doors_timeline: fill / aligned)
   {
@@ -1197,7 +1211,7 @@ try {
       el.setConfig(cfg); card.remove(); document.body.appendChild(el); window.card = el;
       const H = window.hassObj, now = Date.now(), sec = m => (now - m * 60e3) / 1000; window.histAsks = [];
       // every door: open 3 h ago for 4 min, and 20 min ago for 1 min
-      el.hass = { ...H, callWS: async m => { if (m.type !== 'history/history_during_period') return H.callWS(m); window.histAsks.push(m);
+      el.hass = { ...H, callWS: async m => { if (m.type !== 'history/history_during_period') return H.callWS(m); if (!m.entity_ids.some(x => /face/.test(x))) window.histAsks.push(m); // the doors' (the face badge asks too)
         return Object.fromEntries(m.entity_ids.map(id => [id, [{ s: 'off', lu: sec(1440) }, { s: 'on', lu: sec(180) }, { s: 'off', lu: sec(176) }, { s: 'on', lu: sec(20) }, { s: 'off', lu: sec(19) }]])); } };
       await new Promise(r => setTimeout(r, 200)); el._setTab('security'); await new Promise(r => setTimeout(r, 400));
     }, [view, bars]);
@@ -2912,6 +2926,17 @@ try {
   await p.evaluate(() => settle());
   check('…and the card follows', await p.evaluate(() => card.shadowRoot.querySelectorAll('#modes .tile').length === 2));
   await p.evaluate(() => { editor._step = 'rooms'; editor._render(); });
+  // face recognition sensors in the editor: several, suggested when the cameras don't use them already
+  await p.evaluate(() => { const S = editor._hass.states; S['sensor.street_last_recognized_face'] = { entity_id: 'sensor.street_last_recognized_face', state: 'None', attributes: { friendly_name: 'Street face' }, last_changed: new Date().toISOString() };
+    editor._config.panels = { ...editor._config.panels, security: {} }; editor._step = 'panels'; editor._render(); });
+  await openPanels();
+  check('a face sensor no camera uses is suggested, not the cameras’ own', await p.evaluate(() => { const x = [...editor.querySelectorAll('[data-face]')].map(b => b.dataset.face); return x.join() === 'sensor.street_last_recognized_face' || x.join(); }));
+  await p.evaluate(() => editor.querySelector('[data-face]').click());
+  check('…adding it keeps the cameras’ own', await p.evaluate(() => { const f = JSON.stringify(editor._config.panels.security); return f === '{"face":["sensor.driveway_last_recognized_face","sensor.street_last_recognized_face"]}' || f; }));
+  await openPanels();
+  await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=face]'); i.value = 'sensor.street_last_recognized_face'; i.dispatchEvent(new Event('change')); });
+  check('…one is stored as a plain entity', await p.evaluate(() => { const f = JSON.stringify(editor._config.panels.security); return f === '{"face":"sensor.street_last_recognized_face"}' || f; }));
+  await p.evaluate(() => { delete editor._hass.states['sensor.street_last_recognized_face']; });
   // gate sensors in the editor: a picker per gate, with the Frigate sensor suggested by name
   await p.evaluate(() => { editor._config.panels = { ...editor._config.panels, security: { entrances: ['switch.gate_relay'] } }; editor._step = 'panels'; editor._render(); });
   await openPanels();

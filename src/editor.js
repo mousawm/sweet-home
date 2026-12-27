@@ -12,6 +12,7 @@ import { configEntities, brokenEntities } from './repairs.js';
 import { dashNames, setDashName } from './names.js';
 import { TV_APPS, tvApp } from './tvapp.js';
 import { CAR_MODELS } from './car.js';
+import { faceSensors } from './faces.js';
 import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel, OWN_KEYS } from './energysrc.js';
 import { xmasMode } from './christmas.js';
 import { myViewOk, angleOk, devType, devGet, devSet, ownView, forgetOwn, saveUserView } from './myview.js';
@@ -2408,6 +2409,16 @@ class SweetHomeCardEditor extends HTMLElement {
       box.appendChild(row);
     });
   }
+  // Security: face recognition sensors Home Assistant has that the Cameras card does not use yet, one tap to add
+  _faceSuggest(det, cur, set) {
+    const S = this._hass.states, own = arr(cur.face).map(entityId).filter(Boolean);
+    const used = own.length ? own : [...new Set(buildModel(this._config, this._hass).E.cameras.map(c => c.face))].filter(id => id && S[id]); // none picked: the cameras' own
+    const sugg = faceSensors(S).filter(id => !used.includes(id)).slice(0, 8); if (!sugg.length) return;
+    const b = document.createElement('div'); b.className = 'sh-hint'; b.style.margin = '4px 0';
+    b.innerHTML = `${t('Face recognition')} · ${t('Suggested')}: ${sugg.map(x => `<button class="sh-chip" data-face="${esc(x)}">${esc(this._reg.name(x))}</button>`).join(' ')}`;
+    b.querySelectorAll('[data-face]').forEach(c => c.addEventListener('click', () => { set('security', { ...cur, face: [...used, c.dataset.face] }); this._render(); }));
+    det.appendChild(b);
+  }
   _entranceSensors(det, P) {
     const S = typeof P.security === 'object' && P.security ? P.security : null, list = arr(S?.entrances);
     if (!list.length) return;
@@ -2844,7 +2855,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const set = (k, v) => { if (v === undefined || (typeof v === 'object' && !Object.keys(v).length)) delete P[k]; else P[k] = v; if (!Object.keys(P).length) delete this._config.panels; this._emit(); };
     const schemas = {
       security: [{ name: 'alarm', selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'locks', selector: { entity: { domain: 'lock', multiple: true } } }, { name: 'entrances', selector: { entity: { domain: ['cover', 'switch', 'button', 'input_button', 'input_boolean', 'script'], multiple: true } } }, { name: 'doors', selector: { entity: { domain: 'binary_sensor', device_class: ['door', 'garage_door'], multiple: true } } }, { name: 'doors_view', selector: { select: { mode: 'dropdown', options: [['both', 'Timeline, Show details opens more'], ['timeline', 'Timeline only (last 24 h)'], ['list', 'List only (last opened)']].map(([value, label]) => ({ value, label: t(label) })) } } }, { name: 'doors_timeline', selector: { select: { mode: 'dropdown', options: [['fill', 'Fill each row'], ['aligned', 'Aligned, with hour labels']].map(([value, label]) => ({ value, label: t(label) })) } } },
-        { name: 'doors_hours', selector: { select: { mode: 'dropdown', options: [6, 12, 18, 24].map(h => ({ value: String(h), label: t('Last {0} hours', h) })) } } }, { name: 'cameras', selector: { entity: { domain: 'camera', multiple: true } } }, { name: 'face', selector: { entity: { domain: ['sensor', 'input_text', 'text'] } } }],
+        { name: 'doors_hours', selector: { select: { mode: 'dropdown', options: [6, 12, 18, 24].map(h => ({ value: String(h), label: t('Last {0} hours', h) })) } } }, { name: 'cameras', selector: { entity: { domain: 'camera', multiple: true } } }, { name: 'face', help: 'The sensors with the recognised name, from Frigate or any other NVR. Pick as many as you have, e.g. one per camera: the newest face shows. Empty: the cameras’ own are used.', selector: { entity: { domain: ['sensor', 'image_processing', 'input_text', 'text'], multiple: true } } }],
       climate: [{ name: 'entities', selector: { entity: { domain: 'climate', multiple: true } } }],
       energy: [{ name: 'grid_power', selector: { entity: { domain: 'sensor', device_class: 'power' } } }, { name: 'solar_power', selector: { entity: { domain: 'sensor', device_class: 'power', multiple: true } } }, { name: 'solar_energy', selector: { entity: { domain: 'sensor', device_class: 'energy', multiple: true } } }, { name: 'current', label: 'Current (shown next to Home)', selector: { entity: { domain: 'sensor', device_class: 'current' } } },
         { name: 'stored_sensor', selector: { entity: { domain: 'sensor' } } },
@@ -2957,6 +2968,7 @@ class SweetHomeCardEditor extends HTMLElement {
           if (k === 'media') { delete data.screen_time; delete data.watch_name; delete data.watch_icon; delete data.watch_tv; delete data.limit_selects; } // their own forms (Screen time)
           if (k === 'water' && cur.entities) data.entities = arr(cur.entities).map(entityId).filter(Boolean);
           if (k === 'security' && cur.entrances) data.entrances = arr(cur.entrances).map(entityId).filter(Boolean);
+          if (k === 'security' && cur.face) data.face = arr(cur.face).map(entityId).filter(Boolean);
           if (k === 'security' && cur.locks) data.locks = arr(cur.locks).map(entityId).filter(Boolean);
           if (k === 'energy' && cur.extra) data.extra = arr(cur.extra).map(entityId).filter(Boolean);
           if (k === 'tv_light' && cur.selects) data.selects = arr(cur.selects).map(entityId).filter(Boolean);
@@ -3140,6 +3152,10 @@ class SweetHomeCardEditor extends HTMLElement {
                 if (!arr(next.speakers).length && arr(vv).join() === arr(P.media.speakers).join()) continue;
                 const { speakers, ...m } = P.media; if (Object.keys(m).length) P.media = m; else delete P.media;
               }
+              if (k === 'security' && kk === 'face') { // one is stored as before, as one entity_id; the suggestions below follow
+                val = arr(vv); if (val.length === 1) val = val[0];
+                if (arr(next.face).map(entityId).join() !== arr(val).join()) { if (arr(val).length) next.face = val; else delete next.face; set(k, next); this._render(); return; }
+              }
               if (k === 'security' && kk === 'locks') val = arr(vv).map(id => arr(next.locks).find(o => typeof o === 'object' && entityId(o) === id) || id); // a lock's name, kind and icon stay
               if (k === 'energy' && kk === 'extra') val = arr(vv).map(id => arr(next.extra).find(o => typeof o === 'object' && entityId(o) === id) || id); // a row's name and icon stay
               if (k === 'security' && kk === 'entrances') val = arr(vv).map(id => arr(next.entrances).find(o => typeof o === 'object' && entityId(o) === id) || id); // a gate's sensor and name stay
@@ -3216,11 +3232,12 @@ class SweetHomeCardEditor extends HTMLElement {
             pinned: k === 'homelab' && cur.auto_guests === false ? 'Servers to show' : 'Servers pinned at the top',
             player: 'TVs (one tab each; empty: every TV found)', speakers: 'Speakers',
             buttons: 'Buttons (switches turn on / off; buttons, scripts and scenes run)', light: k === 'tv_light' ? 'TV backlight' : undefined, selects: 'Backlight modes / effects (selectors)',
-            pumps: 'Pumps', entities: k === 'calendar' ? 'Calendars' : k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition: the last recognised face (badge on the Cameras card; empty: the cameras’ own face sensors)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' };
+            pumps: 'Pumps', entities: k === 'calendar' ? 'Calendars' : k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition sensors (the last face recognised shows on the Cameras card)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' };
           if (k === 'calendar') this._calForms(det, P, schema, data, onForm, formLabels); // grouped: the tab, then Calendars, then To-do lists
           else if (k === 'media') this._mediaForms(det, P, schema, data, onForm, formLabels); // grouped: TVs, Screen time, Buttons
           else if (k === 'car') this._carForms(det, cur, schema, data, onForm, formLabels, set); // grouped: the car, then one box per card with its switch
           else det.appendChild(this._form(schema, data, onForm, formLabels));
+          if (k === 'security') this._faceSuggest(det, cur, set);
           if (k === 'car') { // what was found on the car's device, so it is clear what is left to pick
             const C = buildModel(this._config, this._hass).E.car, found = [C.lock, C.location, C.battery, C.range, C.odometer, C.climate, ...Object.values(C.tires), ...Object.values(C.seats.heat)].filter(Boolean).length;
             det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${C.device ? t('Found on {0}: {1} entities. Pick one only to use another.', esc(this._hass.devices?.[C.device]?.name_by_user || this._hass.devices?.[C.device]?.name || C.device), found) : t('Pick the car’s device (or its battery sensor) and the rest is found on it.')}${C.model ? ' ' + t('Picture: {0}.', esc(C.model.name)) : ''}</div>`);

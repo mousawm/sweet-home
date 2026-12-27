@@ -8,6 +8,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- Cameras: the face badge keeps the last face recognised and how long ago (*Sam · 12 min*) after the sensor goes back to *None*, instead of *No face*. In the card editor (Panels → Security), pick the face sensors of Frigate or any other NVR directly, one or several (the newest face shows), with suggestions of the ones found: no template sensor needed.
 
 ### Added
 

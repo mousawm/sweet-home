@@ -1485,7 +1485,7 @@ export function buildModel(cfg = {}, hass) {
     // modes on the Home tab: switches, helpers, scenes, scripts, automations; `entity_id` or {entity, name, icon}
     modes: P.modes === false ? [] : arr(cfg.modes).map(m => (typeof m === 'string' ? { entity: m } : m)).filter(m => typeof m?.entity === 'string' && m.entity.includes('.'))
       .map(m => [m.entity, m.name || null, m.icon || null, MODE_ICON[m.entity.split('.')[0]] || 'mdi:toggle-switch-outline']), // [id, own name, own icon, the domain's icon]
-    face: sec.face || null,
+    faces: arr(sec.face).map(f => (typeof f === 'string' ? f : f?.entity)).filter(Boolean), // face recognition sensors: one or a list
     forecast,
     // Calendar & To-do (`panels.calendar`): the picked calendars (`entity_id` or {entity, name, color, icon}) and to-do
     // lists (`todo`, the same way), shown on their own tab; `mode` keeps only one of them (calendar / todo; both by

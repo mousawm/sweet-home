@@ -518,7 +518,7 @@ export class SweetHomeCard extends HTMLElement {
       // the Calendar tab: the month / week / day of the calendars, and the to-do lists (the header badge and the tiles also follow them)
       { el: $('calendar'), deps: E.calendar.cals.map(c => c.id), render: () => this._rCalendar(), after: () => this._cwScroll() },
       { el: $('todo'), deps: E.calendar.lists.map(c => c.id), render: () => this._rTodo() },
-      { el: $('hdr'), deps: all(E.calendar.cals.map(c => c.id), E.weather, E.persons, E.alarm, E.doors.map(d => d.id), roomEnts, E.energy.grid, E.energy.solar, E.face, E.car.parking, E.locks.map(l => l.id)), render: () => this._rHeader() },
+      { el: $('hdr'), deps: all(E.calendar.cals.map(c => c.id), E.weather, E.persons, E.alarm, E.doors.map(d => d.id), roomEnts, E.energy.grid, E.energy.solar, E.car.parking, E.locks.map(l => l.id)), render: () => this._rHeader() },
       { el: $('security'), deps: all(E.alarm, E.locks.map(l => l.id), E.doors.map(d => d.id), E.entrances.flatMap(g => [g.id, ...(g.sensors || [])])), render: () => this._rSecurity() },
       { el: $('climate'), deps: all(acEnts, roomEnts), render: () => this._rClimate() },
       { el: $('modes'), deps: all(E.modes.map(m => m[0]), kioskTile(this._config?.kiosk)), render: () => this._rModes() },
@@ -536,7 +536,7 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('cartrip'), deps: all(E.car.charging, E.car.battery, E.car.odometer), render: () => this._rCarTrip() },
       // Music (panels/media.js): the music players; the progress bar moves with the clock (_tick)
       { el: $('music'), deps: E.music.players, render: () => this._rMusic() },
-      { el: $('cams'), deps: all(E.cameras.map(c => [c.person, c.car, c.motion, c.face, c.plate, c.relay, c.door]), E.face), render: () => this._rCams(), after: () => this._refreshCams(true) },
+      { el: $('cams'), deps: all(E.cameras.map(c => [c.person, c.car, c.motion, c.face, c.plate, c.relay, c.door]), E.faces), render: () => this._rCams(), after: () => this._refreshCams(true) },
       { el: $('media'), deps: all((E.media.tvs || []).map(x => x.id), E.media.shield, E.media.echoes, E.media.screens.flatMap(x => [x.timer, x.block, x.force, ...x.selects.map(o => o.id)]), E.media.buttons.map(b => b.id)), render: () => this._rMedia() },
       { el: $('mserver'), deps: all(Object.values(E.mserver).map(o => [Object.values(o).filter(v => typeof v === 'string'), (o.more || []).map(m => Object.values(m))]), this._jfPlayers()), render: () => this._rMServer() },
       // Zigbee: the Summary and Device list cards (panels/zigbee.js); also redrawn when something new is heard on MQTT / from ZHA

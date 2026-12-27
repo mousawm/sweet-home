@@ -6,6 +6,7 @@ import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayL
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
 import { carSide } from '../src/carart.js';
+import { faceName, faceSensors, lastFace } from '../src/faces.js';
 import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
 import { brands } from './brands.mjs';
 import { appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
@@ -43,6 +44,23 @@ const hass = {
 hass.states['light.stairs'] = st('off'); hass.entities['light.stairs'] = { area_id: 'stairs' };
 
 console.log('model');
+test('face recognition: a sensor’s state is a name, or nobody', () => {
+  assert.deepEqual(['Sam', ' Noor Ali ', 'سارة'].map(faceName), ['Sam', 'Noor Ali', 'سارة']);
+  for (const s of ['None', 'none', 'unknown', 'unavailable', 'No face', 'no_face', 'nobody', 'no one', 'Unrecognized', '', '-', '0', null, undefined]) assert.equal(faceName(s), null, String(s));
+});
+test('face recognition: the newest name of any sensor, kept after it goes back to None', () => {
+  const P = { 'sensor.a': [{ s: 'None', t: 1 }, { s: 'Sam', t: 10 }, { s: 'None', t: 20 }], 'sensor.b': [{ s: 'Noor', t: 15 }, { s: 'None', t: 30 }] };
+  assert.deepEqual(lastFace(P), { id: 'sensor.b', name: 'Noor', at: 15 });
+  assert.deepEqual(lastFace({ a: [{ s: 'Sam', t: 50 }, { s: 'Sam', t: 10 }, { s: 'unavailable', t: 40 }] }), { id: 'a', name: 'Sam', at: 10 }, 'a restart is not a new sighting; any order');
+  assert.equal(lastFace({ a: [{ s: 'Sam', t: 10 }, { s: 'None', t: 20 }, { s: 'Sam', t: 30 }] }).at, 30, 'seen again');
+  assert.equal(lastFace({ a: [{ s: 'None', t: 1 }], b: [] }), null); assert.equal(lastFace({}), null);
+});
+test('face recognition: sensors found, and `face` as one or a list', () => {
+  const S = { 'sensor.street_last_recognized_face': st('None'), 'sensor.street_last_recognized_plate': st('None'), 'sensor.door_last_face_name': st('Sam'), 'sensor.surface_temp': st('4'), 'binary_sensor.face_name': st('on') };
+  assert.deepEqual(faceSensors(S), ['sensor.door_last_face_name', 'sensor.street_last_recognized_face']);
+  const faces = face => buildModel({ panels: { security: { face } } }, { ...hass, states: { ...hass.states, ...S } }).E.faces;
+  assert.deepEqual([faces(undefined), faces('sensor.x'), faces(['sensor.x', { entity: 'sensor.y' }])], [[], ['sensor.x'], ['sensor.x', 'sensor.y']]);
+});
 test('roles by domain and device class', () => {
   const R = registry(hass);
   assert.equal(roleOf(R, 'light.living'), 'lights');
