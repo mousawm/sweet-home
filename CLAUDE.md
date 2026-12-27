@@ -97,6 +97,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   `src/stblock.js`: its network block (AdGuard Home, Pi-hole 6, a switch): the services, the `rest_command` text to paste and the
   automation's steps; `src/nodered.js`: the same automation as a Node-RED flow (both pure, unit-tested; `_stNet` in `src/editor.js`)
   (the Media panel's folds: `_mediaForms`, `_medFold`, `_screenTimeOptions`).
+- `src/doormat.js`: what a door is made of (`material`): the list, default colours, and the grain as grey pixels that `color` tints (pure,
+  unit-tested); `_doorMat` / `_doorBox` in `src/scene.js` put it on the door.
 - `src/model.js`: config + Home Assistant → model (pure, unit-tested). `src/editor.js`: the card editor. `src/i18n.js`:
   translations (`t()`): Arabic, French and Spanish in the file, the other languages in `src/lang/*.js`. A new text needs a line in
   every language (the model tests check it); a new language also needs its room names (`ROOM_WORDS` in `src/model.js`) and furniture words (`src/palette.js`).

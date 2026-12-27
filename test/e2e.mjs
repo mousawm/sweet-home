@@ -1225,6 +1225,16 @@ try {
     });
     check('doors, gates and garage doors take their `color`; one that can\'t be read keeps the default', r === 'ff0000,00ff00,0000ff,ffffff,6b4423', JSON.stringify(r));
   }
+  { // `material`: its grain on every kind of door, one picture a material; painted is smooth; `color` tints it
+    const r = await p.evaluate(async () => {
+      const keep = JSON.stringify(card._config), c = JSON.parse(keep), D = c.house.doors.slice(0, 6); if (D.length < 6) return { doors: D.length };
+      D.forEach((d, i) => { for (const k of ['gate', 'garage', 'style', 'main', 'color']) delete d[k]; Object.assign(d, [{ material: 'oak' }, { material: 'oak', gate: true, color: '#ff0000' }, { material: 'planks', garage: true }, { material: 'metal', style: 'sliding' }, { material: 'painted' }, {}][i]); });
+      card.setConfig(c); await settle({ still: true });
+      const m = card._three.doors.slice(0, 6).map(x => x.mat), out = [m.map(x => x.color.getHexString() + (x.map ? '+' : '')).join(), m[0].map === m[1].map, m[0].map !== m[2].map, m[3].metalness].join(' ');
+      card.setConfig(JSON.parse(keep)); await settle({ still: true }); return out;
+    });
+    check('doors, gates and garage doors take their `material`: its colour and grain, tinted by `color`', r === 'c69c6d+,ff0000+,9a7048+,b4bac2+,f1f1ee,6b4423 true true 0.4', JSON.stringify(r));
+  }
   { // door_flash: false: an open door is shown open without the red pulse (default: it pulses)
     const r = await p.evaluate(async () => {
       // the test before put the house back, which builds a new 3D view: wait for it (a slow machine takes longer)
@@ -2039,6 +2049,12 @@ try {
       const got = JSON.stringify(out), want = JSON.stringify({ def: '#6b4423', none: false, main: '#5b3a1e,false', red: '#ff0000', shown: '#ff0000', typed: '#00aaff', pasted: '#00aaff', empty: false, back: false });
       return got === want || got;
     }); check('a door\'s Colour: picked, typed, copied onto another door, back to the default (which is not saved)', r === true, r); }
+  { // a door's Material: saved, the picker follows its colour; a colour stays when the material changes; Default removes it
+    const r = await p.evaluate(() => {
+      const d = () => editor._config.house.doors.at(-1), q = n => editor.querySelector(`.sh-ditem ha-form [name=${n}]`), out = [], mat = v => { const s = q('material'); s.value = v; s.dispatchEvent(new Event('change')); out.push([d().material, d().color, q('color').value].join()); };
+      out.push(q('material').options.length); mat('walnut'); mat('metal'); const c = q('color'); c.value = '#ff0000'; c.dispatchEvent(new Event('change')); mat('oak'); const k = editor.querySelector('.sh-ditem .sh-cols [data-ci]'); k.value = ''; k.dispatchEvent(new Event('change')); mat(q('material').options[0].value);
+      return out.join(' ') + ('material' in d() ? ' kept' : '');
+    }); check('a door\'s Material: saved with its own colour shown, a colour of yours stays, Default removes it', r === '8 walnut,,#8a5a3a metal,,#b4bac2 oak,#ff0000,#ff0000 ,,#6b4423', r); }
   { // a window's "Bottom of the glass": a slider (0.75 m by default) that writes the window's 6th item, and drops it at 0.75
     const had = await p.evaluate(() => Array.isArray(editor._config.house.windows) ? editor._config.house.windows.length : null);
     await p.evaluate(() => { editor._dtool = 'window'; editor._dsel = null; editor._render(); }); // nothing selected, so the drag draws

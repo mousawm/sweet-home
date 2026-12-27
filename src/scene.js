@@ -1,6 +1,7 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { toColor, doorColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
+import { doorColor, doorMaterial, grain, grainUV } from './doormat.js';
+import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
 import { t as tr } from './i18n.js';
 import { plantParts } from './plants.js';
 import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
@@ -1461,15 +1462,15 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const pivot = new T.Group(); const [px, pz] = this.w(d.x, d.z); pivot.position.set(px, 0, pz);
       if (d.axis === 'a') { // on a slanted wall: a base turned along the wall, the leaf swings inside it
         const base = new T.Group(); base.position.copy(pivot.position); base.rotation.y = -Math.atan2(d.vz, d.vx); pivot.position.set(0, 0, 0); base.add(pivot); this._at().add(base);
-        const mat = new T.MeshStandardMaterial({ color: toColor(d.color, doorColor(d)), roughness: 0.5, emissive: 0xff3355, emissiveIntensity: 0 });
+        const mat = this._doorMat(d, 0.5, 0);
         if (d.garage) { const g = this._garageLeaf(d); pivot.add(g.g); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: 0, roll: g }); continue; }
         if (d.gate) { pivot.add(this._gateLeaf(d, mat)); this.doors.push({ d, pivot, mat, a: 0, ang: -1.35 * d.side }); continue; }
         if (d.style) { const g = this._glassLeaf(d); pivot.add(g.g); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: d.style === 'sliding' ? 0 : -1.35 * d.side, roll: g.roll ? g : null }); continue; }
-        const dh = Math.max(0.5, WALL_H - 0.08), panel = new T.Mesh(new T.BoxGeometry(d.w - 0.04, dh, 0.06), mat); panel.castShadow = true;
+        const dh = Math.max(0.5, WALL_H - 0.08), panel = new T.Mesh(this._doorBox(d, d.w - 0.04, dh, 0.06, 'y'), mat); panel.castShadow = true;
         panel.position.set(d.w / 2, dh / 2, 0); pivot.add(panel);
         this.doors.push({ d, pivot, mat, a: 0, ang: -1.35 * d.side }); continue;
       }
-      const mat = new T.MeshStandardMaterial({ color: toColor(d.color, doorColor(d)), roughness: 0.5, emissive: 0xff3355, emissiveIntensity: 0 });
+      const mat = this._doorMat(d, 0.5, 0);
       if (d.garage) { // a garage door: a roller door across the gap, turned along x / z; it rolls up while open
         const g = this._garageLeaf(d); if (d.axis === 'z') g.g.rotation.y = -Math.PI / 2 * d.dir; else if (d.dir < 0) g.g.rotation.y = Math.PI;
         pivot.add(g.g); this._at().add(pivot); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: 0, roll: g }); continue;
@@ -1483,7 +1484,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         pivot.add(g.g); this._at().add(pivot); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: d.style === 'sliding' ? 0 : -1.35 * d.side, roll: g.roll ? g : null }); continue;
       }
       const dh = Math.max(0.5, WALL_H - 0.08);
-      const geo = d.axis === 'z' ? new T.BoxGeometry(0.06, dh, d.w - 0.04) : new T.BoxGeometry(d.w - 0.04, dh, 0.06);
+      const geo = d.axis === 'z' ? this._doorBox(d, 0.06, dh, d.w - 0.04, 'y') : this._doorBox(d, d.w - 0.04, dh, 0.06, 'y');
       const panel = new T.Mesh(geo, mat); panel.castShadow = true;
       if (d.axis === 'z') panel.position.set(0, dh / 2, d.dir * d.w / 2); else panel.position.set(d.dir * d.w / 2, dh / 2, 0);
       pivot.add(panel); this._at().add(pivot);
@@ -1504,17 +1505,38 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // (the floor glow under the badge was removed on request, v1.12.26: the badge alone shows the state)
   }
 
+  // a door's material (`material`, `color`): its colour, shine and grain (drawn once a material); it glows red while open
+  _doorMat(d, roughness, metalness) {
+    const T = this.T, m = doorMaterial(d.material), o = { color: toColor(d.color, doorColor(d)), roughness: m ? m[3] : roughness, metalness: m ? m[4] : metalness, emissive: 0xff3355, emissiveIntensity: 0 };
+    const kept = this._grainTex ||= {}; if (m && !(m[0] in kept)) {
+      const n = this.lite ? 256 : 512, px = grain(m[0], n); kept[m[0]] = null;
+      if (px) {
+        const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n);
+        for (let i = 0; i < px.length; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = px[i]; im.data[i * 4 + 3] = 255; }
+        g.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(1, 0.5); kept[m[0]] = t; // 1 m across, 2 m along the grain
+      }
+    }
+    if (m && kept[m[0]]) o.map = kept[m[0]];
+    return new T.MeshStandardMaterial(o);
+  }
+  // a box of a door; with a material, its grain runs along it (`along`, or its longest side) at its real size
+  _doorBox(d, w, h, dep, along, ox = 0, oy = 0) {
+    const g = new this.T.BoxGeometry(w, h, dep);
+    if (d.material) g.setAttribute('uv', new this.T.BufferAttribute(grainUV(g.attributes.uv.array, w, h, dep, along, ox + d.x * 0.37 + d.z * 0.61, oy + d.x * 0.53), 2));
+    return g;
+  }
+
   // a garage door, from 0 along +x to its width: a roller curtain with slats, under its box at the top. `roll(a)`
   // rolls the curtain up into the box (a: 0 shut … 1 open).
   _garageLeaf(d) {
     const T = this.T, g = new T.Group(), w = d.w - 0.04, h = Math.max(0.5, WALL_H - 0.08), boxH = Math.min(0.14, h * 0.12), ch = h - boxH;
-    const own = d.color != null; // a colour of its own (`color`): less metal, which would darken it; the slats a shade darker
-    const mat = new T.MeshStandardMaterial({ color: toColor(d.color, doorColor(d)), roughness: 0.45, metalness: own ? 0.1 : 0.35, emissive: 0xff3355, emissiveIntensity: 0 });
+    const own = d.color != null || !!d.material; // a colour of its own (`color`, or its material's): less metal, which would darken it; the slats a shade darker
+    const mat = this._doorMat(d, 0.45, own ? 0.1 : 0.35);
     const slatMat = new T.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6, metalness: own ? 0.1 : 0.3 }); if (own) slatMat.color.copy(mat.color).multiplyScalar(0.6);
     const box = new T.Mesh(new T.BoxGeometry(w + 0.04, boxH, 0.12), slatMat); box.position.set(w / 2, h - boxH / 2, 0); box.castShadow = true; g.add(box);
     // the curtain hangs from the box: scaled from the top, its slat lines with it
     const cur = new T.Group(); cur.position.set(0, ch, 0); g.add(cur);
-    const panel = new T.Mesh(new T.BoxGeometry(w, ch, 0.05), mat); panel.position.set(w / 2, -ch / 2, 0); panel.castShadow = true; cur.add(panel);
+    const panel = new T.Mesh(this._doorBox(d, w, ch, 0.05), mat); panel.position.set(w / 2, -ch / 2, 0); panel.castShadow = true; cur.add(panel);
     const n = Math.max(3, Math.round(ch / 0.12));
     for (let i = 1; i < n; i++) { const s = new T.Mesh(new T.BoxGeometry(w, 0.012, 0.062), slatMat); s.position.set(w / 2, -ch * i / n, 0); cur.add(s); }
     return { g, mat, roll: a => { cur.scale.y = Math.max(0.04, 1 - a * 0.96); } };
@@ -1525,9 +1547,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // other one while it is open (`roll(a)`: 0 shut … 1 open)
   _glassLeaf(d) {
     const T = this.T, g = new T.Group(), w = d.w - 0.02, h = Math.max(0.5, WALL_H - 0.08);
-    const mat = new T.MeshStandardMaterial({ color: toColor(d.color, doorColor(d)), roughness: 0.4, metalness: d.color != null ? 0.15 : 0.6, emissive: 0xff3355, emissiveIntensity: 0 });
+    const mat = this._doorMat(d, 0.4, d.color != null ? 0.15 : 0.6);
     const glass = new T.MeshPhysicalMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.3, roughness: 0.04, metalness: 0.1, emissive: 0x60a5fa, emissiveIntensity: 0.06, depthWrite: false, side: T.DoubleSide });
-    const box = (par, mt, x, y, z, bw, bh, bd, cast = true) => { const m = new T.Mesh(new T.BoxGeometry(bw, bh, bd), mt); m.position.set(x, y, z); m.castShadow = cast && mt !== glass; par.add(m); return m; };
+    const box = (par, mt, x, y, z, bw, bh, bd, cast = true) => { const m = new T.Mesh(mt === glass ? new T.BoxGeometry(bw, bh, bd) : this._doorBox(d, bw, bh, bd, null, x, y), mt); m.position.set(x, y, z); m.castShadow = cast && mt !== glass; par.add(m); return m; };
     const pane = (par, x0, pw, z) => { // a framed pane from x0, pw wide
       const f = 0.045; box(par, mat, x0 + pw / 2, f / 2 + 0.02, z, pw, f, 0.045); box(par, mat, x0 + pw / 2, h - f / 2, z, pw, f, 0.045);
       box(par, mat, x0 + f / 2, h / 2, z, f, h, 0.045); box(par, mat, x0 + pw - f / 2, h / 2, z, f, h, 0.045);
@@ -1547,7 +1569,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // a gate's leaf, from its hinge (0) along +x to its width: a frame of two rails and two stiles, with bars between
   _gateLeaf(d, mat) {
     const T = this.T, g = new T.Group(), w = d.w - 0.04, h = Math.min(WALL_H - 0.08, d.gh ?? 1.25);
-    const bar = (x, y, bw, bh, bd = 0.05) => { const m = new T.Mesh(new T.BoxGeometry(bw, bh, bd), mat); m.position.set(x, y, 0); m.castShadow = true; g.add(m); };
+    const bar = (x, y, bw, bh, bd = 0.05) => { const m = new T.Mesh(this._doorBox(d, bw, bh, bd, null, x, y), mat); m.position.set(x, y, 0); m.castShadow = true; g.add(m); };
     bar(w / 2, 0.12, w, 0.06); bar(w / 2, h - 0.03, w, 0.06); bar(0.03, h / 2, 0.06, h); bar(w - 0.03, h / 2, 0.06, h);
     const n = Math.max(2, Math.round(w / 0.13));
     for (let i = 1; i < n; i++) bar(i * w / n, h / 2 + 0.04, 0.025, h - 0.14, 0.025);

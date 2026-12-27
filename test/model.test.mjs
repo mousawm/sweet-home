@@ -1,5 +1,6 @@
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
 import assert from 'node:assert/strict';
+import { DOOR_MATERIALS, doorColor, grain, grainUV } from '../src/doormat.js';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
@@ -2056,6 +2057,22 @@ test('Screen time: an app\'s limit without a sensor shows no row, but counts for
   assert.deepEqual(m.screens.map(x => x.name), ['Netflix', 'Kids', 'x']); assert.equal(m.screens[0].icon, 'mdi:netflix');
   assert.deepEqual(m.limits.map(x => [x.app, x.name, x.timer, x.limit, x.tvs.join()]), [['Netflix', null, 'sensor.w', 'select.w', ''], ['YouTube', null, null, 'select.y', ''], [null, 'Kids', 'sensor.k', 'select.k', 'media_player.x']]);
   assert.ok(m.apps && E({}).apps && !E({ apps: false }).apps);
+});
+
+test('door materials: the list, default colours, grain that repeats and keeps its size, and the model', () => {
+  assert.equal(doorColor({}), '#6b4423'); assert.equal(doorColor({ main: true }), '#5b3a1e'); assert.equal(doorColor({ material: 'Oak ', main: true }), '#c69c6d'); assert.equal(doorColor({ material: 'cheese', garage: true }), '#cbd5e1');
+  for (const [k, , c] of DOOR_MATERIALS) {
+    assert.match(c, /^#[0-9a-f]{6}$/); const n = 128, g = grain(k, n); if (k === 'painted') { assert.equal(g, null); continue; }
+    assert.equal(g.length, n * n); const mean = g.reduce((a, b) => a + b, 0) / g.length; assert.ok(mean > 140 && mean < 250, k + ' ' + mean); assert.ok(new Set(g).size > 10, k + ' has a grain');
+    // no seam: the first and last rows differ no more than two rows next to each other (twice, for the pores)
+    const diff = (a, b) => { let s = 0; for (let i = 0; i < n; i++) s += Math.abs(g[a * n + i] - g[b * n + i]); return s / n; };
+    let mid = 0; for (let j = 0; j < n - 1; j++) mid = Math.max(mid, diff(j, j + 1)); assert.ok(diff(n - 1, 0) <= mid * 2 + 1, k + ' seam');
+  }
+  const box = Float32Array.from(Array.from({ length: 6 }, () => [0, 1, 1, 1, 0, 0, 1, 0]).flat()), face = (a, i) => [...a.slice(i * 8, i * 8 + 8)].map(v => Math.round(v * 100) / 100);
+  assert.deepEqual(face(grainUV(box, 0.9, 1.3, 0.06, 'y'), 4), [0, 1.3, 0.9, 1.3, 0, 0, 0.9, 0]); // upright: metres across and up
+  assert.deepEqual(face(grainUV(box, 3, 1.2, 0.05), 4), [1.2, 0, 1.2, 3, 0, 0, 0, 3]); // wide: the grain lies along it
+  const M = buildModel({ house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 4]] }], doors: [{ from: [1, 4], to: [2, 4], material: 'walnut', color: '#ff0000' }, { from: [2.5, 4], to: [3.5, 4], material: 'nope', color: 'nope' }] } }, { states: {} });
+  assert.deepEqual(M.doors.map(d => [d.material, d.color]), [['walnut', 0xff0000], [null, null]]);
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

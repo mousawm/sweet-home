@@ -29,7 +29,8 @@ import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIO
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
 import { PIECE_GROUPS, groupPieces, groupsOnce, groupFor, findPieces } from './palette.js';
-import { movePiece, doorColor, buildModel, registry, roomWords, roomIcon, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
+import { DOOR_MATERIALS, doorColor, doorMaterial } from './doormat.js';
+import { movePiece, buildModel, registry, roomWords, roomIcon, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // the full card's themes (`theme`), and what each looks like (the Theme dropdown's help)
 const THEMES = [['classic', 'Classic'], ['terracotta', 'Terracotta'], ['winter', 'Winter'], ['frieren', 'Frieren'], ['carbon', 'Carbon'], ['home-assistant', 'Home Assistant']];
@@ -2865,17 +2866,18 @@ class SweetHomeCardEditor extends HTMLElement {
         ...(d.gate ? [{ name: 'height', selector: { number: { min: 0.5, max: 3, step: 0.05, mode: 'box', unit_of_measurement: 'm' } } }] : []),
         ...(d.gate || gd ? [] : [{ name: 'style', selector: sel([['', 'Door'], ['glass', 'Glass door'], ['sliding', 'Sliding glass door']].map(([v, n]) => [v, t(n)])) }]),
         ...(gd || d.style === 'sliding' ? [] : [{ name: 'side', selector: sel([['1', 'Swings one way'], ['-1', 'Swings the other way']].map(([v, n]) => [v, t(n)])) }]),
-        { name: 'color', selector: { color_rgb: {} } }, { name: 'main', selector: { boolean: {} } },
-      ], { entity: d.entity || '', side: String(d.side ?? 1), main: !!d.main, color: hex2rgb(d.color) || hex2rgb(def), // none given: the picker shows the one it has
+        { name: 'material', selector: sel([['', t('Default')], ...DOOR_MATERIALS.map(([v, n]) => [v, t(n)])]) }, { name: 'color', selector: { color_rgb: {} } }, { name: 'main', selector: { boolean: {} } },
+      ], { entity: d.entity || '', side: String(d.side ?? 1), main: !!d.main, material: doorMaterial(d.material)?.[0] || '', color: hex2rgb(d.color) || hex2rgb(def), // none given: the picker shows the one it has
         ...(d.gate || gd ? {} : { style: d.style || '' }), ...(d.gate ? { height: d.height ?? 1.25 } : {}) }, v => {
         if (!d.gate && !gd && v.style !== undefined) { const was = d.style || ''; if (v.style) d.style = v.style; else delete d.style; if (was !== (v.style || '')) { this._emit(); this._render(); return; } }
         if (v.entity) d.entity = v.entity; else delete d.entity;
-        if (d.gate) { if (v.height != null && v.height !== '' && Number(v.height) !== 1.25) d.height = Number(v.height); else delete d.height; } if (v.side === '-1') d.side = -1; else delete d.side; const was = !!d.main, hx = rgb2hex(v.color), c0 = d.color; if (v.main) d.main = true; else delete d.main;
+        if (d.gate) { if (v.height != null && v.height !== '' && Number(v.height) !== 1.25) d.height = Number(v.height); else delete d.height; } if (v.side === '-1') d.side = -1; else delete d.side; const was = doorColor(d), mat = d.material, hx = rgb2hex(v.color), c0 = d.color; if (v.main) d.main = true; else delete d.main;
         if (hx && hx !== (hex2rgb(d.color) ? d.color.toLowerCase() : def)) { if (hx === def) delete d.color; else d.color = hx; }
-        if (was !== !!d.main) { this._emit(); this._render(); return; } // the main entrance has another default colour
+        if (v.material !== undefined) { if (v.material) d.material = v.material; else delete d.material; }
+        if (was !== doorColor(d) || mat !== d.material) { this._emit(); this._render(); return; } // another default colour (its material's, the main entrance's)
         if (d.color !== c0) codes();
         this._emit(); const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg);
-      }, gd ? { entity: 'Sensor or cover (optional: the garage door rolls up in 3D while it is open)', color: 'Colour', main: 'Main entrance' } : d.gate ? { entity: 'Sensor or cover (optional: the gate opens in 3D while it is open)', height: 'Gate height', color: 'Colour', main: 'Main entrance' } : { entity: 'Contact sensor (optional: the door opens in 3D while it is open)', style: 'Type', color: 'Colour', main: 'Main entrance' }));
+      }, gd ? { entity: 'Sensor or cover (optional: the garage door rolls up in 3D while it is open)', material: 'Material', color: 'Colour', main: 'Main entrance' } : d.gate ? { entity: 'Sensor or cover (optional: the gate opens in 3D while it is open)', height: 'Gate height', material: 'Material', color: 'Colour', main: 'Main entrance' } : { entity: 'Contact sensor (optional: the door opens in 3D while it is open)', style: 'Type', material: 'Material', color: 'Colour', main: 'Main entrance' }));
       codes(); // as for furniture: typed, copied onto another door, or emptied for the default
     } else if (it.k === 'badge') {
       const b = H.lock_badges[it.i];
