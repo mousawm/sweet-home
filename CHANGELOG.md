@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Card editor: fields no longer sit tight against the one above or below them (People in the room, the Jellyfin settings, doors, furniture, the Look & access sections and others): the same space everywhere.
 
 ### Changed
 

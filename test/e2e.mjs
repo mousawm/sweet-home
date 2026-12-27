@@ -2049,6 +2049,22 @@ try {
       const got = JSON.stringify(out), want = JSON.stringify({ def: '#6b4423', none: false, main: '#5b3a1e,false', red: '#ff0000', shown: '#ff0000', typed: '#00aaff', pasted: '#00aaff', empty: false, back: false });
       return got === want || got;
     }); check('a door\'s Colour: picked, typed, copied onto another door, back to the default (which is not saved)', r === true, r); }
+  { // two forms one under the other: 24px between them, like the fields of one form; people in the room keeps clear of the box below it
+    const r = await p.evaluate(async () => {
+      const keep = [editor._step, editor._mode, editor._sel, editor._dsel], wait = ms => new Promise(r => setTimeout(r, ms)), bad = []; let n = 0;
+      const look = async (step, mode) => {
+        editor._step = step; if (mode) editor._mode = mode; editor._sel = 0; editor._render(); await wait(50);
+        for (let i = 0; i < 3; i++) { editor.querySelectorAll('details:not([open])').forEach(d => { d.open = true; }); await wait(80); }
+        for (const f of editor.querySelectorAll('ha-form')) {
+          const q = f.nextElementSibling, a = f.getBoundingClientRect(); if (!q || !a.height || !f.children.length) continue; const b = q.getBoundingClientRect(); if (!b.height || b.left >= a.right - 1) continue;
+          n++; const gap = b.top - a.bottom, min = q.tagName === 'HA-FORM' ? 20 : 8; if (gap < min) bad.push(`${step}/${mode || ''}: ${f.textContent.trim().slice(0, 24)} ${Math.round(gap)}`);
+        }
+      };
+      await look('panels'); await look('look'); await look('rooms', 'entities');
+      const any = editor.querySelector('.sh-anyslot'), under = any && editor.querySelector('[data-free]').getBoundingClientRect().top - any.lastElementChild.getBoundingClientRect().bottom;
+      [editor._step, editor._mode, editor._sel, editor._dsel] = keep; editor._panOpen?.clear(); editor._freeOpen = false; editor._render(); await wait(50);
+      return (n > 8 && !bad.length && under >= 12) || JSON.stringify({ n, bad, under });
+    }); check('the editor leaves space between its fields', r === true, r); }
   { // a door's Material: saved, the picker follows its colour; a colour stays when the material changes; Default removes it
     const r = await p.evaluate(() => {
       const d = () => editor._config.house.doors.at(-1), q = n => editor.querySelector(`.sh-ditem ha-form [name=${n}]`), out = [], mat = v => { const s = q('material'); s.value = v; s.dispatchEvent(new Event('change')); out.push([d().material, d().color, q('color').value].join()); };

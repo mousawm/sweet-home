@@ -482,6 +482,12 @@ class SweetHomeCardEditor extends HTMLElement {
     this._R = null; this._renderN = (this._renderN || 0) + 1;
     this.innerHTML = `<style>
       .sh-ed{display:flex;flex-direction:column;gap:14px}
+      /* Home Assistant leaves 24px between the fields of one form and nothing around it: the same between two forms, 12px to anything else (a box with a gap of its own adds the rest) */
+      .sh-ed ha-form{display:block}.sh-ed *+ha-form{margin-top:12px}.sh-ed ha-form:not(:last-child){margin-bottom:12px}.sh-ed ha-form+ha-form{margin-top:24px}
+      .sh-ed .sh-calg>*+ha-form{margin-top:4px}.sh-ed .sh-calg>ha-form:not(:last-child){margin-bottom:4px}.sh-ed .sh-calg>ha-form+ha-form{margin-top:12px}
+      .sh-ed .sh-secb>ha-form:nth-child(n){margin:0}.sh-ed .sh-secb>ha-form+ha-form:nth-child(n){margin-top:4px}
+      .sh-body>.sh-panel+.sh-panel{margin-top:10px}.sh-ditem>.sh-row+.sh-ent{margin-top:10px}.sh-panel>.sh-row+.sh-hint,.sh-panel>.sh-eshow+.sh-hint{margin-top:10px}
+      .sh-ed .sh-row>ha-form:nth-child(n),.sh-ed .sh-ent>ha-form:nth-child(n){margin:0}.sh-ed .sh-segrow>ha-form:nth-child(n){margin:4px 0}
       .sh-steps,.sh-modes{display:flex;gap:6px;flex-wrap:wrap}
       .sh-steps button,.sh-modes button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border-radius:10px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;cursor:pointer;min-height:40px}
       .sh-modes button{font-size:13px;padding:7px 8px;white-space:nowrap}
@@ -591,7 +597,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-shapes button.on{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
       .sh-guide li{display:flex;gap:10px;align-items:flex-start;font-size:13px}.sh-guide li>ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color);flex:none}
       .sh-guide li.done>ha-icon{color:var(--success-color,#43a047)}.sh-guide li b{display:block}.sh-guide li .sh-row{margin-top:6px}
-      .sh-role{border-top:1px solid var(--divider-color);padding-top:10px}
+      .sh-role{border-top:1px solid var(--divider-color);padding-top:12px}.sh-role+.sh-role{margin-top:6px}
       .sh-role h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:6px;font-weight:600}.sh-role h4 ha-icon{--mdc-icon-size:18px;color:var(--secondary-text-color)}
       .sh-role h4 small{font-weight:400;color:var(--secondary-text-color)}.sh-role h4 a{font-weight:400;font-size:12px;color:var(--primary-color);cursor:pointer;margin-left:auto}
       .sh-ent{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:var(--secondary-background-color);margin-bottom:6px;flex-wrap:wrap;font-size:13px}
@@ -1597,7 +1603,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const sugg = (R.byArea[r.area] || []).filter(id => !assigned.has(id) && !inAp.has(id));
     html.push(`<div class="sh-role"><h4><ha-icon icon="mdi:plus-circle-outline"></ha-icon>${t('Add')}</h4>
       ${sugg.length || apsOff.length ? `<div class="sh-hint" style="margin-bottom:6px">${t('Also in this area:')}</div><div class="sh-sugg">${apsOff.map(a => `<button class="sh-chip" data-addap="${esc(a.device)}"><ha-icon icon="mdi:plus"></ha-icon>${apName(a)}</button>`).join('')}${sugg.slice(0, 30).map(id => `<button class="sh-chip" data-addent="${id}"><ha-icon icon="mdi:plus"></ha-icon>${nm(id)}</button>`).join('')}</div>` : ''}
-      <div class="sh-anyslot" style="margin-top:8px"></div></div>`);
+      <div class="sh-anyslot" style="margin:12px 0 16px"></div></div>`);
     // entities in no room at all
     const free = this._unassigned();
     html.push(`<details class="sh-box" ${this._freeOpen ? 'open' : ''} data-free> <summary><b>${t('Not in any room ({0})', free.length)}</b><span class="sh-hint">${t('tap to add here')}</span></summary>
