@@ -631,9 +631,10 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-add .sh-chips{margin-bottom:10px}.sh-chips button ha-icon{--mdc-icon-size:16px;margin-inline-end:6px;vertical-align:-3px}.sh-pals{display:flex;flex-direction:column}
       .sh-pal button.on{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 14%,transparent)}
       .sh-search{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
-      .sh-cols{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px 12px;border:1px solid var(--divider-color);border-radius:12px}.sh-cols button[disabled]{opacity:.4;cursor:default}
+      .sh-cols{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px 12px;border:1px solid var(--divider-color);border-radius:12px}.sh-cols button[disabled]{opacity:.4;cursor:default}.sh-cols [data-said]{justify-content:center;color:var(--success-color,#22c55e);border-color:currentColor}.sh-cols [data-said=no]{color:var(--error-color,#ef4444)}
       .sh-col{display:flex;align-items:center;gap:8px;font-size:13px}.sh-col .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.sh-col .sw{width:22px;height:22px;flex:none;border-radius:6px;border:1px solid var(--divider-color)}
-      .sh-col input{width:92px;font:inherit;font-family:monospace;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
+      .sh-chand{width:100%;box-sizing:border-box}.sh-col input,.sh-chand{direction:ltr}.sh-chand,.sh-col input{font:inherit;font-family:monospace;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
+      .sh-col input{width:92px}
       .sh-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--divider-color);color:var(--secondary-text-color)}
     </style>
     <div class="sh-ed" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
@@ -2408,13 +2409,21 @@ class SweetHomeCardEditor extends HTMLElement {
   // the choices of one automation, kept on this device too: a Node-RED flow leaves nothing in Home Assistant to read them from
   _stKept(id) { try { const v = JSON.parse(devGet(`stauto:${id}`) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
   _stKeep(id, A) { devSet(`stauto:${id}`, JSON.stringify({ action: A.action, warn: A.warn, notify: A.notify, net: A.net })); }
-  // copies a text (Home Assistant opened over http has no clipboard API: the older way), or shows it to be copied by hand
+  // puts a text on the clipboard → did it work. Home Assistant opened over http has no clipboard API: the older way, from a field
+  // put for a moment in `host` (a dialog lets nothing outside it take the focus)
+  async _toClip(text, host) {
+    if (navigator.clipboard?.writeText) try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* not allowed here */ }
+    const had = this.getRootNode().activeElement, area = Object.assign(document.createElement('textarea'), { value: text, readOnly: true }); area.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px';
+    host.appendChild(area); area.focus({ preventScroll: true }); area.select(); area.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* not allowed either */ }
+    area.remove(); had?.focus?.({ preventScroll: true }); return ok;
+  }
+  // copies a text and says so, or shows it to be copied by hand
   async _stCopy(after, text, said) {
     const box = document.createElement('div'); box.className = 'sh-medset'; box.dataset.stCopied = '';
     after.parentNode.querySelectorAll('[data-st-copied]').forEach(x => x.remove()); after.after(box);
     const area = Object.assign(document.createElement('textarea'), { className: 'sh-search', value: text, readOnly: true, rows: 5 }); area.style.cssText = 'width:100%;box-sizing:border-box;font-family:monospace;font-size:12px;direction:ltr';
-    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* not allowed here */ }
-    if (!ok) { box.appendChild(area); area.focus({ preventScroll: true }); area.select(); try { ok = document.execCommand('copy'); } catch (e) { /* not allowed either */ } if (ok) area.remove(); }
+    const ok = await this._toClip(text, box); if (!ok) { box.appendChild(area); area.focus({ preventScroll: true }); area.select(); }
     box.prepend(Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: ok ? said : t('This browser did not allow copying: select this text and copy it.') }));
   }
   // When the time is up → Also block on the network: with what (AdGuard Home, Pi-hole, a switch), its address, the TV's own, and
@@ -2878,14 +2887,24 @@ class SweetHomeCardEditor extends HTMLElement {
     if (!rows.length) return;
     const cur = ([, key, , d]) => (typeof f[key] === 'string' && hex2rgb(f[key]) ? f[key].toLowerCase() : d || '');
     const clip = this._colClip;
+    // the button just used says so for a moment, also when the editor is redrawn meanwhile: { at: the piece, k: which, ok, text, w: its width }
+    const at = JSON.stringify([this._mode, this._sel, this._fsel, this._dsel]), said = this._colSaid?.at === at ? this._colSaid : null, face = (k, icon, label = '') => (said?.k !== k ? `<ha-icon icon="${icon}"></ha-icon>${label}` : `<ha-icon icon="${said.ok ? 'mdi:check' : 'mdi:alert-circle-outline'}"></ha-icon>${label && t(!said.ok ? 'Not copied' : k === 'paste' ? 'Pasted' : 'Copied')}`);
+    const mark = k => (said?.k === k ? ` data-said="${said.ok ? 'ok' : 'no'}" style="min-width:${said.w}px"` : ''), FACES = { copy: ['mdi:content-copy', t('Copy colors')], paste: ['mdi:content-paste', t('Paste colors')] };
     const box = document.createElement('div'); box.className = 'sh-cols';
     box.innerHTML = `<div class="sh-row"><b style="flex:1">${t('Color codes')}</b>
-      <button data-ccopy title="${t('Copy all of this piece\'s colors')}"><ha-icon icon="mdi:content-copy"></ha-icon>${t('Copy colors')}</button>
-      <button data-cpaste ${clip ? '' : 'disabled'} title="${clip ? esc(t('Paste the copied colors ({0})', [clip.main, ...Object.values(clip.parts)].filter(Boolean).join(', '))) : t('Copy the colors of another piece first')}"><ha-icon icon="mdi:content-paste"></ha-icon>${t('Paste colors')}</button></div>
+      <button data-ccopy${mark('copy')} title="${t('Copy all of this piece\'s colors')}">${face('copy', ...FACES.copy)}</button>
+      <button data-cpaste${mark('paste')} ${clip ? '' : 'disabled'} title="${clip ? esc(t('Paste the copied colors ({0})', [clip.main, ...Object.values(clip.parts)].filter(Boolean).join(', '))) : t('Copy the colors of another piece first')}">${face('paste', ...FACES.paste)}</button></div>
       ${rows.map((r, i) => { const v = cur(r); return `<label class="sh-col"><span class="sw" style="background:${v || (!r[0] && def) || 'transparent'}"></span><span class="nm">${esc(t(r[2]))}</span>
-        <input data-ci="${i}" value="${esc(v)}" placeholder="${t('Default')}" spellcheck="false" autocomplete="off" maxlength="7"><button type="button" class="sh-x" data-cc="${i}" title="${t('Copy code')}" ${v ? '' : 'disabled'}><ha-icon icon="mdi:content-copy"></ha-icon></button><button type="button" class="sh-x" data-cr="${i}" title="${t('Reset to the default color')}" aria-label="${t('Reset to the default color')}" ${f[r[1]] != null ? '' : 'disabled'}><ha-icon icon="mdi:restore"></ha-icon></button></label>`; }).join('')}`;
+        <input data-ci="${i}" value="${esc(v)}" placeholder="${t('Default')}" spellcheck="false" autocomplete="off" maxlength="7"><button type="button" class="sh-x" data-cc="${i}"${mark(i)} title="${t(said?.k === i && said.ok ? 'Copied' : 'Copy code')}" aria-label="${t(said?.k === i && said.ok ? 'Copied' : 'Copy code')}" ${v ? '' : 'disabled'}>${face(i, 'mdi:content-copy')}</button><button type="button" class="sh-x" data-cr="${i}" title="${t('Reset to the default color')}" aria-label="${t('Reset to the default color')}" ${f[r[1]] != null ? '' : 'disabled'}><ha-icon icon="mdi:restore"></ha-icon></button></label>`; }).join('')}${said && !said.ok ? `<div class="sh-hint">${t('This browser did not allow copying: select this text and copy it.')}</div><input class="sh-chand" readonly value="${esc(said.text)}">` : ''}`;
+    box.querySelector('.sh-chand')?.addEventListener('focus', e => e.target.select());
     const old = slot.querySelector('.sh-cols'); if (old) old.replaceWith(box); else slot.appendChild(box);
-    const put = text => { try { navigator.clipboard?.writeText(text)?.catch?.(() => {}); } catch (e) { /* no clipboard: the card's own copy still works */ } };
+    const redraw = had => { if (!box.isConnected) return; this._colourCodes(slot, f, mainLabel, def); if (had) slot.querySelector('.sh-cols [data-said]')?.focus({ preventScroll: true }); };
+    const say = (k, ok, b, text = '') => { // back to its own face in place, so a code being typed is left alone; a text to copy by hand stays
+      this._colSaid = { at, k, ok, text, w: said?.k === k ? said.w : Math.ceil(b.getBoundingClientRect().width) }; clearTimeout(this._colSaidT);
+      if (ok) this._colSaidT = setTimeout(() => { this._colSaid = null; this._colCalm?.(); }, 2000);
+    };
+    this._colCalm = () => { const b = box.querySelector('[data-said]'); if (!b) return; const [icon, label = ''] = 'ccopy' in b.dataset ? FACES.copy : 'cpaste' in b.dataset ? FACES.paste : ['mdi:content-copy']; delete b.dataset.said; b.style.minWidth = ''; if ('cc' in b.dataset) { b.title = t('Copy code'); b.setAttribute('aria-label', b.title); } b.innerHTML = `<ha-icon icon="${icon}"></ha-icon>${label}`; };
+    const copy = async (k, b, text, c) => { this._colClip = c; const had = this.getRootNode().activeElement === b, ok = await this._toClip(text, box); say(k, ok, b, text); redraw(had); }; // the card's own copy works either way, for Paste colors
     box.querySelectorAll('[data-ci]').forEach(inp => {
       const r = rows[+inp.dataset.ci];
       const apply = () => {
@@ -2901,21 +2920,21 @@ class SweetHomeCardEditor extends HTMLElement {
     });
     box.querySelectorAll('[data-cc]').forEach(b => b.addEventListener('click', e => {
       e.preventDefault(); const r = rows[+b.dataset.cc], v = cur(r); if (!v) return;
-      put(v); this._colClip = { main: v, parts: {} }; this._render(); // one code: pasted as a main colour
+      copy(+b.dataset.cc, b, v, { main: v, parts: {} }); // one code: pasted as a main color
     }));
     box.querySelectorAll('[data-cr]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); delete f[rows[+b.dataset.cr][1]]; this._emit(); this._render(); }));
-    box.querySelector('[data-ccopy]').addEventListener('click', () => {
+    box.querySelector('[data-ccopy]').addEventListener('click', e => {
       const c = { main: undefined, parts: {} };
       for (const r of rows) { const v = cur(r); if (!v) continue; if (r[0]) c.parts[r[0]] = v; else c.main = v; }
-      this._colClip = c; put([c.main, ...Object.values(c.parts)].filter(Boolean).join(' ')); this._render();
+      const text = [c.main, ...Object.values(c.parts)].filter(Boolean).join(' '); if (text) copy('copy', e.currentTarget, text, c);
     });
-    box.querySelector('[data-cpaste]').addEventListener('click', () => {
+    box.querySelector('[data-cpaste]').addEventListener('click', e => {
       const c = this._colClip; if (!c) return;
       for (const r of rows) {
         const v = r[0] ? c.parts[r[0]] : c.main;
         if (v) f[r[1]] = v;
       }
-      this._emit(); this._render();
+      say('paste', true, e.currentTarget); this._emit(); this._render();
     });
   }
 

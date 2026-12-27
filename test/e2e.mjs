@@ -3320,6 +3320,22 @@ try {
   await p.evaluate(() => { const r = editor._config.house.rooms[0]; editor.querySelector('[data-ccopy]').click(); r.furniture.push({ type: 'sofa', x: 3, z: 4, w: 2, d: 0.9, back: 'n' }, { type: 'chair', x: 1, z: 4 }); editor._fsel = 1; editor._render(); editor.querySelector('[data-cpaste]').click(); editor._fsel = 2; editor._render(); editor.querySelector('[data-cpaste]').click(); });
   check('…Copy colors / Paste colors gives another sofa the same colors, and a chair the main one', await p.evaluate(() => { const [, s, c] = editor._config.house.rooms[0].furniture; return s.color === '#e2725b' && s.cushion === '#7c3aed' && s.pillow === '#e2e8f0' && c.color === '#e2725b' && c.seat === undefined; }));
   await p.evaluate(() => { editor._config.house.rooms[0].furniture.splice(1); editor._fsel = 0; editor._emit(); editor._render(); });
+  { // each copy reaches the clipboard and says so, over http too (no clipboard API: the older way); refused: the codes are shown; paste says so
+    const r = await p.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), was = Object.getOwnPropertyDescriptor(navigator, 'clipboard'), exec = document.execCommand, out = {}, q = s => editor.querySelector('.sh-cols ' + s);
+      const face = s => [q(s).dataset.said || '', q(s).textContent.trim(), q(s + ' ha-icon').getAttribute('icon')].join('|'), clip = v => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: v });
+      let got = ''; clip({ writeText: async x => { got = x; } });
+      q('[data-cc="1"]').click(); await wait(20); out.one = [got, face('[data-cc="1"]'), q('[data-cc="1"]').title, face('[data-ccopy]')];
+      got = ''; clip(undefined); let field = null; document.execCommand = c => { const a = document.activeElement; field = a.closest('.sh-cols') && a.value.slice(a.selectionStart, a.selectionEnd); return c === 'copy'; };
+      q('[data-ccopy]').click(); await wait(20); out.http = [field, face('[data-ccopy]'), face('[data-cc="1"]'), !!q('textarea')];
+      q('[data-cpaste]').click(); await wait(20); out.paste = face('[data-cpaste]');
+      document.execCommand = () => false; q('[data-cc="0"]').click(); await wait(20); out.no = [face('[data-cc="0"]'), q('.sh-chand')?.value, q('[data-cpaste]').disabled];
+      document.execCommand = () => true; q('[data-cc="0"]').click(); await wait(20); out.hand = !!q('.sh-chand'); await wait(2100); out.calm = [face('[data-cc="0"]'), q('[data-cc="0"]').title];
+      delete editor._config.house.rooms[0].furniture[0].pillow; editor._emit(); editor._render(); // pasted onto itself: its default pillow became its own
+      document.execCommand = exec; if (was) Object.defineProperty(navigator, 'clipboard', was); else delete navigator.clipboard;
+      const want = { one: ['#7c3aed', 'ok||mdi:check', 'Copied', '|Copy colors|mdi:content-copy'], http: ['#e2725b #7c3aed #e2e8f0', 'ok|Copied|mdi:check', '||mdi:content-copy', false], paste: 'ok|Pasted|mdi:check', no: ['no||mdi:alert-circle-outline', '#e2725b', false], hand: false, calm: ['||mdi:content-copy', 'Copy code'] };
+      return JSON.stringify(out) === JSON.stringify(want) || JSON.stringify(out);
+    }); check('…each copy reaches the clipboard, over http too, and the buttons say Copied / Pasted; refused, the codes are shown', r === true, r); }
   // back to the default color with a tap, for the main color and a part; a counter's material brings its own color, which is not saved
   { const r = await p.evaluate(() => {
     const f = () => editor._config.house.rooms[0].furniture[0], keep = JSON.stringify(f()), reset = i => editor.querySelector(`.sh-cols [data-cr="${i}"]`), out = {}, q = n => editor.querySelector(`.sh-piece ha-form [name=${n}]`), pick = (n, v) => { const x = q(n); x.value = v; x.dispatchEvent(new Event('change')); };

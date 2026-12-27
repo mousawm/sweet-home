@@ -6,8 +6,10 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Color codes: the copy button next to each code (and Copy colors) now puts it on the clipboard when Home Assistant is opened over http too.
 
 ### Changed
+- Color codes: the copy and paste buttons turn green with a check (Copied, Pasted) for a moment. If the browser refuses to copy, the codes are shown to copy by hand.
 
 ### Added
 
