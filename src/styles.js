@@ -1012,6 +1012,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .ychev{--mdc-icon-size:16px;color:var(--mu);flex:none}[dir=rtl] .ychev{transform:scaleX(-1)}
 .ysum{padding:14px;border-radius:16px;background:var(--panel2);border:1px solid var(--line);margin-bottom:12px;display:flex;flex-direction:column;gap:10px}.ysum>div:first-child{display:flex;align-items:baseline;gap:8px}
 .ysum b{font-size:26px;font-weight:700}.ysum span{flex:1;font-size:13px;color:var(--mu)}.ysum em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--c);display:inline-flex;align-items:center;gap:3px}.ysum .bar{height:8px;border-radius:4px}
+.yrow.apu{cursor:default}.apu small{padding:0;margin:0;font-size:11px;color:var(--mu);line-height:1.35}.apu small u{text-decoration:none;color:var(--teal);font-weight:600}.apct{flex:none;min-width:40px;text-align:end;font-size:14px;font-weight:700;color:var(--c)}
 .ysec{font-size:12px;font-weight:600;color:var(--mu);margin:4px 2px 8px}
 .yseg{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(var(--ink),.05);margin-bottom:12px}.yseg button{flex:1;min-height:44px;border:0;border-radius:10px;background:none;color:var(--mu);font:inherit;font-size:12.5px;cursor:pointer}.yseg button.on{background:var(--panel);color:var(--tx);font-weight:600;box-shadow:0 1px 0 rgba(var(--ink),.08) inset}
 .mbtns{display:flex;flex-wrap:wrap;gap:8px;margin:0} /* the Media card's own buttons (panels.media.buttons) as chips, under Quick actions */

@@ -63,6 +63,13 @@ Each item of `house.rooms`:
   temperature: sensor.bedroom_temperature
   humidity: sensor.bedroom_humidity
   motion: [binary_sensor.bedroom_motion]
+  count: sensor.bedroom_person_count     # "People Detected" in the room's panel: one sensor or a list, no template sensor
+                                         # needed. A count (Frigate's person count of a camera or zone, an mmWave
+                                         # sensor's target count, a people counter), an on / off person or presence
+                                         # sensor (shows Detected / None), or a phone's room sensor (Bermuda, ESPresense:
+                                         # its state is the room's name). Not set: the counts found in the area;
+                                         # `false` hides it. Counts of the same room are not added up (the highest one
+                                         # shows); phones are. Card editor: the room → Devices → Add
   climate: climate.bedroom_ac
   media: media_player.bedroom_tv
   plugs: [switch.bedside_plug]

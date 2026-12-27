@@ -9,6 +9,8 @@ import { zbConfig } from './zigbee.js';
 import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
 import { carFind, carModel, guessModel, carKind } from './car.js';
 import { chargeMeter } from './carcost.js';
+import { isPeopleCount, peopleSensors } from './people.js';
+import { appIcon } from './appuse.js';
 import { cameraSensors } from './cameras.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
@@ -146,6 +148,7 @@ export function discoverRoom(R, areaId) {
     fan: ids.find(id => d(id) === 'fan') || null,
     plugs,
     media: ids.find(id => d(id) === 'media_player') || null,
+    count: peopleSensors(R, areaId).filter(id => !own.has(id)), // people.js
     // everything else worth a button in the room popup: blinds, plain switches, valves, vacuums…
     entities: ids.filter(id => OTHER_DOMAINS.includes(d(id)) && !R.isPlug(id)),
     appliances,
@@ -161,7 +164,7 @@ const OTHER_DOMAINS = ['cover', 'switch', 'valve', 'vacuum', 'humidifier', 'sire
 
 // Which room setting an entity belongs to (the YAML key of the room). Anything else is shown under "Other" (`entities`).
 // Single-value keys hold one entity; the others hold lists.
-export const ROLE_KEYS = ['lights', 'climate', 'temperature', 'humidity', 'motion', 'doors', 'locks', 'fan', 'plugs', 'media', 'entities'];
+export const ROLE_KEYS = ['lights', 'climate', 'temperature', 'humidity', 'motion', 'doors', 'locks', 'fan', 'plugs', 'media', 'count', 'entities'];
 export const SINGLE_ROLES = ['climate', 'temperature', 'humidity', 'fan', 'media'];
 export function roleOf(R, id) {
   const d = String(id).split('.')[0], dc = R.dc(id);
@@ -175,6 +178,7 @@ export function roleOf(R, id) {
   if (d === 'fan') return 'fan';
   if (d === 'switch' && (R.isPlug ? R.isPlug(id) : dc === 'outlet')) return 'plugs';
   if (d === 'media_player') return 'media';
+  if (isPeopleCount(R, id)) return 'count';
   return 'entities';
 }
 // the same room id the model gives a room config
@@ -891,7 +895,9 @@ export function buildModel(cfg = {}, hass) {
       noWalls: rc.walls === false || garage === 'open' || undefined, anchor: rc.anchor || undefined,
       lights: arr(pick('lights')), temp: pick('temperature', 'temp') || null, hum: pick('humidity', 'hum') || null,
       motion: arr(pick('motion')), doors: arr(pick('doors')), locks: arr(pick('locks')),
-      climate: pick('climate') || null, fan: pick('fan') || null, count: rc.count || null,
+      climate: pick('climate') || null, fan: pick('fan') || null, 
+      // people in the room (people.js): one sensor or several; not set: the counts found in the area, unless they have a row of their own (`entities`)
+      count: rc.count !== undefined ? arr(rc.count).filter(id => typeof id === 'string' && id) : (found.count || []).filter(id => !arr(rc.entities).some(e => (e?.entity || e?.id || e) === id)),
       plugs: arr(rc.plugs !== undefined ? rc.plugs : found.plugs).map(p => typeof p === 'string' ? { id: p, name: rc.names?.[p] || R.name(p), icon: R.plugIcon(p), power: R.powerOf(p) } : { icon: 'mdi:power-socket-eu', ...p, name: rc.names?.[p.id || p.entity] || p.name }),
       media: rc.media !== undefined ? rc.media : found.media || null,
       // names for this card only (`names`, and the older `light_names` for lights)
@@ -1504,16 +1510,22 @@ export function buildModel(cfg = {}, hass) {
       ytTimer: media.watch_timer || null, ytSelect: media.limit_select || null,
       ytBlock: media.block_switch || null, ytForce: media.unblock_switch || null,
       // screen time, one box each: the fields above (named with watch_name / watch_icon), then `screen_time`: a list of
-      // {name, icon, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch} (a TV, an app or a
+      // {name, icon, app, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch} (a TV, an app or a
       // child each); one without its watched-today entity is not shown. limit_selects: more pickers in the same box (a
       // weekend limit, a bedtime…), each `entity_id` or {entity, name, icon}; `selects` holds limit_select first (def: shown
       // as "Daily limit" when it has no name of its own)
-      screens: [{ name: media.watch_name, icon: media.watch_icon, watch_timer: media.watch_timer, limit_select: media.limit_select, limit_selects: media.limit_selects, block_switch: media.block_switch, unblock_switch: media.unblock_switch, tv: media.watch_tv },
+      screens: [{ name: media.watch_name, app: media.watch_app, icon: media.watch_icon, watch_timer: media.watch_timer, limit_select: media.limit_select, limit_selects: media.limit_selects, block_switch: media.block_switch, unblock_switch: media.unblock_switch, tv: media.watch_tv },
         ...arr(media.screen_time)].filter(x => x && typeof x === 'object' && x.watch_timer)
-        .map(x => ({ name: String(x.name || '').trim() || null, icon: x.icon || null, tvs: arr(x.tv).filter(id => typeof id === 'string'), timer: x.watch_timer, block: x.block_switch || null, force: x.unblock_switch || null,
+        .map(x => ({ name: String(x.name || x.app || '').trim() || null, icon: x.icon || appIcon(x.app), tvs: arr(x.tv).filter(id => typeof id === 'string'), timer: x.watch_timer, block: x.block_switch || null, force: x.unblock_switch || null,
           selects: [...(x.limit_select ? [{ id: x.limit_select, name: ownNames[x.limit_select] || null, icon: null, def: true }] : []),
             ...arr(x.limit_selects).map(o => (typeof o === 'string' ? { id: o } : { id: o?.entity || o?.id, name: String(o?.name || '').trim() || null, icon: o?.icon || null })).filter(o => o.id).map(o => ({ icon: null, ...o, name: o.name || ownNames[o.id] || null, def: false }))] })),
       // `tv` (watch_tv for the first): the TV it belongs to; shown on that TV's tab only (none: on every tab)
+      // the Apps used today button and its popup (appuse.js); `apps: false` hides it. limits: the daily limits it reads, of an app
+      // (`app`, watch_app for the first one; it needs no watch_timer: its time comes from the TV's history) or of a TV
+      apps: media.apps !== false,
+      limits: [{ name: media.watch_name, app: media.watch_app, watch_timer: media.watch_timer, limit_select: media.limit_select, tv: media.watch_tv }, ...arr(media.screen_time)]
+        .filter(x => x && typeof x === 'object' && x.limit_select)
+        .map(x => ({ app: String(x.app || '').trim() || null, name: String(x.name || '').trim() || null, timer: x.watch_timer || null, limit: x.limit_select, tvs: arr(x.tv).filter(id => typeof id === 'string') })),
       // buttons: `entity_id` or {entity, name, icon, presses, tv}: (tv: as for screen time) a switch turns on / off, a button is pressed, a script or scene runs;
       // presses: 2 asks for a second tap to confirm (turning a switch off is always one tap), 1 (default) acts at once
       buttons: arr(media.buttons).map(b => (typeof b === 'string' ? { id: b, confirm: false, tvs: [] } : { id: b?.entity || b?.id, name: b?.name || null, icon: b?.icon || null, confirm: Number(b?.presses) === 2, tvs: arr(b?.tv).filter(id => typeof id === 'string') })).filter(b => b.id),

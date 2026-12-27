@@ -3,6 +3,7 @@
 import { t as tr } from '../i18n.js';
 import { TV_APPS, LINK_MS, tvApp, isApp, isMoonfin, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../tvapp.js';
 import { durSec, textSec, fmtDur, stStatus } from '../screentime.js';
+import { appIcon, appList, appTimes, historyRows } from '../appuse.js';
 import { E, tc, esc, ic, clamp, BAD, skl, skPill, pretty, bidi, ago, domIcon, devGet, devSet, lightCss } from '../core.js';
 
 export class MediaPanels {
@@ -584,6 +585,40 @@ export class MediaPanels {
       + (picks ? `<div class="ysec">${tr('Limits')}</div><div class="picks col">${picks}</div>` : '')
       + `<button class="lrow" data-act="more" data-id="${x.timer}">${ic('mdi:chart-timeline-variant')}<span>${tr('History')}</span>${ic('mdi:chevron-right')}</button>`;
   }
+  // ---------- Apps used today (appuse.js): a button on the Media card; its popup lists the shown TV's apps, how long each
+  // was on screen since midnight, and how much of a limit that is. Read from the TVs' history when it opens, then every minute.
+  async _apuLoad(ids) {
+    if (this._apuBusy) return; this._apuBusy = true;
+    const now = Date.now(), from = new Date().setHours(0, 0, 0, 0), key = ids.join(); let rows = this._apu?.key === key && this._apu.from === from ? this._apu.rows : {}, err = false;
+    try { // with attributes: the app is one
+      const r = await this._hass.callWS({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(now).toISOString(), entity_ids: ids, minimal_response: false, no_attributes: false, significant_changes_only: false });
+      rows = Object.fromEntries(ids.map(id => [id, historyRows(r?.[id])]));
+    } catch (e) { err = true; console.warn('sweet-home apps used today', e); }
+    this._apu = { at: now, from, key, rows, err }; this._apuBusy = false;
+    if (this._info?.startsWith('apps:')) this._renderInfo();
+  }
+  _appsSheet(head, tv) {
+    const tvs = [...new Set([tv, ...this._tvList().map(x => x.id)])], from = new Date().setHours(0, 0, 0, 0), now = Date.now(), key = tvs.join();
+    const A = this._apu?.key === key && this._apu.from === from ? this._apu : null, name = (E.media.tvs || []).find(x => x.id === tv)?.name || tc(this.s(tv)?.attributes.friendly_name || tv);
+    if (!A || now - A.at > 60e3) setTimeout(() => this._apuLoad(tvs));
+    const H = sub => head('mdi:apps', tr('Apps used today'), sub);
+    if (!A) return H(name) + `<div class="mempty">${ic('mdi:timer-sand')}${tr('Loading…')}</div>`;
+    // the history, then what the TV does now (the recorder writes a few seconds late)
+    const T = Object.fromEntries(tvs.map(id => { const L = A.rows[id] || [], st = this.s(id), t = Date.parse(st?.last_updated || st?.last_changed) || 0;
+      return [id, appTimes(st && t > (L[L.length - 1]?.t ?? 0) + 500 ? [...L, { s: st.state, a: st.attributes, t }] : L, from, now)]; }));
+    const D = appList(tv, T, E.media.limits, { used: id => durSec(this.s(id)), lim: id => textSec(this.v(id)), known: this.s(tv)?.attributes.source_list || [] });
+    if (!D.rows.length) return H(name) + `<div class="mempty">${ic(A.err ? 'mdi:alert-circle-outline' : 'mdi:television-off')}${tr(A.err ? 'Couldn’t read the TV’s history.' : 'No apps used on this TV today.')}</div>`;
+    const col = (pct, limited) => (!limited ? '#f472b6' : pct >= 100 ? '#f43f5e' : pct >= 80 ? '#fbbf24' : '#f472b6'), all = D.lim ? D.total / D.lim * 100 : 0;
+    return H(name)
+      + `<div class="ysum" style="--c:${col(all, D.lim)}"><div><b>${esc(fmtDur(D.total, tr))}</b><span>${D.lim ? esc(tr('of {0}', fmtDur(D.lim, tr))) : ''}</span>${D.lim ? `<em>${Math.round(all)}%</em>` : ''}</div>${D.lim ? `<div class="bar"><i style="width:${Math.min(100, all).toFixed(1)}%"></i></div>` : ''}</div>`
+      + `<div class="yt">${D.rows.map(x => {
+        const icon = appIcon(x.name), nm = x.name || tr('Other');
+        const of = x.own ? tr('of its own limit: {0} of {1}', fmtDur(x.used, tr), fmtDur(x.lim, tr)) : x.lim != null ? tr('of the daily limit') : tr('of today’s time');
+        return `<div class="yrow apu" style="--c:${col(x.pct, x.lim != null)}"><span class="yav">${icon ? ic(icon) : x.name ? esc(Array.from(x.name)[0].toUpperCase()) : ic('mdi:application-outline')}</span>
+          <span class="ymid"><span class="ytop"><b><bdi>${esc(nm)}</bdi></b><em>${esc(fmtDur(x.sec, tr))}</em></span><span class="bar"><i style="width:${Math.min(100, x.pct).toFixed(1)}%"></i></span><small>${x.now ? `<u>${tr('On now')}</u> · ` : ''}${esc(of)}</small></span>
+          <b class="apct">${Math.round(x.pct)}%</b></div>`; }).join('')}</div>`
+      + (D.lim == null && !D.rows.some(x => x.own) ? `<div class="cchn">${ic('mdi:information-outline')}<span>${tr('No daily limit is set for this TV: the percentages are shares of today’s time.')}</span></div>` : '');
+  }
   // Access chosen in the sheet: By limit turns both switches off, Block now the Block switch on (and Force Unblock off),
   // Allow anyway Force Unblock on (and Block off)
   _stAccess(k, mode) {
@@ -636,6 +671,7 @@ export class MediaPanels {
       </div>
       ${a.volume_level != null ? `<div class="mvol"><button class="ibtn ${a.is_volume_muted ? 'on' : ''}" data-act="mus" data-op="mute" data-id="${M.tv}" aria-label="${tr(a.is_volume_muted ? 'Unmute' : 'Mute')}">${ic(a.is_volume_muted ? 'mdi:volume-off' : 'mdi:volume-high')}</button>${this.slider(M.tv, 'vol', Math.max(1, Math.round(a.volume_level * 100)), '#f472b6')}</div>` : ''}
       <div class="picks col">${this.pickChip(M.tv, 'source', 'Source', 'mdi:import')}</div>
+      ${E.media.apps && tv ? `<button class="lrow" data-act="info" data-kind="apps:${esc(M.tv)}">${ic('mdi:apps')}<span>${tr('Apps used today')}</span>${ic('mdi:chevron-right')}</button>` : ''}
       ${this._stRows(M.tv)}
       ${btns ? `<div class="ysh"><b>${tr('Quick actions')}</b></div>${btns}` : ''}
 `;

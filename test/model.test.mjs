@@ -7,6 +7,8 @@ import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEnti
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
 import { carSide } from '../src/carart.js';
 import { faceName, faceSensors, lastFace } from '../src/faces.js';
+import { isPeopleCount, peopleSensors, peopleIn } from '../src/people.js';
+import { appOf, appKey, appTimes, appList, historyRows } from '../src/appuse.js';
 import { camBase, cameraSensors, plateText } from '../src/cameras.js';
 import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
 import { brands } from './brands.mjs';
@@ -1987,6 +1989,73 @@ test('Moonfin: the play link, the ADB command (nothing but the id gets in it) an
   assert.ok(linkRefused('Starting: Intent { act=android.intent.action.VIEW dat=moonfin://play }\nError: Activity not started, unable to resolve Intent { … }'));
   assert.ok(!linkRefused('Starting: Intent { … }\nWarning: Activity not started, intent has been delivered to currently running top-most instance.') && !linkRefused(undefined));
   assert.ok(sameItem('0f8fad5b-d9cb-469f-a165-70867728950e', '0F8FAD5BD9CB469FA16570867728950E') && !sameItem('', undefined) && !sameItem('a', 'b'));
+});
+
+test('People in a room: the sensors that count people are found in its area, for Frigate, mmWave and people counters', () => {
+  const st = (id, state = '0') => [id, { entity_id: id, state, attributes: {} }];
+  const mk = (list, cfg = {}) => { const h = { states: Object.fromEntries(list.map(([id, s]) => st(id, s))), entities: Object.fromEntries(list.map(([id, , area = 'living']) => [id, { entity_id: id, area_id: area }])), devices: {}, areas: { living: { area_id: 'living', name: 'Living room' } } };
+    return { R: registry(h), room: buildModel({ house: { rooms: [{ area: 'living', rects: [[0, 0, 4, 4]], ...cfg }] } }, h).rooms[0] }; };
+  const yes = ['sensor.lounge_person_count', 'sensor.lounge_person_active_count', 'sensor.ld2450_presence_target_count', 'sensor.zone_1_all_target_count', 'sensor.fp2_people_counting', 'sensor.number_of_people', 'sensor.living_people', 'sensor.room_people_detected', 'sensor.hall_occupancy_count_2'];
+  const no = ['sensor.lounge_car_count', 'sensor.ld2450_moving_target_count', 'sensor.ld2450_still_target_count', 'sensor.people_today', 'sensor.person_count_reset', 'binary_sensor.lounge_person_occupancy'];
+  const { R } = mk([...yes, ...no].map(id => [id, '1']));
+  assert.deepEqual([...yes, ...no].filter(id => isPeopleCount(R, id)), yes);
+  assert.ok(!isPeopleCount(mk([['sensor.living_people', 'Sam, Lina']]).R, 'sensor.living_people'), 'names are not a count');
+  assert.deepEqual(peopleSensors(mk([[yes[0], '1'], [yes[1], '1'], ['light.a', 'on']]).R, 'living'), [yes[0]], 'the count of everyone, not of those who move');
+  assert.deepEqual(peopleSensors(mk([['camera.lounge', 'idle'], [yes[0], '2', null]]).R, 'living'), [yes[0]], 'a camera\'s count by the camera\'s name');
+  const L = [[yes[0], '2'], ['sensor.other', '1']];
+  assert.deepEqual(mk(L).room.count, [yes[0]]); assert.deepEqual(mk(L, { count: 'sensor.other' }).room.count, ['sensor.other'], 'your own first'); assert.deepEqual(mk(L, { count: false }).room.count, []); assert.deepEqual(mk(L, { count: [] }).room.count, []);
+  assert.deepEqual(mk(L, { entities: [yes[0]] }).room.count, [], 'one with a row of its own is not shown twice');
+  assert.equal(roleOf(R, yes[0]), 'count');
+});
+
+test('People in a room: what its sensors say together (counts, on / off, phones by room)', () => {
+  const S = o => Object.fromEntries(Object.entries(o).map(([id, s]) => [id, Array.isArray(s) ? { state: s[0], attributes: s[1] } : { state: s, attributes: {} }]));
+  const n = (o, places = ['Living room', 'living_room']) => peopleIn(Object.keys(o), S(o), places);
+  assert.deepEqual(n({ 'sensor.a': '2', 'sensor.b': '1' }), { n: 2, exact: true }, 'two cameras see the same people');
+  assert.deepEqual(n({ 'binary_sensor.a': 'on', 'binary_sensor.b': 'off' }), { n: 1, exact: false }); assert.deepEqual(n({ 'binary_sensor.a': 'off' }), { n: 0, exact: false });
+  assert.deepEqual(n({ 'sensor.a': '0', 'binary_sensor.b': 'on' }), { n: 1, exact: true });
+  assert.deepEqual(n({ 'sensor.sam_area': 'Living Room', 'sensor.lina_area': 'living_room', 'sensor.omar_area': 'Kitchen' }), { n: 2, exact: true }, 'each phone is another person');
+  assert.deepEqual(n({ 'device_tracker.sam': ['home', { area: 'Living room' }], 'person.lina': 'not_home' }), { n: 1, exact: true });
+  assert.deepEqual(n({ 'sensor.a': '2 people' }), { n: 2, exact: true }); assert.deepEqual(n({ 'sensor.a': '3.0' }), { n: 3, exact: true });
+  assert.equal(n({ 'sensor.a': 'unavailable' }), null); assert.equal(peopleIn([], {}), null); assert.equal(peopleIn(['sensor.gone'], {}), null);
+});
+
+test('Apps used today: the app\'s name from each TV integration, home screens and screensavers left out', () => {
+  const N = a => appOf(a);
+  assert.equal(N({ app_name: 'YouTube', app_id: 'com.google.android.youtube.tv' }), 'YouTube'); assert.equal(N({ app_id: 'com.netflix.ninja', source: 'com.netflix.ninja' }), 'Netflix');
+  assert.equal(N({ source: 'Netflix' }), 'Netflix'); assert.equal(N({ app_id: 'com.shahid.nettv' }), 'Shahid'); assert.equal(N({ source: 'HDMI 1' }), 'HDMI 1'); assert.equal(N({}), '');
+  for (const a of [{ app_id: 'com.google.android.apps.tv.launcherx' }, { app_id: 'com.amazon.tv.launcher', app_name: 'Home' }, { app_name: 'Roku' }, { source: 'Home' }, { app_id: 'com.google.android.apps.tv.dreamx', app_name: 'Ambient' }, { app_name: 'Android TV Home' }]) assert.equal(N(a), null, JSON.stringify(a));
+  assert.equal(N({ app_name: 'Home Assistant' }), 'Home Assistant');
+  assert.ok(appKey('YouTube time') === appKey('youtube') && appKey('YouTube Kids') !== appKey('YouTube') && appKey('Disney+') !== appKey('Disney') && appKey('شاهد') === 'شاهد' && appKey('Time') === 'time');
+});
+
+test('Apps used today: the time of each app, and the share of its own limit, of the daily limit or of the day', () => {
+  const M = 60e3, H = 60 * M, t0 = 1e12, yt = { app_name: 'YouTube' }, nf = { app_name: 'Netflix' }, at = (m, s, a) => ({ s, a, t: t0 + m * M });
+  const A = appTimes([at(-30, 'playing', yt), at(20, 'paused', yt), at(30, 'idle', yt), at(60, 'on', { app_id: 'com.google.android.tvlauncher' }), at(70, 'playing', nf), at(100, 'off', {}), at(110, 'playing', yt)], t0, t0 + 2 * H);
+  assert.deepEqual([...A.values()], [{ name: 'YouTube', sec: 40 * 60, now: true }, { name: 'Netflix', sec: 30 * 60, now: false }], 'from midnight, the last one until now');
+  assert.deepEqual([...appTimes([], t0, t0 + H)], []);
+  assert.deepEqual(historyRows([{ s: 'on', a: yt, lu: 5 }, { s: 'off', lu: 9, lc: 7 }]), [{ s: 'on', a: yt, t: 5000 }, { s: 'off', a: yt, t: 9000 }]);
+  const T = { tv: A, tv2: new Map([['youtube', { name: 'YouTube', sec: 20 * 60, now: false }]]) }, V = { day: 2 * 3600, yt: 3600, off: null };
+  const L = (limits, used = () => null) => appList('tv', T, limits, { used, lim: id => V[id] }), pct = r => r.rows.map(x => [x.name, Math.round(x.pct), x.own]);
+  const day = { app: null, name: 'Kids', timer: 'sensor.k', limit: 'day', tvs: ['tv'] }, own = { app: 'YouTube', name: null, timer: null, limit: 'yt', tvs: [] };
+  assert.deepEqual(pct(L([])), [['YouTube', 57, false], ['Netflix', 43, false]]); assert.equal(L([]).lim, null); assert.equal(L([]).total, 70 * 60);
+  assert.deepEqual(pct(L([day])), [['YouTube', 33, false], ['Netflix', 25, false]]);
+  assert.deepEqual(pct(L([day, own])), [['YouTube', 100, true], ['Netflix', 25, false]], 'its own limit, on every TV it covers (40 + 20 min of 1 h)');
+  assert.deepEqual(pct(L([day, { ...own, tvs: ['tv'] }])), [['YouTube', 67, true], ['Netflix', 25, false]]);
+  assert.deepEqual(pct(L([day, { ...own, timer: 'sensor.y' }], () => 1800))[0], ['YouTube', 50, true], 'its own sensor counts');
+  assert.deepEqual(pct(L([day, { ...own, app: null, name: 'YouTube time' }]))[0], ['YouTube', 100, true], 'named like the app');
+  assert.deepEqual(pct(L([day, { ...own, limit: 'off' }]))[0], ['YouTube', 33, false], 'no limit picked today');
+  assert.equal(L([{ ...own, app: null, name: 'Netflix', tvs: ['tv2'] }]).lim, null, 'a limit of another TV');
+  assert.equal(L([{ ...day, limit: 'yt', tvs: [] }, day]).lim, 7200, 'the one linked to this TV first');
+  assert.equal(L([{ ...own, app: 'Shahid' }]).lim, null, 'an app\'s limit is never the TV\'s');
+});
+
+test('Screen time: an app\'s limit without a sensor shows no row, but counts for the Apps used today', () => {
+  const E = media => buildModel({ panels: { media } }, { states: {}, entities: {}, devices: {}, areas: {} }).E.media;
+  const m = E({ watch_timer: 'sensor.w', watch_app: 'Netflix', limit_select: 'select.w', screen_time: [{ app: 'YouTube', limit_select: 'select.y' }, { name: 'Kids', watch_timer: 'sensor.k', limit_select: 'select.k', tv: 'media_player.x' }, { name: 'x', watch_timer: 'sensor.z' }] });
+  assert.deepEqual(m.screens.map(x => x.name), ['Netflix', 'Kids', 'x']); assert.equal(m.screens[0].icon, 'mdi:netflix');
+  assert.deepEqual(m.limits.map(x => [x.app, x.name, x.timer, x.limit, x.tvs.join()]), [['Netflix', null, 'sensor.w', 'select.w', ''], ['YouTube', null, null, 'select.y', ''], [null, 'Kids', 'sensor.k', 'select.k', 'media_player.x']]);
+  assert.ok(m.apps && E({}).apps && !E({ apps: false }).apps);
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

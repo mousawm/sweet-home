@@ -13,6 +13,8 @@ import { dashNames, setDashName } from './names.js';
 import { TV_APPS, tvApp } from './tvapp.js';
 import { CAR_MODELS } from './car.js';
 import { faceSensors } from './faces.js';
+import { isPeopleCount } from './people.js';
+import { appKey, appOf, COMMON_APPS } from './appuse.js';
 import { cameraSensors } from './cameras.js';
 import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel, OWN_KEYS } from './energysrc.js';
 import { xmasMode } from './christmas.js';
@@ -108,6 +110,7 @@ const ROLES = [
   ['temperature', 'Temperature', 'temp', 'mdi:thermometer'], ['humidity', 'Humidity', 'hum', 'mdi:water-percent'],
   ['motion', 'Motion & presence', 'motion', 'mdi:motion-sensor'], ['doors', 'Doors', 'doors', 'mdi:door'], ['locks', 'Locks', 'locks', 'mdi:lock'],
   ['plugs', 'Plugs', 'plugs', 'mdi:power-socket-eu'], ['fan', 'Fan', 'fan', 'mdi:fan'], ['media', 'TV / media player', 'media', 'mdi:television'],
+  ['count', 'People Detected', 'count', 'mdi:account-multiple'],
   ['entities', 'Other', 'entities', 'mdi:dots-horizontal-circle-outline'],
 ];
 const LIGHT_FX = [['', 'Ceiling light'], ['pendant', 'Hanging light'], ['spots', 'Spots'], ['strip', 'LED strip'], ['tv', 'TV backlight'], ['pedestal', 'Garden pedestal'], ['wall', 'Wall lantern'], ['uplight', 'In-ground uplight']];
@@ -1601,6 +1604,10 @@ class SweetHomeCardEditor extends HTMLElement {
     box.innerHTML = html.join('');
     // any entity
     box.querySelector('.sh-anyslot').appendChild(this._form([{ name: 'add', selector: { entity: {} } }], { add: '' }, v => { if (v.add) { this._addEntity(r, v.add, found); } }, { add: t('Any entity') }));
+    // who is in the room: also an on / off or a room sensor, which would go under Motion or Other
+    box.querySelector('.sh-anyslot').appendChild(this._form([{ name: 'people', selector: { entity: { domain: ['sensor', 'binary_sensor', 'input_number', 'input_boolean', 'device_tracker', 'person'] } } }], { people: '' }, v => {
+      if (!v.people) return; const [ids] = lists.count; if (!ids.includes(v.people)) r.count = [...ids, v.people]; this._emit(); this._render();
+    }, { people: t('People in the room: a count, a person or presence sensor, or a phone’s room sensor') }));
     box.querySelectorAll('[data-addent]').forEach(b => b.addEventListener('click', () => this._addEntity(r, b.dataset.addent, found)));
     box.querySelectorAll('[data-reset]').forEach(a => a.addEventListener('click', () => { delete r[a.dataset.reset]; if (a.dataset.reset === 'appliances') delete r.exclude_appliances; this._emit(); this._render(); }));
     box.querySelectorAll('[data-rmap]').forEach(b => b.addEventListener('click', () => this._showAp(r, found, b.dataset.rmap, false)));
@@ -2077,9 +2084,9 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   _carForms(det, cur, schema, data, onForm, labels, set) {
     const pick = (sc, names) => sc.flatMap(f => (f.type === 'grid' ? (g => (g.length ? [{ ...f, schema: g }] : []))(pick(f.schema, names)) : names(f.name) ? [f] : []));
-    const form = names => { const sc = pick(schema, names); if (!sc.length) return null; const dt = {};
+    const form = (names, on = onForm) => { const sc = pick(schema, names); if (!sc.length) return null; const dt = {};
       const fill = l => l.forEach(f => (f.type === 'grid' ? fill(f.schema) : (dt[f.name] = data[f.name]))); fill(sc);
-      return this._form(sc, dt, onForm, labels); };
+      return this._form(sc, dt, on, labels); };
     const TOP = ['device', 'model', 'name', 'color', 'drive', 'battery', 'range'];
     const CHARGE = ['charging', 'power', 'status', 'time', 'charge_switch', 'charge_start', 'charge_stop', 'charge_limit', 'charge_current',
       'energy_meter', 'price', 'month_start_day', 'energy_per_charge', 'cost_per_charge', 'energy_month', 'cost_month', 'energy_year', 'cost_year'];
@@ -2094,7 +2101,12 @@ class SweetHomeCardEditor extends HTMLElement {
       const sw = document.createElement('ha-switch'); sw.checked = on; sw.dataset.carCard = key; sw.setAttribute('aria-label', t(title));
       sw.addEventListener('change', () => { const o = { ...cur }; if (sw.checked) delete o[key]; else o[key] = false; set('car', Object.keys(o).length ? o : undefined); this._render(); });
       box.querySelector('.sh-calg-h').appendChild(sw);
-      if (on) { const f = form(names); if (f) box.appendChild(f); }
+      if (on && key === 'charging_card') { // the charging power, then its name (this dashboard's name for it, names.js), then the rest
+        const P1 = ['charging', 'power'], id = typeof cur.power === 'string' ? cur.power : '';
+        box.appendChild(form(n => P1.includes(n), v => { onForm(v); if ((v.power || '') !== id) this._render(); })); // the name field comes and goes with it
+        if (id) box.appendChild(this._nameForm(id, {}, [{ name: 'name', selector: { text: {} } }], {}, (v, typing) => this._emit(typing), { name: 'Charging power name (empty: the entity’s name)' }));
+        box.appendChild(form(n => names(n) && !P1.includes(n)));
+      } else if (on) { const f = form(names); if (f) box.appendChild(f); }
       det.appendChild(box);
     }
   }
@@ -2150,6 +2162,12 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   // Media, in three parts that fold, each with a line of what it holds: TVs, Screen time (one fold per screen
   // time) and Buttons (one fold per button). Which ones are open is kept while the editor is.
+  // the app a limit is for: the apps the card's TVs know (their list, the one on now), then the common ones; any other can be typed
+  _appField(tvs, cur) {
+    const L = new Map(), add = n => { if (n && !L.has(appKey(n))) L.set(appKey(n), n); };
+    add(cur); for (const x of tvs) { const a = this._hass.states[x.id]?.attributes || {}; add(appOf(a)); arr(a.source_list).forEach(s => add(appOf({ source: s }))); } COMMON_APPS.forEach(add);
+    return { name: 'app', selector: { select: { mode: 'dropdown', custom_value: true, options: [{ value: '', label: t('No: the whole TV') }, ...[...L.values()].map(n => ({ value: n, label: n }))] } } };
+  }
   _mediaForms(det, P, schema, data, onForm, labels) {
     const form = names => { const sc = schema.filter(f => names.includes(f.name)); return this._form(sc, Object.fromEntries(sc.map(f => [f.name, data[f.name]])), onForm, labels); };
     const M = typeof P.media === 'object' && P.media ? P.media : {}, tvs = buildModel(this._config, this._hass).E.media.tvs || [];
@@ -2157,6 +2175,12 @@ class SweetHomeCardEditor extends HTMLElement {
     const n = arr(M.buttons).length, st = arr(M.screen_time).length + (this._stFirst(M) ? 1 : 0);
     this._medFold(det, 'tvs', 'mdi:television', t('TVs'), [tvs.length ? tvs.map(x => x.name).join(', ') : t('No TV found')], { media: 'tvs' }).appendChild(form(['player']));
     this._screenTimeOptions(this._medFold(det, 'screen', 'mdi:timer-sand', t('Screen time'), [st ? t('{0} set', st) : t('None yet')], { media: 'screen' }), P);
+    const ap = this._medFold(det, 'apps', 'mdi:apps', t('Apps used today'), [t(M.apps === false ? 'Off' : 'On')], { media: 'apps' });
+    ap.appendChild(this._form([{ name: 'apps', selector: { boolean: {} } }], { apps: M.apps !== false }, v => {
+      const m = { ...(typeof P.media === 'object' && P.media ? P.media : {}) }; if (v.apps === false) m.apps = false; else delete m.apps;
+      if (Object.keys(m).length) P.media = m; else delete P.media; this._config.panels = P; this._emit(); this._render();
+    }, { apps: 'Show the Apps used today button' }));
+    ap.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('Each app’s time today on the TV and how much of the daily limit it is, read from Home Assistant’s history: no sensor needed. For an app with a limit of its own, add a screen time and pick the app in it.'))}</div>`);
     const b = this._medFold(det, 'buttons', 'mdi:gesture-tap-button', t('Buttons'), [n ? t('{0} set', n) : t('None yet')], { media: 'buttons' });
     b.appendChild(form(['buttons'])); this._mediaButtonOptions(b, P);
   }
@@ -2171,11 +2195,11 @@ class SweetHomeCardEditor extends HTMLElement {
   // Media → Screen time: one fold per TV or child. The first can be written on the panel itself (watch_timer,
   // limit_select, limit_selects, block_switch, unblock_switch, with watch_name / watch_icon / watch_tv); the others, and
   // every one added here, are in `screen_time` ({name, icon, tv, watch_timer…} each). Both are edited the same way.
-  _stFirst(M) { return ['watch_timer', 'limit_select', 'limit_selects', 'block_switch', 'unblock_switch', 'watch_name', 'watch_icon', 'watch_tv'].some(k => arr(M[k]).length); }
+  _stFirst(M) { return ['watch_timer', 'limit_select', 'limit_selects', 'block_switch', 'unblock_switch', 'watch_name', 'watch_icon', 'watch_app', 'watch_tv'].some(k => arr(M[k]).length); }
   _screenTimeOptions(box, P) {
     const cur = () => (typeof P.media === 'object' && P.media ? P.media : {});
     const save = (m, redraw) => { if (Object.keys(m).length) P.media = m; else delete P.media; this._config.panels = P; this._emit(!redraw); if (redraw) this._render(); }; // P: the panels form's own object (its other fields read it)
-    const own = k => ({ name: 'watch_name', icon: 'watch_icon', tv: 'watch_tv' })[k] || k, ALL = ['name', 'icon', 'tv', 'watch_timer', 'limit_select', 'limit_selects', 'block_switch', 'unblock_switch'];
+    const own = k => ({ name: 'watch_name', icon: 'watch_icon', app: 'watch_app', tv: 'watch_tv' })[k] || k, ALL = ['name', 'icon', 'app', 'tv', 'watch_timer', 'limit_select', 'limit_selects', 'block_switch', 'unblock_switch'];
     // read and change one: key 'first' (on the panel) or its place in screen_time
     const read = key => { if (key === 'first') return Object.fromEntries(ALL.filter(k => cur()[own(k)] != null).map(k => [k, cur()[own(k)]])); const o = arr(cur().screen_time)[key]; return typeof o === 'object' && o ? o : {}; };
     const write = (key, add, redraw) => { // '' or an empty list clears a field
@@ -2187,25 +2211,27 @@ class SweetHomeCardEditor extends HTMLElement {
     const tvs = buildModel(this._config, this._hass).E.media.tvs || [], S = this._hass.states;
     const T = ['sensor', 'input_text', 'input_datetime', 'input_number', 'number'], SW = ['switch', 'input_boolean'];
     const FIELD = { watch_timer: T, limit_select: ['select', 'input_select'], block_switch: SW, unblock_switch: SW };
-    const labels = { name: 'Name (e.g. Living room TV, Sara)', icon: 'Icon (empty: YouTube)', tv: 'TV it belongs to', watch_timer: 'Watched today', limit_select: 'Daily limit picker', block_switch: 'Block switch', unblock_switch: 'Force Unblock switch' };
+    const labels = { name: 'Name (e.g. Living room TV, Sara)', icon: 'Icon (empty: YouTube)', app: 'Limit for one app only', tv: 'TV it belongs to', watch_timer: 'Watched today', limit_select: 'Daily limit picker', block_switch: 'Block switch', unblock_switch: 'Force Unblock switch' };
     const keys = [...(this._stFirst(cur()) ? ['first'] : []), ...arr(cur().screen_time).map((x, i) => i)], used = new Set();
     keys.forEach((key, n) => {
       const o = read(key), tv = typeof o.tv === 'string' ? o.tv : ''; arr(o.tv).forEach(x => used.add(x)); if (!o.tv && tvs.length === 1) used.add(tvs[0].id);
       const tvName = arr(o.tv).map(x => tvs.find(v => v.id === x)?.name || this._reg.name(x)).join(', ');
       const secs = durSec(S[o.watch_timer]), lim = textSec(S[o.limit_select]?.state), auto = o.watch_timer && autoEntity(this._hass, o.watch_timer);
-      const b = this._medFold(box, `st:${key}`, o.icon || 'mdi:timer-outline', o.name || tvName || t('Screen time {0}', n + 1), [o.name ? tvName : '',
-        ...(o.watch_timer ? [secs == null ? '' : t('{0} today', fmtDur(secs, t)), lim ? t('limit {0}', fmtDur(lim, t)) : t('no limit'), auto ? t('automation on') : ''] : [t('Not set up yet')])], { screen: key });
+      const b = this._medFold(box, `st:${key}`, o.icon || 'mdi:timer-outline', o.name || o.app || tvName || t('Screen time {0}', n + 1), [o.name || o.app ? tvName : '',
+        ...(o.app && !o.watch_timer ? [t('one app'), lim ? t('limit {0}', fmtDur(lim, t)) : t('no limit')] : o.watch_timer ? [secs == null ? '' : t('{0} today', fmtDur(secs, t)), lim ? t('limit {0}', fmtDur(lim, t)) : t('no limit'), auto ? t('automation on') : ''] : [t('Not set up yet')])], { screen: key });
       const fields = (names, into = b) => into.appendChild(this._form(names.map(name => (FIELD[name] ? { name, selector: { entity: { domain: FIELD[name] } } } : name)),
-        Object.fromEntries(['name', 'icon', 'tv', ...Object.keys(FIELD)].map(k => [k, typeof o[k] === 'string' ? o[k] : ''])), (v, typing) => {
+        Object.fromEntries(['name', 'icon', 'app', 'tv', ...Object.keys(FIELD)].map(k => [k, typeof o[k] === 'string' ? o[k] : ''])), (v, typing) => {
           const was = read(key), add = {};
           for (const k of names.flatMap(x => (typeof x === 'string' ? x : x.schema ? x.schema.map(y => y.name) : x.name))) { const x = String(v[k] || '').trim(); if (x !== (typeof was[k] === 'string' ? was[k] : '')) add[k] = x; }
           if (Object.keys(add).length) write(key, add, Object.keys(add).some(k => k !== 'name' && k !== 'icon')); // the lines and buttons follow what is picked
         }, labels, true));
       const head = txt => b.insertAdjacentHTML('beforeend', `<div class="sh-esec"><small>${esc(t(txt))}</small></div>`);
       const put = (add, redraw) => write(key, add, redraw);
-      fields([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }, ...[this._tvField(tv)].filter(Boolean)]);
+      fields([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }, this._appField(tvs, o.app), ...[this._tvField(tv)].filter(Boolean)]);
       head('Time and limit'); this._stSetup(b, 'make', o, put); fields(['watch_timer', 'limit_select']);
-      head('Block and Force Unblock'); this._stSetup(b, 'toggles', o, put); fields(['block_switch', 'unblock_switch']);
+      const appOnly = o.app && !o.watch_timer; // its limit is for the Apps used today popup; nothing counts it for a block or an automation
+      if (appOnly) b.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('This app’s time is read from the TV’s history: no sensor needed. Its limit shows in the Apps used today popup; a row on the card and a block need a Watched today sensor.'))}</div>`);
+      if (!appOnly || o.block_switch || o.unblock_switch) { head('Block and Force Unblock'); this._stSetup(b, 'toggles', o, put); fields(['block_switch', 'unblock_switch']); }
       this._stSetup(b, 'auto', o, put);
       const more = arr(o.limit_selects).length;
       const mb = this._medFold(b, `more:${key}`, 'mdi:tune-variant', t('More pickers'), [more ? t('{0} set', more) : t('e.g. a weekend limit, bedtime')], { more: key });
@@ -2241,10 +2267,10 @@ class SweetHomeCardEditor extends HTMLElement {
     const h = this._hass; if (!h?.user?.is_admin || !h.callWS || !h.callApi) return;
     const found = buildModel(this._config, h).E.media.tvs || [], tvs = arr(o.tv).filter(id => typeof id === 'string');
     if (!tvs.length && found.length === 1) tvs.push(found[0].id);
-    const tvName = found.find(x => x.id === tvs[0])?.name || (tvs[0] ? this._reg.name(tvs[0]) : ''), name = String(o.name || '').trim() || tvName;
+    const tvName = found.find(x => x.id === tvs[0])?.name || (tvs[0] ? this._reg.name(tvs[0]) : ''), name = String(o.name || o.app || '').trim() || tvName;
     const sub = document.createElement('div'); sub.className = 'sh-medset'; sub.dataset.stSetup = part;
     const hint = text => sub.appendChild(Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: text }));
-    const needT = !o.watch_timer, needL = !o.limit_select, needB = !o.block_switch, needF = !o.unblock_switch;
+    const needT = !o.watch_timer && !o.app, needL = !o.limit_select, needB = !o.block_switch, needF = !o.unblock_switch;
     if (!tvs.length) { if (part === 'make') { row.appendChild(sub); hint(t('Pick the TV it belongs to: its helpers and time-limit automation can then be created here.')); } return; }
     const button = (parent, attr, icon, label, run) => {
       const b = document.createElement('button'); b.className = 'sh-btn'; b.setAttribute(attr, ''); b.innerHTML = `<ha-icon icon="${icon}"></ha-icon>${esc(label)}`;
@@ -2277,7 +2303,7 @@ class SweetHomeCardEditor extends HTMLElement {
       say.push(t('Block and Force Unblock are on / off helpers: they act through the automation below.'));
     }
     if (btns.firstChild) { row.appendChild(sub); sub.appendChild(btns); say.forEach(x => hint(x)); }
-    if (part !== 'auto' || needT || needL) return; // nothing to act on yet
+    if (part !== 'auto' || !o.watch_timer || needL) return; // nothing to act on yet
     // the automation: its choices, kept while the editor is open; those of one made before are read back from it
     const id = autoId(o.watch_timer), ent = autoEntity(h, o.watch_timer), home = tvs.some(x => homeAction(h, x)), targets = notifyTargets(h);
     const mem = (this._stAuto ||= {}), A = mem[id] ||= { action: home ? 'home' : 'off', warn: 10, notify: [], ...this._stKept(id), read: false };
@@ -2591,7 +2617,7 @@ class SweetHomeCardEditor extends HTMLElement {
     for (const d of arr(H.doors)) used.add(d.entity);
     for (const b of arr(H.lock_badges)) used.add(b.lock || b.entity);
     return Object.keys(this._hass.states).filter(id => USEFUL(id) && R.visible(id) && !used.has(id) && !areas.has(R.areaOf(id))
-      && !(id.startsWith('sensor.') && !['temperature', 'humidity', 'power', 'energy', 'illuminance', 'carbon_dioxide', 'pm25'].includes(R.dc(id)))
+      && !(id.startsWith('sensor.') && !['temperature', 'humidity', 'power', 'energy', 'illuminance', 'carbon_dioxide', 'pm25'].includes(R.dc(id)) && !isPeopleCount(R, id))
       && !(id.startsWith('binary_sensor.') && !['motion', 'occupancy', 'presence', 'door', 'window', 'opening', 'garage_door', 'moisture', 'smoke'].includes(R.dc(id))))
       .sort((a, b) => R.name(a).localeCompare(R.name(b)));
   }
@@ -3168,7 +3194,7 @@ class SweetHomeCardEditor extends HTMLElement {
                 if (was !== (vv !== false)) { set(k, next); this._render(); return; }
                 continue;
               }
-              if (k === 'media' && ['screen_time', 'watch_name', 'watch_icon', 'watch_tv', 'limit_selects'].includes(kk)) continue; // kept by Screen time below (_screenTimeOptions), not this form
+              if (k === 'media' && ['screen_time', 'watch_name', 'watch_icon', 'watch_app', 'watch_tv', 'limit_selects', 'apps'].includes(kk)) continue; // kept by Screen time below (_screenTimeOptions), not this form
               if ((k === 'media' && kk === 'buttons') || (k === 'water' && (kk === 'pumps' || kk === 'entities'))) { // a button's / pump's own options stay
                 val = arr(vv).map(id => arr(next[kk]).find(o => typeof o === 'object' && entityId(o) === id) || id);
                 // one picked or removed: its row of options below comes or goes at once

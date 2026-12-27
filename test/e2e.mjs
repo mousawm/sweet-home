@@ -90,6 +90,16 @@ try {
     const secOf = id => { let n = card.shadowRoot.querySelector(`#drawer [data-id="${id}"]`); while (n && !n.classList?.contains('dsec')) n = n.previousElementSibling || n.parentElement; return n?.textContent; };
     return secOf('sensor.living_people') === 'Sensors' && secOf('script.movie_night') === 'Other';
   }));
+  { const r = await p.evaluate(async () => {
+    const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), put = (id, state) => { h.states[id] = { entity_id: id, state, attributes: { friendly_name: id } }; };
+    put('sensor.lounge_person_count', '2'); put('sensor.sam_area', 'Living Room'); put('binary_sensor.lounge_person', 'on'); h.entities['sensor.lounge_person_count'] = { entity_id: 'sensor.lounge_person_count', area_id: 'living_room' };
+    const read = async count => { const c = JSON.parse(JSON.stringify(cfg0)), rm = c.house.rooms.find(r => r.area === 'living_room'); if (count !== undefined) rm.count = count; else c.names = { ...c.names, 'sensor.lounge_person_count': 'Lounge' }; /* the same config again would keep the model made before the sensor was there */ card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card.setConfig(c); await settle(); card._select('living_room'); await settle();
+      return [...card.shadowRoot.querySelectorAll('#drawer .mrow')].filter(x => /People Detected/.test(x.querySelector('span').textContent) && x.dataset.id !== 'sensor.living_people').map(x => x.dataset.id + '=' + x.querySelector('b').textContent).join(); };
+    const got = [await read(), await read('binary_sensor.lounge_person'), await read(['sensor.sam_area', 'binary_sensor.lounge_person']), await read(false)];
+    for (const id of ['sensor.lounge_person_count', 'sensor.sam_area', 'binary_sensor.lounge_person']) delete h.states[id]; delete h.entities['sensor.lounge_person_count'];
+    card.setConfig(cfg0); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await settle(); card._select('living_room'); await settle();
+    return JSON.stringify(got) === JSON.stringify(['sensor.lounge_person_count=2', 'binary_sensor.lounge_person=Detected', 'sensor.sam_area=1', '']) || JSON.stringify(got);
+  }); check('People Detected: found from a person count in the room\'s area; several sensors together; on / off ones say Detected', r === true, r); }
   check('rows get icons from their names: a fan switch, a water heater, a plug named after its device', await p.evaluate(() => {
     const h = window.hassObj, add = (id, n) => { h.states[id] = { entity_id: id, state: 'on', attributes: { friendly_name: n } }; };
     add('switch.bathroom_fan', 'Fan'); add('switch.boiler', 'Water Heater'); add('switch.kettle_plug', 'Kettle'); card.hass = { ...h, states: { ...h.states } };
@@ -709,6 +719,28 @@ try {
     const got = JSON.stringify(out);
     return got === JSON.stringify({ tab: 'media', tv: 'media_player.v_two', shown: 'media_player.v_two', room: null }) || got;
   }); check('a TV piece linked to one of the Media card\'s TVs: a tap in 3D opens the Media tab on that TV', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Media, Apps used today: the button opens the shown TV's apps, read from its history (with attributes); each one's share is of
+    // its own limit when it has one, else of the TV's daily limit; `apps: false` takes the button away
+    const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), TV = 'media_player.w_tv', now = Date.now(), mid = new Date().setHours(0, 0, 0, 0), span = now - mid;
+    const put = (id, state, a = {}, t = mid) => { h.states[id] = { entity_id: id, state, attributes: a, last_changed: new Date(t).toISOString(), last_updated: new Date(t).toISOString() }; };
+    const app = (n, i) => ({ friendly_name: 'Den TV', app_name: n, app_id: i || n });
+    put(TV, 'off', { friendly_name: 'Den TV' }, mid + span * .9); put('input_select.w_day', `${Math.max(1, Math.round(span / 60e3))} min`); put('input_select.w_yt', `${Math.max(1, Math.round(span / 60e3 / 2))} min`);
+    const asked = [], hist = [['off', {}, 0], ['on', app('Home', 'com.google.android.tvlauncher'), .1], ['playing', app('YouTube'), .2], ['playing', app('Netflix'), .6], ['off', {}, .9]].map(([s, a, f]) => ({ s, a, lu: (mid + f * span) / 1000 }));
+    const callWS = m => (m.type === 'history/history_during_period' && m.entity_ids?.includes(TV) ? (asked.push(m), Promise.resolve({ [TV]: hist })) : h.callWS(m));
+    const media = { player: [TV], screen_time: [{ name: 'Den', watch_timer: 'sensor.w_none', limit_select: 'input_select.w_day' }, { app: 'YouTube', limit_select: 'input_select.w_yt' }] };
+    const go = async m => { card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: m } }); card.hass = { ...h, states: { ...h.states }, callWS }; await settle(); };
+    const tab0 = card._tab; card._setTab('media'); await go(media);
+    const btn = () => card.shadowRoot.querySelector('#media [data-kind^="apps:"]'); btn()?.click(); await new Promise(r => setTimeout(r, 150)); await settle();
+    const rows = [...card.shadowRoot.querySelectorAll('#sheet .apu')].map(x => [x.querySelector('b').textContent, parseInt(x.querySelector('.apct').textContent), /own limit/.test(x.textContent)]);
+    const near = (a, b) => Math.abs(a - b) <= 3, long = span > 3600e3; // just after midnight the shares are too coarse to compare
+    const ok = { rows: !long || (rows.length === 2 && rows[0][0] === 'YouTube' && near(rows[0][1], 80) && rows[0][2] && rows[1][0] === 'Netflix' && near(rows[1][1], 30) && !rows[1][2]),
+      asked: asked.length === 1 && asked[0].no_attributes === false && asked[0].minimal_response === false, label: card.shadowRoot.querySelector('#sheet .sheet').getAttribute('aria-label') === 'Apps used today' };
+    card._closeSheet(); await go({ ...media, apps: false }); ok.off = !btn();
+    for (const id of [TV, 'input_select.w_day', 'input_select.w_yt']) delete h.states[id];
+    card.setConfig(cfg0); card._setTab(tab0); card.hass = { ...h, states: { ...h.states } }; await settle();
+    return Object.values(ok).every(Boolean) || JSON.stringify({ ok, rows });
+  }); check('media: Apps used today lists the TV\'s apps from its history, with the share of their own or the daily limit; apps: false hides it', r === true, r); }
   check('no page errors (card, part 1)', !p.errors.length, p.errors.join(' | '));
   await p.close();
   }
@@ -1080,6 +1112,13 @@ try {
     rows()[2].click(); await settle(); out.picked = rows()[2].classList.contains('on') && !rows()[0].classList.contains('on') && !!q('.sheet .cchc g.sel');
     q('.sheet [data-act="cchv"][data-k="month"]').click(); await settle(); out.months = rows().length === 12 && /16/.test(rows()[0].textContent) && rows().filter(x => /1 charge/.test(x.textContent)).length === 2;
     q('.sheet [data-act="cchv"][data-k="year"]').click(); await settle(); out.years = rows().length >= 2 && rows().reduce((a, x) => a + parseFloat(x.querySelector('.cchv').textContent), 0) === 12;
+    { // a long list: 10 at a time; a bar picked further down brings its row
+      const keepL = card._cc.items.charge, n = []; card._cc.items.charge = Array.from({ length: 35 }, (_, i) => ({ ...keepL[0], s: keepL[0].s - i * 864e5, e: keepL[0].e - i * 864e5 }));
+      const more = () => q('.sheet [data-act="ccmore"]'); q('.sheet [data-act="cchv"][data-k="charge"]').click(); await settle(); n.push(rows().length, more().textContent);
+      q(`.sheet .cchc .hit[data-s="${card._cc.items.charge[11].s}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); await settle(); n.push(rows().length); card._ccSel = {}; card._renderInfo();
+      for (let i = 0; i < 3; i++) { more().click(); await settle(); n.push(rows().length); if (i === 1) n.push(more().textContent); } n.push(!more());
+      out.more = JSON.stringify(n) === JSON.stringify([10, 'Show 10 more', 20, 20, 30, 'Show 5 more', 35, true]) || (out.moreGot = JSON.stringify(n), false);
+      card._cc.items.charge = keepL; card._renderInfo(); await settle(); }
     out.source = [...R.querySelectorAll('.sheet .mrow[data-act="more"]')].some(x => x.dataset.id === 'sensor.wb_total');
     out.noNull = asked.every(m => m.statistic_ids.length && m.statistic_ids.every(Boolean));
     card._closeSheet();
@@ -2141,6 +2180,13 @@ try {
     await p.evaluate(([k, dk]) => { editor._config.house.rooms = JSON.parse(k); editor._config.house.doors = JSON.parse(dk); editor._goLevel(0); editor._sel = 0; editor._emit(); editor._render(); }, [keep, keepDoors]);
   }
   await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'entities'; editor._render(); });
+  check('editor: a room\'s people sensors: any count, on / off or phone sensor is added to People Detected, and removed', await p.evaluate(async () => {
+    const r0 = JSON.stringify(editor._config.house.rooms[0]), R = () => editor._config.house.rooms[0], add = v => { const i = editor.querySelector('.sh-anyslot input[name=people]'); i.value = v; i.dispatchEvent(new Event('change')); };
+    add('binary_sensor.x_person'); add('sensor.x_area'); const got = JSON.stringify(R().count), shown = editor.querySelectorAll('[data-role=count] .sh-ent').length;
+    editor.querySelector('[data-role=count] [data-rm="sensor.x_area"]').click(); const left = JSON.stringify(R().count);
+    editor._config.house.rooms[0] = JSON.parse(r0); editor._emit(); editor._render();
+    return got === '["binary_sensor.x_person","sensor.x_area"]' && shown === 2 && left === '["binary_sensor.x_person"]';
+  }));
   { // two spot lights in one room: each picks its place, a place the other has is greyed out, the other moves on its own
     const keep = await p.evaluate(() => { const r = editor._config.house.rooms[0], k = JSON.stringify(r); r.lights = ['light.living_room', 'light.kitchen', 'light.office']; r.light_fx = { 'light.living_room': 'spots', 'light.kitchen': 'spots' }; editor._render(); return k; });
     const opts = id => p.evaluate(id => { const s = editor.querySelector(`[data-lplace="${id}"]`); return s && [...s.options].map(o => o.value + (o.disabled ? '!' : '') + (o.selected ? '*' : '')).join(); }, id);
@@ -2370,6 +2416,11 @@ try {
     put('month_start_day', '1'); out.first = editor._config.panels.car?.month_start_day === 1;
     put('month_start_day', '16'); out.same = editor._config.panels.car?.month_start_day === undefined;
     put('price', 'sensor.my_price'); out.price = editor._config.panels.car?.price === 'sensor.my_price';
+    { // the charging power's name: its field shows once one is picked, and names the entity on this dashboard
+      const nf = () => det().querySelectorAll('.sh-carg')[1].querySelector('input[name=name]'), n0 = JSON.stringify(editor._config.names ?? null);
+      if (inp('power').value) put('power', ''); await wait(50); const none = !nf(); put('power', 'sensor.my_charger_w'); await wait(50); nf().value = 'Wallbox'; nf().dispatchEvent(new Event('change'));
+      out.pname = none && editor._config.names?.['sensor.my_charger_w'] === 'Wallbox' && editor._config.panels.car?.power === 'sensor.my_charger_w' && !('name' in editor._config.panels.car && editor._config.panels.car.name === 'Wallbox');
+      if (n0 === 'null') delete editor._config.names; else editor._config.names = JSON.parse(n0); }
     const Q = editor._config.panels; if (car0) Q.car = car0; else delete Q.car; if (en0) Q.energy = en0; else delete Q.energy; editor._render(); await wait(50);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('editor: Car → Charging has the energy meter, the price and Month starts on day (the Energy card\'s unless changed)', r === true, r); }
@@ -2441,10 +2492,22 @@ try {
     row('first').querySelector('[data-st-del]').click(); await wait(50); out.none = JSON.stringify(editor._config.panels.media ?? null);
     if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep); editor._emit(); editor._render(); await wait(50);
     const base = { watch_timer: 'sensor.tv_watched', watch_name: 'Living room TV' }, one = JSON.stringify({ ...base, limit_select: 'x.limit_select', unblock_switch: 'x.unblock_switch' });
-    const want = { folds: 'tvs,screen,buttons', first: JSON.stringify({ ...base, limit_select: 'x.limit_select', block_switch: 'x.block_switch', unblock_switch: 'x.unblock_switch' }), cleared: one, fresh: true,
+    const want = { folds: 'tvs,screen,apps,buttons', first: JSON.stringify({ ...base, limit_select: 'x.limit_select', block_switch: 'x.block_switch', unblock_switch: 'x.unblock_switch' }), cleared: one, fresh: true,
       list: JSON.stringify([{ name: 'Sara B', watch_timer: 'sensor.sara_watched', block_switch: 'switch.sara_block', limit_selects: ['select.sara_weekend'] }]), picker: 'Weekend', one, none: 'null' };
     return JSON.stringify(out) === JSON.stringify(want) || JSON.stringify(out);
-  }); check('editor, Media: three folds; screen times get a name, entities and more pickers, more are added and removed', r === true, r); }
+  }); check('editor, Media: four folds; screen times get a name, entities and more pickers, more are added and removed', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Media: the Apps used today switch (on: nothing saved), and a screen time for one app: no sensor to create, no block, its limit only
+    const wait = ms => new Promise(r => setTimeout(r, ms)), M = () => editor._config.panels?.media, keep = JSON.stringify(M() ?? null), out = {};
+    (editor._config.panels ||= {}).media = { screen_time: [{ watch_timer: 'sensor.a' }] }; editor._render(); await wait(50);
+    const sw = () => editor.querySelector('[data-media=apps] input[name=apps]'), flip = async v => { sw().checked = v; sw().dispatchEvent(new Event('change')); await wait(30); };
+    out.on = sw()?.checked; await flip(false); out.off = M().apps; await flip(true); out.back = 'apps' in M();
+    const row = () => editor.querySelector('[data-media=screen] [data-screen="0"]'), s = row().querySelector('select[name=app]'); out.first = s.options[1].value; if (![...s.options].some(o => o.value === 'YouTube')) return 'no common apps'; s.value = 'Netflix'; s.dispatchEvent(new Event('change')); await wait(50);
+    out.saved = JSON.stringify(M()); editor._config.panels.media = { screen_time: [{ app: 'Netflix' }] }; editor._render(); await wait(50);
+    out.title = row().querySelector('summary b').textContent; out.block = !!row().querySelector('[name=block_switch]'); out.hint = /TV’s history/.test(row().textContent);
+    if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep); editor._emit(); editor._render(); await wait(50);
+    return JSON.stringify(out) === JSON.stringify({ on: true, off: false, back: false, first: 'Netflix', saved: '{"screen_time":[{"watch_timer":"sensor.a","app":"Netflix"}]}', title: 'Netflix', block: false, hint: true }) || JSON.stringify(out);
+  }); check('editor, Media: Apps used today can be switched off; a screen time can be the limit of one app', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Media: buttons are picked in the editor, then each one gets its name and icon (kept when the list changes)
     const wait = ms => new Promise(r => setTimeout(r, ms)); // the Media panel's own field (the People panel has a "buttons" field too)

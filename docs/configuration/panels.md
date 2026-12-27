@@ -168,7 +168,7 @@ editor). With no `device`, a car is found on its own (a device with an odometer 
     Energy settings. Each hour's energy is counted at that hour's price (a price sensor without statistics: at its price now),
     also when solar covered it.
   - `month_start_day` (1–31): the day the car's month starts. Not set: the Energy card's.
-  - **Tap one of the three numbers** for the charging history: the last 60 charges, the last 12 months and the years since the meter was
+  - **Tap one of the three numbers** for the charging history: the last 60 charges (10 at a time), the last 12 months and the years since the meter was
     added, with energy, cost and price per kWh, a chart, and the meter they are read from. Charges of about the last 9 days are timed to 5 minutes, older ones to the hour.
   - A sensor of your own (`energy_per_charge`, `cost_per_charge`, `energy_month`…) shows its own number on the card in place of the
     worked-out one; it is listed in the history too.
@@ -219,7 +219,7 @@ Turning it off is always one tap. Both are set per pump in the card editor under
 
 How long a TV, an app or a child has watched today, against a daily limit you pick.
 
-- `watch_timer` (watched today), `limit_select` (the daily limit picker), `block_switch`, `unblock_switch` (Force Unblock). Pick them in the card editor under Tabs & panels → Media. `watch_timer` can be H:MM:SS, a duration sensor (hours, minutes) or a number helper in minutes. Several (a child, an app or a TV each): `screen_time`, a list of `{name, icon, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch}`; `limit_selects` adds more pickers to the same box, such as a weekend limit or a bedtime. The single one above takes `watch_name`, `watch_icon` and `watch_tv`
+- `watch_timer` (watched today), `limit_select` (the daily limit picker), `block_switch`, `unblock_switch` (Force Unblock). Pick them in the card editor under Tabs & panels → Media. `app` is for a limit of one app (see Apps used today). `watch_timer` can be H:MM:SS, a duration sensor (hours, minutes) or a number helper in minutes. Several (a child, an app or a TV each): `screen_time`, a list of `{name, icon, app, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch}`; `limit_selects` adds more pickers to the same box, such as a weekend limit or a bedtime. The single one above takes `watch_name`, `watch_icon`, `watch_app` and `watch_tv`
 - No helpers yet? In the card editor (Tabs & panels → Media → Screen time, admins only), **Create for this TV** makes a
   History stats sensor and a daily limit picker for that TV and fills them in, and **Add Block and Force Unblock** makes
   those two on / off helpers. **When the time is up** then creates a Home Assistant automation for that screen time: go to
@@ -254,7 +254,28 @@ panels:
         limit_select: input_select.kids_daily_limit
         block_switch: input_boolean.kids_block
         unblock_switch: input_boolean.kids_force_unblock
+      - app: YouTube                       # a limit of its own for one app
+        limit_select: input_select.youtube_daily_limit
 ```
+
+### Apps used today
+
+A button on the Media card. It opens the apps used today on the TV shown, how long each was on screen, and a percentage:
+
+- of the app's **own limit**, when a screen time has that app (`app`, or the same name): the time counts on every TV that
+  screen time covers;
+- else of the TV's **daily limit** (its screen time's picker);
+- else, with no limit picked, of today's time on the TV.
+
+The times come from the TV's history in Home Assistant, since midnight: no sensor or template is needed, but the TV must be
+recorded, and its integration must say which app is open (Android TV, Google TV, Fire TV, Apple TV, Roku, webOS…). The home screen
+and screensavers are left out, so the total can be a little less than "watched today". A TV that names no app shows its time as
+"Other".
+
+- `apps`: `false` hides the button. Card editor: Tabs & panels → Media → Apps used today.
+- A limit for one app: add a screen time, choose the app in "Limit for one app only" and its daily limit picker. It needs no
+  `watch_timer`; with one, it also gets its own row on the card, and its own sensor is what counts. A limit without a
+  `watch_timer` is shown, not enforced: nothing is blocked when it is reached.
 
 ## Music
 

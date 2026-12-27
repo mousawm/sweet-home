@@ -8,8 +8,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- Charging history: a long list of charges shows 10 at a time, with *Show 10 more*.
 
 ### Added
+- Car: the charging power can be given a name on this dashboard (card editor → Tabs & panels → Car → Charging).
+- Rooms: *People Detected* works without a template sensor. Person counts (Frigate cameras and zones, mmWave targets, people counters) are found in the room's area; or pick any in the card editor (the room → Devices → Add), also on / off person sensors and phones' room sensors (Bermuda, ESPresense).
+- Media: **Apps used today**, a button that lists the TV's apps, the time of each, and how much of the daily limit it is, or of the app's own limit when it has one (a screen time can now be for one app). Read from the TV's history, no sensor needed. It can be switched off in the card editor (Tabs & panels → Media).
 
 ## v0.6.92-beta.4 — 2026-12-27
 
