@@ -2224,6 +2224,7 @@ export default {
   '{0} screen time counting': 'Conteggio tempo schermo {0}',
   'The tracker is no longer in Home Assistant: clear Watched today, then create it again.': 'Il contatore non è più in Home Assistant: svuota Visto oggi, poi crealo di nuovo.',
   'Not counted': 'Non conta',
+  'Not counted ({0})': 'Non conta ({0})',
   'Not in the total': 'Fuori dal totale',
   'The tracker was made today and has counted since {0}: the total is complete from tomorrow.': 'Il contatore è stato creato oggi e conta dalle {0}: il totale sarà completo da domani.',
   'Four legs': 'Quattro gambe',

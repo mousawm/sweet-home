@@ -287,8 +287,9 @@ A button on the Media card. It opens the apps used today on the TV shown, how lo
 
 The times come from the TV's history in Home Assistant, since midnight: no sensor or template is needed, but the TV must be
 recorded, and its integration must say which app is open (Android TV, Google TV, Fire TV, Apple TV, Roku, webOS…). The home screen,
-screensavers and paused time are left out. With a tracker (see Screen time), the total is the tracker's own number, and the apps that
-don't count are dimmed; a "watched today" sensor of your own counts by its own rules, so it can differ. A TV that names no app shows its time as
+screensavers and paused time are left out. With a tracker (see Screen time), the total is the tracker's own number. The apps that
+don't count are folded under **Not counted**: tap it to see them. System screens (settings, voice search, notification overlays) and
+names the TV reports broken are left out, unless they count toward the limit; a "watched today" sensor of your own counts by its own rules, so it can differ. A TV that names no app shows its time as
 "Other".
 
 - `apps`: `false` hides the button. Card editor: Tabs & panels → Media → Apps used today.

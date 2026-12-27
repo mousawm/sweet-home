@@ -21,6 +21,12 @@ export const pkgName = p => {
   return w[0].toUpperCase() + w.slice(1);
 };
 
+// not something watched: the TV's settings and system screens, its voice search (katniss), notification overlays (TvOverlay, PiPup);
+// and what is not a name: ADB can read a window's title as the app ("ipt}")
+const SYS = /(^|\.)(tv)?settings(\.|$)|\.(systemui|katniss|packageinstaller|permissioncontroller|setupwraith|inputmethod|notificationcenter|tvoverlay|pipup)(\.|$)/i;
+const SYS_NAME = /^((android|google|fire|tv|system) ?(tv )?)?settings$|^(system ?ui|katniss|tvoverlay|pipup|null|none|undefined|unknown)$/i;
+export const isNoise = (a, name) => !!name && (/[{}]/.test(name) || !/[\p{L}\p{N}]/u.test(name) || SYS_NAME.test(name) || [a?.app_id, a?.app_name, a?.source].some(x => { const p = String(x ?? '').trim(); return p === 'android' || (isPkg(p) && SYS.test(p)); }));
+
 // a media player's attributes → the app's name, '' when it doesn't say, or null for a home screen or screensaver
 export function appOf(a = {}) {
   const id = String(a.app_id ?? '').trim(), names = [a.app_name, a.source].map(x => String(x ?? '').trim()).filter(Boolean);
@@ -33,8 +39,8 @@ export const FILL = /\b(apps?|time|limit|today|daily|screen|watched)\b/g;
 export const appKey = s => { const n = String(s ?? '').toLowerCase(), k = x => x.replace(/\+/g, 'plus').replace(/[^\p{L}\p{N}]+/gu, ''); return k(n.replace(FILL, ' ')) || k(n); };
 export const appIcon = name => ({ youtube: 'mdi:youtube', youtubekids: 'mdi:youtube', youtubemusic: 'mdi:youtube', youtubetv: 'mdi:youtube-tv', netflix: 'mdi:netflix', plex: 'mdi:plex', spotify: 'mdi:spotify', twitch: 'mdi:twitch', kodi: 'mdi:kodi', appletv: 'mdi:apple', hulu: 'mdi:hulu' })[appKey(name)] || null;
 
-// one TV's states, oldest first ([{ s: state, a: attributes, t: ms }]) → Map(app key → { name, sec, now }) between from and
-// to; the last state runs until `to`. Paused time is not watched time (as for a tracker, sttrack.js)
+// one TV's states, oldest first ([{ s: state, a: attributes, t: ms }]) → Map(app key → { name, sec, now }, and sys: true for
+// isNoise) between from and to; the last state runs until `to`. Paused time is not watched time (as for a tracker, sttrack.js)
 export function appTimes(rows, from, to) {
   const out = new Map(), L = (rows || []).filter(r => r.t < to);
   L.forEach((r, i) => {
@@ -42,6 +48,7 @@ export function appTimes(rows, from, to) {
     if (!WATCHED.includes(r.s) || ms <= 0) return;
     const name = appOf(r.a); if (name === null) return;
     const k = name && appKey(name), o = out.get(k) || out.set(k, { name, sec: 0, now: false }).get(k);
+    if (!o.sec) { if (isNoise(r.a, name)) o.sys = true; } else if (o.sys && !isNoise(r.a, name)) { delete o.sys; o.name = name; }
     o.sec += ms / 1000; if (last) o.now = true;
   });
   return out;
@@ -57,18 +64,20 @@ export const historyRows = list => { let a = {}; return (list || []).map(p => ({
 // number is the total, and the apps of every TV it counts are listed.
 // → { total, lim (the TV's daily limit, or null), day, tvs (the TVs listed), rows: [{ name, sec, now, counted, own, used, lim, pct }] },
 // pct: of the app's own limit (own: true; `used` is what counts against it, on every TV it covers), else of the TV's
-// daily limit, else of today's total (lim null). An app that doesn't count comes last, pct null unless it has its own limit
+// daily limit, else of today's total (lim null). An app that doesn't count comes last, pct null unless it has its own limit;
+// then one that is noise (isNoise) is left out. Noise that counts stays: its time is in the total
 export function appList(tv, T, limits, { used, lim, known = [] }) {
   const names = new Set([...COMMON_APPS, ...known, ...Object.values(T).flatMap(m => [...m.values()].map(o => o.name))].filter(Boolean).map(appKey)); names.delete('tv'); // a source called "TV" is not an app: a screen time named "TV time" is the TV's own
   const L = (limits || []).filter(x => !x.tvs.length || x.tvs.includes(tv)).sort((a, b) => b.tvs.length && !a.tvs.length ? 1 : a.tvs.length && !b.tvs.length ? -1 : 0)
     .map(x => ({ ...x, k: x.app ? appKey(x.app) : x.name && names.has(appKey(x.name)) ? appKey(x.name) : null, max: x.limit ? lim(x.limit) : null }));
   const days = L.filter(x => x.k == null), day = days.find(x => x.max != null && x.tracker) || days.find(x => x.max != null) || days.find(x => x.tracker) || days[0] || null, all = day?.max ?? null;
   const tvs = day?.tracker && day.tvs.length > 1 ? day.tvs.filter(id => T[id]) : [tv], sum = new Map();
-  for (const id of tvs) for (const [k, o] of T[id] || []) { const s = sum.get(k); sum.set(k, s ? { name: s.name, sec: s.sec + o.sec, now: s.now || o.now } : o); }
-  const mine = [...sum].map(([k, o]) => ({ k, ...o, counted: counts(day?.count, k) })).filter(o => o.sec >= 30).sort((a, b) => b.counted - a.counted || b.sec - a.sec);
+  for (const id of tvs) for (const [k, o] of T[id] || []) { const s = sum.get(k); sum.set(k, s ? { name: s.name, sec: s.sec + o.sec, now: s.now || o.now, sys: s.sys && o.sys } : o); }
+  const ownOf = k => (k ? L.find(l => l.k === k && l.max != null) : null);
+  const mine = [...sum].map(([k, o]) => ({ k, ...o, counted: counts(day?.count, k) })).filter(o => o.sec >= 30 && (o.counted || !o.sys || ownOf(o.k))).sort((a, b) => b.counted - a.counted || b.sec - a.sec);
   const seen = mine.reduce((s, o) => s + (o.counted ? o.sec : 0), 0), total = (day?.tracker && day.timer ? used(day.timer) : null) ?? seen;
   const rows = mine.map(({ k, name, sec, now, counted }) => {
-    const x = k ? L.find(l => l.k === k && l.max != null) : null, own = !!x, max = own ? x.max : counted ? all : null;
+    const x = ownOf(k), own = !!x, max = own ? x.max : counted ? all : null;
     const n = !own ? sec : (x.timer ? used(x.timer) : null) ?? Object.entries(T).filter(([id]) => !x.tvs.length || x.tvs.includes(id)).reduce((s, [, m]) => s + (m.get(k)?.sec || 0), 0);
     return { name, sec, now, counted, own, used: n, lim: max, pct: max ? n / max * 100 : max === 0 ? 100 : !counted ? null : seen ? sec / seen * 100 : 0 };
   });

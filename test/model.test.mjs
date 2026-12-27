@@ -9,7 +9,7 @@ import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLev
 import { carSide } from '../src/carart.js';
 import { faceName, faceSensors, lastFace } from '../src/faces.js';
 import { isPeopleCount, peopleSensors, peopleIn } from '../src/people.js';
-import { appOf, appKey, appTimes, appList, historyRows } from '../src/appuse.js';
+import { appOf, appKey, isNoise, appTimes, appList, historyRows } from '../src/appuse.js';
 import { camBase, cameraSensors, plateText } from '../src/cameras.js';
 import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
 import { brands } from './brands.mjs';
@@ -2098,6 +2098,17 @@ test('Apps used today: the time of each app, and the share of its own limit, of 
   assert.deepEqual([L([{ ...trk, limit: null }]).lim, L([{ ...trk, limit: null }], () => 60).total], [null, 60], 'no limit picker');
   assert.equal(L([day, trk], () => 60).total, 60, 'next to a sensor of one\'s own: the tracker');
   assert.equal(L([{ ...trk, limit: null }, day], () => 60).total, 3600, 'the screen time with a limit is the day\'s');
+});
+
+test('Apps used today: system screens and broken names that do not count are left out; those that count stay', () => {
+  const noise = a => isNoise(a, appOf(a)), M = 60e3, t0 = 1e12;
+  for (const a of [{ app_id: 'ipt}', source: 'ipt}' }, { app_id: 'com.android.tv.settings', source: 'Paramètres' }, { source: 'Settings' }, { app_id: 'com.google.android.katniss' }, { app_id: 'com.tabdeveloper.tvoverlay' }, { app_id: 'android', app_name: 'Android System' }, { app_id: 'com.amazon.tv.settings.v2' }, { app_name: 'unknown' }]) assert.equal(noise(a), true, JSON.stringify(a));
+  for (const a of [{ app_id: 'com.netflix.ninja' }, { app_id: 'com.android.vending', source: 'Play Store' }, { source: 'HDMI 1' }, { source: '9' }, { app_name: 'شاهد' }, { app_id: 'com.tabdeveloper.player' }, { app_name: 'Home Assistant' }, {}]) assert.equal(noise(a), false, JSON.stringify(a));
+  const at = (m, a) => ({ s: 'on', a, t: t0 + m * M }), T = { tv: appTimes([at(0, { app_name: 'YouTube' }), at(10, { app_id: 'com.netflix.ninja' }), at(15, { app_id: 'ipt}', source: 'ipt}' }), at(20, { app_id: 'com.android.tv.settings', source: 'Settings' })], t0, t0 + 30 * M) };
+  const day = { app: null, name: 'Kids', timer: null, limit: 'day', tvs: ['tv'], count: { how: 'only', keys: ['youtube'] } }, names = L => { const r = appList('tv', T, L, { used: () => null, lim: () => 3600 }); return [r.total, r.rows.map(x => x.name)]; };
+  assert.deepEqual(names([day]), [600, ['YouTube', 'Netflix']]);
+  assert.deepEqual(names([{ ...day, count: undefined }]), [1800, ['YouTube', 'Settings', 'Netflix', 'ipt}']], 'every app counts: the rows add up to the total');
+  assert.deepEqual(names([day, { app: 'Settings', name: null, timer: null, limit: 'x', tvs: [] }])[1], ['YouTube', 'Settings', 'Netflix'], 'one with a limit of its own stays');
 });
 
 test('Screen time tracker: what counts, the helper\'s template, the set-up\'s answers, and its place in the config', async () => {

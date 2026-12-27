@@ -2224,6 +2224,7 @@ export default {
   '{0} screen time counting': '{0} ekran süresi sayımı',
   'The tracker is no longer in Home Assistant: clear Watched today, then create it again.': 'Sayaç artık Home Assistant’ta yok: Bugün izlenen alanını boşaltın, ardından yeniden oluşturun.',
   'Not counted': 'Sayılmıyor',
+  'Not counted ({0})': 'Sayılmıyor ({0})',
   'Not in the total': 'Toplama dahil değil',
   'The tracker was made today and has counted since {0}: the total is complete from tomorrow.': 'Sayaç bugün oluşturuldu ve {0} saatinden beri sayıyor: toplam yarından itibaren tam olacak.',
   'Four legs': 'Dört ayaklı',

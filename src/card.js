@@ -784,6 +784,7 @@ export class SweetHomeCard extends HTMLElement {
     const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind.startsWith('mlib:') ? tr('Library') : kind === 'carclim' ? tr('Climate & comfort') : kind.startsWith('carhist') ? tr('Charging history') : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind === 'startview' ? tr('Start view') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : kind.startsWith('st:') ? tr('Screen time') : kind.startsWith('apps:') ? tr('Apps used today') : /^(ap|dev):/.test(kind) ? esc(this._apGet(kind)?.name || tr('Device')) : tr("Phone")}"></div>`;
     sh.classList.add('open');
     if (kind === 'weather') this._wxSub();
+    if (kind.startsWith('apps:')) this._apuMore = false;
     if (kind.startsWith('carhist')) { this._ccSel = {}; this._ccMax = {}; this._ccDeep(); }
     if (kind.startsWith('wanted') && (!this._wanted || Date.now() - this._wanted.at > 5 * 60e3 || this._wanted.n !== String(this._wantedCount().tv))) this._loadWanted();
     if (kind.startsWith('wanted') || kind.startsWith('queue')) this._mTab = {}; // each opening starts on the tab it was opened for
@@ -1230,6 +1231,7 @@ export class SweetHomeCard extends HTMLElement {
       }
       case 'acfan': this.call('climate', 'set_fan_mode', { entity_id: id, fan_mode: t.dataset.fan }); break;
       case 'media': this.call('media_player', t.dataset.svc, { entity_id: id }); break;
+      case 'apumore': this._apuMore = !this._apuMore; this._renderInfo(); break; // Apps used today: the apps that don't count
       case 'stopen': this._openInfo('st:' + t.dataset.k); break; // a screen time's row: its sheet (panels/media.js)
       case 'stacc': this._stAccess(Number(t.dataset.k), t.dataset.mode); break; // its Access: By limit / Block now / Allow anyway
       case 'devcard': this._openInfo(t.dataset.k); break; // an appliance's row: its card (panels/device.js)

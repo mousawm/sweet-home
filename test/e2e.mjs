@@ -736,16 +736,19 @@ try {
     const near = (a, b) => Math.abs(a - b) <= 3, long = span > 3600e3; // just after midnight the shares are too coarse to compare
     const ok = { rows: !long || (rows.length === 2 && rows[0][0] === 'YouTube' && near(rows[0][1], 80) && rows[0][2] && rows[1][0] === 'Netflix' && near(rows[1][1], 30) && !rows[1][2]),
       asked: asked.length === 1 && asked[0].no_attributes === false && asked[0].minimal_response === false, label: card.shadowRoot.querySelector('#sheet .sheet').getAttribute('aria-label') === 'Apps used today' };
-    // with a tracker: its sensor's number is the total, an app left out is dimmed; one made today says since when it counts
+    // with a tracker: its sensor's number is the total, an app left out is folded under Not counted (open until tapped again or the popup is closed); one made today says since when it counts
     put('sensor.w_trk', '0.5', { unit_of_measurement: 'h', device_class: 'duration' }); hist2 = [{ s: 'on', a: {}, lu: (mid + span * .5) / 1000 }];
     await go({ player: [TV], screen_time: [{ name: 'Den', tv: TV, watch_timer: 'sensor.w_trk', tracker: 'binary_sensor.w_trk', count: 'except', count_apps: ['Netflix'], limit_select: 'input_select.w_day' }] });
     card._closeSheet(); btn()?.click(); await new Promise(r => setTimeout(r, 150)); await settle(); const sh = card.shadowRoot.querySelector('#sheet');
+    const more = () => sh.querySelector('[data-act=apumore]'), n = () => sh.querySelectorAll('.apu').length, st = () => [n(), more().textContent, more().getAttribute('aria-expanded')].join();
+    const f = [st()]; more().click(); f.push(st()); card._renderInfo(); f.push(st()); more().click(); f.push(st()); more().click(); card._closeSheet(); btn().click(); await settle(); f.push(st()); more().click();
+    ok.fold = !long || f.join(' ') === '1,Not counted (1),false 2,Show less,true 2,Show less,true 1,Not counted (1),false 1,Not counted (1),false'; if (!ok.fold) ok.foldGot = f.join(' ');
     ok.trk = !long || (sh.querySelector('.ysum b').textContent === '30 min' && [...sh.querySelectorAll('.apu')].map(x => [x.querySelector('b').textContent, x.classList.contains('off'), /Not counted/.test(x.textContent), !!x.querySelector('.apct')].join()).join(' ') === 'YouTube,false,false,true Netflix,true,true,false' && /counted since/.test(sh.textContent) && asked[asked.length - 1].entity_ids.includes('binary_sensor.w_trk'));
     card._closeSheet(); await go({ ...media, apps: false }); ok.off = !btn();
     for (const id of [TV, 'input_select.w_day', 'input_select.w_yt', 'sensor.w_trk']) delete h.states[id];
     card.setConfig(cfg0); card._setTab(tab0); card.hass = { ...h, states: { ...h.states } }; await settle();
     return Object.values(ok).every(Boolean) || JSON.stringify({ ok, rows });
-  }); check('media: Apps used today lists the TV\'s apps from its history, with the share of their own or the daily limit; a tracker\'s number is the total; apps: false hides it', r === true, r); }
+  }); check('media: Apps used today lists the TV\'s apps from its history, with the share of their own or the daily limit; a tracker\'s number is the total; what doesn\'t count is folded; apps: false hides it', r === true, r); }
   check('no page errors (card, part 1)', !p.errors.length, p.errors.join(' | '));
   await p.close();
   }

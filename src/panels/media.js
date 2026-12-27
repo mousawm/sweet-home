@@ -613,14 +613,19 @@ export class MediaPanels {
     const col = (pct, limited) => (!limited ? '#f472b6' : pct >= 100 ? '#f43f5e' : pct >= 80 ? '#fbbf24' : '#f472b6'), all = D.lim ? D.total / D.lim * 100 : 0;
     // a tracker made today has counted since then only: the apps, read from the history, show more
     const born = D.day?.tracker ? A.rows[D.day.tracker]?.[0]?.t : null, since = born > from + 60e3 ? new Date(born).toLocaleTimeString(uiLang(), { hour: 'numeric', minute: '2-digit' }) : null;
+    const row = x => {
+      const icon = appIcon(x.name), nm = x.name || tr('Other');
+      const of = x.own ? tr('of its own limit: {0} of {1}', fmtDur(x.used, tr), fmtDur(x.lim, tr)) + (x.counted ? '' : ` · ${tr('Not in the total')}`) : !x.counted ? tr('Not counted') : x.lim != null ? tr('of the daily limit') : tr('of today’s time');
+      return `<div class="yrow apu${x.pct == null ? ' off' : ''}" style="--c:${col(x.pct, x.lim != null)}"><span class="yav">${icon ? ic(icon) : x.name ? esc(Array.from(x.name)[0].toUpperCase()) : ic('mdi:application-outline')}</span>
+        <span class="ymid"><span class="ytop"><b><bdi>${esc(nm)}</bdi></b><em>${esc(fmtDur(x.sec, tr))}</em></span>${x.pct == null ? '' : `<span class="bar"><i style="width:${Math.min(100, x.pct).toFixed(1)}%"></i></span>`}<small>${x.now ? `<u>${tr('On now')}</u> · ` : ''}${esc(of)}</small></span>
+        ${x.pct == null ? '' : `<b class="apct">${Math.round(x.pct)}%</b>`}</div>`;
+    };
+    // the apps that don't count: folded under one button, closed each time the popup opens
+    const off = D.rows.filter(x => x.pct == null), open = !!this._apuMore;
+    const fold = off.length ? `<button class="almore" data-act="apumore" aria-expanded="${open}">${open ? tr('Show less') : tr('Not counted ({0})', off.length)}</button>${open ? `<div class="yt">${off.map(row).join('')}</div>` : ''}` : '';
     return H(name)
       + `<div class="ysum" style="--c:${col(all, D.lim)}"><div><b>${esc(fmtDur(D.total, tr))}</b><span>${D.lim ? esc(tr('of {0}', fmtDur(D.lim, tr))) : ''}</span>${D.lim ? `<em>${Math.round(all)}%</em>` : ''}</div>${D.lim ? `<div class="bar"><i style="width:${Math.min(100, all).toFixed(1)}%"></i></div>` : ''}</div>`
-      + `<div class="yt">${D.rows.map(x => {
-        const icon = appIcon(x.name), nm = x.name || tr('Other');
-        const of = x.own ? tr('of its own limit: {0} of {1}', fmtDur(x.used, tr), fmtDur(x.lim, tr)) + (x.counted ? '' : ` · ${tr('Not in the total')}`) : !x.counted ? tr('Not counted') : x.lim != null ? tr('of the daily limit') : tr('of today’s time');
-        return `<div class="yrow apu${x.pct == null ? ' off' : ''}" style="--c:${col(x.pct, x.lim != null)}"><span class="yav">${icon ? ic(icon) : x.name ? esc(Array.from(x.name)[0].toUpperCase()) : ic('mdi:application-outline')}</span>
-          <span class="ymid"><span class="ytop"><b><bdi>${esc(nm)}</bdi></b><em>${esc(fmtDur(x.sec, tr))}</em></span>${x.pct == null ? '' : `<span class="bar"><i style="width:${Math.min(100, x.pct).toFixed(1)}%"></i></span>`}<small>${x.now ? `<u>${tr('On now')}</u> · ` : ''}${esc(of)}</small></span>
-          ${x.pct == null ? '' : `<b class="apct">${Math.round(x.pct)}%</b>`}</div>`; }).join('')}</div>`
+      + `<div class="yt">${D.rows.filter(x => x.pct != null).map(row).join('')}</div>` + fold
       + (since ? `<div class="cchn">${ic('mdi:information-outline')}<span>${esc(tr('The tracker was made today and has counted since {0}: the total is complete from tomorrow.', since))}</span></div>` : '')
       + (D.lim == null && !D.rows.some(x => x.own) ? `<div class="cchn">${ic('mdi:information-outline')}<span>${tr('No daily limit is set for this TV: the percentages are shares of today’s time.')}</span></div>` : '');
   }

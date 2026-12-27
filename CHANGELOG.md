@@ -8,6 +8,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- Apps used today: the apps that don't count are folded under one **Not counted** button, and system screens (settings, voice search, notification overlays) and broken names are no longer listed among them.
 
 ### Added
 
