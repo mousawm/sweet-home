@@ -14,7 +14,8 @@ import { TV_APPS, tvApp } from './tvapp.js';
 import { CAR_MODELS } from './car.js';
 import { faceSensors } from './faces.js';
 import { isPeopleCount } from './people.js';
-import { appKey, appOf, COMMON_APPS } from './appuse.js';
+import { appKey, appOf, appTimes, historyRows, COMMON_APPS } from './appuse.js';
+import { countOf, trackAnswers, trackMark, trackTemplate } from './sttrack.js';
 import { cameraSensors } from './cameras.js';
 import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel, OWN_KEYS } from './energysrc.js';
 import { xmasMode } from './christmas.js';
@@ -2149,12 +2150,12 @@ class SweetHomeCardEditor extends HTMLElement {
   // Media → the TV a screen time or a button belongs to: a list of the card's own TVs (picked under TVs, else the ones
   // found), "Every TV" first; one picked before that is no longer a TV of the card stays listed, so it isn't lost.
   // null with fewer than two TVs: nothing to choose
-  _tvField(cur) {
-    const tvs = buildModel(this._config, this._hass).E.media.tvs || [];
-    if (tvs.length < 2 && !cur) return null;
-    const opts = [['', 'Every TV'], ...tvs.map(x => [x.id, x.name])];
-    if (cur && !tvs.some(x => x.id === cur)) opts.push([cur, this._reg.name(cur)]);
-    return { name: 'tv', selector: sel(opts) };
+  // many: several can be ticked (a screen time), none for every TV
+  _tvField(cur, many) {
+    const tvs = buildModel(this._config, this._hass).E.media.tvs || [], had = arr(cur).filter(Boolean);
+    if (tvs.length < 2 && !had.length) return null;
+    const opts = [...(many ? [] : [['', 'Every TV']]), ...tvs.map(x => [x.id, x.name]), ...had.filter(id => !tvs.some(x => x.id === id)).map(id => [id, this._reg.name(id)])];
+    return many ? { name: 'tv', selector: { select: { multiple: true, mode: 'list', options: opts.map(([value, label]) => ({ value, label })) } }, help: 'None ticked: every TV' } : { name: 'tv', selector: sel(opts) };
   }
   // Media → each button picked: its name, icon and how many taps make it act (one by default; two: tap again to confirm,
   // as the Water card's pumps). Kept on its entry in `buttons` ({entity, name, icon, presses}).
@@ -2179,10 +2180,23 @@ class SweetHomeCardEditor extends HTMLElement {
   // Media, in three parts that fold, each with a line of what it holds: TVs, Screen time (one fold per screen
   // time) and Buttons (one fold per button). Which ones are open is kept while the editor is.
   // the app a limit is for: the apps the card's TVs know (their list, the one on now), then the common ones; any other can be typed
-  _appField(tvs, cur) {
+  _appField(tvs, cur) { return { name: 'app', selector: { select: { mode: 'dropdown', custom_value: true, options: [{ value: '', label: t('No: the whole TV') }, ...this._appNames(tvs, [cur])] } } }; }
+  // the apps to choose from: those picked, those the TVs showed these last days (_appsSeen), know or show now, the common ones
+  _appNames(tvs, cur) {
     const L = new Map(), add = n => { if (n && !L.has(appKey(n))) L.set(appKey(n), n); };
-    add(cur); for (const x of tvs) { const a = this._hass.states[x.id]?.attributes || {}; add(appOf(a)); arr(a.source_list).forEach(s => add(appOf({ source: s }))); } COMMON_APPS.forEach(add);
-    return { name: 'app', selector: { select: { mode: 'dropdown', custom_value: true, options: [{ value: '', label: t('No: the whole TV') }, ...[...L.values()].map(n => ({ value: n, label: n }))] } } };
+    cur.forEach(add); arr(this._appSeen?.names).forEach(add); for (const x of tvs) { const a = this._hass.states[x.id]?.attributes || {}; add(appOf(a)); arr(a.source_list).forEach(s => add(appOf({ source: s }))); } COMMON_APPS.forEach(add);
+    return [...L.values()].map(n => ({ value: n, label: n }));
+  }
+  // the apps the TVs showed in the last 3 days, the longest first: read once from their history, then the lists are redrawn
+  async _appsSeen(tvs) {
+    const ids = tvs.map(x => x.id), key = ids.join(); if (!ids.length || !this._hass?.callWS || this._appSeen?.key === key) return;
+    this._appSeen = { key, names: [] };
+    try {
+      const now = Date.now(), from = now - 3 * 864e5, r = await this._hass.callWS({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(now).toISOString(), entity_ids: ids, minimal_response: false, no_attributes: false, significant_changes_only: false });
+      const sum = new Map(); for (const id of ids) for (const [k, o] of appTimes(historyRows(r?.[id]), from, now)) if (k) sum.set(k, { name: o.name, sec: (sum.get(k)?.sec || 0) + o.sec });
+      const names = [...sum.values()].filter(o => o.sec >= 60).sort((a, b) => b.sec - a.sec).map(o => o.name);
+      if (names.length && this._appSeen.key === key) { this._appSeen.names = names; if (this.isConnected && !this.contains(this.getRootNode().activeElement)) this._render(); }
+    } catch (e) { /* no history: the other names are offered */ }
   }
   _mediaForms(det, P, schema, data, onForm, labels) {
     const form = names => { const sc = schema.filter(f => names.includes(f.name)); return this._form(sc, Object.fromEntries(sc.map(f => [f.name, data[f.name]])), onForm, labels); };
@@ -2215,7 +2229,7 @@ class SweetHomeCardEditor extends HTMLElement {
   _screenTimeOptions(box, P) {
     const cur = () => (typeof P.media === 'object' && P.media ? P.media : {});
     const save = (m, redraw) => { if (Object.keys(m).length) P.media = m; else delete P.media; this._config.panels = P; this._emit(!redraw); if (redraw) this._render(); }; // P: the panels form's own object (its other fields read it)
-    const own = k => ({ name: 'watch_name', icon: 'watch_icon', app: 'watch_app', tv: 'watch_tv' })[k] || k, ALL = ['name', 'icon', 'app', 'tv', 'watch_timer', 'limit_select', 'limit_selects', 'block_switch', 'unblock_switch'];
+    const own = k => ({ name: 'watch_name', icon: 'watch_icon', app: 'watch_app', tv: 'watch_tv', tracker: 'watch_tracker', count: 'watch_count', count_apps: 'watch_count_apps' })[k] || k, ALL = ['name', 'icon', 'app', 'tv', 'watch_timer', 'tracker', 'count', 'count_apps', 'limit_select', 'limit_selects', 'block_switch', 'unblock_switch'];
     // read and change one: key 'first' (on the panel) or its place in screen_time
     const read = key => { if (key === 'first') return Object.fromEntries(ALL.filter(k => cur()[own(k)] != null).map(k => [k, cur()[own(k)]])); const o = arr(cur().screen_time)[key]; return typeof o === 'object' && o ? o : {}; };
     const write = (key, add, redraw) => { // '' or an empty list clears a field
@@ -2227,24 +2241,31 @@ class SweetHomeCardEditor extends HTMLElement {
     const tvs = buildModel(this._config, this._hass).E.media.tvs || [], S = this._hass.states;
     const T = ['sensor', 'input_text', 'input_datetime', 'input_number', 'number'], SW = ['switch', 'input_boolean'];
     const FIELD = { watch_timer: T, limit_select: ['select', 'input_select'], block_switch: SW, unblock_switch: SW };
-    const labels = { name: 'Name (e.g. Living room TV, Sara)', icon: 'Icon (empty: YouTube)', app: 'Limit for one app only', tv: 'TV it belongs to', watch_timer: 'Watched today', limit_select: 'Daily limit picker', block_switch: 'Block switch', unblock_switch: 'Force Unblock switch' };
+    const labels = { name: 'Name (e.g. Living room TV, Sara)', icon: 'Icon (empty: YouTube)', app: 'Limit for one app only', tv: 'TV it belongs to', watch_timer: 'Watched today', limit_select: 'Daily limit picker', block_switch: 'Block switch', unblock_switch: 'Force Unblock switch', count: 'What counts as watched', count_apps: 'Which apps' };
     const keys = [...(this._stFirst(cur()) ? ['first'] : []), ...arr(cur().screen_time).map((x, i) => i)], used = new Set();
+    if (keys.length) this._appsSeen(tvs);
     keys.forEach((key, n) => {
-      const o = read(key), tv = typeof o.tv === 'string' ? o.tv : ''; arr(o.tv).forEach(x => used.add(x)); if (!o.tv && tvs.length === 1) used.add(tvs[0].id);
+      const o = read(key); arr(o.tv).forEach(x => used.add(x)); if (!o.tv && tvs.length === 1) used.add(tvs[0].id);
       const tvName = arr(o.tv).map(x => tvs.find(v => v.id === x)?.name || this._reg.name(x)).join(', ');
       const secs = durSec(S[o.watch_timer]), lim = textSec(S[o.limit_select]?.state), auto = o.watch_timer && autoEntity(this._hass, o.watch_timer);
       const b = this._medFold(box, `st:${key}`, o.icon || 'mdi:timer-outline', o.name || o.app || tvName || t('Screen time {0}', n + 1), [o.name || o.app ? tvName : '',
         ...(o.app && !o.watch_timer ? [t('one app'), lim ? t('limit {0}', fmtDur(lim, t)) : t('no limit')] : o.watch_timer ? [secs == null ? '' : t('{0} today', fmtDur(secs, t)), lim ? t('limit {0}', fmtDur(lim, t)) : t('no limit'), auto ? t('automation on') : ''] : [t('Not set up yet')])], { screen: key });
-      const fields = (names, into = b) => into.appendChild(this._form(names.map(name => (FIELD[name] ? { name, selector: { entity: { domain: FIELD[name] } } } : name)),
-        Object.fromEntries(['name', 'icon', 'app', 'tv', ...Object.keys(FIELD)].map(k => [k, typeof o[k] === 'string' ? o[k] : ''])), (v, typing) => {
+      const LISTS = ['tv', 'count_apps'], fields = (names, into = b, more = {}) => into.appendChild(this._form(names.map(name => (FIELD[name] ? { name, selector: { entity: { domain: FIELD[name] } } } : name)),
+        Object.assign(Object.fromEntries(['name', 'icon', 'app', 'tv', 'count', 'count_apps', ...Object.keys(FIELD)].map(k => [k, LISTS.includes(k) ? arr(o[k]) : typeof o[k] === 'string' ? o[k] : ''])), more), (v, typing) => {
           const was = read(key), add = {};
-          for (const k of names.flatMap(x => (typeof x === 'string' ? x : x.schema ? x.schema.map(y => y.name) : x.name))) { const x = String(v[k] || '').trim(); if (x !== (typeof was[k] === 'string' ? was[k] : '')) add[k] = x; }
+          for (const k of LISTS) { const l = (Array.isArray(v[k]) ? v[k] : String(v[k] || '').split(',')).map(x => String(x).trim()).filter(Boolean); if (l.join() !== arr(was[k]).join()) add[k] = k === 'tv' && l.length === 1 ? l[0] : l; } // a comma list in plain forms
+          for (const k of names.flatMap(x => (typeof x === 'string' ? x : x.schema ? x.schema.map(y => y.name) : x.name))) { if (LISTS.includes(k)) continue; const x = String(v[k] || '').trim(); if (x !== (typeof was[k] === 'string' ? was[k] : '')) add[k] = x; }
+          if (add.count === 'all') add.count = '';
+          if ('watch_timer' in add) add.tracker = this._trKept(add.watch_timer).tracker || ''; // another sensor: no longer the tracker's; its own picked again: it is
           if (Object.keys(add).length) write(key, add, Object.keys(add).some(k => k !== 'name' && k !== 'icon')); // the lines and buttons follow what is picked
         }, labels, true));
       const head = txt => b.insertAdjacentHTML('beforeend', `<div class="sh-esec"><small>${esc(t(txt))}</small></div>`);
       const put = (add, redraw) => write(key, add, redraw);
-      fields([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }, this._appField(tvs, o.app), ...[this._tvField(tv)].filter(Boolean)]);
-      head('Time and limit'); this._stSetup(b, 'make', o, put); fields(['watch_timer', 'limit_select']);
+      fields([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }, this._appField(tvs, o.app), ...[this._tvField(o.tv, true)].filter(Boolean)]);
+      head('Time and limit');
+      if (!o.app) fields([{ name: 'count', selector: sel([['all', 'Every app'], ['except', 'Every app except…'], ['only', 'Only these apps…']]) },
+        ...(['except', 'only'].includes(o.count) ? [{ name: 'count_apps', selector: { select: { multiple: true, mode: 'dropdown', custom_value: true, options: this._appNames(tvs, arr(o.count_apps)) } }, help: 'Pick apps, or type a name as the Apps used today popup writes it.' }] : [])], b, { count: o.count || 'all' });
+      this._stSetup(b, 'make', o, put); fields(['watch_timer', 'limit_select']);
       const appOnly = o.app && !o.watch_timer; // its limit is for the Apps used today popup; nothing counts it for a block or an automation
       if (appOnly) b.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('This app’s time is read from the TV’s history: no sensor needed. Its limit shows in the Apps used today popup; a row on the card and a block need a Watched today sensor.'))}</div>`);
       if (!appOnly || o.block_switch || o.unblock_switch) { head('Block and Force Unblock'); this._stSetup(b, 'toggles', o, put); fields(['block_switch', 'unblock_switch']); }
@@ -2274,7 +2295,8 @@ class SweetHomeCardEditor extends HTMLElement {
     plus(t(keys.length || tvs.length > 1 ? 'Add another' : 'Add a screen time'), {});
   }
   // Screen time → set-up in Home Assistant for one screen time (admins only; stsetup.js makes what is sent):
-  // - Create for this TV: the watched-today sensor (History stats) and the daily limit picker it has none of yet
+  // - Create for this TV: the tracker (an on / off helper and its History stats sensor, sttrack.js) and the daily limit picker it has none
+  //   of yet; a sensor of the user's own can be replaced by a tracker, and a tracker updated after another choice of apps or TVs
   // - Add Block and Force Unblock: two on / off helpers
   // - the time-limit automation: what to do on the TV when the time is up, a network block (_stNet), a warning before, who is
   //   told; made in Home Assistant, or copied as a Node-RED flow (nodered.js)
@@ -2283,10 +2305,10 @@ class SweetHomeCardEditor extends HTMLElement {
     const h = this._hass; if (!h?.user?.is_admin || !h.callWS || !h.callApi) return;
     const found = buildModel(this._config, h).E.media.tvs || [], tvs = arr(o.tv).filter(id => typeof id === 'string');
     if (!tvs.length && found.length === 1) tvs.push(found[0].id);
-    const tvName = found.find(x => x.id === tvs[0])?.name || (tvs[0] ? this._reg.name(tvs[0]) : ''), name = String(o.name || o.app || '').trim() || tvName;
+    const tvName = tvs.map(id => found.find(x => x.id === id)?.name || this._reg.name(id)).join(', '), name = String(o.name || o.app || '').trim() || tvName;
     const sub = document.createElement('div'); sub.className = 'sh-medset'; sub.dataset.stSetup = part;
     const hint = text => sub.appendChild(Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: text }));
-    const needT = !o.watch_timer && !o.app, needL = !o.limit_select, needB = !o.block_switch, needF = !o.unblock_switch;
+    const needT = !o.watch_timer, needL = !o.limit_select, needB = !o.block_switch, needF = !o.unblock_switch;
     if (!tvs.length) { if (part === 'make') { row.appendChild(sub); hint(t('Pick the TV it belongs to: its helpers and time-limit automation can then be created here.')); } return; }
     const button = (parent, attr, icon, label, run) => {
       const b = document.createElement('button'); b.className = 'sh-btn'; b.setAttribute(attr, ''); b.innerHTML = `<ha-icon icon="${icon}"></ha-icon>${esc(label)}`;
@@ -2297,16 +2319,39 @@ class SweetHomeCardEditor extends HTMLElement {
       parent.appendChild(b);
     };
     const btns = document.createElement('div'); btns.className = 'sh-row'; const say = [];
-    if (part === 'make' && ((needT && tvs.length === 1) || needL)) {
+    const limit = async () => `input_select.${(await h.callWS({ type: 'input_select/create', name: t('{0} daily limit', name), options: LIMIT_OPTIONS, icon: 'mdi:timer-sand' })).id}`;
+    const what = o.app || tvName, count = countOf(o), mark = trackMark(trackTemplate(tvs, count));
+    const track = async () => { // checked first: a list left empty would count nothing, or everything
+      if (['except', 'only'].includes(o.count) && !o.app && count.how === 'all') throw { say: t('Pick the apps first.') };
+      const r = await this._stTrack(name, tvs, count); devSet(`sttrk:${r.watch_timer}`, JSON.stringify({ tracker: r.tracker, mark })); return r;
+    };
+    const rule = () => say.push(t('Paused time, the home screen and the screensaver are not counted. It counts from the moment it is made, so its first day is not complete.'));
+    if (part === 'make' && (needT || needL)) {
       button(btns, 'data-st-create', 'mdi:auto-fix', t('Create for this TV'), async () => {
         const add = {};
         try {
-          if (needT && tvs.length === 1) add.watch_timer = await this._stHistory(t('{0} screen time today', name), tvs[0]);
-          if (needL) { const r = await h.callWS({ type: 'input_select/create', name: t('{0} daily limit', name), options: LIMIT_OPTIONS, icon: 'mdi:timer-sand' }); add.limit_select = `input_select.${r.id}`; }
+          if (needT) Object.assign(add, await track());
+          if (needL) add.limit_select = await limit();
         } finally { if (Object.keys(add).length) put(add, true); } // one made before the other failed is kept
       });
-      say.push(needT && needL ? t('Creates a sensor that counts how long {0} was watched today, and a daily limit picker (starts at No limit), and fills them in here.', tvName)
-        : needT ? t('Creates a sensor that counts how long {0} was watched today, and fills it in here.', tvName) : t('Creates a daily limit picker (starts at No limit), and fills it in here.'));
+      if (needT && needL && o.app) button(btns, 'data-st-limit', 'mdi:timer-sand', t('Only the limit picker'), async () => put({ limit_select: await limit() }, true)); // for the popup alone
+      say.push(needT && needL ? t('Creates a sensor that counts how long {0} was watched today, and a daily limit picker (starts at No limit), and fills them in here.', what)
+        : needT ? t('Creates a sensor that counts how long {0} was watched today, and fills it in here.', what) : t('Creates a daily limit picker (starts at No limit), and fills it in here.'));
+      if (needT) rule();
+    }
+    if (part === 'make' && !needT && !o.tracker) { // a sensor of the user's own
+      button(btns, 'data-st-track', 'mdi:swap-horizontal', t('Use a tracker instead'), async () => put(await track(), true));
+      say.push(t('This sensor counts by its own rules, so it can differ from Apps used today. A tracker counts by the choice above, and both always agree. Your sensor stays in Home Assistant as it is: pick it again below to go back.')); rule();
+      if (autoEntity(h, o.watch_timer)) say.push(t('Its automation follows the old sensor: create it again below, then delete the old one in Settings → Automations.'));
+    }
+    if (part === 'make' && o.tracker) {
+      const kept = this._trKept(o.watch_timer).mark, old = kept && kept !== mark;
+      button(btns, 'data-st-update', old ? 'mdi:alert-circle-outline' : 'mdi:refresh', t('Update the tracker'), async () => {
+        if (['except', 'only'].includes(o.count) && !o.app && count.how === 'all') throw { say: t('Pick the apps first.') };
+        await this._stTrackSet(o.tracker, tvs, count); devSet(`sttrk:${o.watch_timer}`, JSON.stringify({ tracker: o.tracker, mark })); this._trSaid = o.tracker; if (this.isConnected) this._render();
+      });
+      say.push(old ? t('The TVs or the apps changed: press Update the tracker, or it goes on counting as before.') : this._trSaid === o.tracker ? t('Tracker updated: it counts by the new choice from now on.')
+        : t('Made by a tracker: after changing the TVs or the apps above, press Update the tracker. Paused time is not counted.'));
     }
     if (part === 'toggles' && (needB || needF)) {
       button(btns, 'data-st-toggles', 'mdi:toggle-switch-outline', t('Add Block and Force Unblock'), async () => {
@@ -2340,7 +2385,7 @@ class SweetHomeCardEditor extends HTMLElement {
     this._stNet(body, id, A, tvs, button);
     const conf = () => { // the choices, checked: what is missing is said under the button pressed
       const n = netConfig(A.net); if (n?.error) throw { say: t(n.error, n.arg) };
-      return [h, { name, tvs, timer: o.watch_timer, select: o.limit_select, block: o.block_switch, allow: o.unblock_switch }, A, t];
+      return [h, { name, tvs, timer: o.watch_timer, select: o.limit_select, block: o.block_switch, allow: o.unblock_switch, tracker: o.tracker, app: !!o.app }, A, t];
     };
     if (textSec(h.states[o.limit_select]?.state) == null) line(t('No limit is set now: choose one in the daily limit picker, on the Media card.'));
     if (!home) line(t('This TV’s integration has no way to leave the app from here, so it is paused or turned off.'));
@@ -2429,22 +2474,42 @@ class SweetHomeCardEditor extends HTMLElement {
       const d = Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: t('{0} answered: all set.', app) }); d.dataset.stOk = ''; r3.after(d);
     });
   }
-  // Home Assistant's History stats set-up, step by step → the new sensor's entity id
-  async _stHistory(name, tv) {
-    const h = this._hass, P = 'config/config_entries/flow';
-    let f = await h.callApi('POST', P, { handler: 'history_stats', show_advanced_options: false });
-    for (let i = 0; i < 6 && f?.type === 'form'; i++) {
-      const step = f.step_id, flow = f.flow_id;
-      try { f = await h.callApi('POST', `${P}/${flow}`, historyAnswers(f.data_schema, { name, tv })); if (f?.type === 'form' && f.step_id === step) throw new Error(Object.values(f.errors || {}).join(', ') || step); } // asked again: refused
-      catch (e) { h.callApi('DELETE', `${P}/${flow}`).catch(() => {}); throw e; } // no half-done set-up left behind
+  // what this device knows of a tracker, by its sensor: its on / off helper, and the mark of the choices it was last made with
+  _trKept(timer) { try { return (timer && JSON.parse(devGet(`sttrk:${timer}`) || 'null')) || {}; } catch (e) { return {}; } }
+  // one set-up of Home Assistant (a helper's, or its options), step by step: answer(schema) → what a step is given;
+  // pick: the kind chosen in its menu, when it has one
+  async _haFlow(path, handler, answer, pick) {
+    const h = this._hass, no = f => h.callApi('DELETE', `${path}/${f.flow_id}`).catch(() => {});
+    let f = await h.callApi('POST', path, { handler, show_advanced_options: false });
+    for (let i = 0; i < 6 && ['form', 'menu'].includes(f?.type); i++) {
+      const was = f;
+      try { f = await h.callApi('POST', `${path}/${was.flow_id}`, was.type === 'menu' ? { next_step_id: pick } : answer(was.data_schema)); if (f?.type === 'form' && was.type === 'form' && f.step_id === was.step_id) throw new Error(Object.values(f.errors || {}).join(', ') || was.step_id); } // asked again: refused
+      catch (e) { no(was); throw e; } // no half-done set-up left behind
     }
-    if (f?.type !== 'create_entry') throw new Error(f?.reason || 'History stats');
-    const entry = f.result?.entry_id;
+    if (f?.type !== 'create_entry') { if (f?.flow_id) no(f); throw new Error(f?.reason || String(handler)); }
+    return f;
+  }
+  // a new helper's entity, once Home Assistant has added it
+  async _entryEntity(entry) {
     for (let i = 0; i < 20; i++) {
-      const e = arr(await h.callWS({ type: 'config/entity_registry/list' })).find(x => x.config_entry_id === entry); if (e) return e.entity_id;
+      const e = arr(await this._hass.callWS({ type: 'config/entity_registry/list' })).find(x => x.config_entry_id === entry); if (e) return e.entity_id;
       await new Promise(r => setTimeout(r, 250));
     }
     throw new Error(t('the sensor was created but not found: pick it under Watched today'));
+  }
+  // makes a tracker: the on / off helper, then the History stats sensor of its time today → { tracker, watch_timer }
+  async _stTrack(name, tvs, count) {
+    const P = 'config/config_entries/flow', made = t('{0} screen time today', name), a = await this._haFlow(P, 'template', s => trackAnswers(s, { name: t('{0} screen time counting', name), state: trackTemplate(tvs, count) }), 'binary_sensor');
+    try {
+      const tracker = await this._entryEntity(a.result?.entry_id), b = await this._haFlow(P, 'history_stats', s => historyAnswers(s, { name: made, entity: tracker }));
+      return { tracker, watch_timer: await this._entryEntity(b.result?.entry_id) };
+    } catch (e) { if (a.result?.entry_id) this._hass.callApi('DELETE', `config/config_entries/entry/${a.result.entry_id}`).catch(() => {}); throw e; } // half of it is of no use
+  }
+  // gives a tracker other TVs or apps: the options of its on / off helper
+  async _stTrackSet(tracker, tvs, count) {
+    const e = arr(await this._hass.callWS({ type: 'config/entity_registry/list' })).find(x => x.entity_id === tracker);
+    if (!e?.config_entry_id) throw { say: t('The tracker is no longer in Home Assistant: clear Watched today, then create it again.') };
+    await this._haFlow('config/config_entries/options/flow', e.config_entry_id, s => trackAnswers(s, { state: trackTemplate(tvs, count) }));
   }
   // Screen time → More pickers for one box (`limit_selects`: `entity_id` or {entity, name, icon} each), shown under the
   // Daily limit picker: picked in one field, then each one's name and icon. list: its current list; put(list, redraw) saves it.

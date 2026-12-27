@@ -371,8 +371,9 @@ test('screen time set-up: History stats answers, home screen, who to notify, and
   const { LIMIT_OPTIONS, historyAnswers, homeAction, notifyTargets, autoId, autoEntity, screenTimeAutomation } = await import('../src/stsetup.js');
   const { textSec } = await import('../src/screentime.js');
   assert.deepEqual(LIMIT_OPTIONS.map(textSec), [null, 1800, 3600, 5400, 7200, 10800, 14400]); // the card reads every option
-  const f = (...n) => n.map(name => ({ name })), ro = name => ({ name, selector: { entity: { read_only: true } } }), who = { name: 'Kids', tv: 'media_player.k' };
-  assert.deepEqual(historyAnswers(f('name', 'entity_id', 'type'), who), { name: 'Kids', entity_id: 'media_player.k', type: 'time' });
+  const f = (...n) => n.map(name => ({ name })), ro = name => ({ name, selector: { entity: { read_only: true } } }), who = { name: 'Kids', entity: 'binary_sensor.k' };
+  assert.deepEqual(historyAnswers(f('name', 'entity_id', 'type'), who), { name: 'Kids', entity_id: 'binary_sensor.k', type: 'time' });
+  assert.deepEqual(historyAnswers(f('state'), who), { state: ['on'] });
   assert.deepEqual(Object.keys(historyAnswers([ro('entity_id'), ...f('state')], who)), ['state']); // shown again, not asked
   assert.deepEqual(historyAnswers(f('start', 'end', 'duration'), who), { start: '{{ today_at() }}', end: '{{ now() }}' });
   assert.deepEqual(historyAnswers(f('period', 'start', 'end', 'duration'), who), { period: 'today' }); // newer versions
@@ -395,6 +396,12 @@ test('screen time set-up: History stats answers, home screen, who to notify, and
   assert.deepEqual(warn.map(s => s.data.message), ['10 minutes of screen time left', '10 minutes of screen time left']);
   assert.deepEqual(day, [{ action: 'homeassistant.turn_off', target: { entity_id: 'input_boolean.f' } }]);
   assert.deepEqual(A.variables.sweet_home, { action: 'home', warn: 10, notify: ['notify.mobile_app_pixel_8', 'entity:notify.mail'] }); // read back by the editor
+  // a tracker: watched means an app that counts is on; Block is every app, unless the limit is one app's
+  const act = y => /set active = (.*?) -%}/.exec(screenTimeAutomation(hass, { ...x, ...y }, { action: 'off', warn: 0, notify: [] }).triggers[0].value_template)[1];
+  assert.deepEqual([act({}), act({ tracker: 'binary_sensor.t' }), act({ tracker: 'binary_sensor.t', app: true })], ['w.on', "is_state('binary_sensor.t', 'on') or (blocked and w.on)", "is_state('binary_sensor.t', 'on')"]);
+  // several TVs: only those being watched are acted on
+  const two = screenTimeAutomation(hass, { ...x, tvs: ['media_player.k', 'media_player.lg'] }, { action: 'off', warn: 0, notify: [] }).actions[0].choose[0].sequence;
+  assert.deepEqual(two.map(s => [/\{\{ '(.*)' in w\.tvs \}\}$/.exec(s.if[0].value_template)[1], s.then[0].target.entity_id, 'tv' in s.then[0]]), [['media_player.k', 'media_player.k', false], ['media_player.lg', 'media_player.lg', false]]);
   // no way to the home screen: turned off; no one to tell: no warning; no Force Unblock: nothing at midnight
   const B = screenTimeAutomation(hass, { ...x, tvs: ['media_player.lg'], allow: null }, { action: 'home', warn: 10, notify: [] });
   assert.deepEqual([B.triggers.map(y => y.id), B.actions[0].choose[0].sequence.map(s => s.action)], [['up'], ['media_player.turn_off']]);
@@ -2067,22 +2074,48 @@ test('Apps used today: the app\'s name from each TV integration, home screens an
 test('Apps used today: the time of each app, and the share of its own limit, of the daily limit or of the day', () => {
   const M = 60e3, H = 60 * M, t0 = 1e12, yt = { app_name: 'YouTube' }, nf = { app_name: 'Netflix' }, at = (m, s, a) => ({ s, a, t: t0 + m * M });
   const A = appTimes([at(-30, 'playing', yt), at(20, 'paused', yt), at(30, 'idle', yt), at(60, 'on', { app_id: 'com.google.android.tvlauncher' }), at(70, 'playing', nf), at(100, 'off', {}), at(110, 'playing', yt)], t0, t0 + 2 * H);
-  assert.deepEqual([...A.values()], [{ name: 'YouTube', sec: 40 * 60, now: true }, { name: 'Netflix', sec: 30 * 60, now: false }], 'from midnight, the last one until now');
+  assert.deepEqual([...A.values()], [{ name: 'YouTube', sec: 30 * 60, now: true }, { name: 'Netflix', sec: 30 * 60, now: false }], 'from midnight, the last one until now; paused is not watched');
   assert.deepEqual([...appTimes([], t0, t0 + H)], []);
   assert.deepEqual(historyRows([{ s: 'on', a: yt, lu: 5 }, { s: 'off', lu: 9, lc: 7 }]), [{ s: 'on', a: yt, t: 5000 }, { s: 'off', a: yt, t: 9000 }]);
   const T = { tv: A, tv2: new Map([['youtube', { name: 'YouTube', sec: 20 * 60, now: false }]]) }, V = { day: 2 * 3600, yt: 3600, off: null };
   const L = (limits, used = () => null) => appList('tv', T, limits, { used, lim: id => V[id] }), pct = r => r.rows.map(x => [x.name, Math.round(x.pct), x.own]);
   const day = { app: null, name: 'Kids', timer: 'sensor.k', limit: 'day', tvs: ['tv'] }, own = { app: 'YouTube', name: null, timer: null, limit: 'yt', tvs: [] };
-  assert.deepEqual(pct(L([])), [['YouTube', 57, false], ['Netflix', 43, false]]); assert.equal(L([]).lim, null); assert.equal(L([]).total, 70 * 60);
-  assert.deepEqual(pct(L([day])), [['YouTube', 33, false], ['Netflix', 25, false]]);
-  assert.deepEqual(pct(L([day, own])), [['YouTube', 100, true], ['Netflix', 25, false]], 'its own limit, on every TV it covers (40 + 20 min of 1 h)');
-  assert.deepEqual(pct(L([day, { ...own, tvs: ['tv'] }])), [['YouTube', 67, true], ['Netflix', 25, false]]);
-  assert.deepEqual(pct(L([day, { ...own, timer: 'sensor.y' }], () => 1800))[0], ['YouTube', 50, true], 'its own sensor counts');
-  assert.deepEqual(pct(L([day, { ...own, app: null, name: 'YouTube time' }]))[0], ['YouTube', 100, true], 'named like the app');
-  assert.deepEqual(pct(L([day, { ...own, limit: 'off' }]))[0], ['YouTube', 33, false], 'no limit picked today');
+  assert.deepEqual(pct(L([])), [['YouTube', 50, false], ['Netflix', 50, false]]); assert.equal(L([]).lim, null); assert.equal(L([]).total, 60 * 60);
+  assert.deepEqual(pct(L([day])), [['YouTube', 25, false], ['Netflix', 25, false]]);
+  assert.deepEqual(pct(L([day, own])), [['YouTube', 83, true], ['Netflix', 25, false]], 'its own limit, on every TV it covers (30 + 20 min of 1 h)');
+  assert.deepEqual(pct(L([day, { ...own, tvs: ['tv'] }])), [['YouTube', 50, true], ['Netflix', 25, false]]);
+  assert.deepEqual(pct(L([day, { ...own, timer: 'sensor.y' }], () => 2700))[0], ['YouTube', 75, true], 'its own sensor counts');
+  assert.deepEqual(pct(L([day, { ...own, app: null, name: 'YouTube time' }]))[0], ['YouTube', 83, true], 'named like the app');
+  assert.deepEqual(pct(L([day, { ...own, limit: 'off' }]))[0], ['YouTube', 25, false], 'no limit picked today');
   assert.equal(L([{ ...own, app: null, name: 'Netflix', tvs: ['tv2'] }]).lim, null, 'a limit of another TV');
   assert.equal(L([{ ...day, limit: 'yt', tvs: [] }, day]).lim, 7200, 'the one linked to this TV first');
   assert.equal(L([{ ...own, app: 'Shahid' }]).lim, null, 'an app\'s limit is never the TV\'s');
+  // a tracker: its sensor's number is the total, on every TV it counts; the apps left out come last, dimmed
+  const trk = { app: null, name: 'Kids', timer: 'sensor.k', limit: 'day', tvs: ['tv', 'tv2'], tracker: 'binary_sensor.k', count: { how: 'except', keys: ['youtube'] } }, R = L([trk], () => 1900);
+  assert.deepEqual([R.total, R.lim, R.tvs, R.rows.map(x => [x.name, x.sec, x.counted, x.pct])], [1900, 7200, ['tv', 'tv2'], [['Netflix', 1800, true, 25], ['YouTube', 3000, false, null]]]);
+  assert.equal(L([trk]).total, 1800, 'its sensor unavailable: the apps that count, added up');
+  assert.deepEqual(L([trk, own]).rows.map(x => [x.name, x.counted, x.own, Math.round(x.pct)]), [['Netflix', true, false, 25], ['YouTube', false, true, 83]], 'left out of the total, but with its own limit');
+  assert.deepEqual([L([{ ...trk, limit: null }]).lim, L([{ ...trk, limit: null }], () => 60).total], [null, 60], 'no limit picker');
+  assert.equal(L([day, trk], () => 60).total, 60, 'next to a sensor of one\'s own: the tracker');
+  assert.equal(L([{ ...trk, limit: null }, day], () => 60).total, 3600, 'the screen time with a limit is the day\'s');
+});
+
+test('Screen time tracker: what counts, the helper\'s template, the set-up\'s answers, and its place in the config', async () => {
+  const { countOf, counts, trackTemplate, trackAnswers, trackMark } = await import('../src/sttrack.js');
+  assert.deepEqual([{}, { count: 'only' }, { count: 'except', count_apps: ['Disney+', 'YouTube app', 'youtube'] }, { app: 'Netflix', count: 'except', count_apps: 'YouTube' }].map(countOf),
+    [{ how: 'all', keys: [] }, { how: 'all', keys: [] }, { how: 'except', keys: ['disneyplus', 'youtube'] }, { how: 'only', keys: ['netflix'] }], 'no app picked: all; one app\'s limit counts that app');
+  const c = (how, k) => counts({ how, keys: ['youtube'] }, k);
+  assert.deepEqual([c('all', ''), c('except', 'youtube'), c('except', ''), c('only', 'youtube'), c('only', 'netflix'), c('only', ''), counts(undefined, 'x')], [true, false, true, true, false, false, true]);
+  // the template was compared with appOf / appKey in a real Home Assistant (2024.8 and 2026.12): here, what it is made of
+  const T = trackTemplate(['media_player.a', 'media_player.b'], countOf({ count: 'except', count_apps: ["Kid's Time", 'YouTube'] })), all = trackTemplate(['media_player.a'], countOf({}));
+  assert.ok(T.includes("in ['media_player.a', 'media_player.b'] if states(e) in ['on', 'playing', 'buffering']") && T.includes("k not in ['kids', 'youtube']") && T.endsWith('{{ on.v }}'), 'paused is not watched');
+  assert.ok(T.includes("'com.google.android.youtube.tv': 'youtube'") && T.includes("'com.google.android.youtube.tvkids': 'youtube kids'") && !T.includes('com.netflix'), 'only the packages that matter, YouTube Kids kept apart');
+  assert.ok(!all.includes('set k =') && all.includes('launcher|leanback')); assert.ok(trackTemplate(['a.b'], countOf({ app: 'Plex' })).includes("k in ['plex']"));
+  assert.notEqual(trackMark(T), trackMark(all));
+  const f = (...n) => n.map(name => ({ name })), v = { name: 'Kids', state: '{{ x }}' };
+  assert.deepEqual([trackAnswers(f('name', 'state', 'device_class', 'device_id'), v), trackAnswers(f('state', 'device_id'), { state: '{{ y }}' })], [v, { state: '{{ y }}' }], 'the helper, then its options');
+  const m = buildModel({ panels: { media: { watch_timer: 'sensor.a', watch_tracker: 'binary_sensor.a', watch_count: 'only', watch_count_apps: ['YouTube'], screen_time: [{ watch_timer: 'sensor.b', tv: ['media_player.x', 'media_player.y'], tracker: 'binary_sensor.b' }, { watch_timer: 'sensor.c' }] } } }, { states: {}, entities: {}, devices: {}, areas: {} }).E.media;
+  assert.deepEqual(m.limits.map(x => [x.timer, x.tracker, x.count.how, x.tvs.length, x.limit]), [['sensor.a', 'binary_sensor.a', 'only', 0, null], ['sensor.b', 'binary_sensor.b', 'all', 2, null]]);
 });
 
 test('Screen time: an app\'s limit without a sensor shows no row, but counts for the Apps used today', () => {

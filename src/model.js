@@ -12,6 +12,7 @@ import { carFind, carModel, guessModel, carKind } from './car.js';
 import { chargeMeter } from './carcost.js';
 import { isPeopleCount, peopleSensors } from './people.js';
 import { appIcon } from './appuse.js';
+import { countOf } from './sttrack.js';
 import { cameraSensors } from './cameras.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
@@ -1512,7 +1513,7 @@ export function buildModel(cfg = {}, hass) {
       ytTimer: media.watch_timer || null, ytSelect: media.limit_select || null,
       ytBlock: media.block_switch || null, ytForce: media.unblock_switch || null,
       // screen time, one box each: the fields above (named with watch_name / watch_icon), then `screen_time`: a list of
-      // {name, icon, app, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch} (a TV, an app or a
+      // {name, icon, app, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch, tracker, count, count_apps} (a TV, an app or a
       // child each); one without its watched-today entity is not shown. limit_selects: more pickers in the same box (a
       // weekend limit, a bedtime…), each `entity_id` or {entity, name, icon}; `selects` holds limit_select first (def: shown
       // as "Daily limit" when it has no name of its own)
@@ -1525,9 +1526,10 @@ export function buildModel(cfg = {}, hass) {
       // the Apps used today button and its popup (appuse.js); `apps: false` hides it. limits: the daily limits it reads, of an app
       // (`app`, watch_app for the first one; it needs no watch_timer: its time comes from the TV's history) or of a TV
       apps: media.apps !== false,
-      limits: [{ name: media.watch_name, app: media.watch_app, watch_timer: media.watch_timer, limit_select: media.limit_select, tv: media.watch_tv }, ...arr(media.screen_time)]
-        .filter(x => x && typeof x === 'object' && x.limit_select)
-        .map(x => ({ app: String(x.app || '').trim() || null, name: String(x.name || '').trim() || null, timer: x.watch_timer || null, limit: x.limit_select, tvs: arr(x.tv).filter(id => typeof id === 'string') })),
+      // tracker: the on / off helper behind its watch_timer (sttrack.js); count, count_apps: which apps count
+      limits: [{ name: media.watch_name, app: media.watch_app, watch_timer: media.watch_timer, limit_select: media.limit_select, tv: media.watch_tv, tracker: media.watch_tracker, count: media.watch_count, count_apps: media.watch_count_apps }, ...arr(media.screen_time)]
+        .filter(x => x && typeof x === 'object' && (x.limit_select || x.tracker || x.count))
+        .map(x => ({ app: String(x.app || '').trim() || null, name: String(x.name || '').trim() || null, timer: x.watch_timer || null, limit: x.limit_select || null, tvs: arr(x.tv).filter(id => typeof id === 'string'), tracker: x.tracker || null, count: countOf(x) })),
       // buttons: `entity_id` or {entity, name, icon, presses, tv}: (tv: as for screen time) a switch turns on / off, a button is pressed, a script or scene runs;
       // presses: 2 asks for a second tap to confirm (turning a switch off is always one tap), 1 (default) acts at once
       buttons: arr(media.buttons).map(b => (typeof b === 'string' ? { id: b, confirm: false, tvs: [] } : { id: b?.entity || b?.id, name: b?.name || null, icon: b?.icon || null, confirm: Number(b?.presses) === 2, tvs: arr(b?.tv).filter(id => typeof id === 'string') })).filter(b => b.id),

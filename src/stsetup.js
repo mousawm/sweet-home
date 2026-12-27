@@ -7,11 +7,12 @@ import { netConfig, netSteps } from './stblock.js';
 export const LIMIT_OPTIONS = ['No limit', '30 minutes', '1 hour', '1.5 hours', '2 hours', '3 hours', '4 hours']; // textSec reads them
 // the TV states that count as watched (an idle TV shows its home screen or a screensaver)
 export const WATCH_STATES = ['on', 'playing', 'paused', 'buffering'];
+export const WATCHED = ['on', 'playing', 'buffering']; // what is counted as watched time (sttrack.js, appuse.js): paused is not
 
 // one step of Home Assistant's History stats set-up → its answers, by the fields that step asks for (they moved between
 // steps, and a "today" period replaced the start / end templates, over the versions)
-export function historyAnswers(schema, { name, tv }) {
-  const all = { name, entity_id: tv, type: 'time', state: WATCH_STATES, period: 'today', start: '{{ today_at() }}', end: '{{ now() }}' };
+export function historyAnswers(schema, { name, entity, state = ['on'] }) {
+  const all = { name, entity_id: entity, type: 'time', state, period: 'today', start: '{{ today_at() }}', end: '{{ now() }}' };
   const has = new Set((schema || []).map(f => f.name)), out = {};
   const settled = new Set((schema || []).filter(f => Object.values(f.selector || {}).some(x => x?.read_only)).map(f => f.name)); // shown again, already answered
   for (const k of Object.keys(all)) if (has.has(k) && !settled.has(k) && !(has.has('period') && (k === 'start' || k === 'end'))) out[k] = all[k];
@@ -42,8 +43,10 @@ export const autoId = timer => `sweet_home_screen_time_${String(timer).replace(/
 export const autoEntity = (hass, timer) => Object.keys(hass?.states || {}).find(id => id.startsWith('automation.') && hass.states[id].attributes?.id === autoId(timer)) || null;
 
 const q = s => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
-// Jinja: `used` and `lim` in seconds (-1: unknown / no limit), `blocked`, `allowed`, `active` (a TV is being watched)
-function numbers({ timer, select, block, allow, tvs, states }) {
+// Jinja: `used` and `lim` in seconds (-1: unknown / no limit), `blocked`, `allowed`, `active` (a TV is being watched; `w.tvs`: which).
+// With a tracker (sttrack.js), watched means an app that counts is on: a limit of YouTube leaves the other apps alone. Block still
+// means every app, unless the screen time is one app's
+function numbers({ timer, select, block, allow, tvs, states, tracker, app }) {
   return `{%- macro dur(e) -%}{%- set v = states(e) -%}{%- if ':' in v -%}{%- set p = v.split(':') -%}{{ p[0] | int(0) * 3600 + p[1] | int(0) * 60 + (p[2] if p | length > 2 else 0) | int(0) }}`
     + `{%- elif v | is_number -%}{%- set u = (state_attr(e, 'unit_of_measurement') or '') | lower -%}{{ (v | float * {'s': 1, 'sec': 1, 'h': 3600, 'hr': 3600, 'd': 86400}.get(u, 60)) | round | int }}{%- else -%}-1{%- endif -%}{%- endmacro -%}\n`
     + `{%- macro txt(e) -%}{%- set v = states(e) | lower -%}{%- if v is match('\\\\d+:\\\\d{2}') -%}{%- set p = v.split(':') -%}{{ p[0] | int(0) * 3600 + p[1] | int(0) * 60 }}`
@@ -53,8 +56,8 @@ function numbers({ timer, select, block, allow, tvs, states }) {
     + `{%- set lim = ${select ? `txt(${q(select)}) | int` : '-1'} -%}\n`
     + `{%- set blocked = ${block ? `is_state(${q(block)}, 'on')` : 'false'} -%}\n`
     + `{%- set allowed = ${allow ? `is_state(${q(allow)}, 'on')` : 'false'} -%}\n`
-    + `{%- set w = namespace(on=false) -%}{%- for e in [${tvs.map(q).join(', ')}] -%}{%- if states(e) in [${states.map(q).join(', ')}] and 'launcher' not in (state_attr(e, 'app_id') or '') | string | lower and state_attr(e, 'app_name') != 'Roku' -%}{%- set w.on = true -%}{%- endif -%}{%- endfor -%}\n`
-    + `{%- set active = w.on -%}\n`;
+    + `{%- set w = namespace(on=false, tvs=[]) -%}{%- for e in [${tvs.map(q).join(', ')}] -%}{%- if states(e) in [${states.map(q).join(', ')}] and 'launcher' not in (state_attr(e, 'app_id') or '') | string | lower and state_attr(e, 'app_name') != 'Roku' -%}{%- set w.on = true -%}{%- set w.tvs = w.tvs + [e] -%}{%- endif -%}{%- endfor -%}\n`
+    + `{%- set active = ${!tracker ? 'w.on' : `is_state(${q(tracker)}, 'on')${app ? '' : ' or (blocked and w.on)'}`} -%}\n`;
 }
 
 // on top of numbers(): `over` (blocked, or the time is up), and `sure`: the time and limit are known, so "not over" can be
@@ -67,8 +70,9 @@ export function screenTimeParts(hass, x, o, t) {
   const tvs = x.tvs, warn = Number(o.warn) || 0, notify = o.notify || [], tag = autoId(x.timer);
   const states = o.action === 'pause' ? WATCH_STATES.filter(s => s !== 'paused') : WATCH_STATES; // a paused TV is done; it is watched again once it plays
   const N = numbers({ ...x, tvs, states });
-  const act = o.action === 'none' ? [] : tvs.map(id => ((o.action === 'home' && homeAction(hass, id))
-    || { action: o.action === 'pause' ? 'media_player.media_pause' : 'media_player.turn_off', target: { entity_id: id } }));
+  // several TVs: each step says whose it is (tv), to act only on those being watched
+  const act = o.action === 'none' ? [] : tvs.map(id => ({ ...(tvs.length > 1 ? { tv: id } : {}), ...((o.action === 'home' && homeAction(hass, id))
+    || { action: o.action === 'pause' ? 'media_player.media_pause' : 'media_player.turn_off', target: { entity_id: id } }) }));
   const tell = message => notify.map(n => (n.startsWith('entity:')
     ? { action: 'notify.send_message', target: { entity_id: n.slice(7) }, data: { title: x.name, message } }
     : { action: n, data: { title: x.name, message, ...(n.startsWith('notify.mobile_app_') ? { data: { tag } } : {}) } })); // tag: a newer one replaces it on the phone
@@ -82,11 +86,11 @@ export function screenTimeParts(hass, x, o, t) {
 export const plainT = (s, ...a) => a.reduce((r, v, i) => r.replace(`{${i}}`, v), s);
 
 // a screen time + the choices → the automation's config (what Home Assistant's own automation editor saves).
-// x: {name, tvs, timer, select, block, allow}; o: {action: 'home' | 'pause' | 'off' | 'none', warn: minutes (0: none),
+// x: {name, tvs, timer, select, block, allow, tracker, app (true: one app's)}; o: {action: 'home' | 'pause' | 'off' | 'none', warn: minutes (0: none),
 // notify: [ids of notifyTargets], net: the network block (stblock.js: {kind, url, ip, what, entity, blocked})};
 // t: the card's translate function (the notifications' words)
 export function screenTimeAutomation(hass, x, o, t = plainT) {
-  const P = screenTimeParts(hass, x, o, t), { N } = P, go = L => L.map(a => ({ continue_on_error: true, ...a }));
+  const P = screenTimeParts(hass, x, o, t), { N } = P, go = L => L.map(({ tv, ...a }) => { const s = { continue_on_error: true, ...a }; return tv ? { if: [{ condition: 'template', value_template: `${N}{{ ${q(tv)} in w.tvs }}` }], then: [s] } : s; });
   const triggers = [{ trigger: 'template', id: 'up', value_template: `${N}{{ active and (blocked or (not allowed and lim > 0 and used >= lim)) }}` }];
   const options = [{ conditions: [{ condition: 'trigger', id: ['up'] }], sequence: go(P.up) }];
   if (P.warn) {

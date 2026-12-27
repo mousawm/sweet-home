@@ -726,8 +726,8 @@ try {
     const put = (id, state, a = {}, t = mid) => { h.states[id] = { entity_id: id, state, attributes: a, last_changed: new Date(t).toISOString(), last_updated: new Date(t).toISOString() }; };
     const app = (n, i) => ({ friendly_name: 'Den TV', app_name: n, app_id: i || n });
     put(TV, 'off', { friendly_name: 'Den TV' }, mid + span * .9); put('input_select.w_day', `${Math.max(1, Math.round(span / 60e3))} min`); put('input_select.w_yt', `${Math.max(1, Math.round(span / 60e3 / 2))} min`);
-    const asked = [], hist = [['off', {}, 0], ['on', app('Home', 'com.google.android.tvlauncher'), .1], ['playing', app('YouTube'), .2], ['playing', app('Netflix'), .6], ['off', {}, .9]].map(([s, a, f]) => ({ s, a, lu: (mid + f * span) / 1000 }));
-    const callWS = m => (m.type === 'history/history_during_period' && m.entity_ids?.includes(TV) ? (asked.push(m), Promise.resolve({ [TV]: hist })) : h.callWS(m));
+    let hist2 = []; const asked = [], hist = [['off', {}, 0], ['on', app('Home', 'com.google.android.tvlauncher'), .1], ['playing', app('YouTube'), .2], ['playing', app('Netflix'), .6], ['off', {}, .9]].map(([s, a, f]) => ({ s, a, lu: (mid + f * span) / 1000 }));
+    const callWS = m => (m.type === 'history/history_during_period' && m.entity_ids?.includes(TV) ? (asked.push(m), Promise.resolve({ [TV]: hist, 'binary_sensor.w_trk': hist2 })) : h.callWS(m));
     const media = { player: [TV], screen_time: [{ name: 'Den', watch_timer: 'sensor.w_none', limit_select: 'input_select.w_day' }, { app: 'YouTube', limit_select: 'input_select.w_yt' }] };
     const go = async m => { card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: m } }); card.hass = { ...h, states: { ...h.states }, callWS }; await settle(); };
     const tab0 = card._tab; card._setTab('media'); await go(media);
@@ -736,11 +736,16 @@ try {
     const near = (a, b) => Math.abs(a - b) <= 3, long = span > 3600e3; // just after midnight the shares are too coarse to compare
     const ok = { rows: !long || (rows.length === 2 && rows[0][0] === 'YouTube' && near(rows[0][1], 80) && rows[0][2] && rows[1][0] === 'Netflix' && near(rows[1][1], 30) && !rows[1][2]),
       asked: asked.length === 1 && asked[0].no_attributes === false && asked[0].minimal_response === false, label: card.shadowRoot.querySelector('#sheet .sheet').getAttribute('aria-label') === 'Apps used today' };
+    // with a tracker: its sensor's number is the total, an app left out is dimmed; one made today says since when it counts
+    put('sensor.w_trk', '0.5', { unit_of_measurement: 'h', device_class: 'duration' }); hist2 = [{ s: 'on', a: {}, lu: (mid + span * .5) / 1000 }];
+    await go({ player: [TV], screen_time: [{ name: 'Den', tv: TV, watch_timer: 'sensor.w_trk', tracker: 'binary_sensor.w_trk', count: 'except', count_apps: ['Netflix'], limit_select: 'input_select.w_day' }] });
+    card._closeSheet(); btn()?.click(); await new Promise(r => setTimeout(r, 150)); await settle(); const sh = card.shadowRoot.querySelector('#sheet');
+    ok.trk = !long || (sh.querySelector('.ysum b').textContent === '30 min' && [...sh.querySelectorAll('.apu')].map(x => [x.querySelector('b').textContent, x.classList.contains('off'), /Not counted/.test(x.textContent), !!x.querySelector('.apct')].join()).join(' ') === 'YouTube,false,false,true Netflix,true,true,false' && /counted since/.test(sh.textContent) && asked[asked.length - 1].entity_ids.includes('binary_sensor.w_trk'));
     card._closeSheet(); await go({ ...media, apps: false }); ok.off = !btn();
-    for (const id of [TV, 'input_select.w_day', 'input_select.w_yt']) delete h.states[id];
+    for (const id of [TV, 'input_select.w_day', 'input_select.w_yt', 'sensor.w_trk']) delete h.states[id];
     card.setConfig(cfg0); card._setTab(tab0); card.hass = { ...h, states: { ...h.states } }; await settle();
     return Object.values(ok).every(Boolean) || JSON.stringify({ ok, rows });
-  }); check('media: Apps used today lists the TV\'s apps from its history, with the share of their own or the daily limit; apps: false hides it', r === true, r); }
+  }); check('media: Apps used today lists the TV\'s apps from its history, with the share of their own or the daily limit; a tracker\'s number is the total; apps: false hides it', r === true, r); }
   check('no page errors (card, part 1)', !p.errors.length, p.errors.join(' | '));
   await p.close();
   }
@@ -2654,7 +2659,7 @@ try {
     const saved = JSON.stringify({ b: M().buttons, s: M().screen_time });
     for (const k of ['buttons', 'screen_time', 'player']) delete editor._config.panels.media[k]; editor._emit(); editor._render(); await wait(50);
     const got = JSON.stringify({ none, two, saved });
-    const want = JSON.stringify({ none: { btn: null, st: null }, two: { btn: '__default__,media_player.e_one,media_player.e_two', st: '__default__,media_player.e_one,media_player.e_two' },
+    const want = JSON.stringify({ none: { btn: null, st: null }, two: { btn: '__default__,media_player.e_one,media_player.e_two', st: 'media_player.e_one,media_player.e_two' },
       saved: JSON.stringify({ b: [{ entity: 'script.movie', tv: 'media_player.e_two' }], s: [{ tv: 'media_player.e_one' }] }) });
     return got === want || got;
   }); check('editor, Media: the TV of a button or a screen time is picked from the card\'s own TVs only, and the lists follow the TVs picked', r === true, r); }
@@ -2662,12 +2667,12 @@ try {
     // Media → Screen time set-up: Create for this TV (History stats sensor + limit picker), Block / Force Unblock, the automation
     const wait = async (f, n = 100) => { for (let i = 0; i < n; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } return null; };
     const h0 = editor._hass, sent = [], TV = 'media_player.e_kids', step = (step_id, ...n) => ({ type: 'form', flow_id: 'f1', step_id, data_schema: n.map(name => ({ name })) });
-    const steps = [step('state', 'state'), step('options', 'start', 'end', 'duration'), { type: 'create_entry', result: { entry_id: 'en1' } }];
+    const steps = [step('binary_sensor', 'name', 'state', 'device_class'), { type: 'create_entry', result: { entry_id: 'en0' } }, step('state', 'state'), step('options', 'start', 'end', 'duration'), { type: 'create_entry', result: { entry_id: 'en1' } }];
     const mk = admin => ({ ...h0, user: { ...h0.user, is_admin: admin }, services: { ...h0.services, notify: { notify: {}, mobile_app_pixel: {} } },
       states: { ...h0.states, [TV]: { entity_id: TV, state: 'playing', attributes: { friendly_name: 'Kids TV', device_class: 'tv' } } }, entities: { ...h0.entities, [TV]: { entity_id: TV, platform: 'androidtv' } },
       callWS: async m => { if (/create$/.test(m.type)) { sent.push([m.type, m.name]); return { id: m.type.startsWith('input_select') ? 'kids_limit' : /force/.test(m.name) ? 'kids_force' : 'kids_block' }; }
-        return m.type === 'config/entity_registry/list' ? [{ entity_id: 'sensor.kids_today', config_entry_id: 'en1' }] : h0.callWS(m); },
-      callApi: async (m, path, b) => { sent.push([m, path, b]); if (/flow$/.test(path)) return step('user', 'name', 'entity_id', 'type'); if (/flow\/f1$/.test(path)) return steps.shift();
+        return m.type === 'config/entity_registry/list' ? [{ entity_id: 'sensor.kids_today', config_entry_id: 'en1' }, { entity_id: 'binary_sensor.kids_counting', config_entry_id: 'en0' }] : h0.callWS(m); },
+      callApi: async (m, path, b) => { sent.push([m, path, b]); if (/options\/flow$/.test(path)) return step('binary_sensor', 'state', 'device_id'); if (/flow$/.test(path)) return b.handler === 'template' ? { type: 'menu', flow_id: 'f1', step_id: 'user', menu_options: ['binary_sensor'] } : step('user', 'name', 'entity_id', 'type'); if (/flow\/f1$/.test(path)) return steps.shift();
         if (m === 'POST' && path.startsWith('config/automation/config/')) { const s = { ...editor._hass.states, 'automation.kids': { entity_id: 'automation.kids', state: 'on', attributes: { id: path.split('/').pop() } } }; editor.hass = { ...editor._hass, states: s }; } return { result: 'ok' }; } });
     const keep = JSON.stringify(editor._config.panels?.media ?? null), M = () => editor._config.panels.media, q = s => editor.querySelector(`[data-screen="0"] ${s}`);
     editor.hass = mk(false); (editor._config.panels ||= {}).media = { player: [TV], screen_time: [{ name: 'Kids' }] }; editor._render(); await wait(() => q('ha-form'));
@@ -2675,7 +2680,15 @@ try {
     editor.hass = mk(true); editor._render();
     const first = { create: !!await wait(() => q('[data-st-create]')), auto: !!q('[data-st-auto]') };
     q('[data-st-create]').click(); await wait(() => q('details[data-st-auto]'));
-    const made = JSON.stringify(M().screen_time), flow = sent.filter(x => /flow/.test(x[1])).map(x => Object.keys(x[2]).join());
+    const made = JSON.stringify(M().screen_time), flow = sent.filter(x => /flow/.test(x[1])).map(x => Object.keys(x[2]).join()), counted = sent.find(x => x[2]?.entity_id)?.[2].entity_id;
+    // other apps: it says so until Update the tracker gives its helper the new template; a sensor of one's own can be replaced by a tracker
+    const mk1 = q('[data-st-setup=make]').textContent; q('select[name=count]').value = 'except'; q('select[name=count]').dispatchEvent(new Event('change')); await wait(() => q('select[name=count_apps]'));
+    q('[data-st-update]').click(); const asks = !!await wait(() => /Pick the apps first/.test(q('.sh-err')?.textContent || ''));
+    M().screen_time[0].count_apps = ['YouTube', 'Plex']; editor._emit(); editor._render(); const stale = /TVs or the apps changed/.test(q('[data-st-setup=make]').textContent);
+    steps.push({ type: 'create_entry' }); sent.length = 0; q('[data-st-update]').click(); await wait(() => /Tracker updated/.test(q('[data-st-setup=make]')?.textContent || ''));
+    const upd = { mk1: /Made by a tracker/.test(mk1), asks, stale, path: sent[0]?.[1], entry: sent[0]?.[2].handler, tpl: /k not in \['plex', 'youtube'\]/.test(sent[1]?.[2].state), said: /Tracker updated/.test(q('[data-st-setup=make]').textContent) };
+    const wt = v => { const i = q('input[name=watch_timer]'); i.value = v; i.dispatchEvent(new Event('change')); };
+    wt('sensor.mine'); await wait(() => q('[data-st-track]')); upd.mine = [!!q('[data-st-track]'), 'tracker' in M().screen_time[0]].join(); wt('sensor.kids_today'); await wait(() => q('[data-st-update]')); upd.back = M().screen_time[0].tracker;
     q('[data-st-toggles]').click(); await wait(() => !q('[data-st-toggles]') && q('details[data-st-auto]'));
     const toggles = [M().screen_time[0].block_switch, M().screen_time[0].unblock_switch].join();
     const opts = [...q('details[data-st-auto]').querySelectorAll('select[name=action] option')].map(o => o.value).join();
@@ -2684,12 +2697,13 @@ try {
     const auto = { path: a?.[1], act: a?.[2]?.actions[0].choose[0].sequence[0].action, update: /Update the automation/.test(text) };
     if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep);
     editor.hass = h0; editor._emit(); editor._render(); await new Promise(r => setTimeout(r, 50));
-    const got = JSON.stringify({ guest, first, made, flow, toggles, opts, auto });
-    const want = JSON.stringify({ guest: false, first: { create: true, auto: false }, made: JSON.stringify([{ name: 'Kids', watch_timer: 'sensor.kids_today', limit_select: 'input_select.kids_limit' }]),
-      flow: ['handler,show_advanced_options', 'name,entity_id,type', 'state', 'start,end'], toggles: 'input_boolean.kids_block,input_boolean.kids_force', opts: 'home,pause,off,none',
+    const got = JSON.stringify({ guest, first, made, flow, counted, upd, toggles, opts, auto });
+    const want = JSON.stringify({ guest: false, first: { create: true, auto: false }, made: JSON.stringify([{ name: 'Kids', tracker: 'binary_sensor.kids_counting', watch_timer: 'sensor.kids_today', limit_select: 'input_select.kids_limit' }]),
+      flow: ['handler,show_advanced_options', 'next_step_id', 'name,state', 'handler,show_advanced_options', 'name,entity_id,type', 'state', 'start,end'], counted: 'binary_sensor.kids_counting',
+      upd: { mk1: true, asks: true, stale: true, path: 'config/config_entries/options/flow', entry: 'en0', tpl: true, said: true, mine: 'true,false', back: 'binary_sensor.kids_counting' }, toggles: 'input_boolean.kids_block,input_boolean.kids_force', opts: 'home,pause,off,none',
       auto: { path: 'config/automation/config/sweet_home_screen_time_sensor_kids_today', act: 'androidtv.adb_command', update: true } });
     return got === want || got;
-  }); check('editor, Media: Create for this TV makes the sensor and limit picker, Block / Force Unblock and the time-limit automation follow (admins only)', r === true, r); }
+  }); check('editor, Media: Create for this TV makes the tracker and limit picker, Update gives it other apps, a sensor of one\'s own stays usable; Block / Force Unblock and the time-limit automation follow (admins only)', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Media → Screen time → When the time is up → Also block on the network: its fields, the text to paste, the test, and the Node-RED copy
     const wait = async (f, n = 100) => { for (let i = 0; i < n; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } return null; };

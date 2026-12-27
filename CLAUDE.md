@@ -98,6 +98,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   and ADB command, and reading Android's answer (pure, unit-tested); `_jfPlay` / `_mfPlay` in `src/panels/media.js` play with it.
 - `src/stsetup.js`: what the editor sends Home Assistant to set up a screen time: the History stats answers, the limit picker's options, and the
   time-limit automation, whose templates count as `src/screentime.js` does (pure, unit-tested); `_stSetup` in `src/editor.js` sends it.
+  `src/sttrack.js`: the tracker behind Watched today (a Template on / off helper and its History stats sensor): which apps count (`countOf`, also used by
+  the popup) and the helper's template, which is `appOf` / `appKey` of appuse.js in Jinja: change them together (pure, unit-tested; `_stTrack` in the editor makes it).
   `src/stblock.js`: its network block (AdGuard Home, Pi-hole 6, a switch): the services, the `rest_command` text to paste and the
   automation's steps; `src/nodered.js`: the same automation as a Node-RED flow (both pure, unit-tested; `_stNet` in `src/editor.js`)
   (the Media panel's folds: `_mediaForms`, `_medFold`, `_screenTimeOptions`).

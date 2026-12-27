@@ -6,10 +6,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Screen time for several TVs: when the time is up, only the TVs being watched are paused, turned off or sent to the home screen (press Update the automation, or copy the Node-RED flow again).
 
 ### Changed
+- Apps used today no longer counts paused time as watched.
+- A screen time can belong to several TVs, ticked in the card editor.
 
 ### Added
+- Screen time tracker: Watched today and Apps used today now show the same number. The card editor (Tabs & panels → Media → Screen time) makes it in Home Assistant with one button, for every app, every app except some, only some, or one app; the apps can be changed later. Your own sensor can stay, or be replaced by a tracker and picked again at any time.
+- Apps used today: apps that don't count toward the limit stay in the list, dimmed, as "Not counted".
 
 ## v0.6.92-beta.7 — 2026-12-27
 

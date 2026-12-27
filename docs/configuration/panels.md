@@ -219,13 +219,26 @@ Turning it off is always one tap. Both are set per pump in the card editor under
 
 How long a TV, an app or a child has watched today, against a daily limit you pick.
 
-- `watch_timer` (watched today), `limit_select` (the daily limit picker), `block_switch`, `unblock_switch` (Force Unblock). Pick them in the card editor under Tabs & panels → Media. `app` is for a limit of one app (see Apps used today). `watch_timer` can be H:MM:SS, a duration sensor (hours, minutes) or a number helper in minutes. Several (a child, an app or a TV each): `screen_time`, a list of `{name, icon, app, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch}`; `limit_selects` adds more pickers to the same box, such as a weekend limit or a bedtime. The single one above takes `watch_name`, `watch_icon`, `watch_app` and `watch_tv`
+- `watch_timer` (watched today), `limit_select` (the daily limit picker), `block_switch`, `unblock_switch` (Force Unblock). Pick them in the card editor under Tabs & panels → Media. `app` is for a limit of one app (see Apps used today). `watch_timer` can be H:MM:SS, a duration sensor (hours, minutes) or a number helper in minutes. Several (a child, an app or a TV each): `screen_time`, a list of `{name, icon, app, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch, count, count_apps, tracker}` (`tv`: one TV or a list); `limit_selects` adds more pickers to the same box, such as a weekend limit or a bedtime. The single one above takes `watch_name`, `watch_icon`, `watch_app`, `watch_tv`, `watch_count`, `watch_count_apps` and `watch_tracker`
 - No helpers yet? In the card editor (Tabs & panels → Media → Screen time, admins only), **Create for this TV** makes a
-  History stats sensor and a daily limit picker for that TV and fills them in, and **Add Block and Force Unblock** makes
+  tracker (below) and a daily limit picker for that TV and fills them in, and **Add Block and Force Unblock** makes
   those two on / off helpers. **When the time is up** then creates a Home Assistant automation for that screen time: go to
   the home screen (Android TV, Fire TV, Apple TV and Roku), pause or turn off, a warning some minutes before, and a
   notification to the phones you pick. It acts again if the TV is used after the time is up; Block acts at once, and Force
   Unblock lasts until midnight. Edit or delete it under Settings → Automations.
+- **What counts as watched**: every app, every app except some (`count: except`), or only some (`count: only`), with the apps in
+  `count_apps`. Paused time, the home screen and the screensaver never count.
+- **The tracker** counts by that choice, so *Watched today*, *Apps used today*, the limit and the automation all go by one number.
+  It is two helpers in Home Assistant (Settings → Devices & services → Helpers): an on / off helper that is on while an app that
+  counts is on screen (`tracker`), and a History stats sensor of its time today (`watch_timer`).
+  - For one app (`app`, e.g. a YouTube limit), the tracker counts that app alone: it gets its own row, and when its time is up
+    only that app is acted on, not the others.
+  - Changed the TVs or the apps? Press **Update the tracker**: the new choice counts from then on, not for the hours before.
+  - A sensor of your own (Node-RED, an automation…) goes on working as *Watched today*. **Use a tracker instead** replaces it on the
+    card only: the sensor stays in Home Assistant, and picking it again goes back to it. To compare the two for a day, add a second
+    screen time for the same TV.
+  - It counts from the moment it is made, so its first day is not complete.
+  - An automation or a Node-RED flow made for the old sensor keeps following that sensor: create or copy it again.
 - **Also block on the network** (same place): while the time is up or Block is on, that TV alone loses the whole internet, or
   only the services you pick (YouTube, Netflix…) and the sites you type. The block is lifted when time is available again.
   - With **AdGuard Home** (as a Home Assistant app or on another device), **Pi-hole 6**, or **a switch** already in Home
@@ -254,6 +267,8 @@ panels:
         limit_select: input_select.kids_daily_limit
         block_switch: input_boolean.kids_block
         unblock_switch: input_boolean.kids_force_unblock
+        count: except                      # optional: every app counts, except these
+        count_apps: [Spotify]
       - app: YouTube                       # a limit of its own for one app
         limit_select: input_select.youtube_daily_limit
 ```
@@ -268,8 +283,9 @@ A button on the Media card. It opens the apps used today on the TV shown, how lo
 - else, with no limit picked, of today's time on the TV.
 
 The times come from the TV's history in Home Assistant, since midnight: no sensor or template is needed, but the TV must be
-recorded, and its integration must say which app is open (Android TV, Google TV, Fire TV, Apple TV, Roku, webOS…). The home screen
-and screensavers are left out, so the total can be a little less than "watched today". A TV that names no app shows its time as
+recorded, and its integration must say which app is open (Android TV, Google TV, Fire TV, Apple TV, Roku, webOS…). The home screen,
+screensavers and paused time are left out. With a tracker (see Screen time), the total is the tracker's own number, and the apps that
+don't count are dimmed; a "watched today" sensor of your own counts by its own rules, so it can differ. A TV that names no app shows its time as
 "Other".
 
 - `apps`: `false` hides the button. Card editor: Tabs & panels → Media → Apps used today.
