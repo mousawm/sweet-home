@@ -239,6 +239,9 @@ How long a TV, an app or a child has watched today, against a daily limit you pi
     screen time for the same TV.
   - It counts from the moment it is made, so its first day is not complete.
   - An automation or a Node-RED flow made for the old sensor keeps following that sensor: create or copy it again.
+- **Its entities in Home Assistant** lists what a screen time uses (the tracker, its sensor, the limit picker, the switches, the
+  automation), by name and entity id: tap one to open it, then its gear to rename, change or delete it. What was just made is also
+  named under its button. Removing a screen time does not delete them: the editor then says which are still there.
 - **Also block on the network** (same place): while the time is up or Block is on, that TV alone loses the whole internet, or
   only the services you pick (YouTube, Netflix…) and the sites you type. The block is lifted when time is available again.
   - With **AdGuard Home** (as a Home Assistant app or on another device), **Pi-hole 6**, or **a switch** already in Home

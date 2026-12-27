@@ -10,6 +10,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Changed
 
 ### Added
+- What the card editor makes in Home Assistant (the screen time tracker, limit picker, switches and automation, the Kiosk mode helper) is now named right after, with its entity id. Each screen time keeps the list (**Its entities in Home Assistant**): tap one to open it and edit it, or copy its id. Removing a screen time says what is still in Home Assistant.
 
 ## v0.6.92-beta.9 — 2026-12-27
 

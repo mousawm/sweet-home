@@ -620,6 +620,10 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-ent label{font-size:12px;display:flex;align-items:center;gap:3px;color:var(--secondary-text-color)}
       .sh-sub{flex-basis:100%;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--divider-color);padding-top:8px;margin-top:2px}.sh-sub .sh-hint{margin:0}
       .sh-subrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.sh-subrow>span:first-child{color:var(--primary-text-color)}.sh-checks{display:flex;gap:10px;flex-wrap:wrap}
+      .sh-hae{display:flex;align-items:center;gap:4px}.sh-hae .sh-ento{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 8px;margin:0;border:1px solid var(--divider-color);border-radius:10px;background:none;color:var(--primary-text-color);font:inherit;text-align:start;cursor:pointer}.sh-ento:hover{border-color:var(--primary-color)}.sh-ento[disabled]{cursor:default;opacity:.7}
+      .sh-ento ha-icon{flex:none;--mdc-icon-size:20px;color:var(--secondary-text-color)}.sh-ento .nm{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}.sh-ento b{font-size:13px;font-weight:600;overflow-wrap:anywhere}.sh-ento small{font-size:11.5px;color:var(--secondary-text-color)}.sh-ento .id{font-family:monospace;overflow-wrap:anywhere;text-align:start}[dir=rtl] .sh-ento .id{text-align:right}.sh-ento u{text-decoration:none;color:var(--error-color,#ef4444)}
+      .sh-made{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid color-mix(in srgb,var(--success-color,#22c55e) 45%,transparent);border-radius:12px;background:color-mix(in srgb,var(--success-color,#22c55e) 8%,transparent)}.sh-made .hd{display:flex;align-items:center;gap:8px;font-size:13px}.sh-made .hd b{flex:1}.sh-made .hd>ha-icon{--mdc-icon-size:18px;color:var(--success-color,#22c55e)}.sh-made.left{border-color:var(--divider-color);background:none}.sh-made.left .hd>ha-icon{color:var(--secondary-text-color)}
+      .sh-hae .sh-x[data-said=ok]{color:var(--success-color,#22c55e)}.sh-hae .sh-x[data-said=no]{color:var(--error-color,#ef4444)}
       .sh-x{border:0;background:none;color:var(--secondary-text-color);cursor:pointer;padding:6px;border-radius:50%;display:inline-flex}.sh-x ha-icon{--mdc-icon-size:18px}
       .sh-chip.on{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}.sh-lpick{align-items:center;gap:8px}
       .sh-knote{border:1px solid var(--divider-color);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px}
@@ -2260,31 +2264,43 @@ class SweetHomeCardEditor extends HTMLElement {
           if ('watch_timer' in add) add.tracker = this._trKept(add.watch_timer).tracker || ''; // another sensor: no longer the tracker's; its own picked again: it is
           if (Object.keys(add).length) write(key, add, Object.keys(add).some(k => k !== 'name' && k !== 'icon')); // the lines and buttons follow what is picked
         }, labels, true));
-      const head = txt => b.insertAdjacentHTML('beforeend', `<div class="sh-esec"><small>${esc(t(txt))}</small></div>`);
+      const ents = this._stEnts(o), head = txt => b.insertAdjacentHTML('beforeend', `<div class="sh-esec"><small>${esc(t(txt))}</small></div>`);
       const put = (add, redraw) => write(key, add, redraw);
       fields([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }, this._appField(tvs, o.app), ...[this._tvField(o.tv, true)].filter(Boolean)]);
       head('Time and limit');
       if (!o.app) fields([{ name: 'count', selector: sel([['all', 'Every app'], ['except', 'Every app except…'], ['only', 'Only these apps…']]) },
         ...(['except', 'only'].includes(o.count) ? [{ name: 'count_apps', selector: { select: { multiple: true, mode: 'dropdown', custom_value: true, options: this._appNames(tvs, arr(o.count_apps)) } }, help: 'Pick apps, or type a name as the Apps used today popup writes it.' }] : [])], b, { count: o.count || 'all' });
-      this._stSetup(b, 'make', o, put); fields(['watch_timer', 'limit_select']);
+      this._stSetup(b, 'make', o, put); this._madeNote(b, ents.filter(x => [o.watch_timer, o.tracker, o.limit_select].includes(x.id))); fields(['watch_timer', 'limit_select']);
       const appOnly = o.app && !o.watch_timer; // its limit is for the Apps used today popup; nothing counts it for a block or an automation
       if (appOnly) b.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('This app’s time is read from the TV’s history: no sensor needed. Its limit shows in the Apps used today popup; a row on the card and a block need a Watched today sensor.'))}</div>`);
-      if (!appOnly || o.block_switch || o.unblock_switch) { head('Block and Force Unblock'); this._stSetup(b, 'toggles', o, put); fields(['block_switch', 'unblock_switch']); }
+      if (!appOnly || o.block_switch || o.unblock_switch) { head('Block and Force Unblock'); this._stSetup(b, 'toggles', o, put); this._madeNote(b, ents.filter(x => [o.block_switch, o.unblock_switch].includes(x.id))); fields(['block_switch', 'unblock_switch']); }
       this._stSetup(b, 'auto', o, put);
       const more = arr(o.limit_selects).length;
       const mb = this._medFold(b, `more:${key}`, 'mdi:tune-variant', t('More pickers'), [more ? t('{0} set', more) : t('e.g. a weekend limit, bedtime')], { more: key });
       this._stPickers(mb, o.limit_selects, (L, redraw) => write(key, { limit_selects: L }, redraw));
+      if (ents.length) {
+        const eb = this._medFold(b, `ents:${key}`, 'mdi:home-assistant', t('Its entities in Home Assistant'), [ents.map(x => S[x.id]?.attributes?.friendly_name || this._made?.get(x.id) || x.id).join(', ')], { stEnts: key });
+        this._entRows(eb, ents); eb.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('Tap one to open it: its gear renames, changes or deletes it. If you change its entity id, pick it here again.'))}${o.tracker ? ' ' + esc(t('Keep the id of the tracker helper as it is.')) : ''}</div>`);
+      }
       const del = document.createElement('div'); del.className = 'sh-row';
       del.innerHTML = `<button class="sh-btn" data-st-del="${key}"><ha-icon icon="mdi:delete-outline"></ha-icon>${esc(t('Remove this screen time'))}</button>`;
       del.firstChild.addEventListener('click', ev => {
         ev.preventDefault(); const m = { ...cur() };
         if (key === 'first') ALL.forEach(k => delete m[own(k)]); else { const L = arr(m.screen_time).filter((x, j) => j !== key); if (L.length) m.screen_time = L; else delete m.screen_time; }
-        for (const k of [...this._medOpen]) if (/^(st|more):/.test(k)) this._medOpen.delete(k); // the places changed
+        for (const k of [...this._medOpen]) if (/^(st|more|ents):/.test(k)) this._medOpen.delete(k); // the places changed
+        this._stLeft = ents; // said below: they are not deleted with it
         save(m, true);
       });
       b.appendChild(del);
     });
     if (!keys.length) box.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('Shows how long a TV was watched today and its daily limit. Add one per TV or child.'))}</div>`);
+    // one was removed: what it used is still in Home Assistant
+    const using = new Set(keys.flatMap(k => this._stEnts(read(k)).map(x => x.id))), left = arr(this._stLeft).filter(x => !using.has(x.id) && (S[x.id] || this._made?.has(x.id)));
+    if (left.length) {
+      const nb = document.createElement('div'); nb.className = 'sh-made left'; nb.dataset.stLeft = ''; nb.innerHTML = `<div class="hd"><ha-icon icon="mdi:information-outline"></ha-icon><b>${esc(t('Removed from the card. Still in Home Assistant:'))}</b><button type="button" class="sh-x" title="${esc(t('Close'))}" aria-label="${esc(t('Close'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
+      nb.querySelector('.sh-x').addEventListener('click', e => { e.preventDefault(); this._stLeft = null; nb.remove(); }); box.appendChild(nb); this._entRows(nb, left);
+      nb.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('Not needed any more? Open one and delete it from its gear. An automation goes on acting on the TV until it is turned off or deleted.'))}</div>`);
+    }
     // one tap per TV that has none yet, else a blank one
     const add = document.createElement('div'); add.className = 'sh-row'; box.appendChild(add);
     const plus = (label, entry) => {
@@ -2294,6 +2310,35 @@ class SweetHomeCardEditor extends HTMLElement {
     };
     if (tvs.length > 1) for (const x of tvs) if (!used.has(x.id)) plus(t('Add for {0}', x.name), { tv: x.id });
     plus(t(keys.length || tvs.length > 1 ? 'Add another' : 'Add a screen time'), {});
+  }
+  // Entities in Home Assistant, by name and id: a tap opens one (its gear edits it there), the button copies its id.
+  // rows: [{ id, role }]. One just made here (_made: id → name) may not have its state yet, so only the others are called missing
+  _entRows(parent, rows) {
+    const ICON = { sensor: 'mdi:timer-outline', binary_sensor: 'mdi:television-play', input_select: 'mdi:timer-sand', select: 'mdi:timer-sand', automation: 'mdi:robot' };
+    for (const { id, role } of rows) {
+      const s = this._hass.states[id], made = this._made?.get(id), gone = !s && !made, d = document.createElement('div'); d.className = 'sh-hae'; d.dataset.ent = id;
+      d.innerHTML = `<button type="button" class="sh-ento" title="${esc(t('Open in Home Assistant'))}" ${gone ? 'disabled' : ''}><ha-icon icon="${esc(s?.attributes?.icon || ICON[id.split('.')[0]] || 'mdi:toggle-switch-outline')}"></ha-icon><span class="nm"><b><bdi>${esc(s?.attributes?.friendly_name || made || id)}</bdi></b><small>${esc(t(role))}${gone ? ` · <u>${esc(t('not found in Home Assistant'))}</u>` : ''}</small><small dir="ltr" class="id">${esc(id)}</small></span></button>
+        <button type="button" class="sh-x" title="${esc(t('Copy the entity id'))}" aria-label="${esc(t('Copy the entity id'))}"><ha-icon icon="mdi:content-copy"></ha-icon></button>`;
+      const [open, copy] = d.querySelectorAll('button');
+      open.addEventListener('click', e => { e.preventDefault(); this.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId: id } })); });
+      copy.addEventListener('click', async e => {
+        e.preventDefault(); const ok = await this._toClip(id, d), i = copy.firstElementChild; copy.dataset.said = ok ? 'ok' : 'no'; i.setAttribute('icon', ok ? 'mdi:check' : 'mdi:alert-circle-outline'); copy.title = t(ok ? 'Copied' : 'Not copied');
+        clearTimeout(copy._t); copy._t = setTimeout(() => { delete copy.dataset.said; i.setAttribute('icon', 'mdi:content-copy'); copy.title = t('Copy the entity id'); }, 2000);
+      });
+      parent.appendChild(d);
+    }
+  }
+  // what was just made in Home Assistant, said where its button was (while the editor is open); rows: as _entRows
+  _madeNote(parent, rows) {
+    const L = rows.filter(r => this._made?.has(r.id)); if (!L.length) return;
+    const box = document.createElement('div'); box.className = 'sh-made'; box.setAttribute('role', 'status');
+    box.innerHTML = `<div class="hd"><ha-icon icon="mdi:check-circle-outline"></ha-icon><b>${esc(t('Created in Home Assistant'))}</b></div>`; parent.appendChild(box); this._entRows(box, L);
+  }
+  // the entities one screen time uses: those made here and those of the user's own
+  _stEnts(o) {
+    const a = o.watch_timer && autoEntity(this._hass, o.watch_timer), seen = new Set();
+    return [[o.watch_timer, 'Watched today'], [o.tracker, 'Tracker helper'], [o.limit_select, 'Daily limit picker'], ...arr(o.limit_selects).map(x => [entityId(x), 'More pickers']), [o.block_switch, 'Block switch'], [o.unblock_switch, 'Force Unblock switch'], [a, 'Automation']]
+      .filter(([id]) => typeof id === 'string' && id && !seen.has(id) && seen.add(id)).map(([id, role]) => ({ id, role }));
   }
   // Screen time → set-up in Home Assistant for one screen time (admins only; stsetup.js makes what is sent):
   // - Create for this TV: the tracker (an on / off helper and its History stats sensor, sttrack.js) and the daily limit picker it has none
@@ -2320,11 +2365,12 @@ class SweetHomeCardEditor extends HTMLElement {
       parent.appendChild(b);
     };
     const btns = document.createElement('div'); btns.className = 'sh-row'; const say = [];
-    const limit = async () => `input_select.${(await h.callWS({ type: 'input_select/create', name: t('{0} daily limit', name), options: LIMIT_OPTIONS, icon: 'mdi:timer-sand' })).id}`;
+    const made = (id, nm) => { (this._made ||= new Map()).set(id, nm); return id; }; // told to the user (_madeNote)
+    const limit = async () => { const nm = t('{0} daily limit', name); return made(`input_select.${(await h.callWS({ type: 'input_select/create', name: nm, options: LIMIT_OPTIONS, icon: 'mdi:timer-sand' })).id}`, nm); };
     const what = o.app || tvName, count = countOf(o), mark = trackMark(trackTemplate(tvs, count));
     const track = async () => { // checked first: a list left empty would count nothing, or everything
       if (['except', 'only'].includes(o.count) && !o.app && count.how === 'all') throw { say: t('Pick the apps first.') };
-      const r = await this._stTrack(name, tvs, count); devSet(`sttrk:${r.watch_timer}`, JSON.stringify({ tracker: r.tracker, mark })); return r;
+      const r = await this._stTrack(name, tvs, count); devSet(`sttrk:${r.watch_timer}`, JSON.stringify({ tracker: r.tracker, mark })); made(r.tracker, t('{0} screen time counting', name)); made(r.watch_timer, t('{0} screen time today', name)); return r;
     };
     const rule = () => say.push(t('Paused time, the home screen and the screensaver are not counted. It counts from the moment it is made, so its first day is not complete.'));
     if (part === 'make' && (needT || needL)) {
@@ -2356,7 +2402,7 @@ class SweetHomeCardEditor extends HTMLElement {
     }
     if (part === 'toggles' && (needB || needF)) {
       button(btns, 'data-st-toggles', 'mdi:toggle-switch-outline', t('Add Block and Force Unblock'), async () => {
-        const add = {}, make = async (nm, icon) => `input_boolean.${(await h.callWS({ type: 'input_boolean/create', name: nm, icon })).id}`;
+        const add = {}, make = async (nm, icon) => made(`input_boolean.${(await h.callWS({ type: 'input_boolean/create', name: nm, icon })).id}`, nm);
         try {
           if (needB) add.block_switch = await make(t('{0} block', name), 'mdi:television-off');
           if (needF) add.unblock_switch = await make(t('{0} force unblock', name), 'mdi:lock-open-variant');
@@ -2396,12 +2442,13 @@ class SweetHomeCardEditor extends HTMLElement {
       const cfg = screenTimeAutomation(...conf());
       A.note = null; await h.callApi('POST', `config/automation/config/${id}`, cfg); A.read = true;
       let on = null; for (let i = 0; i < 20 && !(on = autoEntity(this._hass, o.watch_timer)); i++) await new Promise(r => setTimeout(r, 250));
-      A.note = on ? (ent ? 'updated' : 'created') : 'missing'; if (this.isConnected) this._render();
+      A.note = on ? (ent ? 'updated' : 'created') : 'missing'; if (A.note === 'created') made(on, cfg.alias); if (this.isConnected) this._render();
     });
     button(r2, 'data-st-nodered', 'mdi:content-copy', t('Copy for Node-RED'), () => this._stCopy(r2, JSON.stringify(screenTimeFlow(...conf())),
       t('Copied. In Node-RED: Menu → Import, paste, then follow the “Read me first” note in the new flow.') + (ent ? ' ' + t('Then turn off the Home Assistant automation: use one of the two, not both.') : '')));
     if (A.note === 'missing') line(t('Saved, but Home Assistant has not loaded it: check that configuration.yaml has “automation: !include automations.yaml”.'), true);
     else if (A.note) line(A.note === 'updated' ? t('Automation updated.') : t('Automation created: find it in Settings → Automations.'));
+    if (ent) this._madeNote(body, [{ id: ent, role: 'Automation' }]);
     line(ent ? t('Updating replaces the automation, with any changes made to it in Home Assistant. Update it after changing the TV, limit or switches here.')
       : t('Makes a Home Assistant automation for this screen time. It also acts when the TV is used again after the time is up; Force Unblock lasts until midnight.'));
     line(t('Node-RED instead: the button copies a flow that does the same. Use the automation or the flow, not both.'));
@@ -3817,6 +3864,7 @@ class SweetHomeCardEditor extends HTMLElement {
         : t('Not needed: the card hides Home Assistant’s bars itself. If you install it and add a kiosk_mode block to this dashboard, that block decides instead.')));
       if (kMixed) add('sh-hint', esc(t('Some people have their own settings in the YAML: they are kept as written there.')));
       parts.access.appendChild(box);
+      if (KC.entity) { const row = [{ id: KC.entity, role: 'Kiosk mode helper' }], eb = document.createElement('div'); eb.style.marginTop = '8px'; if (this._made?.has(KC.entity)) this._madeNote(eb, row); else this._entRows(eb, row); parts.access.appendChild(eb); }
       // no entity yet: one tap creates an on / off helper (switched on, so nothing changes) and picks it
       if (!KC.entity && this._hass?.user?.is_admin && this._hass.callWS) {
         const row = document.createElement('div'); row.className = 'sh-row'; row.style.marginTop = '6px';
@@ -3826,7 +3874,7 @@ class SweetHomeCardEditor extends HTMLElement {
           b.disabled = true;
           try {
             const r = await this._hass.callWS({ type: 'input_boolean/create', name: 'Kiosk mode', icon: 'mdi:fullscreen' });
-            const id = `input_boolean.${r?.id || 'kiosk_mode'}`;
+            const id = `input_boolean.${r?.id || 'kiosk_mode'}`; (this._made ||= new Map()).set(id, 'Kiosk mode');
             try { await this._hass.callService('input_boolean', 'turn_on', { entity_id: id }); } catch (e) { /* it shows as off: turn it on in Modes */ }
             const K2 = kioskConfig(this._config.kiosk) || kioskConfig('non_admins');
             this._config.kiosk = kioskStore({ ...K2, entity: id, tile: true });

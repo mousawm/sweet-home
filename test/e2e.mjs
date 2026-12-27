@@ -2680,6 +2680,7 @@ try {
     editor.hass = mk(true); editor._render();
     const first = { create: !!await wait(() => q('[data-st-create]')), auto: !!q('[data-st-auto]') };
     q('[data-st-create]').click(); await wait(() => q('details[data-st-auto]'));
+    const names = el => [...(el?.querySelectorAll('.sh-hae') || [])].map(x => `${x.querySelector('b').textContent}=${x.dataset.ent}`).join(), told = [names(q('.sh-made'))];
     const made = JSON.stringify(M().screen_time), flow = sent.filter(x => /flow/.test(x[1])).map(x => Object.keys(x[2]).join()), counted = sent.find(x => x[2]?.entity_id)?.[2].entity_id;
     // other apps: it says so until Update the tracker gives its helper the new template; a sensor of one's own can be replaced by a tracker
     const mk1 = q('[data-st-setup=make]').textContent; q('select[name=count]').value = 'except'; q('select[name=count]').dispatchEvent(new Event('change')); await wait(() => q('select[name=count_apps]'));
@@ -2695,15 +2696,24 @@ try {
     q('button[data-st-auto]').click(); await wait(() => /Automation created/.test(q('details[data-st-auto]')?.textContent || ''));
     const a = sent.find(x => /^config\/automation/.test(x[1])), text = q('details[data-st-auto]').textContent;
     const auto = { path: a?.[1], act: a?.[2]?.actions[0].choose[0].sequence[0].action, update: /Update the automation/.test(text) };
+    // each one made is named, with its id; the list stays (a tap opens one in Home Assistant, a missing one of the user's own says so), and removing the screen time says what is left
+    told.push(names(q('.sh-made:has([data-ent="input_boolean.kids_block"])')), names(q('details[data-st-auto] .sh-made')));
+    let opened = ''; const on = e => { opened = e.detail.entityId; e.stopPropagation(); }; editor.addEventListener('hass-more-info', on); q('[data-st-ents] .sh-ento').click(); editor.removeEventListener('hass-more-info', on);
+    const all = [...q('[data-st-ents]').querySelectorAll('.sh-hae')].map(x => x.dataset.ent).join(); editor._made = new Map(); editor._render(); const gone = [q('.sh-made'), q('[data-ent="input_boolean.kids_block"] .sh-ento').disabled, /not found/.test(q('[data-st-ents]').textContent)];
+    editor.hass = { ...editor._hass, states: { ...editor._hass.states, 'input_select.kids_limit': { entity_id: 'input_select.kids_limit', state: 'No limit', attributes: { friendly_name: 'Kids daily limit' } } } };
+    q('[data-st-del]').click(); await wait(() => editor.querySelector('[data-st-left]')); const left = names(editor.querySelector('[data-st-left]')); editor.querySelector('[data-st-left] .hd .sh-x').click(); const closed = !editor.querySelector('[data-st-left]');
+    const ents = { told, opened, all, gone, left, closed };
     if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep);
     editor.hass = h0; editor._emit(); editor._render(); await new Promise(r => setTimeout(r, 50));
-    const got = JSON.stringify({ guest, first, made, flow, counted, upd, toggles, opts, auto });
-    const want = JSON.stringify({ guest: false, first: { create: true, auto: false }, made: JSON.stringify([{ name: 'Kids', tracker: 'binary_sensor.kids_counting', watch_timer: 'sensor.kids_today', limit_select: 'input_select.kids_limit' }]),
+    const got = JSON.stringify({ ents, guest, first, made, flow, counted, upd, toggles, opts, auto });
+    const IDS = ['sensor.kids_today', 'binary_sensor.kids_counting', 'input_select.kids_limit', 'input_boolean.kids_block', 'input_boolean.kids_force', 'automation.kids'];
+    const want = JSON.stringify({ ents: { told: ['Kids screen time today=sensor.kids_today,Kids screen time counting=binary_sensor.kids_counting,Kids daily limit=input_select.kids_limit', 'Kids block=input_boolean.kids_block,Kids force unblock=input_boolean.kids_force', 'Screen time: Kids=automation.kids'],
+      opened: 'sensor.kids_today', all: IDS.join(), gone: [null, true, true], left: 'Kids daily limit=input_select.kids_limit,automation.kids=automation.kids', closed: true }, guest: false, first: { create: true, auto: false }, made: JSON.stringify([{ name: 'Kids', tracker: 'binary_sensor.kids_counting', watch_timer: 'sensor.kids_today', limit_select: 'input_select.kids_limit' }]),
       flow: ['handler,show_advanced_options', 'next_step_id', 'name,state', 'handler,show_advanced_options', 'name,entity_id,type', 'state', 'start,end'], counted: 'binary_sensor.kids_counting',
       upd: { mk1: true, asks: true, stale: true, path: 'config/config_entries/options/flow', entry: 'en0', tpl: true, said: true, mine: 'true,false', back: 'binary_sensor.kids_counting' }, toggles: 'input_boolean.kids_block,input_boolean.kids_force', opts: 'home,pause,off,none',
       auto: { path: 'config/automation/config/sweet_home_screen_time_sensor_kids_today', act: 'androidtv.adb_command', update: true } });
     return got === want || got;
-  }); check('editor, Media: Create for this TV makes the tracker and limit picker, Update gives it other apps, a sensor of one\'s own stays usable; Block / Force Unblock and the time-limit automation follow (admins only)', r === true, r); }
+  }); check('editor, Media: Create for this TV makes the tracker and limit picker, Update gives it other apps, a sensor of one\'s own stays usable; Block / Force Unblock and the time-limit automation follow (admins only); each is named and stays listed', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Media → Screen time → When the time is up → Also block on the network: its fields, the text to paste, the test, and the Node-RED copy
     const wait = async (f, n = 100) => { for (let i = 0; i < n; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } return null; };
@@ -4373,7 +4383,7 @@ try {
       out.warn = /Admins are hidden too/.test(editor.textContent) && /create a helper below/.test(editor.textContent) && !f('kiosk_tile');
       editor.querySelector('[data-kcreate]').click(); await wait(80);
       out.created = calls.some(m => m.type === 'input_boolean/create') && calls.some(c => Array.isArray(c) && c[1] === 'turn_on' && c[2].entity_id === 'input_boolean.kiosk_mode')
-        && JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode"}' && !editor.querySelector('[data-kcreate]') && !!f('kiosk_tile') && /or turning off/.test(editor.textContent);
+        && JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode"}' && !editor.querySelector('[data-kcreate]') && editor.querySelector('.sh-made [data-ent="input_boolean.kiosk_mode"] b')?.textContent === 'Kiosk mode' && !!f('kiosk_tile') && /or turning off/.test(editor.textContent);
       { const c = f('kiosk_tile'); c.checked = false; c.dispatchEvent(new Event('change')); } out.noTile = JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode","tile":false}';
       editor._config.kiosk = 'non_admins'; editor._render(); await wait(50); out.noWarn = !/Admins are hidden too/.test(editor.textContent);
       editor._hass = hass0; delete editor._config.kiosk; editor._render(); await wait(50);
