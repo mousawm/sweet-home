@@ -11,8 +11,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - The card, its editor and the documentation say "color" everywhere (it was "colour" in many places).
 
 ### Added
-- Cabinets and counters can have a material too: oak, pine, walnut, dark wood, wood planks, painted, metal, marble or granite, drawn in 3D with its grain (card editor → a room → Furniture → tap one → Material).
+- Cabinets and counters can have a material too: oak, pine, walnut, dark wood, wood planks, painted, metal, marble, granite or black granite, drawn in 3D with its grain (card editor → a room → Furniture → tap one → Material).
 - The top of a cabinet, a counter or a table can have a material and a color of its own (**Top material**): marble on walnut, for example. A table's legs too.
+- **Wall-mounted table** (Table → Type → On the wall): it comes out of the wall on one wide leg, with cut corners and a small upstand along the wall.
 - Color codes (furniture, doors, gates and garage doors): a button by each color puts it back to its default.
 - **Fireplace** for the 3D home (card editor → a room → Furniture): a mantelpiece, a wide modern one or a stove, with logs, crystals or stones. Its flames follow the settings of the real one (on / off, height, speed, brightness, color, front burner, pilot), and so do the embers, its lamp and the light the fire throws on the room.
 - A tap on it opens its own card, with the same fire and its controls: flame, colors, embers, light, thermostat, fan, the time it goes out and any problem. IntelliFire, Proflame 2, Escea, Flame Connect (Dimplex), Planika, and pellet stoves are recognised; a smart plug or a color light works too.

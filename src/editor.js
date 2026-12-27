@@ -30,7 +30,7 @@ import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } fr
 import { FUELS, fuelOf } from './fireart.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
 import { PIECE_GROUPS, groupPieces, groupsOnce, groupFor, findPieces } from './palette.js';
-import { DOOR_MATERIALS, PIECE_MATERIALS, doorColor, doorMaterial, pieceColor, pieceMaterial, topColor, TOPPED } from './doormat.js';
+import { DOOR_MATERIALS, PIECE_MATERIALS, doorColor, doorMaterial, pieceColor, pieceMaterial, topColor, TOPPED, wallTable } from './doormat.js';
 import { movePiece, buildModel, registry, roomWords, roomIcon, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // the full card's themes (`theme`), and what each looks like (the Theme dropdown's help)
@@ -179,7 +179,7 @@ const PIECE_FIELDS = {
   bathtub: [['w', num()], ['d', num()], ['facing', sel(DIR_OPTS)]], washer: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)]], towel: [['w', num()], ['y', num()], ['facing', sel(DIR_OPTS)]],
   ac: [['style', sel([['wall', 'Wall split'], ['cassette', 'Ceiling cassette'], ['floor', 'Floor standing']])], ['facing', sel(DIR_OPTS)]],
   box: [['w', num()], ['d', num()], ['h', num()], ['y', num()], ['material', sel(MATERIAL_OPTS)], ['top_material', sel(TOP_OPTS)]], nightstand: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)], ['drawers', num(0, 1, 1, 4, '')], ['lamp', { boolean: {} }], ['plug', { entity: { filter: { domain: ['switch', 'input_boolean'] } } }], ['power', { entity: { filter: { domain: 'sensor' } } }]], charger: [['y', num()], ['plug', { entity: { filter: { domain: ['switch', 'input_boolean'] } } }], ['power', { entity: { filter: { domain: 'sensor' } } }], ['charging_w', num(0, 0.5, 0, 50, 'W')]], block: [['h', num()], ['y', num()], ['opacity', num(0, 0.05, 0.1, 1, '')], ['material', sel(MATERIAL_OPTS)], ['top_material', sel(TOP_OPTS)]], rug: [['w', num()], ['d', num()]],
-  table: [['w', num()], ['d', num()], ['h', num()], ['top_material', sel(MATERIAL_OPTS)], ['material', sel(MATERIAL_OPTS)]], chair: [['face', sel(DIR_OPTS)]],
+  table: [['style', sel([['', 'Four legs'], ['wall', 'On the wall (one leg)']])], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()], ['top_material', sel(MATERIAL_OPTS)], ['material', sel(MATERIAL_OPTS)]], chair: [['face', sel(DIR_OPTS)]],
   sofa: [['back', sel(DIR_OPTS)], ['arms', sel([['both', 'Both'], ['start', 'Start'], ['end', 'End'], ['none', 'None']])]],
   bed: [['width', num()], ['length', num()], ['head', sel(DIR_OPTS)]], plant: [['kind', sel([['pot', 'Pot plant'], ['palm', 'Palm (fan palm)'], ['banana', 'Banana'], ['fern', 'Fern'], ['shrub', 'Shrub'], ['grass', 'Ornamental grass']])], ['size', num(0, 0.1, 0.2, 3, '×')], ['stems', num(0, 1, 1, 7, '')], ['y', num()]],
   fridge: [['style', sel([['bottom', 'Freezer below'], ['top', 'Freezer on top'], ['side', 'Side by side'], ['single', 'One door']])], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()]],
@@ -212,7 +212,7 @@ const PIECE_LABELS = { material: 'Material', top_material: 'Top material', fuel:
 
 // garden pieces. Clearer labels for their fields and main colour; the palette of an outdoor room starts with them
 const ON_TOP = 'Height above the floor (empty: sits on the counter under it)';
-const GARDEN_LABELS = { table: { material: 'Legs material' }, ...Object.fromEntries(COUNTERTOP.map(k => [k, { y: ON_TOP }])), dryer: { y: 'Height above the floor (empty: sits on the washing machine under it)' },
+const GARDEN_LABELS = { table: { material: 'Legs material', style: 'Type', facing: 'Comes out towards' }, ...Object.fromEntries(COUNTERTOP.map(k => [k, { y: ON_TOP }])), dryer: { y: 'Height above the floor (empty: sits on the washing machine under it)' },
   ...Object.fromEntries(['fridge', 'freezer', 'oven', 'hood', 'coffee', 'fireplace'].map(k => [k, { style: 'Type', ...(k === 'coffee' ? { y: ON_TOP } : {}) }])), planter: { h: 'Height', edge: 'Border thickness', fill: 'Filled with' }, bench: { h: 'Seat height', back: 'Back side' }, shed: { facing: 'Door faces', h: 'Wall height' },
   plant: { kind: 'Kind of plant', stems: 'Stems (more than 1: a clump, palms)', y: 'Raised by (empty: sits on a raised bed by itself)' }, path: { surface: 'Surface' } };
 const MAIN_LABEL = { sofa: 'Color (frame and back)', planter: 'Border color', bench: 'Timber color', picnic: 'Timber color', shed: 'Wall color', plant: 'Leaf color' };
@@ -2681,7 +2681,7 @@ class SweetHomeCardEditor extends HTMLElement {
         for (const [d, fc] of [[z1 + IN - b[1], 's'], [z1 - IN - b[3], 'n']]) if (Math.abs(d) < bz) { bz = Math.abs(d); dz = d; fz = fc; }
       }
     }
-    if ((t === 'ac' || FRONTED.includes(t)) && !again && (fx || fz)) { // a wall AC blows away from its wall; a toilet, sink, washer… faces away from it: turn it, then put it flat against that wall
+    if ((t === 'ac' || FRONTED.includes(t) || wallTable(f)) && !again && (fx || fz)) { // a wall AC blows away from its wall; a toilet, sink, washer… faces away from it: turn it, then put it flat against that wall
       const fc = fx && (!fz || bx <= bz) ? fx : fz;
       if (fc !== (f.facing || 's')) { if (t === 'ac') f.facing = fc; else for (let k = 0; k < 3 && (f.facing || 's') !== fc; k++) turnPiece(f); return this._toWall(f, true); }
     }
@@ -2749,7 +2749,7 @@ class SweetHomeCardEditor extends HTMLElement {
     f.w = w1; f.d = d1; this._toWall(f);
   }
   _pieceForm(slot, r, f) {
-    const ty = f.type, ck = COLOR_KEY[ty] || 'color', fields = (PIECE_FIELDS[ty] || []).filter(([k]) => !(ty === 'plant' && k === 'stems' && f.kind !== 'palm') && !(ty === 'oven' && k === (f.style === 'built-in' ? 'hob' : 'y')) && !(ty === 'fireplace' && (k === 'y' ? f.style !== 'linear' : k === 'lit' && furnEntities(f).length > 0))), mainLabel = MAIN_LABEL[ty] || 'Color'; // Stems only for a palm
+    const ty = f.type, ck = COLOR_KEY[ty] || 'color', fields = (PIECE_FIELDS[ty] || []).filter(([k]) => !(ty === 'table' && k === 'facing' && !wallTable(f)) && !(ty === 'plant' && k === 'stems' && f.kind !== 'palm') && !(ty === 'oven' && k === (f.style === 'built-in' ? 'hob' : 'y')) && !(ty === 'fireplace' && (k === 'y' ? f.style !== 'linear' : k === 'lit' && furnEntities(f).length > 0))), mainLabel = MAIN_LABEL[ty] || 'Color'; // Stems only for a palm
     const ents = furnEntities(f);
     const parts = partsOf(f);
     const data = { name: f.name || '', entities: ents, badge: f.badge !== false, color: hex2rgb(f[ck]) };
@@ -2757,6 +2757,7 @@ class SweetHomeCardEditor extends HTMLElement {
     for (const [k] of fields) if (f[k] !== undefined) data[k] = f[k];
     if (ty === 'nightstand') { data.lamp = f.lamp !== false; data.drawers ??= 2; }
     if (DEFAULT_STYLE[ty]) data.style ??= DEFAULT_STYLE[ty];
+    if (ty === 'table') data.style ??= '';
     if (fields.some(([k]) => k === 'hob')) data.hob ??= 'induction';
     const made = () => `${f.material}|${f.top_material}`, made0 = made(), own = ty === 'table' ? topColor(f) : TOPPED.includes(ty) ? pieceColor(f) : null; // the color it has with none given: shown, not saved
     if (own) { for (const k of ['material', 'top_material']) data[k] = pieceMaterial(f, k)?.[0] || ''; data.color ||= hex2rgb(own); }
@@ -2787,15 +2788,17 @@ class SweetHomeCardEditor extends HTMLElement {
       if (v.name) f.name = v.name; else delete f.name;
       if (ty === 'car') { const ps = String(v.parked_state ?? '').trim(); if (ps && ids.length) f.parked_state = ps; else delete f.parked_state; } // empty: on, home, parked… count as parked
       const kind0 = f.kind, style0 = f.style || DEFAULT_STYLE[ty];
-      for (const [k] of fields) { if (v[k] !== undefined && v[k] !== '' && v[k] !== null) f[k] = v[k]; else if (['stems', 'material', 'top_material'].includes(k) || APPLIANCES.includes(ty)) delete f[k]; } // cleared: back to the default
+      for (const [k] of fields) { if (v[k] !== undefined && v[k] !== '' && v[k] !== null) f[k] = v[k]; else if (['stems', 'material', 'top_material'].includes(k) || (ty === 'table' && k === 'style') || APPLIANCES.includes(ty)) delete f[k]; } // cleared: back to the default
       if (ty === 'fireplace') { if (!f.lit) delete f.lit; if (f.fuel === fuelOf({ style: style0 })) delete f.fuel; } // kept only when it is not the type's own
       if (ty === 'plant' && (v.y === undefined || v.y === '' || v.y === null)) delete f.y; // cleared: back to sitting on the ground or a raised bed
       for (const k of ['plug', 'power']) if (fields.some(([n]) => n === k) && !v[k]) delete f[k]; // a cleared entity is gone
       const hx = rgb2hex(v.color); if (hx && (hx !== own || (typeof f[ck] === 'string' && hex2rgb(f[ck])))) { if (hx === own) delete f[ck]; else f[ck] = hx; }
       for (const [k, , d] of parts) { const c = rgb2hex(v['c_' + k]); if (c && (c !== d || typeof f[k] === 'string')) f[k] = c; } // the other parts' colours
       if (v.badge === false && (ids.length || ty === 'ac')) f.badge = false; else delete f.badge;
+      const other = ty === 'table' && (f.style || undefined) !== style0; // to the wall: it comes out of it lengthwise, against the nearest wall in reach
+      if (other) { delete f.facing; if (wallTable(f)) { f.facing = N(f.w, 1.2) > N(f.d, 0.8) ? 'e' : 's'; this._toWall(f); } }
       if (APPLIANCES.includes(ty) && f.style !== style0) this._styleSize(f, style0);
-      const relink = (ids.length > 0) !== (ents.length > 0) || (APPLIANCES.includes(ty) && f.style !== style0) || (ty === 'plant' && f.kind !== kind0) || made() !== made0; // another material: its color; a new kind of plant redraws the form (Stems for a palm)
+      const relink = (ids.length > 0) !== (ents.length > 0) || (APPLIANCES.includes(ty) && f.style !== style0) || (ty === 'plant' && f.kind !== kind0) || made() !== made0 || other; // another material: its color; a new kind of plant redraws the form (Stems for a palm)
       this._emit(typing);
       if (relink) this._render(); else { const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); this._colourCodes(slot, f, mainLabel, own); } // a picked colour shows its code
     }, { ...PIECE_LABELS, ...(GARDEN_LABELS[ty] || {}), parked_state: carState != null ? t('State that means parked (empty: on, home, parked…; the sensor reads “{0}” now)', carState) : 'State that means parked (empty: on, home, parked…)', entities: ty === 'car' ? 'Car sensor (shows the car while it is parked)' : ty === 'sprinkler' ? 'Valve or switch (sprays water while it is on)' : 'Linked entities (tap the piece in 3D to control them)', badge: 'Show a badge over it in 3D', ...(ty === 'nightstand' ? { facing: 'Drawers face', entities: 'Linked entities (a light makes its lamp glow)' } : {}), ...(ty === 'tv' ? { facing: 'Screen faces' } : {}), ...(ENT_LABEL[ty] ? { entities: ENT_LABEL[ty] } : {}), ...(ty === 'ac' ? { facing: 'Blows towards', style: 'Type', entities: 'Climate entity (empty: the room\'s own)' } : {}), ...(ty === 'charger' ? { entities: 'Linked entities (tap the phone in 3D to control them)' } : {}), ...(f.plug && !f.power ? { power: this._reg.powerOf(f.plug) ? t('Charger power sensor (empty: uses {0})', this._reg.name(this._reg.powerOf(f.plug))) : 'Charger power sensor (none found: the phone shows while the plug is on)' } : {}), color: mainLabel, ...Object.fromEntries(parts.map(([k, l]) => ['c_' + k, l])) }, true));

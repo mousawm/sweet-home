@@ -2099,7 +2099,7 @@ test('door, cabinet and counter materials: the list, default colors, grain that 
   assert.deepEqual([{ type: 'block' }, { type: 'block', color: '#112233' }, { type: 'block', material: 'oak', top_material: 'marble' }, { type: 'block', material: 'oak' }, { type: 'table' }, { type: 'table', top_material: 'walnut', material: 'metal' }].map(topColor), ['#8b6b45', '#112233', '#efedea', '#c69c6d', '#d8ccb2', '#8a5a3a']); assert.deepEqual([{ type: 'table' }, { type: 'table', material: 'metal' }].map(pieceColor), ['#b7a684', '#b4bac2']);
   for (const [k, , c] of PIECE_MATERIALS) {
     assert.match(c, /^#[0-9a-f]{6}$/); const n = 128, g = grain(k, n); if (k === 'painted') { assert.equal(g, null); continue; }
-    assert.equal(g.length, n * n); const mean = g.reduce((a, b) => a + b, 0) / g.length; assert.ok(mean > 140 && mean < 250, k + ' ' + mean); assert.ok(new Set(g).size > 10, k + ' has a grain');
+    assert.equal(g.length, n * n); const mean = g.reduce((a, b) => a + b, 0) / g.length; assert.ok(mean > (k === 'black_granite' ? 110 : 140) && mean < 250, k + ' ' + mean); assert.ok(new Set(g).size > 10, k + ' has a grain');
     // no seam: the first and last rows differ no more than two rows next to each other (twice, for the pores)
     const diff = (a, b) => { let s = 0; for (let i = 0; i < n; i++) s += Math.abs(g[a * n + i] - g[b * n + i]); return s / n; };
     let mid = 0; for (let j = 0; j < n - 1; j++) mid = Math.max(mid, diff(j, j + 1)); assert.ok(diff(n - 1, 0) <= mid * 2 + 1, k + ' seam');

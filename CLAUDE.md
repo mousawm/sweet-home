@@ -102,7 +102,7 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   automation's steps; `src/nodered.js`: the same automation as a Node-RED flow (both pure, unit-tested; `_stNet` in `src/editor.js`)
   (the Media panel's folds: `_mediaForms`, `_medFold`, `_screenTimeOptions`).
 - `src/doormat.js`: what a door, a cabinet or a counter is made of (`material`; stone only for the last two): the list, default colors, and the grain as grey pixels that `color` tints (pure,
-  unit-tested); `_doorMat` / `_doorBox` in `src/scene.js` put it on the door, `slab` / `topped` on a cabinet, counter or table (`top_material`: the top's own).
+  unit-tested); `_doorMat` / `_doorBox` in `src/scene.js` put it on the door, `slab` / `topped` on a cabinet, counter or table (`top_material`: the top's own), `tableOnWall` a table of `style: wall`.
 - `src/model.js`: config + Home Assistant → model (pure, unit-tested). `src/editor.js`: the card editor. `src/i18n.js`:
   translations (`t()`): Arabic, French and Spanish in the file, the other languages in `src/lang/*.js`. A new text needs a line in
   every language (the model tests check it); a new language also needs its room names (`ROOM_WORDS` in `src/model.js`) and furniture words (`src/palette.js`).

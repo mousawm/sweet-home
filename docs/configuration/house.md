@@ -130,10 +130,10 @@ furniture:
 
 | type | Options |
 |---|---|
-| `box` | `x z w d h y color material top_material top roughness metalness opacity emissive`: a cabinet; `material`: `oak`, `pine`, `walnut`, `dark`, `planks`, `painted`, `metal`, `marble` or `granite` (its color is the material's until you give one); `top_material` / `top`: a top of another material / color |
+| `box` | `x z w d h y color material top_material top roughness metalness opacity emissive`: a cabinet; `material`: `oak`, `pine`, `walnut`, `dark`, `planks`, `painted`, `metal`, `marble`, `granite` or `black_granite` (its color is the material's until you give one); `top_material` / `top`: a top of another material / color |
 | `block` | `from to h y color material top_material top`: a counter; materials as for `box`, for example `material: walnut` with `top_material: marble` |
 | `rug` | `x z w d color` |
-| `table` | `x z w d h top leg top_material material`: `top` and `leg` are colors; `top_material` and `material` (the legs) as for `box` |
+| `table` | `x z w d h top leg top_material material style facing`: `style: wall` is a table fixed to the wall, on one wide leg, with cut corners; it comes out of the wall towards `facing`; `top` and `leg` are colors; `top_material` and `material` (the legs) as for `box` |
 | `chair` | `x z face (n/s/e/w) color seat` |
 | `sofa` | `from to back (n/s/e/w) color cushion pillow arms (both/start/end/none)` |
 | `bed` | `x z width length head (n/s/e/w) frame duvet headboard pillow house_headboard` |

@@ -8,15 +8,16 @@ export const DOOR_MATERIALS = [
   ['planks', 'Wood planks', '#9a7048', 0.75, 0], ['painted', 'Painted', '#f1f1ee', 0.35, 0], ['metal', 'Metal', '#b4bac2', 0.3, 0.4]];
 // a cabinet's, a counter's (furniture `box` and `block`) and a table's: the same, and stone. `material`: the body, or a table's legs;
 // `top_material`: the top (none on a cabinet or counter: as its body)
-export const PIECE_MATERIALS = [...DOOR_MATERIALS, ['marble', 'Marble', '#efedea', 0.2, 0], ['granite', 'Granite', '#a9a7a6', 0.3, 0]];
+export const PIECE_MATERIALS = [...DOOR_MATERIALS, ['marble', 'Marble', '#efedea', 0.2, 0], ['granite', 'Granite', '#a9a7a6', 0.3, 0], ['black_granite', 'Black granite', '#505157', 0.12, 0]];
 const find = (list, v) => list.find(m => m[0] === String(v ?? '').trim().toLowerCase()) || null;
 export const doorMaterial = v => find(DOOR_MATERIALS, v);
 export const TOPPED = ['box', 'block', 'table'];
 export const pieceMaterial = (f, key = 'material') => (TOPPED.includes(f?.type) ? find(PIECE_MATERIALS, f[key]) : null);
+export const wallTable = f => f?.type === 'table' && f.style === 'wall'; // a table fixed to the wall, on one leg
 // their colors when none is given: the body's (a table's legs'), and the top's
 export const pieceColor = f => pieceMaterial(f)?.[2] || (f.type === 'table' ? '#b7a684' : '#8b6b45');
 export const topColor = f => pieceMaterial(f, 'top_material')?.[2] || (f.type === 'table' ? '#d8ccb2' : f.color ?? pieceColor(f));
-export const isStone = kind => kind === 'marble' || kind === 'granite'; // no grain to run along
+export const isStone = kind => ['marble', 'granite', 'black_granite'].includes(kind); // no grain to run along
 
 // a door's colour when none is given (`color`): its material's, else a glass door's is its frame's, a garage door's its curtain's
 export const doorColor = d => doorMaterial(d.material)?.[2] || (!d.gate && d.garage ? '#cbd5e1' : !d.gate && (d.style === 'glass' || d.style === 'sliding') ? '#3f4752' : d.main ? '#5b3a1e' : '#6b4423');
@@ -45,8 +46,9 @@ function stone(kind, n, rnd) {
       px[j * n + i] = 0.96 + 0.02 * S(1, 1, 7) - 0.3 * vein(main, 0.022) * (0.6 + 0.4 * S(2, -1, 8)) - 0.13 * vein(thin, 0.03) * (0.5 + 0.5 * S(1, 2, 9)) - 0.09 * vein(main + 0.25 * S(3, -2, 10), 0.22);
     }
   } else {
-    for (let k = 0; k < Math.round(n * n * 0.09); k++) {
-      const cx = Math.floor(rnd() * n), cy = Math.floor(rnd() * n), r = 0.6 + rnd() * rnd() * 2.4 * (n / 512), v = rnd() < 0.3 ? 0.25 + rnd() * 0.2 : 0.65 + rnd() * 0.5, m = Math.ceil(r);
+    const dark = kind === 'black_granite'; if (dark) px.fill(0.5); // light specks on a dark stone
+    for (let k = 0; k < Math.round(n * n * (dark ? 0.03 : 0.09)); k++) {
+      const cx = Math.floor(rnd() * n), cy = Math.floor(rnd() * n), r = 0.6 + rnd() * rnd() * (dark ? 1.4 : 2.4) * (n / 512), v = dark ? (rnd() < 0.2 ? 0.85 + rnd() * 0.15 : 0.4 + rnd() * 0.2) : rnd() < 0.3 ? 0.25 + rnd() * 0.2 : 0.65 + rnd() * 0.5, m = Math.ceil(r);
       for (let b = -m; b <= m; b++) for (let a = -m; a <= m; a++) if (a * a + b * b <= r * r) px[((cy + b + n) % n) * n + (cx + a + n) % n] = v;
     }
   }

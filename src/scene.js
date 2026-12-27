@@ -1,6 +1,6 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor } from './doormat.js';
+import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor, wallTable } from './doormat.js';
 import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
 import { t as tr } from './i18n.js';
 import { plantParts } from './plants.js';
@@ -841,11 +841,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     };
     // axis-aligned box by center
     const box = (room, x, z, w, d, h, color, y = 0, o) => add(room, new T.BoxGeometry(w, h, d), M(color, o), x, y + h / 2, z);
+    const made = (f, m, col, o) => { const map = this._grainOf(m[0]); return (mats[`${m[0]}|${col}|${f.roughness}|${f.metalness}|${JSON.stringify(o)}`] ||= new T.MeshStandardMaterial({ color: col, roughness: N(f.roughness, m[3]), metalness: N(f.metalness, m[4]), emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1, ...(map ? { map } : {}) })); };
     // a box in a material (`m`, of PIECE_MATERIALS): its shine, and its grain at its real size running `along`; none: a plain box
     const slab = (room, x, z, w, d, h, y, f, along, m, col, o = opt(f)) => {
       if (!m) return box(room, x, z, w, d, h, col, y, o);
-      const geo = new T.BoxGeometry(w, h, d), map = this._grainOf(m[0]), key = `${m[0]}|${col}|${f.roughness}|${f.metalness}|${JSON.stringify(o)}`; geo.setAttribute('uv', new T.BufferAttribute(grainUV(geo.attributes.uv.array, w, h, d, along, x * 0.37 + z * 0.61, x * 0.53), 2));
-      return add(room, geo, mats[key] ||= new T.MeshStandardMaterial({ color: col, roughness: N(f.roughness, m[3]), metalness: N(f.metalness, m[4]), emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1, ...(map ? { map } : {}) }), x, y + h / 2, z);
+      const geo = new T.BoxGeometry(w, h, d); geo.setAttribute('uv', new T.BufferAttribute(grainUV(geo.attributes.uv.array, w, h, d, along, x * 0.37 + z * 0.61, x * 0.53), 2));
+      return add(room, geo, made(f, m, col, o), x, y + h / 2, z);
     };
     // a cabinet or a counter: one box, or a body under a 4 cm top of its own material or color
     const topped = (room, x, z, w, d, h, y, f, along) => {
@@ -931,6 +932,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       slab(room, x, z, w, d, 0.05, h - 0.05, f, w >= d ? 'x' : 'z', pieceMaterial(f, 'top_material'), toColor(f.top, topColor(f)));
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) slab(room, x + sx * (w / 2 - 0.07), z + sz * (d / 2 - 0.07), 0.06, 0.06, h - 0.05, 0, f, 'y', pieceMaterial(f), toColor(f.leg, pieceColor(f)), {});
     };
+    // a table fixed to the wall: it comes out of it towards `facing`, its free corners cut, a small upstand along the wall, on one wide leg
+    const tableOnWall = (room, x, z, w, d, h, f) => {
+      const fc = ['n', 's', 'e', 'w'].includes(f.facing) ? f.facing : 's', [ox, oz] = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[fc], ew = ox !== 0, L = ew ? w : d, S = ew ? d : w, th = 0.045, r = 0.008;
+      const m = pieceMaterial(f, 'top_material'), col = toColor(f.top, topColor(f)), lm = pieceMaterial(f), lc = toColor(f.leg, pieceColor(f)), o = opt(f), c = Math.min(0.16, S * 0.22, L * 0.25);
+      const at = t => [x + ox * (t - L / 2), z + oz * (t - L / 2)], sh = new T.Shape([[-S / 2, 0], [S / 2, 0], [S / 2, L - c], [S / 2 - c, L], [c - S / 2, L], [-S / 2, L - c]].map(([a, b]) => new T.Vector2(a, b)));
+      const geo = new T.ExtrudeGeometry(sh, { depth: th - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelOffset: -r, bevelSegments: 2 });
+      geo.translate(0, 0, r); geo.rotateX(-Math.PI / 2); geo.rotateY({ n: 0, s: Math.PI, e: -Math.PI / 2, w: Math.PI / 2 }[fc]); add(room, geo, m ? made(f, m, col, o) : M(col, o), at(0)[0], h - th, at(0)[1]);
+      const part = (t, across, out, hh, y, mt, cl, along, op) => slab(room, ...at(t), ew ? out : across, ew ? across : out, hh, y, f, along, mt, cl, op);
+      part(0.0125, S, 0.025, 0.08, h, m, col, ew ? 'z' : 'x'); // the upstand
+      const a = Math.max(0.14, Math.min(0.3, S * 0.36)), b = Math.min(0.24, L * 0.25); part(L * 0.74, a, b, h - th, 0, lm, lc, 'y', {}); part(L * 0.74, a + 0.05, b + 0.05, 0.08, 0, lm, lc, ew ? 'z' : 'x', {}); // its leg, and the leg's base
+    };
     // a phone lying on its back on a charger: shown only while it charges (see _update); `ew` lays it east–west
     const phone = (room, x, z, y, ew, f) => {
       const [pw, pd] = ew ? [0.16, 0.08] : [0.08, 0.16];
@@ -980,7 +992,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
           case 'sofa': sofa(rm, N(f.x0, 0), N(f.z0, 0), N(f.x1, 2), N(f.z1, 1), f.back || 'n', C(f.color, 0x475569), C(f.cushion, 0x64748b), f.pillow === false ? null : C(f.pillow, 0xe2e8f0), f.arms || 'both', f.cornerBack, f.cushion != null && f.cushion !== ''); break;
           case 'bed': bed(rm, N(f.x, 0), N(f.z, 0), N(f.width, 1.4), N(f.length, 2.0), f.head || 'n', C(f.frame, 0x7c5a3c), C(f.duvet, 0x93c5fd), C(f.headboard, 0xe8dcc8), { pillow: C(f.pillow, 0xffffff), house: !!f.house_headboard, hbH: f.headboard_height }); break;
           case 'chair': chair(rm, N(f.x, 0), N(f.z, 0), f.face || 'n', C(f.color, 0x334155), f.seat != null ? C(f.seat) : undefined); break;
-          case 'table': table(rm, N(f.x, 0), N(f.z, 0), N(f.w, 1.2), N(f.d, 0.8), N(f.h, 0.76), f); break;
+          case 'table': (wallTable(f) ? tableOnWall : table)(rm, N(f.x, 0), N(f.z, 0), N(f.w, 1.2), N(f.d, 0.8), N(f.h, 0.76), f); break;
           case 'plant': plant(rm, N(f.x, 0), N(f.z, 0), N(f.size, 1), N(f.y, 0), f.color != null ? C(f.color, 0x2f6b3a) : undefined, f.kind || 'pot', N(f.stems, 1)); break;
           case 'tv': { // a screen that flickers while its media player plays; facing = the direction the screen looks
             const w = N(f.w, 1.6), hh = N(f.h, 0.9), y = N(f.y, 0.6), alongX = !['e', 'w'].includes(f.facing || 'n');
