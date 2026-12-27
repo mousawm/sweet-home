@@ -6,12 +6,23 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+
+### Changed
+
+### Added
+
+## v0.6.92-beta.9 — 2026-12-27
+
+### Fixed
 - Color codes: the copy button next to each code (and Copy colors) now puts it on the clipboard when Home Assistant is opened over http too.
 
 ### Changed
 - Color codes: the copy and paste buttons turn green with a check (Copied, Pasted) for a moment. If the browser refuses to copy, the codes are shown to copy by hand.
 
-### Added
+Includes everything in beta 1 to 8 (the new languages, cameras of any brand, the last face and number plate, charging energy and cost worked out by the card, people detected in a room, apps used today, the screen time tracker, colors and materials for doors, cabinets, counters and tables, the fireplace).
+
+### Thanks
+Thanks to [@sethraymond](https://github.com/sethraymond) for suggesting the fireplace (#306), and to [@daviorh](https://github.com/daviorh) for the Spanish translation (#304).
 
 ## v0.6.92-beta.8 — 2026-12-27
 
