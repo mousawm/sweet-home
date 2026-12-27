@@ -1,12 +1,15 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { doorColor, doorMaterial, grain, grainUV } from './doormat.js';
+import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial } from './doormat.js';
 import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
 import { t as tr } from './i18n.js';
 import { plantParts } from './plants.js';
 import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL, lightsCss } from './core.js';
+import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
+// a device set to show less movement: the flames stand still
+const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // metres of floor one texture repeat covers, by surface
 const N0 = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
 const SURF_REP = { marble: 1.6, tile: 1.2, wood: 2.2, asphalt: 4, patio: 2.4, slabs: 1.8, gravel: 1.2, bark: 1.4, soil: 1.4, decking: 2.2 };
@@ -838,6 +841,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     };
     // axis-aligned box by center
     const box = (room, x, z, w, d, h, color, y = 0, o) => add(room, new T.BoxGeometry(w, h, d), M(color, o), x, y + h / 2, z);
+    // a cabinet or a counter (`along`: how its grain runs) in its material: shine and grain at its real size; none: a plain box
+    const slab = (room, x, z, w, d, h, y, f, along) => {
+      const m = pieceMaterial(f), o = opt(f), col = toColor(f.color, pieceColor(f)); if (!m) return box(room, x, z, w, d, h, col, y, o);
+      const geo = new T.BoxGeometry(w, h, d), map = this._grainOf(m[0]), key = `${m[0]}|${col}|${JSON.stringify(o)}`; geo.setAttribute('uv', new T.BufferAttribute(grainUV(geo.attributes.uv.array, w, h, d, along, x * 0.37 + z * 0.61, x * 0.53), 2));
+      return add(room, geo, mats[key] ||= new T.MeshStandardMaterial({ color: col, roughness: N(f.roughness, m[3]), metalness: N(f.metalness, m[4]), emissive: o.e ?? 0x000000, emissiveIntensity: o.ei, transparent: !!o.op, opacity: o.op ?? 1, ...(map ? { map } : {}) }), x, y + h / 2, z);
+    };
     // box by extents
     const ext = (room, x0, z0, x1, z1, h, color, y = 0, o) => box(room, (x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(z1 - z0), h, color, y, o);
     const rug = (room, x, z, w, d, color) => box(room, x, z, w, d, 0.015, color, 0.002, { r: 1 });
@@ -939,7 +948,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const surfMat = (kind, w, d) => { const base = surfTex[kind] ||= this._tex(kind), map = base.clone(), rep = SURF_REP[kind] || 2.5; map.needsUpdate = true; map.repeat.set(w / rep, d / rep); return new T.MeshStandardMaterial({ map, roughness: 0.95 }); };
 
     // pieces from the config (house.furniture / room.furniture, or the automatic set for automatic rooms)
-    this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = [];
+    this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = []; this.fires = [];
     const N = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
     const C = (v, d) => toColor(v, d);
     const opt = f => ({ r: N(f.roughness, 0.75), m: N(f.metalness, 0), op: f.opacity != null ? N(f.opacity, 1) : undefined, e: f.emissive, ei: f.emissive ? N(f.emissive_intensity, 0.6) : 0 });
@@ -954,8 +963,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const before = this._at().children.length;
       try {
         switch (f.type) {
-          case 'box': box(rm, N(f.x, 0), N(f.z, 0), N(f.w, 0.5), N(f.d, 0.5), N(f.h, 0.5), C(f.color, 0x8b6b45), N(f.y, 0), opt(f)); break;
-          case 'block': ext(rm, N(f.x0, 0), N(f.z0, 0), N(f.x1, 1), N(f.z1, 1), N(f.h, 0.5), C(f.color, 0x8b6b45), N(f.y, 0), opt(f)); break;
+          case 'box': slab(rm, N(f.x, 0), N(f.z, 0), N(f.w, 0.5), N(f.d, 0.5), N(f.h, 0.5), N(f.y, 0), f, 'y'); break;
+          case 'block': {
+            const x0 = N(f.x0, 0), z0 = N(f.z0, 0), w = Math.abs(N(f.x1, 1) - x0), d = Math.abs(N(f.z1, 1) - z0);
+            slab(rm, (x0 + N(f.x1, 1)) / 2, (z0 + N(f.z1, 1)) / 2, w, d, N(f.h, 0.5), N(f.y, 0), f, w >= d ? 'x' : 'z'); break;
+          }
           case 'rug': rug(rm, N(f.x, 0), N(f.z, 0), N(f.w, 2), N(f.d, 1.5), C(f.color, 0x9ca3af)); break;
           case 'cylinder': cyl(rm, N(f.x, 0), N(f.z, 0), N(f.radius, 0.2), N(f.h, 0.5), C(f.color, 0xd6cfc4), N(f.y, 0), opt(f)); break;
           case 'ball': ball(rm, N(f.x, 0), N(f.z, 0), N(f.radius, 0.2), C(f.color, 0xf9a8d4), N(f.y, 0.2)); break;
@@ -1091,6 +1103,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
               const l = A.light, pool = l && floorGlow(N(f.x, 0), N(f.z, 0), l.r, l.color, l.y); if (pool) { [pool.position.x, pool.position.z] = spot(l.x, l.z); pool.material.map = this._softSpot(); }
               this.appls.push({ type: f.type, glow: A.glow, door: A.door, pool, poolDoor: !!l?.door, ents: own.length ? own : ents, t: 0, a: 0, openT: 0, o: 0 });
             }
+            break;
+          }
+          case 'fireplace': { // fireart.js: its flames, embers and light follow every setting of its device; `lit`: burns with nothing linked
+            const [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), ang = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[f.facing] ?? 0;
+            const A = buildFireplace(T, M, f, { wallH: WALL_H, color: C(f.color, FIRE_COLOR[f.style] ?? FIRE_COLOR.mantel), top: C(f.top, FIRE_TOP) });
+            A.g.position.set(gx, 0, gz); A.g.rotation.y = ang; this._at().add(A.g);
+            for (const m of A.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
+            // the light it throws: a room light just in front of the flames (and one of its lamp and embers), a pool on the floor
+            const { O } = A, far = 3.6 + O.w * 1.4, rl = this._rl(rm, 0xff9d2b, far, 1.5), rl2 = this._rl(rm, 0xffffff, 2.6, 1.5); rl.position.set(O.x, O.y + O.h * 0.55, O.z + 0.12); rl2.position.set(O.x, O.y + O.h * 0.75, O.z + 0.1); A.g.add(rl, rl2);
+            const pool = floorGlow(N(f.x, 0), N(f.z, 0), Math.max(0.6, O.w * 0.75), 0xff9d2b, 0.014); pool.position.x = gx + Math.sin(ang) * (O.z + 0.3); pool.position.z = gz + Math.cos(ang) * (O.z + 0.3); pool.material.map = this._softSpot(); pool.renderOrder = 1;
+            this.fires.push({ f, parts: A.parts, rl, rl2, pool, far, S: this.card._fireOf(f) });
             break;
           }
           case 'ac': { // an AC unit: on a wall (`style: wall`), in the ceiling (`cassette`) or standing on the floor (`floor`); `facing` = where it blows
@@ -1505,18 +1528,19 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // (the floor glow under the badge was removed on request, v1.12.26: the badge alone shows the state)
   }
 
+  // a material's grain as a picture, drawn once (null: it has none)
+  _grainOf(kind) {
+    const T = this.T, kept = this._grainTex ||= {}; if (kind in kept) return kept[kind];
+    const n = this.lite ? 256 : 512, px = grain(kind, n); if (!px) return (kept[kind] = null);
+    const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n);
+    for (let i = 0; i < px.length; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = px[i]; im.data[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(1, isStone(kind) ? 1 : 0.5); // 1 m across, 2 m along the grain
+    return (kept[kind] = t);
+  }
   // a door's material (`material`, `color`): its colour, shine and grain (drawn once a material); it glows red while open
   _doorMat(d, roughness, metalness) {
     const T = this.T, m = doorMaterial(d.material), o = { color: toColor(d.color, doorColor(d)), roughness: m ? m[3] : roughness, metalness: m ? m[4] : metalness, emissive: 0xff3355, emissiveIntensity: 0 };
-    const kept = this._grainTex ||= {}; if (m && !(m[0] in kept)) {
-      const n = this.lite ? 256 : 512, px = grain(m[0], n); kept[m[0]] = null;
-      if (px) {
-        const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n);
-        for (let i = 0; i < px.length; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = px[i]; im.data[i * 4 + 3] = 255; }
-        g.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(1, 0.5); kept[m[0]] = t; // 1 m across, 2 m along the grain
-      }
-    }
-    if (m && kept[m[0]]) o.map = kept[m[0]];
+    const map = m && this._grainOf(m[0]); if (map) o.map = map;
     return new T.MeshStandardMaterial(o);
   }
   // a box of a door; with a material, its grain runs along it (`along`, or its longest side) at its real size
@@ -1961,6 +1985,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const anyRuns = ids => (ids.some(id => runs(id, c.s(id))) ? 1 : 0);
     for (const W of this.washers || []) W.on = anyRuns(W.ents);
     for (const A of this.appls || []) { A.t = anyRuns(A.ents); A.openT = A.door && A.ents.some(id => doorOpen(id, c.s(id))) ? 1 : 0; }
+    for (const F of this.fires || []) F.S = c._fireOf(F.f);
     for (const S of this.steams || []) { if (S.ents) { S.t = anyRuns(S.ents); continue; } const n = c.n(S.entity); S.t = S.entity.startsWith('sensor.') ? (n != null && n > 70 ? 1 : 0) : S.entity.startsWith('water_heater.') ? (['off', 'idle'].includes(c.v(S.entity)) || BAD.includes(c.v(S.entity) ?? '') ? 0 : 1) : runs(S.entity, c.s(S.entity)) ? 1 : 0; }
     for (const tv of this.tvs || []) {
       const st = c.s(tv.entity || E.media.tv);
@@ -2003,7 +2028,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const dv = day.toFixed(2); if (this._dayV !== dv) { this._dayV = dv; this.vp.style.setProperty('--day', dv); }
     // battery: HA pushes state changes all the time; redraw only when something the scene shows changed
     const sg = [Object.values(this.rooms).map(R => [R.litT, R.stripT || 0, R.spotT || 0, R.tvT || 0, R.stripCol ? R.stripCol.getHex() : 0, R.tvCol ? R.tvCol.getHex() : 0, R.motion, R.anyLit, R.temp]),
-      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => V.st), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
+      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => V.st), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
     if (sg !== this._syncSig) { this._syncSig = sg; this._dirty = true; }
   }
 
@@ -2253,6 +2278,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       for (const [m, k] of A.glow) m.emissiveIntensity = A.a * k;
       if (A.door) { A.door.g.rotation[A.door.axis] = A.door.open * A.o; const [m, k] = A.door.inner; m.emissiveIntensity = A.o * k; }
       if (A.pool) A.pool.material.opacity = (A.poolDoor ? A.o : A.a) * 0.5;
+    }
+    for (const F of this.fires || []) { // the flames move and light the room; out, nothing is drawn again
+      F.k = 0.45 + 0.55 * (1 - (this.day ?? 0.6)) + (this.mode === 'lights' ? 0.25 : 0);
+      const r = tendFire(T, F, F.now ? dt : 0, CALM); mv += r.mv; if (r.alive && this._shown(F.rl)) anim = true; // not for one on another floor
     }
     for (const K of this.cars || []) { // a car arriving drives into its bay from behind; one leaving drives off forwards
       if (K.c == null) { K.c = K.t; K.g.visible = !!K.t; K.slide = 0; } // the first state: no animation

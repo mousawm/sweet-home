@@ -8,8 +8,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- The card, its editor and the documentation say "color" everywhere (it was "colour" in many places).
 
 ### Added
+- Cabinets and counters can have a material too: oak, pine, walnut, dark wood, wood planks, painted, metal, marble or granite, drawn in 3D with its grain (card editor → a room → Furniture → tap one → Material).
+- Color codes (furniture, doors, gates and garage doors): a button by each color puts it back to its default.
+- **Fireplace** for the 3D home (card editor → a room → Furniture): a mantelpiece, a wide modern one or a stove, with logs, crystals or stones. Its flames follow the settings of the real one (on / off, height, speed, brightness, color, front burner, pilot), and so do the embers, its lamp and the light the fire throws on the room.
+- A tap on it opens its own card, with the same fire and its controls: flame, colors, embers, light, thermostat, fan, the time it goes out and any problem. IntelliFire, Proflame 2, Escea, Flame Connect (Dimplex), Planika, and pellet stoves are recognised; a smart plug or a color light works too.
 
 ## v0.6.92-beta.6 — 2026-12-27
 
@@ -17,8 +22,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Card editor: fields no longer sit tight against the one above or below them (People in the room, the Jellyfin settings, doors, furniture, the Look & access sections and others): the same space everywhere.
 
 ### Added
-- Doors, gates and garage doors can have a colour (card editor → Doors & windows → tap one → Colour). Copy it from one door and paste it onto the others; empty goes back to the default.
-- Doors, gates and garage doors can have a material: oak, pine, walnut, dark wood, wood planks, painted or metal, with its grain drawn in 3D (card editor → Doors & windows → tap one → Material). A colour tints the material and keeps its grain.
+- Doors, gates and garage doors can have a color (card editor → Doors & windows → tap one → Color). Copy it from one door and paste it onto the others; empty goes back to the default.
+- Doors, gates and garage doors can have a material: oak, pine, walnut, dark wood, wood planks, painted or metal, with its grain drawn in 3D (card editor → Doors & windows → tap one → Material). A color tints the material and keeps its grain.
 
 Includes everything in beta 1 to 5 (the new languages, cameras of any brand, the last face and number plate, charging energy and cost worked out by the card, people detected in a room, apps used today).
 
@@ -156,15 +161,15 @@ Thanks to [@daviorh](https://github.com/daviorh) for the Spanish translation (#3
 ## v0.6.89 — 2026-12-22
 
 ### Fixed
-- A light shows its own colour everywhere, not only in the room panel and the Lights sheet: the Media tab's TV light (row, slider and “Light on”), a light among the Media card's buttons, lights in a room's furniture and device rows, the bulb on the 3D view's room labels (the room's lights that are on, mixed) and a lamp's badge. Lights that report no colour stay amber. Winter's light version no longer hides the colour of a light's row. In the light look, a button's outline is a shade darker than the light, so a white light's button still looks on.
-- In the light look, a white light's row looks on: the row and brightness slider keep the light's colour inside a darker outline, and “On” / % and the TV light's “Light on” are darker, in the Media tab, the room panel and the Lights sheet. They were white on white.
+- A light shows its own color everywhere, not only in the room panel and the Lights sheet: the Media tab's TV light (row, slider and “Light on”), a light among the Media card's buttons, lights in a room's furniture and device rows, the bulb on the 3D view's room labels (the room's lights that are on, mixed) and a lamp's badge. Lights that report no color stay amber. Winter's light version no longer hides the color of a light's row. In the light look, a button's outline is a shade darker than the light, so a white light's button still looks on.
+- In the light look, a white light's row looks on: the row and brightness slider keep the light's color inside a darker outline, and “On” / % and the TV light's “Light on” are darker, in the Media tab, the room panel and the Lights sheet. They were white on white.
 - Media tab: the TV light card's title says “TV Light” when no speakers are shown on it (it always said “TV Light & Speakers”), and a card with speakers only no longer shows “Light off”.
 
 ### Changed
 - Card editor: the *Speakers* picker moved from Media to the *TV light* panel, now called *TV light & speakers*, like the card that shows them. Speakers already picked are kept, and speakers picked there no longer stop the TVs from being found on their own.
 
 ### Thanks
-Thanks to [@BoiledMouse](https://github.com/BoiledMouse) for the lights that show their own colour everywhere (#285), for testing them in the beta, and for reporting that a white light's row and slider were white on white in the light look (#287).
+Thanks to [@BoiledMouse](https://github.com/BoiledMouse) for the lights that show their own color everywhere (#285), for testing them in the beta, and for reporting that a white light's row and slider were white on white in the light look (#287).
 
 ## v0.6.89-beta.3 — 2026-12-22
 
@@ -177,21 +182,21 @@ Thanks to [@BoiledMouse](https://github.com/BoiledMouse) for the lights that sho
 ## v0.6.89-beta.2 — 2026-12-22
 
 ### Fixed
-- In the light look, a white light's row looks on: the row and brightness slider keep the light's colour inside a darker outline, and “On” / % and the TV light's “Light on” are darker, in the Media tab, the room panel and the Lights sheet. They were white on white.
+- In the light look, a white light's row looks on: the row and brightness slider keep the light's color inside a darker outline, and “On” / % and the TV light's “Light on” are darker, in the Media tab, the room panel and the Lights sheet. They were white on white.
 
 ## v0.6.89-beta.1 — 2026-12-22
 
 ### Fixed
-- A light shows its own colour everywhere, not only in the room panel and the Lights sheet: the Media tab's TV light (row, slider and “Light on”), a light among the Media card's buttons, lights in a room's furniture and device rows, the bulb on the 3D view's room labels (the room's lights that are on, mixed) and a lamp's badge. Lights that report no colour stay amber. Winter's light version no longer hides the colour of a light's row. In the light look, a button's outline is a shade darker than the light, so a white light's button still looks on.
+- A light shows its own color everywhere, not only in the room panel and the Lights sheet: the Media tab's TV light (row, slider and “Light on”), a light among the Media card's buttons, lights in a room's furniture and device rows, the bulb on the 3D view's room labels (the room's lights that are on, mixed) and a lamp's badge. Lights that report no color stay amber. Winter's light version no longer hides the color of a light's row. In the light look, a button's outline is a shade darker than the light, so a white light's button still looks on.
 
 ## v0.6.88 — 2026-12-22
 
 ### Fixed
-- Tab bar: opening a tab whose icon is lit (an AC running, the car charging, something playing) fades straight to the theme's colour, in every theme. It flashed grey or white first. Closing a tab no longer flashes either.
+- Tab bar: opening a tab whose icon is lit (an AC running, the car charging, something playing) fades straight to the theme's color, in every theme. It flashed grey or white first. Closing a tab no longer flashes either.
 
 ### Changed
-- Tab bar: the open tab's highlight is one piece that glides to the tab you open, with its outline and glow, while the icons and labels fade to their colours. Before, the outline jumped to the new tab and its fill followed. On a touch screen the tapped icon dips instead of the whole tab flashing brighter.
-- Tab bar: a tab that glows because something is on (an AC running, the car charging, something playing) keeps its glow when you open it, in the open tab's colour.
+- Tab bar: the open tab's highlight is one piece that glides to the tab you open, with its outline and glow, while the icons and labels fade to their colors. Before, the outline jumped to the new tab and its fill followed. On a touch screen the tapped icon dips instead of the whole tab flashing brighter.
+- Tab bar: a tab that glows because something is on (an AC running, the car charging, something playing) keeps its glow when you open it, in the open tab's color.
 - Media, Screen time: the daily limit is set with its picker only. *Daily limit from a sensor or number* (`watch_limit`) is removed from the card, its editor and the time-limit automation; *More options* is now *More pickers*.
 
 ## v0.6.88-beta.4 — 2026-12-22
@@ -202,22 +207,22 @@ Thanks to [@BoiledMouse](https://github.com/BoiledMouse) for the lights that sho
 ## v0.6.88-beta.3 — 2026-12-22
 
 ### Changed
-- Tab bar: a tab that glows because something is on (an AC running, the car charging, something playing) keeps its glow when you open it, in the open tab's colour.
+- Tab bar: a tab that glows because something is on (an AC running, the car charging, something playing) keeps its glow when you open it, in the open tab's color.
 
 ## v0.6.88-beta.2 — 2026-12-22
 
 ### Changed
-- Tab bar: the open tab's highlight is one piece that glides to the tab you open, with its outline and glow, while the icons and labels fade to their colours. Before, the outline jumped to the new tab and its fill followed. On a touch screen the tapped icon dips instead of the whole tab flashing brighter.
+- Tab bar: the open tab's highlight is one piece that glides to the tab you open, with its outline and glow, while the icons and labels fade to their colors. Before, the outline jumped to the new tab and its fill followed. On a touch screen the tapped icon dips instead of the whole tab flashing brighter.
 
 ## v0.6.88-beta.1 — 2026-12-22
 
 ### Fixed
-- Tab bar: opening a tab whose icon is lit (an AC running, the car charging, something playing) fades straight to the theme's colour, in every theme. It flashed grey or white first. Closing a tab no longer flashes either.
+- Tab bar: opening a tab whose icon is lit (an AC running, the car charging, something playing) fades straight to the theme's color, in every theme. It flashed grey or white first. Closing a tab no longer flashes either.
 
 ## v0.6.87 — 2026-12-22
 
 ### Changed
-- Themes: an open tab whose icon is lit because something is active (an AC running, the car charging, something playing) shows it in the theme's colour, like every other open tab. Closed tabs keep their coloured glow.
+- Themes: an open tab whose icon is lit because something is active (an AC running, the car charging, something playing) shows it in the theme's color, like every other open tab. Closed tabs keep their colored glow.
 
 ### Added
 - Media, card editor: when the screen time is up, the TV can also be blocked on the network with AdGuard Home (app or another device), Pi-hole 6 or a switch: the whole internet, or only YouTube, Netflix and other services or sites. Only that TV is blocked, until time is available again.
@@ -227,12 +232,12 @@ Thanks to [@BoiledMouse](https://github.com/BoiledMouse) for the lights that sho
 ## v0.6.87-beta.2 — 2026-12-22
 
 ### Fixed
-- Themes: an open tab whose icon is lit because something is active (an AC running, the car charging, something playing) shows it in the theme's colour, like every other open tab, instead of white.
+- Themes: an open tab whose icon is lit because something is active (an AC running, the car charging, something playing) shows it in the theme's color, like every other open tab, instead of white.
 
 ## v0.6.87-beta.1 — 2026-12-22
 
 ### Changed
-- Themes: an open tab whose icon glows (an AC running, the car charging, something playing) now shows its icon in white with a soft white glow in every theme, as Carbon does; in a light look it takes the open tab's colour.
+- Themes: an open tab whose icon glows (an AC running, the car charging, something playing) now shows its icon in white with a soft white glow in every theme, as Carbon does; in a light look it takes the open tab's color.
 
 ### Added
 - Media, card editor: when the screen time is up, the TV can also be blocked on the network with AdGuard Home (app or another device), Pi-hole 6 or a switch: the whole internet, or only YouTube, Netflix and other services or sites. Only that TV is blocked, until time is available again.
@@ -363,7 +368,7 @@ Thanks to [@dorontula](https://github.com/dorontula) for reporting that Energy H
 
 ### Fixed
 - The 3D view's start angle (My view, `my_view`) frames each floor in the middle again. An angle saved or written without a centre (`x` / `z`) looked at one corner of the house on every floor; it now frames the shown floor (as Fill the window does), and 📷 → Save what I see leaves the centre out unless the view was moved off its framing.
-- Carbon theme: the Media card's play / pause button is coloured again (it was a white icon on a light button).
+- Carbon theme: the Media card's play / pause button is colored again (it was a white icon on a light button).
 
 ### Changed
 - Energy History, Custom: the dates are picked in a range picker like Home Assistant's Energy one: tap the first and last day on a month with the range drawn across it, then Select; tap the month's name to pick a month or a year quickly. ‹ › move the range by its own length, and the range shows its dates and number of days.
@@ -372,10 +377,10 @@ Thanks to [@dorontula](https://github.com/dorontula) for reporting that Energy H
 
 ### Added
 - New theme “Home Assistant” (`theme: home-assistant`): the card takes the look of the Home Assistant theme in use (the default one, the one picked in your profile, or any theme from HACS, a spooky one included), light or dark as that theme is:
-  - its colours everywhere, the areas' own colours (Media's chips, the tabs' glows) and status colours included; a tab's signal (an AC running, the car charging, media playing) takes another of the theme's colours, so it never looks like the selected tab;
+  - its colors everywhere, the areas' own colors (Media's chips, the tabs' glows) and status colors included; a tab's signal (an AC running, the car charging, media playing) takes another of the theme's colors, so it never looks like the selected tab;
   - its card corners, borders, shadows, font and dashboard background, also in a full-page (panel) view such as the Sweet Home dashboard;
   - a card-mod theme's `ha-card` rules (lines, borders, background, blur…), `card-mod-card-yaml` included, on the card's own cards;
-  - the 3D view's selected room and motion rings in the theme's accent colour.
+  - the 3D view's selected room and motion rings in the theme's accent color.
 - New Carbon theme (`theme: carbon`): matte graphite cards with raised panels and glowing ring gauges, in a dark and a light version (Card editor: Look & access → Theme).
 
 ## v0.6.85-beta.9 — 2026-12-19
@@ -398,7 +403,7 @@ Thanks to [@dorontula](https://github.com/dorontula) for reporting that Energy H
 
 ### Fixed
 
-- Home Assistant theme: a tab's signal (Climate with an AC running, Car charging, Media playing; the Calendar's counter) no longer takes the theme's accent, so it doesn't look like the selected tab: it takes another of the theme's colours, always clearly different from the accent.
+- Home Assistant theme: a tab's signal (Climate with an AC running, Car charging, Media playing; the Calendar's counter) no longer takes the theme's accent, so it doesn't look like the selected tab: it takes another of the theme's colors, always clearly different from the accent.
 - Home Assistant theme: the card follows a theme picked in your profile as soon as it is picked (it waited for Home Assistant's default theme to change), and a card-mod theme's card rules are read from the theme itself too, including `card-mod-card-yaml`, so its lines and borders reach the cards.
 
 ### Changed
@@ -410,13 +415,13 @@ Thanks to [@dorontula](https://github.com/dorontula) for reporting that Energy H
 
 ### Fixed
 
-- Home Assistant theme: the areas' own colours (Media's violet chips such as Shows / Movies, the tabs' glows) now use the theme's accent, and every fixed status colour (amber, red, green, blue) uses the theme's.
+- Home Assistant theme: the areas' own colors (Media's violet chips such as Shows / Movies, the tabs' glows) now use the theme's accent, and every fixed status color (amber, red, green, blue) uses the theme's.
 
 ### Changed
 
 - Home Assistant theme: shadows follow the theme everywhere: sheets, the room panel, header chips and toasts take the theme's card shadow, and the shadows inside cards (buttons, rows) go, as on Home Assistant's own cards.
 - Home Assistant theme: the card uses the theme's font (Arabic keeps the device's Arabic font).
-- Home Assistant theme: status colours fall back to the theme's plain and state colours when it has no warning / success / error / info colour.
+- Home Assistant theme: status colors fall back to the theme's plain and state colors when it has no warning / success / error / info color.
 
 ### Added
 
@@ -426,13 +431,13 @@ Thanks to [@dorontula](https://github.com/dorontula) for reporting that Energy H
 
 ### Added
 
-- New theme “Home Assistant”: the card takes the colours of the Home Assistant theme in use (the default one, or any theme from HACS, a spooky one included), light or dark as that theme is, with its card corners, shadows and dashboard background; the 3D view’s selected room and motion rings take the theme’s accent colour.
+- New theme “Home Assistant”: the card takes the colors of the Home Assistant theme in use (the default one, or any theme from HACS, a spooky one included), light or dark as that theme is, with its card corners, shadows and dashboard background; the 3D view’s selected room and motion rings take the theme’s accent color.
 
 ## v0.6.85-beta.4 — 2026-12-19
 
 ### Fixed
 
-- Carbon theme: the Media card's play / pause button is coloured again (it was a white icon on a light button).
+- Carbon theme: the Media card's play / pause button is colored again (it was a white icon on a light button).
 
 ### Changed
 
@@ -531,15 +536,15 @@ Thanks to [@dorontula](https://github.com/dorontula) for reporting that Energy H
 - Media: the screen time Block button and the downloads Speed limit button only show when their switch is set (they showed with nothing set).
 - Energy: the grid and solar statistics are only asked for the meters that are set. With no grid export (or solar) meter set, the card no longer asks Home Assistant for a missing statistic, which Home Assistant rejects with an error.
 - View only: the car's Climate & comfort pop-up now asks for the PIN before it opens in a locked place, instead of opening and then asking at each control.
-- 3D view: light colours are read as sRGB, so they no longer come out washed out (a mid blue looked pale lavender), and a sofa's picked cushion colour is drawn as picked.
-- 3D view: a ceiling light's lamp, glow and floor pool follow its brightness instead of showing every light that is on at full strength; a light that changes colour while on fades to the new colour smoothly.
+- 3D view: light colors are read as sRGB, so they no longer come out washed out (a mid blue looked pale lavender), and a sofa's picked cushion color is drawn as picked.
+- 3D view: a ceiling light's lamp, glow and floor pool follow its brightness instead of showing every light that is on at full strength; a light that changes color while on fades to the new color smoothly.
 - 3D view: a room whose LED strips or spots are drawn one per light (`light_place`) no longer keeps the view redrawing at full speed while those lights are on; it goes back to its idle frame rate once they have faded in.
 - 3D view: a window with its own sill is drawn as part of the outer wall, its frame bar is as long as the window, and a floor-length window has no dark bar along the floor.
 
 ### Changed
 - Card editor: Tabs & panels is much faster. A panel's settings are built when you open it, so a change (a switch, Card order) no longer rebuilds every closed panel's fields.
-- 3D view: softer lighting. A ceiling light is a small glowing bulb with a soft glow, lighting the floor with a soft pool that fades toward the walls; neighbouring lights' colours blend.
-- A light that is on shows its row in its own colour (room pop-up and Lights sheet) instead of the same amber for every light.
+- 3D view: softer lighting. A ceiling light is a small glowing bulb with a soft glow, lighting the floor with a soft pool that fades toward the walls; neighbouring lights' colors blend.
+- A light that is on shows its row in its own color (room pop-up and Lights sheet) instead of the same amber for every light.
 - View only: the older "They can still control" setting is removed automatically when the card editor opens, so only the locked tabs, cards and devices need the PIN.
 - Media card: your own buttons sit under the Watched today box.
 
@@ -548,7 +553,7 @@ Thanks to [@dorontula](https://github.com/dorontula) for reporting that Energy H
 - Your own cards (`cards`): any Home Assistant card, a custom one too, in the Home tab's side column or on any other tab, in this card's look and theme, with an optional heading, placed with Card order. Card editor: Tabs & panels → each tab → Your own cards. Card order marks the cards that don't show as *Not shown*.
 - My view: in edit mode, the 📷 button in the 3D view's header opens the Start view sheet. **Save what I see** keeps the floor plan or 3D, the floor, the angle and zoom for *Only this phone* or *All phones* (tablets, computers); Look → Start on shows it as **My view**.
 - 3D view, "Fill the window" (`fit_view`, Look → 3D house): the floor shown fills the window and adapts to its shape; a long, narrow house is turned to lie along the window's long side, in 3D and on the floor plan. Off by default.
-- 3D view: ceiling lights glow in their real colour, and the room's floor takes their colour. Garden light kinds for `light_fx`: `pedestal`, `wall` (lantern) and `uplight`.
+- 3D view: ceiling lights glow in their real color, and the room's floor takes their color. Garden light kinds for `light_fx`: `pedestal`, `wall` (lantern) and `uplight`.
 - Walls (Look → 3D house): Off / See-through / Cutaway. See-through fades the outer walls facing the camera; Cutaway drops the walls in front of the rooms low and keeps the back walls up.
 - Options in Look → 3D house: "Fade crowded room labels" (`label_fade`, off by default) and "Open doors flash red" (`door_flash`, on by default). A room's label can be hidden unless selected (`label: false`).
 - Room pop-ups: an optional **All on / All off** button by the Lights heading (`lights_switch: true`), in rooms with two or more lights; it can be hidden room by room in edit mode.
@@ -560,7 +565,7 @@ Thanks to [@dorontula](https://github.com/dorontula) for reporting that Energy H
 
 ### Thanks
 Thanks to everyone who built this release with us:
-- **[BoiledMouse](https://github.com/BoiledMouse)**, for most of the work in it: softer, true-colour lighting, Fill the window, garden pieces, plants and lights, glass doors, LED strip runs, window sills, All on / All off, room label fading, reversed stairs, the Energy statistics fix, Your own cards, the faster Tabs & panels editor, and the 3D view settling with per-light strips and spots on.
+- **[BoiledMouse](https://github.com/BoiledMouse)**, for most of the work in it: softer, true-color lighting, Fill the window, garden pieces, plants and lights, glass doors, LED strip runs, window sills, All on / All off, room label fading, reversed stairs, the Energy statistics fix, Your own cards, the faster Tabs & panels editor, and the 3D view settling with per-light strips and spots on.
 - **[Tim Volle](https://github.com/crankstyles90-hash)**, for the top of the glass on windows, see-through walls, and the fix that keeps a window with a sill part of the outer wall.
 
 ## v0.6.83-beta.10 — 2026-12-17
@@ -618,12 +623,12 @@ Thanks to everyone who built this release with us:
 
 ### Fixed
 - Energy: the grid and solar statistics are only asked for the meters that are set. With no grid export (or solar) meter set, the card no longer asks Home Assistant for a missing statistic id on every refresh, which Home Assistant rejects with an error; with no meter set at all, it doesn't ask.
-- 3D view: a sofa's cushion colour, when one is picked, is drawn as picked. A picked cushion colour close to the frame's was lightened like the default one, so an all-orange sofa showed pale seats under orange pillows; only an unpicked cushion colour is lightened now.
-- 3D view: light colours are read as what they are, sRGB. A light's `rgb_color` was used as linear light, so colours came out washed out and too light (a mid blue looked pale lavender); they are converted now, and the room glow mixes them in linear light.
+- 3D view: a sofa's cushion color, when one is picked, is drawn as picked. A picked cushion color close to the frame's was lightened like the default one, so an all-orange sofa showed pale seats under orange pillows; only an unpicked cushion color is lightened now.
+- 3D view: light colors are read as what they are, sRGB. A light's `rgb_color` was used as linear light, so colors came out washed out and too light (a mid blue looked pale lavender); they are converted now, and the room glow mixes them in linear light.
 - 3D view: a ceiling light's lamp, glow and floor pool follow its brightness (15 % at the lowest, full at 100 %) instead of showing every light that is on at full strength, and table lamps and strips dim the same way. All the TV backlight lights of a room are mixed for its TV glow, not only the first one.
 
 ### Changed
-- A light that is on shows its row in its own colour (from its `rgb_color`): the room pop-up's light rows, their icon, level and brightness slider, and the rows of the Lights sheet are tinted in the bulb's colour instead of the same amber for every light. Lights that report no colour look as before.
+- A light that is on shows its row in its own color (from its `rgb_color`): the room pop-up's light rows, their icon, level and brightness slider, and the rows of the Lights sheet are tinted in the bulb's color instead of the same amber for every light. Lights that report no color look as before.
 - 3D view: with "Fill the window" (`fit_view`) on, the floor plan seen from above is turned like the angled view: a long, narrow house lies along the window's long side (turned a quarter when its long side runs across a wide window, or along a tall one), and the plan is zoomed for that. Off, the plan keeps north up, as before.
 
 ### Added
@@ -665,18 +670,18 @@ Thanks to everyone who built this release with us:
 ### Fixed
 
 - View only: the car's Climate & comfort pop-up now asks for the PIN before it opens in a locked place, instead of opening and then asking at each control.
-- 3D view: a light strip or hanging light that changes colour while it stays on now fades to the new colour smoothly, instead of in jumps at the idle frame rate.
+- 3D view: a light strip or hanging light that changes color while it stays on now fades to the new color smoothly, instead of in jumps at the idle frame rate.
 
 ### Changed
 
 - View only: the older "They can still control" setting is removed automatically when the card editor opens (it takes effect when you Save), so only the locked tabs, cards and devices need the PIN.
-- 3D view: softer lighting. A ceiling light is a small glowing bulb with a soft glow round it, and lights the floor with a soft pool that fades out toward the walls, instead of a flat disc with a hard-edged halo. Pools add up where they overlap, so the colours of neighbouring lights blend.
+- 3D view: softer lighting. A ceiling light is a small glowing bulb with a soft glow round it, and lights the floor with a soft pool that fades out toward the walls, instead of a flat disc with a hard-edged halo. Pools add up where they overlap, so the colors of neighbouring lights blend.
 
 ### Added
 
 - 3D view: a new "Fill the window" option (`fit_view`, Card editor → Look → 3D house) zooms the angled view so the floor shown fills the window, clear of its buttons, each floor framed on its own; a long, narrow house in a wide window is turned side-on. Off by default, so the view stays as it was.
-- Garden light kinds for `light_fx`: `pedestal` (a short post with a glowing head), `wall` (a wall lantern) and `uplight` (a light set in the ground with a soft beam going up). They are placed like ceiling lights (`light_place`, or a free place of their own, even a single one), and are in the card editor's light type list. A lawn or paving lit by coloured lights keeps its own colour; the lights' pools colour it.
-- 3D view: ceiling lights glow in their real colour. A ceiling light that reports a colour (`rgb_color`) tints its lamp and glow in it, the room's floor takes the colour of its ceiling and hanging lights (mixed by brightness), and each placed ceiling light casts a soft pool of its colour on the floor. Lights with no colour keep the usual warm glow.
+- Garden light kinds for `light_fx`: `pedestal` (a short post with a glowing head), `wall` (a wall lantern) and `uplight` (a light set in the ground with a soft beam going up). They are placed like ceiling lights (`light_place`, or a free place of their own, even a single one), and are in the card editor's light type list. A lawn or paving lit by colored lights keeps its own color; the lights' pools color it.
+- 3D view: ceiling lights glow in their real color. A ceiling light that reports a color (`rgb_color`) tints its lamp and glow in it, the room's floor takes the color of its ceiling and hanging lights (mixed by brightness), and each placed ceiling light casts a soft pool of its color on the floor. Lights with no color keep the usual warm glow.
 - Stairs can climb the other way: `reverse: true` (or `from` past `to` along the climb) turns a flight round, its steps, arrow and motion dots included. In the card editor, Turn now steps stairs round all four ways (it only swapped x and z before), there is a "Climbs the other way" switch, and the plan shows a dot at the end the flight climbs to.
 - 3D view: a room label that overlaps a more important one (the selected room, motion, lights on, a bigger room; outdoor rooms rank lower) fades back, and comes up again on hover. A room with `label: false` (card editor: the room's "Label on the 3D view" switch) shows its label only while it is selected.
 
@@ -691,7 +696,7 @@ Thanks to everyone who built this release with us:
 ### Changed
 
 - View only: "They can still control" is gone. Anything not in a locked tab, card or device list can be controlled. A `view_allow` already in the YAML still works and shows in the editor as an older setting until it is removed.
-- The home icon next to the title now takes the colours of the chosen theme (Terracotta, Winter, Frieren) instead of always the Classic indigo-teal.
+- The home icon next to the title now takes the colors of the chosen theme (Terracotta, Winter, Frieren) instead of always the Classic indigo-teal.
 - Media Server: the Sonarr and Radarr download queues are one row ("1 episode · 2 movies") instead of two; it opens the Download queue with its Shows and Movies tabs.
 
 ### Added
@@ -712,7 +717,7 @@ Thanks to everyone who built this release with us:
 
 ### Changed
 
-- The home icon next to the title now takes the colours of the chosen theme (Terracotta, Winter, Frieren) instead of always the Classic indigo-teal.
+- The home icon next to the title now takes the colors of the chosen theme (Terracotta, Winter, Frieren) instead of always the Classic indigo-teal.
 - Media Server: the Sonarr and Radarr download queues are one row ("1 episode · 2 movies") instead of two; it opens the Download queue with its Shows and Movies tabs.
 
 ## v0.6.82-beta.1 — 2026-12-14
@@ -735,10 +740,10 @@ Thanks to everyone who built this release with us:
 ### Changed
 
 - View only: "Everything else" is split into "Vacuums and mowers", "Calendar and to-do" and "Selectors and numbers"; if you allowed "Everything else", tick the new ones you want too.
-- Winter theme, light version: a darker steel-blue sky and less milky frosted glass, so the accent colours (tabs, temperatures, icons) stand out clearly.
+- Winter theme, light version: a darker steel-blue sky and less milky frosted glass, so the accent colors (tabs, temperatures, icons) stand out clearly.
 - Frieren theme: tab and card badges, Home Lab gauges and tiles, and the Zigbee rings' gold compass now use the owner's artwork.
-- Frieren theme: sharper card frames without the small gaps at the edges, framed rows like the artwork, battery % in the battery's colour, the gauge labels closer to their rings, the open tab keeps its ring, smaller section counts in Needs Attention, a new night sky behind the dark look and a slimmer gold frame around the tabs.
-- Terracotta theme: Needs Attention and Devices use the same card colour as the other cards.
+- Frieren theme: sharper card frames without the small gaps at the edges, framed rows like the artwork, battery % in the battery's color, the gauge labels closer to their rings, the open tab keeps its ring, smaller section counts in Needs Attention, a new night sky behind the dark look and a slimmer gold frame around the tabs.
+- Terracotta theme: Needs Attention and Devices use the same card color as the other cards.
 - Terracotta theme: a tab with something running (an AC on…) only glows, instead of looking selected.
 - Terracotta theme: the pop-ups (details, pickers, the room panel, messages) have the same textured background as the cards.
 
@@ -746,7 +751,7 @@ Thanks to everyone who built this release with us:
 
 - New Frieren theme (`theme: frieren`, or Look & access → Theme): a storybook night sky, gold-framed cards with blue flowers in their corners, serif titles and badge icons, in a dark (navy) and a light (parchment) version.
 - New Winter theme (`theme: winter`, or Look & access → Theme): icy frosted glass with frost in the cards' corners, in a dark and a light version.
-- New Terracotta theme (`theme: terracotta`, or Look & access → Theme): warm earth colours on textured cards, in a dark and a light version.
+- New Terracotta theme (`theme: terracotta`, or Look & access → Theme): warm earth colors on textured cards, in a dark and a light version.
 
 ## v0.6.81-beta.6 — 2026-12-13
 
@@ -758,7 +763,7 @@ Thanks to everyone who built this release with us:
 
 ### Changed
 
-- Winter theme, light version: a darker steel-blue sky and less milky frosted glass, so the accent colours (tabs, temperatures, icons) stand out clearly.
+- Winter theme, light version: a darker steel-blue sky and less milky frosted glass, so the accent colors (tabs, temperatures, icons) stand out clearly.
 
 ## v0.6.81-beta.4 — 2026-12-12
 
@@ -771,7 +776,7 @@ Thanks to everyone who built this release with us:
 ### Changed
 
 - Frieren theme: tab and card badges, Home Lab gauges and tiles, and the Zigbee rings' gold compass now use the owner's artwork.
-- Frieren theme: sharper card frames without the small gaps at the edges, framed rows like the artwork, battery % in the battery's colour, the gauge labels closer to their rings, the open tab keeps its ring, smaller section counts in Needs Attention, a new night sky behind the dark look and a slimmer gold frame around the tabs.
+- Frieren theme: sharper card frames without the small gaps at the edges, framed rows like the artwork, battery % in the battery's color, the gauge labels closer to their rings, the open tab keeps its ring, smaller section counts in Needs Attention, a new night sky behind the dark look and a slimmer gold frame around the tabs.
 
 ### Added
 
@@ -787,7 +792,7 @@ Thanks to everyone who built this release with us:
 
 ### Changed
 
-- Terracotta theme: Needs Attention and Devices use the same card colour as the other cards.
+- Terracotta theme: Needs Attention and Devices use the same card color as the other cards.
 - Terracotta theme: a tab with something running (an AC on…) only glows, instead of looking selected.
 - Terracotta theme: the pop-ups (details, pickers, the room panel, messages) have the same textured background as the cards.
 
@@ -795,7 +800,7 @@ Thanks to everyone who built this release with us:
 
 ### Added
 
-- New Terracotta theme (`theme: terracotta`, or Look & access → Theme): warm earth colours on textured cards, in a dark and a light version.
+- New Terracotta theme (`theme: terracotta`, or Look & access → Theme): warm earth colors on textured cards, in a dark and a light version.
 
 ## v0.6.80 — 2026-12-11
 
@@ -936,7 +941,7 @@ Thanks to everyone who built this release with us:
 
 ### Changed
 
-- The electric car's Charging card moved from the Energy tab to the new Car tab, and now draws your car from the side as the model picked for the Car card (sedan, SUV, hatchback, van, pickup…, in its colour).
+- The electric car's Charging card moved from the Energy tab to the new Car tab, and now draws your car from the side as the model picked for the Car card (sedan, SUV, hatchback, van, pickup…, in its color).
 
 ### Added
 
@@ -987,7 +992,7 @@ Thanks to everyone who built this release with us:
 ### Changed
 
 - Home Assistant Repairs: unavailable entities are no longer raised as repairs ("Unavailable entities used in: …"), as Needs Attention already lists them; only unknown and disabled entities are, and the Unavailable issues raised before clear by themselves.
-- Car tab: the Charging card now draws your car from the side as the model picked for the Car card (sedan, SUV, hatchback, van, pickup…, in its colour), in place of the same estate car for every model.
+- Car tab: the Charging card now draws your car from the side as the model picked for the Car card (sedan, SUV, hatchback, van, pickup…, in its color), in place of the same estate car for every model.
 
 ### Added
 
@@ -1042,10 +1047,10 @@ Thanks to everyone who built this release with us:
 
 ### Added
 
-- Card editor, Furniture: a piece's colours are now also shown as hex codes under its colour pickers. Type or paste a code (#e2725b), copy one code with a tap, or use Copy colours / Paste colours to give another piece the same colours (each part onto the part of the same name).
+- Card editor, Furniture: a piece's colors are now also shown as hex codes under its color pickers. Type or paste a code (#e2725b), copy one code with a tap, or use Copy colors / Paste colors to give another piece the same colors (each part onto the part of the same name).
 - Rooms with two or more ceiling lights, spot groups or LED strips: each one now has its own place in the room (a half, a quarter or the middle; a strip picks its walls), chosen next to the light in the card editor's Entities tab. Places another light of the same kind already has are greyed out, and lights left on Auto spread out on their own, so they never overlap.
 - Ceiling lights and spot groups can also go at exact points: pick "Exact spot(s) on the plan" in the Entities tab, then tap the room's plan to put a lamp where it hangs, or add, drag and remove each spot. A point outside the room or too close to another light is refused, with the reason.
-- New light type: Hanging light. In 3D it hangs from a ceiling canopy on a cord, with a dome shade, a glowing bulb in the light's colour and brightness, a soft cone of light and a pool of light under it. On its own it hangs over the room's table; like a ceiling light it can go in a zone or at an exact point, and it keeps clear of the room's ceiling lights.
+- New light type: Hanging light. In 3D it hangs from a ceiling canopy on a cord, with a dome shade, a glowing bulb in the light's color and brightness, a soft cone of light and a pool of light under it. On its own it hangs over the room's table; like a ceiling light it can go in a zone or at an exact point, and it keeps clear of the room's ceiling lights.
 - Kiosk mode: the "Only while this is on" helper shows in the Modes card for admins only, so one tap brings Home Assistant's bars back (turn it off with `tile: false`).
 - Card editor: Kiosk mode has a "Create a Kiosk mode helper" button that makes an on / off helper (switched on) and picks it, and warns when admins are hidden too, naming the ways back on the Home Assistant app.
 
@@ -1059,7 +1064,7 @@ Thanks to everyone who built this release with us:
 
 ### Added
 
-- Card editor, Furniture: a piece's colours are now also shown as hex codes under its colour pickers. Type or paste a code (#e2725b), copy one code with a tap, or use Copy colours / Paste colours to give another piece the same colours (each part onto the part of the same name).
+- Card editor, Furniture: a piece's colors are now also shown as hex codes under its color pickers. Type or paste a code (#e2725b), copy one code with a tap, or use Copy colors / Paste colors to give another piece the same colors (each part onto the part of the same name).
 
 ## v0.6.77-beta.3 — 2026-12-09
 
@@ -1082,7 +1087,7 @@ Thanks to everyone who built this release with us:
 
 - Rooms with two or more ceiling lights, spot groups or LED strips: each one now has its own place in the room (a half, a quarter or the middle; a strip picks its walls), chosen next to the light in the card editor's Entities tab. Places another light of the same kind already has are greyed out, and lights left on Auto spread out on their own, so they never overlap.
 - Ceiling lights and spot groups can also go at exact points: pick "Exact spot(s) on the plan" in the Entities tab, then tap the room's plan to put a lamp where it hangs, or add, drag and remove each spot. A point outside the room or too close to another light is refused, with the reason.
-- New light type: Hanging light. In 3D it hangs from a ceiling canopy on a cord, with a dome shade, a glowing bulb in the light's colour and brightness, a soft cone of light and a pool of light under it. On its own it hangs over the room's table; like a ceiling light it can go in a zone or at an exact point, and it keeps clear of the room's ceiling lights.
+- New light type: Hanging light. In 3D it hangs from a ceiling canopy on a cord, with a dome shade, a glowing bulb in the light's color and brightness, a soft cone of light and a pool of light under it. On its own it hangs over the room's table; like a ceiling light it can go in a zone or at an exact point, and it keeps clear of the room's ceiling lights.
 
 ## v0.6.77-beta.1 — 2026-12-08
 
@@ -1150,7 +1155,7 @@ Thanks to [@suprexus](https://github.com/suprexus) for reporting the white 3D vi
 - Calendar & To-do tab: browse your calendars by month, week or day (‹ › and Today), show or hide each calendar with its chip, add events, and tap an event for its details: delete it (where Home Assistant allows it; CalDAV calendars such as iCloud or Nextcloud say they can't) or open its location in your maps app. A header badge for today's and/or tomorrow's events opens the tab, and the tab shows a counter while something is on today. Set it up in the card editor under Panels → Calendar & To-do (#154).
 - To-do lists (`todo`) on the same tab: tick items off, add them with a due date (and time, on lists that support it), delete them with their bin icon (tap twice), clear the done ones; a To-do tile in At a glance.
 - Today & tomorrow card on the Home tab, under At a glance: today's events (finished ones greyed out), tomorrow's ("Put out tonight" for a bin due tomorrow) and the to-do items due by then. Tap its icon or title to open the Calendar tab; the arrow folds it away (remembered on each device). `home: false` shows a Next up tile instead.
-- Calendar & To-do options: `mode` keeps the tab to calendars only or to-do lists only (the tab is named and drawn after what it holds), `view` picks the view it opens on, and each calendar and list can get its own colour and name. In the card editor they are grouped into a Calendars box and a To-do lists box.
+- Calendar & To-do options: `mode` keeps the tab to calendars only or to-do lists only (the tab is named and drawn after what it holds), `view` picks the view it opens on, and each calendar and list can get its own color and name. In the card editor they are grouped into a Calendars box and a To-do lists box.
 - Tab order (`tab_order`): put the tabs in the order you like, in the card editor under Panels → Tab order.
 
 Thanks to [@MoaClem45](https://github.com/MoaClem45) for suggesting the calendar and for helping to test and debug it (#154).
@@ -1164,7 +1169,7 @@ Thanks to [@MoaClem45](https://github.com/MoaClem45) for suggesting the calendar
 ### Changed
 
 - Media Server: the Sonarr / Radarr rows under Downloads now sit under their own "Download queue" title, and each row says what is happening (Downloading, Waiting to import, Importing, Queued, Paused, Failed…).
-- Editor: the Calendar & To-do options are grouped: what the tab shows first, then a Calendars box (calendars, view, badge, days ahead, names and colours) and a To-do lists box (lists, names and colours).
+- Editor: the Calendar & To-do options are grouped: what the tab shows first, then a Calendars box (calendars, view, badge, days ahead, names and colors) and a To-do lists box (lists, names and colors).
 
 ## v0.6.75-beta.6 — 2026-12-06
 
@@ -1218,7 +1223,7 @@ Thanks to [@MoaClem45](https://github.com/MoaClem45) for suggesting the calendar
 ### Added
 
 - Calendar & To-do tab: browse your calendars by month, week or day (‹ › and Today), show or hide each calendar with its chip, see an event's details and delete it, and add new events. To-do lists (`todo`) on the same tab: tick items off, add them (with a due date), clear the done ones; a To-do tile in At a glance. Set it up in the card editor under Panels → Calendar & To-do.
-- Calendar & To-do: `mode` keeps the tab to calendars only or to-do lists only (the tab is named and drawn after what it holds), `view` picks the view it opens on, and each calendar and list can get its own colour and name in the card editor.
+- Calendar & To-do: `mode` keeps the tab to calendars only or to-do lists only (the tab is named and drawn after what it holds), `view` picks the view it opens on, and each calendar and list can get its own color and name in the card editor.
 - Tab order (`tab_order`): put the tabs in the order you like, in the card editor under Panels → Tab order.
 
 ## v0.6.75-beta.1 — 2026-12-05
@@ -1371,7 +1376,7 @@ Thanks to [@MoaClem45](https://github.com/MoaClem45) for suggesting the calendar
 ## v0.6.68 — 2026-11-28
 
 ### Changed
-- Tab bar: counters sit on the corner of the tab's icon, so tabs no longer change width when one appears. A counter now means something needs attention (doors open, water tank low, alerts). Something running (AC, car charging, TV playing) makes the icon glow in its colour instead.
+- Tab bar: counters sit on the corner of the tab's icon, so tabs no longer change width when one appears. A counter now means something needs attention (doors open, water tank low, alerts). Something running (AC, car charging, TV playing) makes the icon glow in its color instead.
 - Tab bar on phones: icons only by default, with the tabs sharing the bar's width, so every tab and its counter stays in view without scrolling.
 
 ### Added
@@ -1454,7 +1459,7 @@ _Beta (pre-release): shown in HACS only with “Show beta versions” turned on 
 ### Added
 - Zigbee (System tab): your Zigbee2MQTT or ZHA network at a glance. A Summary (online devices, routers, healthy devices, coordinator, weakest link, quietest device, lowest battery), a Device list with problems first, and a sheet with every device, its link quality, last seen, power and details; Needs Attention gets *Zigbee Offline* and *Weak Zigbee* sections. Choose the views, the alerts and the weak-signal limit in the card editor (Panels → Zigbee).
 - Zigbee: a Network map (System tab card and a tab in the Zigbee sheet): coordinator, routers and end devices with each link's quality; tap a device for its way to the coordinator, hop by hop. *Scan network* asks Zigbee2MQTT for a fresh map (ZHA's comes from its own neighbour tables), *By area* groups the devices by area, and devices behind an offline router show as *Router offline* in Needs Attention.
-- Zigbee mode on the 3D view: your Zigbee devices as dots in their rooms and their links as arcs over the house, coloured by link quality; rooms with an offline device turn red, with a weak one amber. Tap a dot for the device.
+- Zigbee mode on the 3D view: your Zigbee devices as dots in their rooms and their links as arcs over the house, colored by link quality; rooms with an offline device turn red, with a weak one amber. Tap a dot for the device.
 - Water: a *Tank trend from the last* option (`trend_hours`: 2, 6, 12 or 24 hours) sets how much history the tank trend uses.
 - Card editor: options that were YAML only can now be set in the editor: each lock's name, kind and icon, and each gate's name and kind (Panels → Security), each irrigation zone's name and watering time (Panels → Irrigation), extra rows and meters to leave out on the Energy card (Panels → Energy), and the card's language (Look → Language).
 - Card editor: each device's name, icon, charging sensor and tracker (Panels → Devices), the Proxmox node shown first when there are several (Panels → Home Lab), and which kinds of entities and integrations count as unavailable, plus batteries to leave out (Panels → Needs Attention).
@@ -1590,7 +1595,7 @@ _Beta (pre-release): shown in HACS only with “Show beta versions” turned on 
 ### Added
 
 - Several servers of the same kind are all used. **Media Server:** two Sonarr, Radarr or qBittorrent servers (for example a 4K Radarr) add up their shows, movies, wanted, speeds and torrents, and combine their queues, calendars and storage; the editor's *Found from* list says *2 servers*. **Home Lab:** with several Proxmox nodes, one chip per node switches the gauges; `homelab.node` sets the one shown first.
-- The full Sweet Home dashboard has a **light look**: `appearance: light`, or `auto` to follow your Home Assistant theme (light or dark). Set it in the card editor under Look → Appearance. Panels, tabs, header and pop-ups turn light, with darker accent colours so text stays readable; the 3D view stays dark. Dark stays the default and looks the same as before.
+- The full Sweet Home dashboard has a **light look**: `appearance: light`, or `auto` to follow your Home Assistant theme (light or dark). Set it in the card editor under Look → Appearance. Panels, tabs, header and pop-ups turn light, with darker accent colors so text stays readable; the 3D view stays dark. Dark stays the default and looks the same as before.
 
 ## v0.6.45 — 2026-11-21
 
@@ -1600,8 +1605,8 @@ _Beta (pre-release): shown in HACS only with “Show beta versions” turned on 
 
 ### Added
 
-- Sweet Home 3D follows the dashboard theme, light or dark, like the cards around it. It is drawn inside Home Assistant's card (`ha-card`), so it takes the theme's card background, corners, border and shadow, as well as card-mod theme rules and `card_mod` `ha-card` styles. Its title, buttons and room pop-up use the theme's text colours; the 3D picture stays dark, like a camera image.
-- README: a *Styling* section with the card's colour variables, the parts to style with card-mod, and examples.
+- Sweet Home 3D follows the dashboard theme, light or dark, like the cards around it. It is drawn inside Home Assistant's card (`ha-card`), so it takes the theme's card background, corners, border and shadow, as well as card-mod theme rules and `card_mod` `ha-card` styles. Its title, buttons and room pop-up use the theme's text colors; the 3D picture stays dark, like a camera image.
+- README: a *Styling* section with the card's color variables, the parts to style with card-mod, and examples.
 - Sweet Home 3D: **room zoom**. The new `room` option (card editor → Look → *Zoom on one room*) opens the card framed on one room, on its floor, with no floor buttons. Closing a room's pop-up, or tapping the 3D / floor plan buttons, comes back to it.
 
 ## v0.6.44 — 2026-11-20

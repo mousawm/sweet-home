@@ -9,6 +9,7 @@
  * without keys (Xiaomi, Haier hOn, GE Home…) are read from the entity's own id and what it measures.
  */
 import { stageOf, stateWord } from './appliances.js';
+import { fireState, isFireplace } from './fireplace.js';
 
 // kind: [name, icon]
 export const DEV_KINDS = {
@@ -17,6 +18,7 @@ export const DEV_KINDS = {
   oven: ['Oven / range', 'mdi:stove'], microwave: ['Microwave', 'mdi:microwave'], cooktop: ['Cooktop', 'mdi:gas-burner'], hood: ['Extractor hood', 'mdi:fan-chevron-up'],
   airfryer: ['Air fryer', 'mdi:toaster-oven'], cooker: ['Multicooker', 'mdi:pot-steam-outline'], coffee: ['Coffee machine', 'mdi:coffee-maker-outline'], kettle: ['Kettle', 'mdi:kettle-outline'],
   vacuum: ['Robot vacuum', 'mdi:robot-vacuum'], purifier: ['Air purifier', 'mdi:air-purifier'], humidifier: ['Humidifier', 'mdi:air-humidifier'], dehumidifier: ['Dehumidifier', 'mdi:air-humidifier-off'],
+  fireplace: ['Fireplace', 'mdi:fireplace'],
 };
 export const COLD = ['fridge', 'freezer', 'wine'];
 export const HOT = ['oven', 'microwave', 'cooktop', 'airfryer', 'cooker'];
@@ -25,7 +27,7 @@ export const CLOSED = Object.keys(DEV_KINDS).filter(k => !['vacuum', 'purifier',
 // a tap on the row's button turns these on and off; the others open their card for that
 export const QUICK = ['vacuum', 'purifier', 'humidifier', 'dehumidifier'];
 // the kinds a 3D piece can stand for (its type first)
-export const PIECE_KINDS = { fridge: ['fridge'], freezer: ['freezer'], dishwasher: ['dishwasher'], washer: ['washer', 'washdry'], dryer: ['dryer'], oven: ['oven'], cooktop: ['cooktop'], hood: ['hood'], airfryer: ['airfryer'], coffee: ['coffee'], kettle: ['kettle'], vacuum: ['vacuum'] };
+export const PIECE_KINDS = { fridge: ['fridge'], freezer: ['freezer'], dishwasher: ['dishwasher'], washer: ['washer', 'washdry'], dryer: ['dryer'], oven: ['oven'], cooktop: ['cooktop'], hood: ['hood'], airfryer: ['airfryer'], coffee: ['coffee'], kettle: ['kettle'], vacuum: ['vacuum'], fireplace: ['fireplace'] };
 
 const BADV = ['unavailable', 'unknown', 'none', 'None', '', null, undefined];
 const dom = id => String(id).split('.')[0];
@@ -111,9 +113,13 @@ export function rolesOf(H, ids) {
   return R;
 }
 
+// a fireplace's entities as src/fireplace.js reads them, and the fire they describe
+export const fireList = (H, ids) => ids.filter(id => H.states?.[id]).map(id => ({ id, d: dom(id), k: keyOf(H, id), st: H.states[id], plat: H.entities?.[id]?.platform }));
+
 /* ---------------- what kind of appliance a device is ---------------- */
 // by its name or model (English, French, Arabic, German, Spanish, Italian, Dutch): the more exact word first
 const NAMES = [
+  ['fireplace', /fire ?place|gas fire\b|chemin[eé]e|\bkamin(ofen)?\b|chimenea|caminetto|(gas|elektrische )haard|open haard|\bhaard\b|lareira|[sş][oö]mine|(pellet|wood|log)[- ]?(stove|burner|ofen)|po[eê]le [aà] (bois|granul|pellet)|stufa a (pellet|legna)|estufa de (pellets?|leña)|شومينيه|مدفأة (حطب|غاز)|موقد (حطب|نار)/],
   ['dishwasher', /dish ?washer|lave[- ]?vaisselle|geschirrsp|sp[uü]lmaschine|lavavajillas|lavastoviglie|vaatwasser|غسالة (ال)?(صحون|أطباق|اطباق|مواعين)|جلاية/],
   ['washdry', /washer[- ]?dryer|wash ?dry|waschtrockner|lavante[- ]?s[eé]chante|lavasciuga|غسالة ونشافة/],
   ['dryer', /tumble|dryer|s[eè]che[- ]?linge|w[aä]schetrockner|secadora|asciugatrice|droger|نشافة|مجفف(ة)?/],
@@ -154,6 +160,8 @@ const FAMILY = [['oven', 'microwave', 'airfryer', 'cooktop', 'hood', 'cooker'], 
 export function kindOf(H, dev, ids) {
   const D = H.devices?.[dev] || {}, seen = ids.filter(id => H.states?.[id]); if (!seen.length) return null;
   if (seen.some(id => dom(id) === 'vacuum')) return 'vacuum';
+  const called = nameKind(devName(D)) || nameKind(D.name) || nameKind(D.model) || nameKind(prefixOf(H, dev));
+  if (isFireplace(fireList(H, seen), called === 'fireplace')) return 'fireplace';
   const R = rolesOf(H, seen), keys = seen.map(id => keyOf(H, id));
   // Home Connect's programs carry the appliance in their name (dishcare_dishwasher_program_…)
   for (const id of R.programs.concat(seen.filter(i => keyOf(H, i) === 'active_program'))) keys.push(String((H.states[id].attributes?.options || [])[0] || ''));
@@ -166,7 +174,7 @@ export function kindOf(H, dev, ids) {
     if (sig === 'washer' && hit('dryer') && keys.some(k => /^dryer_(machine|job)_state$|washer_dryer/.test(k))) sig = 'washdry';
   }
   // a name: not for an air conditioner or a thermostat ("Wine room"); a fan may be a hood, a water heater a kettle
-  const word = nameKind(devName(D)) || nameKind(D.name) || nameKind(D.model) || nameKind(prefixOf(H, dev));
+  const word = called === 'fireplace' ? null : called;
   const named = says && !R.climate.length ? word : R.main.some(id => (dom(id) === 'fan' && ['hood', 'purifier'].includes(word)) || (dom(id) === 'water_heater' && ['kettle', 'oven'].includes(word))) ? word : null;
   const hum = seen.find(id => dom(id) === 'humidifier'), airy = ['humidifier', 'dehumidifier', 'purifier'];
   if (named && !airy.includes(named) && (!sig || FAMILY.some(f => f.includes(sig) && f.includes(named)))) return named;
@@ -187,6 +195,7 @@ export function appliancesIn(H, idx = deviceIndex(H)) {
 }
 // the entities a 3D piece follows when none was picked: what it is doing, and its doors
 export function pieceLinks(H, a) {
+  if (a.kind === 'fireplace') { const F = fireState(fireList(H, a.ids)).R, m = F.power || F.flame || F.climate || F.lit || F.status || F.height; if (m) return [m.id]; }
   const R = rolesOf(H, a.ids);
   const cold = COLD.includes(a.kind), lead = cold ? [] : [R.status, R.main, a.ids.filter(id => H.states?.[id] && isBox(H)(id)), R.phase, R.power].find(l => l.length) || [];
   const l = [...new Set([lead[0], ...R.doors, ...(a.kind === 'hood' ? R.lights.slice(0, 1) : [])].filter(Boolean))];
@@ -199,7 +208,7 @@ export function pieceDevice(H, type, ids, idx = deviceIndex(H)) {
   let all = [...own];
   for (const id of own) {
     const e = H.entities?.[id], dev = e?.device_id && rootOf(H.devices, e.device_id); if (!dev || found.some(f => f.device === dev)) continue;
-    const di = idx.get(dev) || [], k = kindOf(H, dev, di); found.push({ device: dev, kind: k });
+    const di = idx.get(dev) || [], k = kindOf(H, dev, di) || (type === 'fireplace' && isFireplace(fireList(H, di), true) ? type : null); found.push({ device: dev, kind: k });
     if (k) { all.push(...di); continue; }
     if (dom(id) === 'switch' && di.filter(x => ['switch', 'light', 'cover'].includes(dom(x)) && !/led|indicator|child_?lock|lock|backlight/.test(keyOf(H, x))).length === 1) all.push(...di.filter(x => dom(x) === 'sensor' && ['power', 'energy'].includes(H.states[x]?.attributes?.device_class)));
   }
@@ -244,7 +253,7 @@ export function readDevice(H, { ids, kind = null }, now = Date.now()) {
   const S = H.states || {}, live = ids.filter(id => S[id] && !SKIP.includes(dom(id))), up = live.filter(id => !BADV.includes(S[id].state) || (['button', 'input_button', 'select'].includes(dom(id)) && S[id].state === 'unknown')); // never pressed, or nothing picked: still usable
   const offline = live.length > 0 && !up.some(id => S[id].state !== 'unknown') || (() => { const c = live.filter(id => !['button', 'light', 'switch'].includes(dom(id))); return c.length > 1 && c.every(id => S[id].state === 'unavailable'); })();
   const R = rolesOf(H, up), first = l => l[0] || null, st = id => S[id];
-  const out = { kind, offline, R, stage: null, word: null, phase: null, program: null, left: null, end: null, progress: null, temps: [], alerts: [], options: [], buttons: [], usage: [], care: [], more: [], ctl: {} };
+  const out = { kind, offline, R, stage: null, word: null, phase: null, program: null, left: null, end: null, progress: null, temps: [], alerts: [], options: [], buttons: [], usage: [], care: [], more: [], ctl: {}, F: null };
   // integrations that keep it all in one entity's attributes (LG through HACS): run_state, current_course, remain_time, door_open
   const box = up.find(id => S[id].attributes?.run_state !== undefined || S[id].attributes?.remain_time !== undefined), A = box ? S[box].attributes : {};
 
@@ -273,6 +282,12 @@ export function readDevice(H, { ids, kind = null }, now = Date.now()) {
   // cold appliances are always on: a state of theirs is worth words only when something is wrong
   if (COLD.includes(kind) && !['error', 'action'].includes(stage)) { stage = null; src = null; out.word = null; }
   out.stage = stage; if (src && !out.word) out.word = { id: src };
+  // a fireplace: what its flame, light, embers… are set to (fireplace.js); its own words for burning, lighting up
+  const F = kind === 'fireplace' ? out.F = fireState(fireList(H, live), now) : null;
+  if (F) {
+    out.stage = stage = F.on ? 'run' : 'off'; src = null; out.word = F.on ? { text: F.phase === 'lighting' ? 'Lighting up' : F.phase === 'dying' ? 'Dying down' : 'Burning' } : null;
+    R.programs.splice(0).forEach(id => out.options.push(id)); R.program = []; R.temps = R.temps.filter(id => /^(room_|current_|ambient_)?temperature$/.test(keyOf(H, id)));
+  }
   const busy = ['run', 'pause', 'wait', 'action', 'error'].includes(stage);
   if (phase && ['run', 'pause'].includes(stage) && phase !== src) out.phase = phase;
 
@@ -293,6 +308,7 @@ export function readDevice(H, { ids, kind = null }, now = Date.now()) {
     }
   }
   if (stage === 'done') out.progress = 100;
+  if (F?.on && F.end) { out.left = Math.max(1, Math.round((F.end - now) / 6e4)); out.end = F.end; }
 
   /* doors, the light, remote control */
   out.doors = R.doors.map(id => ({ id, open: doorIs(S[id]) }));
@@ -319,11 +335,11 @@ export function readDevice(H, { ids, kind = null }, now = Date.now()) {
 
   /* the rest, by what it is for */
   const taken = new Set([...R.status, ...R.phase, ...R.finish, ...R.progress, ...R.remain, ...R.elapsed, ...R.total, ...R.doors, ...R.remoteOn, ...R.programs.slice(0, 1), ...R.program, ...R.start, ...R.pause, ...R.resume, ...R.stop, ...(opts.every(o => /^(start|run|stop|pause|resume|cancel)$/i.test(o)) ? R.op : []), ...R.main, ...R.power,
-    ...out.temps.flatMap(z => [z.cur, z.set, z.goal])].filter(Boolean));
+    ...out.temps.flatMap(z => [z.cur, z.set, z.goal]), ...(F ? Object.values(F.R).filter(e => e && !['watts', 'remain', 'timer'].some(k => F.R[k] === e)).map(e => e.id) : []), ...out.options].filter(Boolean));
   const diag = id => H.entities?.[id]?.entity_category === 'diagnostic';
   for (const id of up) {
     if (taken.has(id)) continue;
-    const d = dom(id), k = keyOf(H, id), a = alertOf(H, id);
+    const d = dom(id), k = keyOf(H, id), a = alertOf(H, id) || (F && d === 'sensor' && /^(alert|alarm)$/.test(k) && !isNum(S[id].state) && !['none', 'no', 'ok', 'off', 'unknown'].includes(stateWord(S[id].state)) ? 'bad' : null);
     if (id === act) continue;
     if (a) { out.alerts.push({ id, level: a }); continue; }
     if (isAlertKey(H, id)) { out.more.push(id); continue; } // nothing to say now

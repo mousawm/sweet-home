@@ -24,7 +24,7 @@ The [card editor](../editor.md) draws all of this for you. Everything on this pa
 | `openings` | Gaps in the automatic walls `[x1, z1, x2, z2]`, plus the floor as a 5th item when it isn't the ground floor |
 | `open_plan` | Pairs of rooms with no wall between them: `[[kitchen, living_room]]` |
 | `windows` | Window segments on the automatic outer walls (`[x1, z1, x2, z2, level, sill, top]`). `sill` (optional) is the height of the bottom of the glass in metres, default 0.75; 0 is a floor-length window. `top` (optional) is where the glass ends, default the top of the wall; a lower top leaves a lintel above the window (card editor: Doors & windows → tap the window → Bottom / Top of the glass) |
-| `doors` | Doors: `from: [x, z]`, `to: [x, z]`, `entity` (contact sensor: the door swings open while it is open; without one the door stays shut), `side` (1 / −1: which way it swings), `main`, `level`, `gate: true` (a gate leaf instead of a door; `height`, default 1.25 m; `entity` can be a cover too), `garage: true` (a roller garage door that rolls up while its sensor or cover says open), `style`: `glass` (a framed glass door that swings) or `sliding` (a sliding glass door: two glass panes, the one at `to` slides in front of the one at `from` while it is open; card editor: tap the door → Type), `color` (`"#ffffff"`: the leaf, a glass door's frame, a gate's bars or a garage door's curtain; not set: brown wood, a dark frame, a light grey curtain; card editor: tap the door → Colour, with the code to copy onto other doors), `material`: `oak`, `pine`, `walnut`, `dark` (dark wood), `planks` (wood planks), `painted` or `metal` (card editor: tap the door → Material); each has its own colour, and `color` gives it another while its grain stays. Light from a lit room shows through a glass door even while it is shut. A door cuts its own gap in the wall; one placed up to 0.4 m off a wall is moved onto it. |
+| `doors` | Doors: `from: [x, z]`, `to: [x, z]`, `entity` (contact sensor: the door swings open while it is open; without one the door stays shut), `side` (1 / −1: which way it swings), `main`, `level`, `gate: true` (a gate leaf instead of a door; `height`, default 1.25 m; `entity` can be a cover too), `garage: true` (a roller garage door that rolls up while its sensor or cover says open), `style`: `glass` (a framed glass door that swings) or `sliding` (a sliding glass door: two glass panes, the one at `to` slides in front of the one at `from` while it is open; card editor: tap the door → Type), `color` (`"#ffffff"`: the leaf, a glass door's frame, a gate's bars or a garage door's curtain; not set: brown wood, a dark frame, a light grey curtain; card editor: tap the door → Color, with the code to copy onto other doors), `material`: `oak`, `pine`, `walnut`, `dark` (dark wood), `planks` (wood planks), `painted` or `metal` (card editor: tap the door → Material); each has its own color, and `color` gives it another while its grain stays. Light from a lit room shows through a glass door even while it is shut. A door cuts its own gap in the wall; one placed up to 0.4 m off a wall is moved onto it. |
 | `door_info` | Names and timeout sensors for doors in the room popup (`entity`, `name`, `timeout`) |
 | `lock_badges` | Small 3D badges for locks: `lock`, `x`, `z`, `y`, `axis`, `level`, `name` (shown above the badge; default the lock's name), `label: false` (no name). Tap the name for the lock's details; while the dashboard is edited, its pencil renames the badge (this dashboard only). |
 | `furniture` | Furniture anywhere in the house (the same pieces as in rooms) |
@@ -82,13 +82,13 @@ Each item of `house.rooms`:
                                          # spots, strip or tv (tv: glows around the room's TV piece); garden lights:
                                          # pedestal (a short post), wall (a wall lantern) or uplight (set in the ground,
                                          # a beam going up), placed like ceiling lights with light_place
-                                         # (a ceiling light that reports a colour, rgb_color, glows in it, and the
-                                         # floor takes the colour of the ceiling and hanging lights; others keep
+                                         # (a ceiling light that reports a color, rgb_color, glows in it, and the
+                                         # floor takes the color of the ceiling and hanging lights; others keep
                                          # the warm glow)
   light_names: {light.bedroom_led: LED Strip}
   names: {script.good_night: Bedtime}    # names for this card only: they replace the entity's name everywhere on
                                          # the dashboard (renaming in the card editor or the popup writes these)
-  color_lights: [light.bedroom_led]      # show colour swatches
+  color_lights: [light.bedroom_led]      # show color swatches
   simple_lights: [light.tv_backlight]    # on/off only
   strip_sides: nes                       # walls that have the LED strip (an outline room: all of its walls)
   strip_mode: walls                      # stop the strip where a wall is missing (doors, openings); default: full side
@@ -113,7 +113,7 @@ Each item of `house.rooms`:
 
 ## Furniture
 
-Each piece has a `type` plus a position. `x`, `z` give the centre; `from` and `to` give the corners. Colours are `#hex`.
+Each piece has a `type` plus a position. `x`, `z` give the centre; `from` and `to` give the corners. Colors are `#hex`.
 
 Any piece can be linked to entities with `entity` (or `entities` for several), plus an optional `name`. A linked
 piece can be tapped in the 3D view: its room opens with the piece and its entities at the top. It also gets a small
@@ -130,8 +130,8 @@ furniture:
 
 | type | Options |
 |---|---|
-| `box` | `x z w d h y color roughness metalness opacity emissive` |
-| `block` | `from to h y color` |
+| `box` | `x z w d h y color material roughness metalness opacity emissive`: a cabinet; `material`: `oak`, `pine`, `walnut`, `dark`, `planks`, `painted`, `metal`, `marble` or `granite` (its color is the material's until you give one) |
+| `block` | `from to h y color material`: a counter; `material` as for `box` |
 | `rug` | `x z w d color` |
 | `table` | `x z w d h top leg` |
 | `chair` | `x z face (n/s/e/w) color seat` |
@@ -143,14 +143,14 @@ furniture:
 | `tv` | `x z w h y facing entity`: the screen flickers while the player plays |
 | `charger` | `x z y plug power charging_w color phone_color`: a charging pad; the phone on it shows (and glows) only while it charges, as for `nightstand` |
 | `stairs` | `from to axis (x/z) reverse mode (up/down/split) steps motion`: a flight climbs along +x or +z (`axis`); `reverse: true` (or `from` past `to` along the climb) turns it round to climb toward -x or -z. In the card editor, Turn steps it round all four ways |
-| `lamp` | `x z h size color shade entity`: the shade glows in the light's colour and brightness |
+| `lamp` | `x z h size color shade entity`: the shade glows in the light's color and brightness |
 | `fan` | `x z y radius color blade entity`: a ceiling fan whose blades turn at the fan's speed |
 | `marker` | `x z y color entity`: a device with no furniture (a sensor, a plug): a dot that lights up while it is on |
 | `blinds` | `from to y h color shade entity`: a blind along a window that rolls down with the cover's position |
 | `curtain` | `from to y h side inset color rod entity`: curtains on a rod over a window, whose pleated panels slide to the sides as the cover opens (they follow its position). `side`: `both` (two panels, default), `start` or `end` (one panel); `y`: the rod's height; `inset`: how far into the room it hangs (default 0.08 m). In the card editor, curtains (and blinds) placed near a window fit it by themselves |
 | `vacuum` | `x z color entity`: a dock and a robot that drives around the room while it cleans and goes back after |
 | `car` | `x z facing (n/e/s/w: where its front points) color length width entity parked_state`: a car in a painted bay. With a sensor it is there only while it is parked, and drives in / off when that changes: a binary sensor that is on, a tracker or person at `home`, or a state like `parked` (`parked_state` sets the exact state; in the card editor once a sensor is linked). |
-| `ac` | `x z style (wall/cassette/floor) facing (n/e/s/w: where it blows) color y entity`: an AC unit that glows and blows air in its mode's colour while its climate entity runs. With no entity it uses its room's. A room with an `ac` piece has no automatic unit; in the editor a wall unit turns to blow away from the wall it is put against. |
+| `ac` | `x z style (wall/cassette/floor) facing (n/e/s/w: where it blows) color y entity`: an AC unit that glows and blows air in its mode's color while its climate entity runs. With no entity it uses its room's. A room with an `ac` piece has no automatic unit; in the editor a wall unit turns to blow away from the wall it is put against. |
 | `toilet` | `x z w d facing color seat` |
 | `sink` | `x z w d h facing color top entity`: a vanity with a basin, tap and mirror; the mirror glows while its light is on |
 | `shower` | `x z w d facing entity`: a tray with glass; steam rises while a switch / water heater is on, or a humidity sensor is above 70 % |
@@ -166,6 +166,7 @@ furniture:
 | `airfryer` | `x z w d h y facing color entity`: its display glows while it runs |
 | `coffee` | `x z w d h y facing style color entity`: an `espresso` machine (default) or a filter coffee maker (`drip`); steam while it runs |
 | `kettle` | `x z h y color entity`: a lit ring and steam while it heats |
+| `fireplace` | `x z w d h y facing style fuel color top lit entity`: `style` is `mantel` (a mantelpiece, the default; `top` is its shelf's color), `linear` (wide and modern, on the wall) or `stove`; `fuel` is `logs`, `crystals` or `stones`. Its flames and the light they throw follow its device's settings, see [Fireplaces](#fireplaces). `lit: true`: burns all the time, for a real fire with nothing to link |
 | `towel` | `x z w y facing color entity`: a towel warmer whose rails glow warm while it is on |
 | `tree` | `x z size color trunk` |
 | `hedge` | `from to h color` |
@@ -197,6 +198,37 @@ furniture:
   - { type: fridge, x: 4.2, z: 0.45, facing: s, style: side, w: 0.9, entities: [binary_sensor.fridge_door, sensor.fridge_temperature] }
 ```
 
+### Fireplaces
+
+Link any one entity of the fireplace (its switch, its thermostat…): the card follows its whole device. With nothing linked, it
+follows the only fireplace found in the room's area. In 3D and on its card:
+
+| Setting in Home Assistant | What you see |
+| --- | --- |
+| on / off (a switch, a flame sensor, a stove's status, a thermostat that heats) | the fire is lit or out; a stove lighting up burns low |
+| flame height, level or power (a number or a list) | the height of the flames, and how far their light reaches |
+| flame color (a list, or a color light) | the color of the flames and of the light on the room; two colors burn side by side, *multi* goes round |
+| flame speed, flame brightness | how fast they move and flicker, how bright they are |
+| front burner | the front row of flames |
+| ember / fuel bed (a light, a color, a level) | the glow under the flames; with none of its own, it glows with them |
+| the light (overhead light, downlight, lights) | the lamp in its top, with its color and brightness |
+| pilot light | a small blue flame while the fire is out |
+
+A tap opens its own card: the same fire, then on / off, flame height, speed, brightness and color, front burner, pilot, embers, light,
+thermostat, fan, the time it goes out, problems, and whatever else its integration gives. Lighting it (or its thermostat) asks for a
+second tap; putting it out takes one.
+
+Recognised by themselves: IntelliFire (also Quadra-Fire, Monessen, Vermont Castings), Proflame 2, Escea, Flame Connect (Dimplex, Faber),
+Planika, and pellet and wood stoves (Palazzetti, Fumis, Ecoforest, Hase). Others are recognised by a flame setting (height, level, speed,
+color), or by their name when they can heat. A smart plug, or a color light put in a fireplace, works too: link it to the piece.
+
+```yaml
+furniture:
+  - { type: fireplace, x: 2, z: 0.3, facing: s, entity: switch.living_room_fireplace_flame }
+  - { type: fireplace, x: 5, z: 0.2, facing: s, style: linear, fuel: crystals, entity: light.fireplace_flame }
+  - { type: fireplace, x: 8, z: 0.3, facing: s, style: stove, color: '#7f1d1d', lit: true }
+```
+
 ### Device cards
 
 An appliance has its own card: tap it in 3D, or its row under **Appliances** in the room's panel. The card is filled from what
@@ -209,7 +241,7 @@ the brand's integration gives Home Assistant, so it differs from one appliance t
 - energy, water, counters and care, then every other detail.
 
 Refrigerators, freezers, wine coolers, dishwashers, washing machines, dryers, ovens, microwaves, cooktops, hoods, air fryers,
-multicookers, coffee machines, kettles, robot vacuums, air purifiers, humidifiers and dehumidifiers are recognised. Known by
+multicookers, coffee machines, kettles, robot vacuums, air purifiers, humidifiers, dehumidifiers and [fireplaces](#fireplaces) are recognised. Known by
 their integration: Samsung SmartThings, Home Connect (Bosch, Siemens, Neff, Gaggenau), LG ThinQ, Miele, Electrolux / AEG,
 Whirlpool, VeSync (Cosori), Midea, Liebherr, La Marzocco, Tuya and Matter. Others (Xiaomi, Haier, GE…) are read from the names and
 readings of their entities. Which buttons there are depends on the integration and on the appliance: many only start from a
@@ -240,7 +272,7 @@ off) uses the icons set in Home Assistant instead. An icon you set in the card a
 ## Parking and garden
 
 - **Parking**: a room named Garage, Parking, Carport or Driveway gets an asphalt floor (or pick *Parking (asphalt)*
-  as its floor). Outdoors on the ground floor it has a low kerb around it instead of a railing; `walls: false` leaves the kerb out. Add a **Car** in the card editor (Furniture), pick its colour, and link the sensor that says the car
+  as its floor). Outdoors on the ground floor it has a low kerb around it instead of a railing; `walls: false` leaves the kerb out. Add a **Car** in the card editor (Furniture), pick its color, and link the sensor that says the car
   is home: an occupancy or presence binary sensor from a camera, a `device_tracker` of the car, or a template sensor.
 - **Garden**: draw a room for it, tick *Outdoor* and pick the *Grass* floor (rooms named Garden or Yard do this on
   their own). Add trees, hedges, a pool, plants and **sprinklers** in the card editor, and paths and patios (*Path /

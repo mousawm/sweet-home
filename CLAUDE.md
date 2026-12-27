@@ -66,13 +66,17 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   options, care), by the integration's `translation_key`, else the entity id (pure, unit-tested with `test/brands.mjs`, made-up devices of
   each brand); `src/devart.js` draws their pictures (SVG); `src/panels/device.js`: their rows in the room panel and their card
   (sheet `ap:<piece number>` / `dev:<device id>`). The brands' status words are `STAGE_WORDS` in `src/appliances.js`.
+- `src/fireplace.js`: a fireplace's entities → what each is for (flame switch, height, speed, color, embers, light, fan, front burner, pilot,
+  thermostat, timer), which devices are fireplaces, and `fireState`: how the fire looks now (pure, unit-tested; `fireList` in `src/devcard.js` makes
+  its list). `src/fireart.js` draws that state: the 3D piece (`buildFireplace`, moved each frame by `tendFire`: flames are a small shader) and the card's
+  picture (`fireArt`, SVG; it moves with `.firesvg` in styles.js). `src/panels/fireplace.js`: its part of the device card (`_fireBits`) and `_fireOf`, a piece's state.
 - `src/palette.js`: the editor's furniture list: its groups, the group a room starts on and the search's other words for a piece
   (pure, unit-tested). A new piece needs a line in a group and in `WORDS`.
 - `src/christmas.js`: the optional Christmas decorations (`christmas`): when they show, the outside walls' string lights,
   where the tree stands, and the cards' pictures (garland, holly, snow… as SVG) with their CSS, `xmasCss` (pure, unit-tested);
   drawn by `setXmas` in `src/scene.js`, and on the cards by the `xmas` attribute (`src/styles.js`) and the `#xcss` style the card fills.
   styles.js can't hold `${}` (its build step minifies it as plain CSS), so CSS built from JS goes there.
-- `src/car.js`: the car models list (body shape, size, colour), guessing the model, the car device's entities → roles,
+- `src/car.js`: the car models list (body shape, size, color), guessing the model, the car device's entities → roles,
   seat levels and steps, and Since last charge (pure, unit-tested); `src/carart.js` draws the car from above and its cabin
   (SVG); `src/panels/car.js` draws the Car tab (car, Climate & comfort, Charging, Since last charge).
 - `src/carcost.js`: what charging took and cost: the charger's energy meter, the price from the Energy settings, statistics (hours and
@@ -97,8 +101,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   `src/stblock.js`: its network block (AdGuard Home, Pi-hole 6, a switch): the services, the `rest_command` text to paste and the
   automation's steps; `src/nodered.js`: the same automation as a Node-RED flow (both pure, unit-tested; `_stNet` in `src/editor.js`)
   (the Media panel's folds: `_mediaForms`, `_medFold`, `_screenTimeOptions`).
-- `src/doormat.js`: what a door is made of (`material`): the list, default colours, and the grain as grey pixels that `color` tints (pure,
-  unit-tested); `_doorMat` / `_doorBox` in `src/scene.js` put it on the door.
+- `src/doormat.js`: what a door, a cabinet or a counter is made of (`material`; stone only for the last two): the list, default colors, and the grain as grey pixels that `color` tints (pure,
+  unit-tested); `_doorMat` / `_doorBox` in `src/scene.js` put it on the door, `slab` on a cabinet or counter.
 - `src/model.js`: config + Home Assistant → model (pure, unit-tested). `src/editor.js`: the card editor. `src/i18n.js`:
   translations (`t()`): Arabic, French and Spanish in the file, the other languages in `src/lang/*.js`. A new text needs a line in
   every language (the model tests check it); a new language also needs its room names (`ROOM_WORDS` in `src/model.js`) and furniture words (`src/palette.js`).

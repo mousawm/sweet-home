@@ -37,7 +37,7 @@ Your `calendar.*` entities (bin collection, a family
 calendar…) and `todo.*` lists on their own **Calendar & To-do** tab. The tab shows once you pick at least one calendar
 or list, and is named after what it holds: *Calendar & To-do*, *Calendar* or *To-do*.
 - `mode`: `both` (default), `calendar` (calendars only) or `todo` (to-do lists only)
-- `entities`: the calendars (`entity_id` or `{entity, name, color, icon}`; `color` is the colour of its events and
+- `entities`: the calendars (`entity_id` or `{entity, name, color, icon}`; `color` is the color of its events and
   its chip, set per calendar in the card editor)
 - `todo`: the to-do lists (`entity_id` or `{entity, name, color}`)
 - `view`: the view the calendar opens on: `month` (default), `week` or `day`
@@ -47,7 +47,7 @@ or list, and is named after what it holds: *Calendar & To-do*, *Calendar* or *To
 - `home`: the **Today & tomorrow** card on the Home tab, under At a glance (default `true`; `false` puts a Next up
   tile in At a glance instead)
 
-**Calendar**: Month (a tap on a day lists its events under the month; on a phone the days show coloured dots), Week
+**Calendar**: Month (a tap on a day lists its events under the month; on a phone the days show colored dots), Week
 and Day (an hour grid, events side by side when they overlap, a line at the time now), with ‹ › and Today. Each
 calendar has a chip to show or hide its events (remembered on that device). Tap an event for its details (tap its
 place to open it in your maps app), and to delete it where Home Assistant can (Local Calendar and Google can; CalDAV, such as iCloud or Nextcloud, can't: delete
@@ -62,7 +62,7 @@ Outside the tab: the header badge, the **Today & tomorrow** card on the Home tab
 the to-do items due by tomorrow, late ones under Today; its title opens the tab, its arrow folds the list away), a **To-do** tile in At a glance, and a counter on the tab
 while something is on today.
 
-Each event is coloured by its calendar's colour, or by a colour word in its name (*Yellow bin*, *Poubelle jaune*,
+Each event is colored by its calendar's color, or by a color word in its name (*Yellow bin*, *Poubelle jaune*,
 *Gelber Sack*), or by what a bin collection takes (paper, garden waste, glass, plastic). A bin due tomorrow says
 *Put out tonight*.
 
@@ -118,7 +118,7 @@ One switch decides where the data comes from (card editor: Tabs & panels → Ene
 - **On** (new dashboards): everything comes from **Settings → Dashboards → Energy**: grid (every tariff), solar (every source, added up), home batteries, prices, devices (with *included in* another device), gas, water and the solar forecasts linked to the solar sources. The editor lists what it found there; to change sources, prices or devices, go to Home Assistant's Energy settings.
 - **Off**: the card uses **only** the sensors picked in the card, nothing from Home Assistant's Energy settings: `grid_power`, `grid_import`, `grid_export` (energy meters, kWh), `price` (a sensor or a number, per kWh), `solar_power`, `solar_energy` (one or a list, added up), `battery_power` (+ discharging, − charging), `battery_energy_in`, `battery_energy_out`, `devices` (energy meters: `entity_id` or `{entity, name, icon, color, included_in}`), `consumers` (power sensors), `gas_meter`, `water_meter`. In the editor they are grouped by Grid, Solar, Battery, Devices and Gas & water.
 - Not set: **on**. A card that names its own sensors (any of the keys above) without setting the switch takes everything from Home Assistant's Energy settings except those sensors, which are used in their place (the editor lists them under the switch). Switched off with no sensor picked, it reads Home Assistant's Energy settings, and the editor shows it on again (hiding the Energy tab is its own switch).
-- In both modes (Home Assistant's Energy settings can't hold them): `current` (a current sensor, A, shown next to Home: *Home · 2.2 A*; tapping Home opens it), `exclude` (meters to leave out, e.g. a charger that is not behind the house meter), `battery_level` (the battery's charge, %; empty: a battery sensor on the battery's device is found), `stored_sensor` (shown as **Stored** next to Today / Month / Year), `extra` (more rows for the energy card, `entity_id` or `{entity, name, icon}`), `devices` (names and colours for the history chart)
+- In both modes (Home Assistant's Energy settings can't hold them): `current` (a current sensor, A, shown next to Home: *Home · 2.2 A*; tapping Home opens it), `exclude` (meters to leave out, e.g. a charger that is not behind the house meter), `battery_level` (the battery's charge, %; empty: a battery sensor on the battery's device is found), `stored_sensor` (shown as **Stored** next to Today / Month / Year), `extra` (more rows for the energy card, `entity_id` or `{entity, name, icon}`), `devices` (names and colors for the history chart)
 - `energy_dashboard_totals` (on by default): Today, Month and Year come from the energy meters' statistics (the same as Energy History). `false`: your own `month_sensor` and `year_sensor` instead
 - `month_start_day` (1–31, default 1): the day Month counts from, e.g. `15` for a bill that runs from the 15th to the 15th of the next month (the card shows *from 15 Dec* under it); a shorter month starts on its last day. Its cost follows the same days. With your own `month_sensor`, the sensor's own value shows and only the cost follows this day
 - `show`: what the Energy tab shows, one switch each (all on; stored only when off, e.g. `show: {cost: false}`): `flow` (the energy flow), `chart` (today's power), `battery`, `cost`, `gauges` (self-sufficiency), `compare` (Energy History's Compare button), `gas_water`, `low_carbon`, `forecast`, `devices`. A part with no data does not show (the editor greys its switch, with the reason). `solar_forecast: false` (older) is the same as `show: {forecast: false}`
@@ -155,7 +155,7 @@ editor). With no `device`, a car is found on its own (a device with an odometer 
   see the release notes and install).
 - **Climate & comfort** (a popup: tap the car's **A/C** button or its cabin temperature): the cabin seen from above with the seats glowing as they heat or cool, the climate target
   (− / +), A/C, fresh air, steering wheel and battery heating, defrost, and each seat (tap to step off → low → high).
-- **Charging**: your car from the side (the same model, body style and colour as the Car card), charging power, time left, battery and range, **Start / Stop charging** (`charge_switch`, or
+- **Charging**: your car from the side (the same model, body style and color as the Car card), charging power, time left, battery and range, **Start / Stop charging** (`charge_switch`, or
   `charge_start` / `charge_stop` buttons), sliders for the **charge limit** (`charge_limit`) and the **charging current**
   (`charge_current`), and this charge / month / year with their cost
   (`charging`, `power`, `battery`, `range`, `status`, `time`, `energy_per_charge`, `cost_per_charge`, `energy_month`,
@@ -178,7 +178,7 @@ editor). With no `device`, a car is found on its own (a device with an odometer 
   MG, XPeng, NIO, Polestar, BMW, Mercedes-Benz, Audi, Porsche, Lucid, Rivian, Ford, Chevrolet, Renault, Škoda, Volvo,
   Lexus, plus a generic SUV, crossover, hatchback, sedan, estate, coupé, van and pickup), e.g. `model: byd_atto_3`.
   Not set: guessed from the car's device (its make and model). Pick it from the list in the card editor.
-- `color` (`#hex`; not set: the model's usual colour), `name`, `image` / `cabin_image` (your own picture instead of the
+- `color` (`#hex`; not set: the model's usual color), `name`, `image` / `cabin_image` (your own picture instead of the
   drawing, seen from above with the front at the top), `drive` (`left` / `right`; not set: from your country),
   `charge_port_side` (`left` / `right`).
 
@@ -405,7 +405,7 @@ devices are then no longer listed again under Unavailable. Options (card editor:
 - `source`: `z2m` or `zha` (not set: whichever Home Assistant has); `base_topic` (Zigbee2MQTT, default `zigbee2mqtt`)
 - `views`: what shows on the System tab, any of `summary`, `list`, `map` (default: all)
 - **Network map** (`map`, also a tab in the Zigbee sheet): the coordinator in the middle, routers around it, end
-  devices outside, each link coloured by its link quality (offline links dashed). Tap a device for its way to the
+  devices outside, each link colored by its link quality (offline links dashed). Tap a device for its way to the
   coordinator with the link quality of each hop, and what is wrong with it. **By area** puts the devices in one box
   per Home Assistant area; **All links** off shows only each device's link to its parent. **Scan network** asks
   Zigbee2MQTT for a new map (it takes a minute or two and keeps the mesh busy, so it only runs when you tap it; the
@@ -416,7 +416,7 @@ devices are then no longer listed again under Unavailable. Options (card editor:
 - `auto_scan` (on by default): opening the map scans the network when the last map is 10 minutes old or more, at most every 10 minutes (admins). The map's *Names* button shows every device's name, spread so none sits on another.
 - **Zigbee mode on the 3D view** (a button next to Lights, Climate and Presence): each Zigbee device is a dot in the
   room of its Home Assistant area (routers bigger, the coordinator in the room most of its direct devices are in),
-  each device's link to its router an arc over the walls coloured by its link quality, and rooms with an offline
+  each device's link to its router an arc over the walls colored by its link quality, and rooms with an offline
   device turn red (amber: a weak one). Offline and weak devices are named; tap a dot for the device. Devices with no
   area are left out (the legend counts them).
 - Offline is what Zigbee2MQTT or ZHA says (their own availability), so the card matches Home Assistant. With

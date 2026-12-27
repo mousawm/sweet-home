@@ -16,7 +16,7 @@ import { cameraSensors } from './cameras.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
-import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS } from './devcard.js';
+import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './devcard.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -127,9 +127,9 @@ export const areaLevel = (R, a) => { const f = R.areas[a]?.floor_id; return f !=
 export function discoverRoom(R, areaId) {
   const all = R.byArea[areaId] || [];
   // an appliance keeps its own entities (its card shows them): a fridge's thermometer is not the room's, its door not a door of
-  // the room. Only a hood's light lights the room (an oven's or a fridge's lamp is inside it). A purifier's or a humidifier's thermometer does read the room.
+  // the room. Only a hood's light lights the room (an oven's or a fridge's lamp is inside it). A purifier's, a humidifier's or a fireplace's thermometer does read the room.
   const appliances = (R.appliances?.() || []).filter(a => a.area === areaId), own = new Map(appliances.flatMap(a => a.ids.map(id => [id, a.kind])));
-  const ids = all.filter(id => { const k = own.get(id), dom = id.split('.')[0]; return !k || (dom === 'light' && (k === 'hood' || !CLOSED.includes(k))) || (dom === 'sensor' && !CLOSED.includes(k)); });
+  const ids = all.filter(id => { const k = own.get(id), dom = id.split('.')[0]; return !k || (dom === 'light' && (k === 'hood' || !CLOSED.includes(k))) || (dom === 'sensor' && (!CLOSED.includes(k) || (k === 'fireplace' && R.dc(id) === 'temperature' && /^(room_|current_)?temperature$/.test(keyOf({ entities: R.ents, devices: R.devs }, id))))); });
   const d = id => id.split('.')[0];
   const lc = id => R.name(id).toLowerCase();
   const temps = ids.filter(id => d(id) === 'sensor' && R.dc(id) === 'temperature' && !/cpu|battery|device temp|processor|chip|board|water|outdoor|fridge|freezer|refrigerat|\boven\b|k[uü]hlschrank|gefrier|r[eé]frig[eé]|cong[eé]l|ثلاجة|فريزر/.test(lc(id))); // a thermometer kept in the fridge is not the room's
@@ -199,6 +199,7 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   fridge: ['Refrigerator', 'mdi:fridge-outline'], freezer: ['Freezer', 'mdi:snowflake'], oven: ['Oven / range', 'mdi:stove'], cooktop: ['Cooktop', 'mdi:gas-burner'],
   hood: ['Extractor hood', 'mdi:fan-chevron-up'], dishwasher: ['Dishwasher', 'mdi:dishwasher'], dryer: ['Dryer', 'mdi:tumble-dryer'], airfryer: ['Air fryer', 'mdi:toaster-oven'],
   coffee: ['Coffee machine', 'mdi:coffee-maker-outline'], kettle: ['Kettle', 'mdi:kettle-outline'],
+  fireplace: ['Fireplace', 'mdi:fireplace'], // fireplace.js, fireart.js
   // garden pieces
   path: ['Path / paving', 'mdi:road-variant'], planter: ['Raised bed', 'mdi:flower-outline'], bench: ['Garden bench', 'mdi:bench'], picnic: ['Picnic table', 'mdi:table-picnic'],
   shed: ['Garden shed', 'mdi:home-outline'], bbq: ['BBQ', 'mdi:grill'] };
@@ -1143,7 +1144,7 @@ export function buildModel(cfg = {}, hass) {
   // an appliance piece with no entity of its own, in a room with one device of its kind: it follows that device
   const devOf = id => rootOf(R.devs, R.ents[id]?.device_id), taken = new Set(furniture.flatMap(f => furnEntities(f)).map(devOf).filter(Boolean));
   for (const r of rooms) for (const type of Object.keys(PIECE_KINDS)) {
-    const list = type === 'vacuum' ? [] : furniture.filter(f => f.type === type && f.room === r.id && !furnEntities(f).length), found = list.length === 1 ? r.appliances.filter(a => PIECE_KINDS[type].includes(a.kind) && !taken.has(a.device)) : [];
+    const list = type === 'vacuum' ? [] : furniture.filter(f => f.type === type && f.room === r.id && !furnEntities(f).length && f.lit !== true), found = list.length === 1 ? r.appliances.filter(a => PIECE_KINDS[type].includes(a.kind) && !taken.has(a.device)) : [];
     if (found.length === 1) { list[0].entities = pieceLinks({ states: R.states, entities: R.ents, devices: R.devs }, found[0]); taken.add(found[0].device); }
   }
   placeAppliances(furniture); // a kettle on its counter, a range as high as the one it is in…

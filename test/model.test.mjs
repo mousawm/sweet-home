@@ -1,6 +1,6 @@
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
 import assert from 'node:assert/strict';
-import { DOOR_MATERIALS, doorColor, grain, grainUV } from '../src/doormat.js';
+import { DOOR_MATERIALS, PIECE_MATERIALS, pieceColor, pieceMaterial, doorMaterial, doorColor, grain, grainUV } from '../src/doormat.js';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
@@ -13,7 +13,9 @@ import { appOf, appKey, appTimes, appList, historyRows } from '../src/appuse.js'
 import { camBase, cameraSensors, plateText } from '../src/cameras.js';
 import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
 import { brands } from './brands.mjs';
-import { appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
+import { fireState, fireColors, plainFire } from '../src/fireplace.js';
+import { fireArt } from '../src/fireart.js';
+import { fireList, appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
 import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUnder } from '../src/appliances.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
@@ -836,7 +838,7 @@ test('strip_runs: a strip along one drawn stretch, moved with the plan; bad entr
   assert.equal(run.height, 0.6);
   assert.ok(!('light.t' in r.stripRuns), 'a run with a bad point is dropped');
 });
-test('garden pieces: centre and size give extents; a plant in a raised bed sits on its fill; a trellis is a fence with its colour', () => {
+test('garden pieces: centre and size give extents; a plant in a raised bed sits on its fill; a trellis is a fence with its color', () => {
   const m = buildModel({ house: { windows: 'none', rooms: [{ name: 'Garden', outdoor: true, walls: false, rects: [[0, 0, 8, 6]], furniture: [
     { type: 'planter', x: 2, z: 1, w: 2, d: 1, h: 0.5 }, { type: 'plant', x: 2.2, z: 1.1 }, { type: 'plant', x: 6, z: 4 }, { type: 'path', x: 5, z: 3, w: 1, d: 4, surface: 'gravel' },
     { type: 'shed', from: [6, 0], to: [8, 1.2], roof: '#333333' }, { type: 'bbq', x: 4, z: 5 }] }], extra_walls: [{ from: [0, 6], to: [4, 6], type: 'trellis', color: '#112233' }] } }, hass);
@@ -845,9 +847,9 @@ test('garden pieces: centre and size give extents; a plant in a raised bed sits 
   assert.deepEqual([by('path')[0].x0, by('path')[0].z1], [4.5, 5]);
   assert.equal(by('plant')[0].y, 0.45, 'in the bed: on its fill (its height less 5 cm)');
   assert.equal(by('plant')[1].y, undefined, 'outside it: on the ground');
-  assert.equal(typeof by('shed')[0].roof, 'number', 'a shed\'s roof colour is read like the other colours');
+  assert.equal(typeof by('shed')[0].roof, 'number', 'a shed\'s roof color is read like the other colors');
   const tr = m.walls.find(w => w[6]?.style === 'trellis');
-  assert.ok(tr && tr[4] === 'fence' && tr[6].color === '#112233', 'a trellis is a fence, drawn as a lattice in its colour');
+  assert.ok(tr && tr[4] === 'fence' && tr[6].color === '#112233', 'a trellis is a fence, drawn as a lattice in its color');
   for (const t of ['path', 'planter', 'bench', 'picnic', 'shed', 'bbq']) assert.ok(FURN_TYPES[t], t + ' is a furniture type');
 });
 test('garage: a building keeps its walls and gets a roller garage door; an open one has no walls or railing, only its gate', () => {
@@ -1131,7 +1133,7 @@ test('Car costs: charges, their energy and cost, months from any day and years',
   assert.deepEqual(yearsBack(+new Date(2026, 5, 1), 2).map(p => [d(p.s), d(p.e)]), [['2026-1-1', '2027-1-1'], ['2025-1-1', '2026-1-1']]);
 });
 
-test('Calendar: events sorted by day, over ones left out, colours from the name', () => {
+test('Calendar: events sorted by day, over ones left out, colors from the name', () => {
   const now = new Date(2026, 11, 3, 19, 0); // Thursday 3 December, 7 pm
   const iso = (d, h, m = 0) => new Date(2026, 11, d, h, m).toISOString();
   const src = [
@@ -1151,9 +1153,9 @@ test('Calendar: events sorted by day, over ones left out, colours from the name'
   const items = calItems(src, now, 7);
   // all-day events first on each day; Garden waste (day 8) and Too far (day 7) are past the 7 days, the Dentist is over
   assert.deepEqual(items.map(x => `${x.day}:${x.name}`), ['0:Trip', '0:Dinner', '1:Yellow bin', '1:Football', '5:Paper']);
-  assert.equal(items.find(x => x.name === 'Yellow bin').color, '#facc15', 'a colour word in the name');
+  assert.equal(items.find(x => x.name === 'Yellow bin').color, '#facc15', 'a color word in the name');
   assert.equal(items.find(x => x.name === 'Paper').color, '#60a5fa', 'paper: blue');
-  assert.equal(items.find(x => x.name === 'Dinner').color, '#60a5fa', 'a calendar’s own colour');
+  assert.equal(items.find(x => x.name === 'Dinner').color, '#60a5fa', 'a calendar’s own color');
   assert.equal(items.find(x => x.name === 'Yellow bin').icon, 'mdi:trash-can-outline');
   assert.equal(items.find(x => x.name === 'Dinner').icon, 'mdi:calendar');
   assert.ok(items.find(x => x.name === 'Trip').allDay && !items.find(x => x.name === 'Dinner').allDay);
@@ -1179,7 +1181,7 @@ test('Calendar: the badge (today / tomorrow / both / off)', () => {
   assert.equal(items[2].end.getTime(), items[2].start.getTime(), 'no end: ends when it starts');
 });
 
-test('Calendar: waste words and colours in other languages; whole days across a clock change', () => {
+test('Calendar: waste words and colors in other languages; whole days across a clock change', () => {
   for (const n of ['Poubelle jaune', 'Gelber Sack', 'Restmüll', 'Papiertonne', 'Restafval', 'Ramassage des encombrants', 'GFT', 'Recycling']) assert.ok(isWaste(n), n);
   for (const n of ['Dentist', 'Binder meeting', 'Birthday']) assert.ok(!isWaste(n), n);
   assert.equal(eventColor('Poubelle jaune', '#000'), '#facc15');
@@ -1561,7 +1563,7 @@ test('christmas: string lights along the outside walls only, just outside them',
   assert.equal(b.length, 8 + 6 + 8);
   assert.ok(b.every(p => p.z < 0.01 || p.x < 0.01 || p.z > 2.99), 'every bulb sits on an outside wall');
   assert.ok(b.filter(p => p.z < 0.01).every(p => p.z < 0 && p.z > -0.2), 'just outside the wall');
-  assert.deepEqual(b.slice(0, 5).map(p => p.c), BULB_COLORS, 'the colours take turns');
+  assert.deepEqual(b.slice(0, 5).map(p => p.c), BULB_COLORS, 'the colors take turns');
 });
 test('christmas: the tree goes in the living room, in the corner furthest from its furniture', () => {
   const rooms = [{ id: 'k', name: 'Kitchen', rects: [[0, 0, 6, 6]] }, { id: 'l', name: 'Living room', rects: [[6, 0, 10, 4]] }, { id: 'g', name: 'Garden', rects: [[0, 6, 20, 20]] }];
@@ -1625,7 +1627,7 @@ test('Media buttons: an entity id or {entity, name, icon}; empty entries dropped
   assert.deepEqual(buildModel({}, hass).E.media.buttons, []);
 });
 
-test('Home Assistant theme: colours read from the theme → the card’s variables, light or dark as the theme is', () => {
+test('Home Assistant theme: colors read from the theme → the card’s variables, light or dark as the theme is', () => {
   assert.deepEqual(parseColor('rgb(3, 169, 244)'), [3, 169, 244, 1]);
   assert.deepEqual(parseColor('rgba(0, 0, 0, 0)'), [0, 0, 0, 0]);
   assert.deepEqual(parseColor('#ff8800'), [255, 136, 0, 1]);
@@ -1636,10 +1638,10 @@ test('Home Assistant theme: colours read from the theme → the card’s variabl
     divider: 'rgba(255, 117, 24, 0.2)', red: 'rgb(200, 30, 30)', amber: 'rgba(0, 0, 0, 0)' }, { radius: ' 20px', shadow: '0 0 20px #f60', font: '"Creepster", Roboto, sans-serif', page: 'center / cover url("/local/bats.jpg")', bc: '' }, false);
   assert.equal(spooky.look, 'dark', 'dark cards: dark look, whatever Home Assistant’s dark mode says');
   assert.equal(spooky.accent, '#ff7518');
-  assert.equal(spooky.vars['--teal'], '#ff7518'); assert.equal(spooky.vars['--violet'], '#ff7518', 'the areas’ own colours: the accent'); assert.equal(spooky.vars['--tx'], '#f0e6d2'); assert.equal(spooky.vars['--ink'], '240,230,210');
+  assert.equal(spooky.vars['--teal'], '#ff7518'); assert.equal(spooky.vars['--violet'], '#ff7518', 'the areas’ own colors: the accent'); assert.equal(spooky.vars['--tx'], '#f0e6d2'); assert.equal(spooky.vars['--ink'], '240,230,210');
   assert.equal(spooky.vars['--s2'], '28,18,30'); assert.equal(spooky.vars['--sheet'], '#1c121e'); assert.equal(spooky.vars['--rose'], '#c81e1e');
   assert.equal(spooky.vars['--line'], 'rgba(255,117,24,0.2)');
-  assert.ok(!('--amber' in spooky.vars), 'a transparent colour is not set: the card’s own stays');
+  assert.ok(!('--amber' in spooky.vars), 'a transparent color is not set: the card’s own stays');
   assert.equal(spooky.vars['--sh-ha-radius'], '20px'); assert.equal(spooky.vars['--sh-ha-page'], 'center / cover url("/local/bats.jpg")');
   assert.ok(!('--sh-ha-bc' in spooky.vars)); assert.equal(spooky.vars['--sh-ha-font'], '"Creepster", Roboto, sans-serif');
   assert.equal(haTheme({}, { shadow: 'none' }).vars['--sh-ha-shadow'], '0 0 #0000', 'no shadow: a layer that draws nothing (other layers can follow it)');
@@ -1654,18 +1656,18 @@ test('Home Assistant theme: colours read from the theme → the card’s variabl
   assert.ok(!('--sh-ha-shadow' in haTheme({}, { shadow: 'none;} .x{color:red' }).vars));
 });
 
-test('Home Assistant theme: the stylesheet’s fixed colours and drop shadows as the theme has them', () => {
+test('Home Assistant theme: the stylesheet’s fixed colors and drop shadows as the theme has them', () => {
   assert.equal(recolour('color:#2dd4bf'), 'color:var(--teal)');
   assert.equal(recolour('background:#2dd4bf1f'), 'background:color-mix(in srgb,var(--teal) 12.2%,transparent)');
   assert.equal(recolour('border:1px solid rgba(45,212,191,.5)'), 'border:1px solid color-mix(in srgb,var(--teal) 50%,transparent)');
   assert.equal(recolour('color:#fbbf24;background:#f43f5e33;border-color:rgba(167,139,250,.6);fill:#60a5fa;stroke:#34d399'),
     'color:var(--amber);background:color-mix(in srgb,var(--rose) 20%,transparent);border-color:color-mix(in srgb,var(--violet) 60%,transparent);fill:var(--blue);stroke:var(--green)');
-  assert.equal(recolour('color:#94a3b8;background:rgba(1,2,3,.5)'), 'color:#94a3b8;background:rgba(1,2,3,.5)', 'other colours (greys…) stay');
+  assert.equal(recolour('color:#94a3b8;background:rgba(1,2,3,.5)'), 'color:#94a3b8;background:rgba(1,2,3,.5)', 'other colors (greys…) stay');
   // shadows: a card-like surface takes the theme's, other drop shadows go, glows and inset lines stay
   assert.equal(shadowFor('.sheet', '0 30px 80px -20px #000c'), 'var(--sh-ha-shadow,0 0 #0000)');
   assert.equal(shadowFor('.ibtn.big', '0 4px 14px #00000040'), 'none');
   assert.equal(shadowFor('.card', '0 20px 50px -20px #0009,inset 0 1px rgba(var(--ink),.05)'), 'var(--sh-ha-shadow,0 0 #0000),inset 0 1px rgba(var(--ink),.05)');
-  assert.equal(shadowFor('.x', '0 0 0 2px var(--teal),0 0 28px -4px #2dd4bf99'), null, 'a glow: as it is (its colour recoloured with the rule)');
+  assert.equal(shadowFor('.x', '0 0 0 2px var(--teal),0 0 28px -4px #2dd4bf99'), null, 'a glow: as it is (its color recolored with the rule)');
   assert.equal(shadowFor(':host([look=light]) .card', '0 10px 30px -18px rgba(15,23,42,.35),inset 0 1px 0 rgba(255,255,255,.6)'), 'var(--sh-ha-shadow,0 0 #0000),inset 0 1px 0 rgba(255,255,255,.6)');
   const css = haThemeCss('.a{color:#2dd4bf;padding:4px}.b{color:red}:host([look=light]) .c,.d:hover{background:#14b8a633}:host([theme=winter]) .e{color:#2dd4bf}'
     + ':host([look=light]) .viewport{--teal:#2dd4bf;--c:#fbbf24;color:#2dd4bf}@media (hover:hover){.f:hover{border-color:#2dd4bf}}@keyframes k{0%{color:#2dd4bf}}/* #2dd4bf */'
@@ -1679,7 +1681,7 @@ test('Home Assistant theme: the stylesheet’s fixed colours and drop shadows as
   assert.equal(haInline('<i style="--c:#fbbf24"></i><b style="width:3px">#2dd4bf</b>'), '<i style="--c:var(--amber)"></i><b style="width:3px">#2dd4bf</b>');
 });
 
-test('Home Assistant theme: the tabs’ signals in theme colours clearly apart from the accent (never like the selected tab)', () => {
+test('Home Assistant theme: the tabs’ signals in theme colors clearly apart from the accent (never like the selected tab)', () => {
   const sig = (primary, more = {}) => { const v = haTheme({ primary, text: 'rgb(240,240,240)', card: 'rgb(30,30,40)', ...more }, {}).vars; return ['climate', 'car', 'media', 'info'].map(k => v[`--sh-ha-g-${k}`]); };
   // a blue accent (Home Assistant's default theme): climate's cyan and blue are too close, so the theme's purple; car green; media pink
   const def = { blue: 'rgb(33,150,243)', cyan: 'rgb(0,188,212)', cool: 'rgb(42,147,250)', purple: 'rgb(146,107,199)', pink: 'rgb(233,30,99)', green: 'rgb(76,175,80)' };
@@ -1691,7 +1693,7 @@ test('Home Assistant theme: the tabs’ signals in theme colours clearly apart f
   for (const p of ['rgb(3,169,244)', 'rgb(255,117,24)', 'rgb(233,30,99)', 'rgb(76,175,80)', 'rgb(156,39,176)', 'rgb(0,150,136)']) {
     const acc = parseColor(p); for (const g of [...sig(p, def), ...sig(p)]) assert.ok(apart(parseColor(g), acc), `${g} apart from ${p}`);
   }
-  assert.deepEqual(sig(undefined), [undefined, undefined, undefined, undefined], 'no accent read: the card’s own colours');
+  assert.deepEqual(sig(undefined), [undefined, undefined, undefined, undefined], 'no accent read: the card’s own colors');
 });
 
 test('Home Assistant theme: a card-mod theme’s ha-card rules on the card’s own cards', () => {
@@ -1868,14 +1870,14 @@ test('appliances: when one runs, and when its door is open', () => {
   const ends = (x, s) => assert.ok(String(x).endsWith(s), `${x} ends with ${s}`), tail = l => l.map(x => (x.id || x).split('.')[1]);
   test('device cards: every brand is recognised, by its keys or its name; a plug, a contact sensor, an AC… are not appliances', () => {
     assert.deepEqual(Object.fromEntries(all.map(a => [a.device, a.kind])), { sam_fridge: 'fridge', sam_washer: 'washer', bosch_dw: 'dishwasher', siemens_coffee: 'coffee', lg_dryer: 'dryer', miele_oven: 'oven', miele_fridge: 'fridge', miele_hood: 'hood', aeg_oven: 'oven', whirl_washer: 'washer',
-      cosori: 'airfryer', marzocco: 'coffee', tuya_kettle: 'kettle', midea_dw: 'dishwasher', matter_dw: 'dishwasher', lgw: 'washer', xiaomi_cn_123_maf65: 'airfryer', xiaomi_kettle: 'kettle', ge_dw: 'dishwasher', roomba: 'vacuum', purifier: 'purifier', dehum: 'dehumidifier' });
-    for (const d of ['plug_kettle', 'door_fridge', 'thermo', 'ac_unit', 'ceiling_fan', 'charger']) assert.equal(by[d], undefined, d);
-    for (const [n, k] of [['U6 Long Range', null], ['Placas solares', null], ['Neighbourhood', null], ['Range Rover Evoque', null], ['Coven lamp', null], ['ثلاجة المطبخ', 'fridge'], ['غسالة الصحون', 'dishwasher'], ['غسالة', 'washer'], ['غلاية الماء', 'kettle'], ['Lave-vaisselle', 'dishwasher'], ['Sèche-linge', 'dryer'], ['Kühlschrank', 'fridge'], ['RC90V9 (DRYER)', 'dryer'], ['Air Fryer 5L', 'airfryer'], ['Dehumidifier', 'dehumidifier']]) assert.equal(nameKind(n), k, n);
+      cosori: 'airfryer', marzocco: 'coffee', tuya_kettle: 'kettle', midea_dw: 'dishwasher', matter_dw: 'dishwasher', lgw: 'washer', xiaomi_cn_123_maf65: 'airfryer', xiaomi_kettle: 'kettle', ge_dw: 'dishwasher', roomba: 'vacuum', purifier: 'purifier', dehum: 'dehumidifier', intelli: 'fireplace', proflame: 'fireplace', electric: 'fireplace', pellet: 'fireplace' });
+    for (const d of ['plug_fire', 'boiler', 'vent', 'plug_kettle', 'door_fridge', 'thermo', 'ac_unit', 'ceiling_fan', 'charger']) assert.equal(by[d], undefined, d);
+    for (const [n, k] of [['U6 Long Range', null], ['Placas solares', null], ['Neighbourhood', null], ['Range Rover Evoque', null], ['Coven lamp', null], ['ثلاجة المطبخ', 'fridge'], ['غسالة الصحون', 'dishwasher'], ['غسالة', 'washer'], ['غلاية الماء', 'kettle'], ['Lave-vaisselle', 'dishwasher'], ['Sèche-linge', 'dryer'], ['Kühlschrank', 'fridge'], ['RC90V9 (DRYER)', 'dryer'], ['Air Fryer 5L', 'airfryer'], ['Dehumidifier', 'dehumidifier'], ['Living room fireplace', 'fireplace'], ['Cheminée du salon', 'fireplace'], ['Pellet stove', 'fireplace'], ['Gas stove', 'oven']]) assert.equal(nameKind(n), k, n);
   });
   test('device cards: what each is doing, the program, the time left in any unit, how far it is', () => {
     const w = {}; for (const a of all) { const d = rd(a.device); w[a.device] = [d.stage, d.left, d.progress]; }
     assert.deepEqual(w, { sam_fridge: [null, null, null], sam_washer: ['run', 42, null], bosch_dw: ['run', 85, 34], siemens_coffee: ['idle', null, null], lg_dryer: ['run', 12, 90], miele_oven: ['run', 25, 17], miele_fridge: [null, null, null], miele_hood: ['on', null, null], aeg_oven: ['run', 25, 38], whirl_washer: ['done', null, 100],
-      cosori: ['run', 9, 40], marzocco: ['on', null, null], tuya_kettle: ['on', null, null], midea_dw: ['run', 18, null], matter_dw: ['pause', 30, null], lgw: ['run', 8, 90], xiaomi_cn_123_maf65: ['run', 11, null], xiaomi_kettle: ['run', null, null], ge_dw: ['run', 72, null], roomba: ['run', null, null], purifier: ['on', null, null], dehum: ['on', null, null] });
+      cosori: ['run', 9, 40], marzocco: ['on', null, null], tuya_kettle: ['on', null, null], midea_dw: ['run', 18, null], matter_dw: ['pause', 30, null], lgw: ['run', 8, 90], xiaomi_cn_123_maf65: ['run', 11, null], xiaomi_kettle: ['run', null, null], ge_dw: ['run', 72, null], roomba: ['run', null, null], purifier: ['on', null, null], dehum: ['on', null, null], intelli: ['run', 45, null], proflame: ['run', null, null], electric: ['run', null, null], pellet: ['run', null, null] });
     ends(rd('sam_washer').phase, 'etat_du_travail'); ends(rd('bosch_dw').program.id, 'aktives_programm'); assert.equal(rd('lgw').program.text, 'Cotton'); assert.equal(rd('lgw').word.text, 'Spinning'); ends(rd('ge_dw').program.id, 'cycle_name');
     assert.equal(rd('matter_dw').end, null, 'paused: no end time'); assert.equal(rd('bosch_dw').end, now + 85 * 6e4);
     for (const [v, u, m] of [[90, 's', 1.5], [1.5, 'h', 90], [12, 'min', 12], ['1:05', '', 65], ['0:42:30', '', 42.5], ['unavailable', 'min', null], ['-', '', null]]) assert.equal(toMinutes({ state: String(v), attributes: { unit_of_measurement: u } }), m, `${v} ${u}`);
@@ -1900,6 +1902,38 @@ test('appliances: when one runs, and when its door is open', () => {
     const lo = { ...H, states: { ...H.states, 'sensor.plug_kettle_power': { ...H.states['sensor.plug_kettle_power'], state: '0.4' } } }; assert.equal(readDevice(lo, k, now).stage, 'idle', 'a plug left on, nothing drawn');
     assert.deepEqual(P('fridge', 'binary_sensor.door_fridge_opening').ids, ['binary_sensor.door_fridge_opening']); assert.equal(P('marker', 'vacuum.roomba').kind, 'vacuum'); assert.equal(P('fridge', 'sensor.gone').ids.length, 0);
     assert.deepEqual(pieceLinks(H, by.sam_fridge), ['binary_sensor.sam_fridge_fridge_door', 'binary_sensor.sam_fridge_freezer_door']); assert.deepEqual(pieceLinks(H, by.bosch_dw), ['sensor.bosch_dw_betriebszustand', 'sensor.bosch_dw_tur']);
+  });
+  test('fireplaces: every setting gets its place, for each brand, and nothing is on the card twice', () => {
+    const roles = d => Object.fromEntries(Object.entries(rd(d).F.R).filter(x => x[1]).map(([k, e]) => [k, e.id.replace(`.${d}_`, '.').replace(`.${d}`, '')]));
+    assert.deepEqual(roles('intelli'), { pilot: 'switch.pilot_light', fan: 'fan.fan', light: 'light.lights', height: 'number.flame_control', heightS: 'sensor.flame_height', lit: 'binary_sensor.flame', power: 'switch.flame', climate: 'climate', timer: 'sensor.timer_end' });
+    assert.deepEqual(roles('proflame'), { front: 'switch.front_burner', fan: 'number.fan', lightLevel: 'number.light', height: 'number.flame', power: 'switch.power' });
+    assert.deepEqual(roles('electric'), { emberLight: 'light.medienlicht', color: 'select.flammenfarbe', speed: 'number.geschwindigkeit', brightness: 'select.helligkeit', light: 'light.oberlicht', power: 'switch.power' });
+    assert.deepEqual(roles('pellet'), { fan: 'number.fan_speed', height: 'number.power_level', status: 'sensor.stove_status', climate: 'climate' });
+    assert.deepEqual(rd('intelli').alerts, [{ id: 'binary_sensor.intelli_fan_error', level: 'bad' }]); assert.deepEqual(rd('pellet').alerts, [{ id: 'sensor.pellet_alert', level: 'bad' }]);
+    assert.deepEqual(rd('proflame').options, ['switch.proflame_aux']); assert.deepEqual(rd('electric').options, ['switch.electric_signalton']); assert.equal(rd('intelli').word.text, 'Burning'); assert.equal(rd('pellet').word.text, 'Lighting up');
+    assert.deepEqual(rd('pellet').temps.map(z => z.set), ['climate.pellet']); assert.ok(rd('pellet').more.includes('sensor.pellet_combustion_chamber_temperature'));
+    assert.deepEqual(pieceLinks(H, by.intelli), ['switch.intelli_flame']); assert.equal(pieceDevice(H, 'fireplace', ['light.intelli_lights']).ids.length, by.intelli.ids.length, 'any of its entities brings the whole device');
+    const k = pieceDevice(H, 'fireplace', ['switch.plug_fire']); assert.deepEqual([k.kind, k.device, k.ids.length], ['fireplace', null, 2]); assert.equal(readDevice(H, k, now).stage, 'run', 'a fireplace on a smart plug');
+  });
+  test('fireplaces: the flame, its colors, embers, light, fan, front burner and pilot follow the settings', () => {
+    const at = (d, over = {}) => fireState(fireList({ ...H, states: { ...H.states, ...Object.fromEntries(Object.entries(over).map(([id, v]) => [id, { ...H.states[id], ...(typeof v === 'object' ? { ...v, attributes: { ...H.states[id].attributes, ...v.attributes } } : { state: String(v) }) }])) } }, by[d].ids), now), near = (a, b) => assert.ok(Math.abs(a - b) < 0.02, `${a} ≈ ${b}`);
+    const g = at('intelli'); assert.deepEqual([g.on, g.h, g.fan, g.front, g.pilot, g.light.on, g.colors], [true, 0.5, 0.5, true, true, true, []]); near(g.light.level, 0.667); assert.equal(g.end, now + 45 * 6e4);
+    assert.equal(at('intelli', { 'number.intelli_flame_control': 5 }).h, 1); assert.equal(at('intelli', { 'number.intelli_flame_control': 1 }).h, 0);
+    const o = at('intelli', { 'binary_sensor.intelli_flame': 'off', 'switch.intelli_flame': 'off' }); assert.deepEqual([o.on, o.ember.on, o.light.on, o.pilot], [false, false, true, true], 'out: its light and pilot stay as they are');
+    const p = at('proflame'); assert.deepEqual([p.on, p.h, p.front, p.light.on], [true, 1, false, false]); near(p.fan, 0.2); assert.equal(at('proflame', { 'number.proflame_flame': 0 }).on, false, 'flame 0: only the pilot burns');
+    const e = at('electric'); assert.deepEqual([e.on, e.speed, e.colors, e.ember.color, e.ember.on, e.light.on], [true, 1, ['#ffc933', '#2f74ff'], '#ff00ff', true, false]); near(e.ember.level, 0.5); near(e.bright, 0.35);
+    assert.equal(at('electric', { 'select.electric_helligkeit': 'high' }).bright, 1); assert.equal(at('electric', { 'select.electric_flammenfarbe': 'all' }).colors.length, 5); assert.equal(at('electric', { 'switch.electric_power': 'off' }).ember.on, true, 'an ember light has a switch of its own');
+    const s = at('pellet'); assert.deepEqual([s.on, s.phase, s.h], [true, 'lighting', 0.5]); assert.equal(at('pellet', { 'sensor.pellet_stove_status': 'cooling' }).on, false); assert.equal(at('pellet', { 'sensor.pellet_stove_status': 'burning' }).h, 1);
+    const gone = at('proflame', Object.fromEntries(by.proflame.ids.map(id => [id, 'unavailable']))); assert.deepEqual([gone.offline, gone.on, gone.light.on], [true, false, false]);
+    // a colour light put in a fireplace is its flame
+    const L = fireState([{ id: 'light.x', d: 'light', k: 'x', st: { state: 'on', attributes: { brightness: 255, rgb_color: [0, 80, 255], color_mode: 'rgb' } } }], now); assert.deepEqual([L.on, L.colors, L.ember.color, L.light.own], [true, ['#0050ff'], '#0050ff', false]);
+    assert.deepEqual([fireColors('Orange & Blue'), fireColors('light_blue').length, fireColors('3'), fireColors('yellowblue')], [['#ff8a24', '#2f74ff'], 1, [], ['#ffc933', '#2f74ff']]); assert.deepEqual([plainFire(true).on, plainFire(false).on], [true, false]);
+    // the card's picture: taller flames, no front row without the front burner, the pilot when it is out
+    const svg = (st, f) => fireArt(st, f), n = x => (x.match(/class="fl"/g) || []).length; assert.ok(n(svg(p)) < n(svg({ ...p, front: true }))); assert.equal(n(svg(o)), 0); assert.ok(/class="pil"/.test(svg(o))); for (const f of [null, { style: 'linear' }, { style: 'stove', color: 0xff0000, fuel: 'stones' }]) for (const st of [g, o, e, p, s, L, gone]) assert.ok(!/NaN|undefined/.test(svg(st, f)));
+  });
+  test('fireplaces: a room’s climate is not its fireplace’s, but its thermometer reads the room', () => {
+    const h = { ...H, areas: { den: { area_id: 'den', name: 'Den' } }, floors: {} }, k = discoverRoom(registry(h), 'den'); assert.deepEqual([k.climate, k.fan, k.lights], ['climate.vent', null, []]); assert.equal(k.temp, 'sensor.intelli_temperature'); assert.equal(k.appliances.length, 4);
+    const m = buildModel({ house: { rooms: [{ name: 'Den', rects: [[0, 0, 5, 4]], furniture: [{ type: 'fireplace', x: 2, z: 0.3, entity: 'light.intelli_lights', top: '#112233' }] }] } }, h).furniture[0]; assert.equal(m.top, 0x112233); assert.deepEqual(m.entities, ['light.intelli_lights']);
   });
   test('device cards: an appliance’s own readings are not the room’s; a piece follows the only device of its kind', () => {
     const h = { ...H, areas: { kitchen: { area_id: 'kitchen', name: 'Kitchen' }, laundry: { area_id: 'laundry', name: 'Laundry' }, living: { area_id: 'living', name: 'Living' } }, floors: {} };
@@ -1961,7 +1995,7 @@ test('furniture list: every piece is in a group, once under All; a room starts o
   assert.deepEqual(ALL_PIECES.filter(k => !FURN_TYPES[k]), []);
   assert.deepEqual(Object.keys(FURN_TYPES).filter(k => !ALL_PIECES.includes(k)), ['cylinder', 'ball'], 'only the plain shapes are YAML-only');
   assert.deepEqual(groupsOnce().flatMap(g => g[3]).sort(), [...ALL_PIECES].sort());
-  for (const k of APPLIANCES) assert.ok(groupPieces(k === 'dryer' ? 'bath' : 'kitchen').includes(k), k);
+  for (const k of APPLIANCES) assert.ok(groupPieces({ dryer: 'bath', fireplace: 'furniture' }[k] || 'kitchen').includes(k), k);
   for (const [rc, g] of [[{ name: 'Kitchen' }, 'kitchen'], [{ name: 'المطبخ' }, 'kitchen'], [{ name: 'Buanderie' }, 'bath'], [{ name: 'Guest WC' }, 'bath'], [{ name: 'Bedroom' }, 'furniture'], [{ name: 'Anything', outdoor: true }, 'outdoor'], [{ name: 'Box', garage: 'building' }, 'outdoor'], [{}, 'furniture']]) assert.equal(groupFor(rc), g, JSON.stringify(rc));
 });
 
@@ -2059,9 +2093,10 @@ test('Screen time: an app\'s limit without a sensor shows no row, but counts for
   assert.ok(m.apps && E({}).apps && !E({ apps: false }).apps);
 });
 
-test('door materials: the list, default colours, grain that repeats and keeps its size, and the model', () => {
+test('door, cabinet and counter materials: the list, default colors, grain that repeats and keeps its size, and the model', () => {
   assert.equal(doorColor({}), '#6b4423'); assert.equal(doorColor({ main: true }), '#5b3a1e'); assert.equal(doorColor({ material: 'Oak ', main: true }), '#c69c6d'); assert.equal(doorColor({ material: 'cheese', garage: true }), '#cbd5e1');
-  for (const [k, , c] of DOOR_MATERIALS) {
+  assert.equal(doorMaterial('marble'), null, 'stone is for cabinets and counters'); assert.equal(pieceMaterial({ type: 'block', material: 'Marble ' })[0], 'marble'); assert.equal(pieceMaterial({ type: 'sofa', material: 'oak' }), null); assert.deepEqual([{ type: 'box' }, { type: 'box', material: 'granite' }, { type: 'block', material: 'x' }].map(pieceColor), ['#8b6b45', '#a9a7a6', '#8b6b45']);
+  for (const [k, , c] of PIECE_MATERIALS) {
     assert.match(c, /^#[0-9a-f]{6}$/); const n = 128, g = grain(k, n); if (k === 'painted') { assert.equal(g, null); continue; }
     assert.equal(g.length, n * n); const mean = g.reduce((a, b) => a + b, 0) / g.length; assert.ok(mean > 140 && mean < 250, k + ' ' + mean); assert.ok(new Set(g).size > 10, k + ' has a grain');
     // no seam: the first and last rows differ no more than two rows next to each other (twice, for the pores)
@@ -2078,11 +2113,11 @@ test('door materials: the list, default colours, grain that repeats and keeps it
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');
 
-test('Charging card: the car from the side, drawn from its body style and colour', () => {
+test('Charging card: the car from the side, drawn from its body style and color', () => {
   const bodies = Object.keys(CAR_BODIES), d = b => /class="body" d="([^"]+)"/.exec(carSide({ body: b, color: '#dc2626' }))[1];
   assert.equal(new Set(bodies.map(d)).size, bodies.length, 'each body style has its own outline');
   const m3 = carSide(carModel('tesla_model_3'), true);
-  assert.ok(m3.includes('stop-color="#e8eaec"') && m3.includes('class="roofk"') && /class="cbarf"[^>]*width="64"/.test(m3), 'the colour, the glass roof, charging');
+  assert.ok(m3.includes('stop-color="#e8eaec"') && m3.includes('class="roofk"') && /class="cbarf"[^>]*width="64"/.test(m3), 'the color, the glass roof, charging');
   assert.ok(!/NaN|undefined/.test(bodies.map(b => carSide({ body: b }) + carSide({ body: b, roof: 'black' })).join('')), 'every number drawn');
   assert.ok(carSide({ body: 'suv' }).includes('class="rail"') && !carSide({ body: 'sedan' }).includes('class="rail"'));
 });

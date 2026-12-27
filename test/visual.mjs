@@ -93,7 +93,7 @@ try {
     });
     await paint([255, 40, 40]); await p.waitForTimeout(2500); const red = await pixels(p, vp);
     await paint([40, 40, 255]); await p.waitForTimeout(2500); const blue = await pixels(p, vp);
-    check('colour lights tint the rooms in their colour (red lights: redder, blue lights: bluer)', red.r - red.b > blue.r - blue.b + 4, JSON.stringify({ red, blue }));
+    check('color lights tint the rooms in their color (red lights: redder, blue lights: bluer)', red.r - red.b > blue.r - blue.b + 4, JSON.stringify({ red, blue }));
     // only one LED strip changes colour (nothing else moves): a few frames in, its colour is still on its way, and the
     // view must be drawing at full speed (busy), not idling at 2 fps
     const midway = await p.evaluate(async () => {
@@ -105,7 +105,7 @@ try {
     const fading = await settled();
     for (let i = 0; i < 40 && await settled() > 0.01; i++) await p.waitForTimeout(250);
     const left = await settled();
-    check('while a light\'s colour fades to a new one, the view keeps drawing at full speed, and the fade finishes', midway === true && fading > 0.01 && left <= 0.01, JSON.stringify({ midway, fading, left }));
+    check('while a light\'s color fades to a new one, the view keeps drawing at full speed, and the fade finishes', midway === true && fading > 0.01 && left <= 0.01, JSON.stringify({ midway, fading, left }));
     // the lights back as they were (their own colours, not the last blue / green): the light pool test below measures
     // the warm light a room has, and a blue pool barely brightens the floor
     await p.evaluate(async orig => { const h = card._hass._raw || card._hass; card.hass = { ...h, states: JSON.parse(orig) }; await new Promise(r => setTimeout(r, 300)); }, orig);
@@ -195,15 +195,15 @@ try {
     const box = await rectOf(p, '.sh-card'), stage = await rectOf(p, '.stage-top'), view = await rectOf(p, '#viewport');
     // a strip of the card's own surface, right of the title (no text, no buttons)
     const surface = await pixels(p, { x: box.x + 6, y: view.y - 8, width: 120, height: 4 });
-    check(`${name}: the card's background is the theme's card colour`, near(surface, card), JSON.stringify(surface));
+    check(`${name}: the card's background is the theme's card color`, near(surface, card), JSON.stringify(surface));
     const title = await pixels(p, { x: stage.x + 56, y: stage.y + 6, width: 140, height: 20 });
-    check(`${name}: the title is drawn in the theme's text colour`, dark ? title.lum > surface.lum + 12 : title.lum < surface.lum - 12, JSON.stringify({ title, surface }));
+    check(`${name}: the title is drawn in the theme's text color`, dark ? title.lum > surface.lum + 12 : title.lum < surface.lum - 12, JSON.stringify({ title, surface }));
     const pic = await pixels(p, { x: view.x + 20, y: view.y + 20, width: view.width - 40, height: view.height - 40 });
     check(`${name}: the 3D picture stays dark and drawn`, pic.lum < 110 && pic.colours > 80, JSON.stringify(pic));
     await p.evaluate(() => card._select('living_room')); await p.waitForTimeout(700);
     const dr = await rectOf(p, '#drawer');
     const pop = await pixels(p, { x: dr.x + dr.width - 30, y: dr.y + 90, width: 20, height: 10 });
-    check(`${name}: the room pop-up uses the theme's card colour`, near(pop, card, 16), JSON.stringify(pop));
+    check(`${name}: the room pop-up uses the theme's card color`, near(pop, card, 16), JSON.stringify(pop));
     check(`no page errors (${name})`, !p.errors.length, p.errors.join(' | '));
     await p.close();
   }
@@ -225,7 +225,7 @@ try {
     for (let i = 0; i < 20; i++) { await p.waitForTimeout(300); const n = await rectOf(p, '.card'); if (JSON.stringify(n) === JSON.stringify(cd)) break; cd = n; }
     const on = await rectOf(p, '.tb.on');
     const surface = await pixels(p, { x: cd.x + cd.width - 40, y: cd.y + cd.height - 14, width: 20, height: 6 });
-    check('Home Assistant theme: the cards are drawn in the theme\'s card colour', near(surface, [29, 20, 36], 10), JSON.stringify(surface));
+    check('Home Assistant theme: the cards are drawn in the theme\'s card color', near(surface, [29, 20, 36], 10), JSON.stringify(surface));
     const tab = await pixels(p, { x: on.x + 4, y: on.y + 3, width: 8, height: 4 });
     check('Home Assistant theme: the selected tab is tinted with the theme\'s orange accent', tab.r > tab.g + 15 && tab.g > tab.b, JSON.stringify(tab));
     check('no page errors (Home Assistant theme)', !p.errors.length, p.errors.join(' | '));
@@ -256,6 +256,20 @@ try {
   const zoomed = await pixels(p, view);
   check('zooming on a room changes the picture (the camera moved in)', Math.abs(zoomed.lum - whole.lum) > 3 || Math.abs(zoomed.colours - whole.colours) > 40, JSON.stringify({ whole, zoomed }));
   check('no page errors (room zoom)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+
+  // a fireplace's flame lights the room in its colour (the wall and the floor by it), and stops when it is out
+  p = await open('?config=demo&card=3d');
+  await p.evaluate(() => { card.style.cssText = 'display:block;height:560px'; card.layout = 'grid'; });
+  const lit = async (on, colour) => {
+    await p.evaluate(async ([on, colour]) => {
+      if (!card._config.house.rooms.some(r => r.name === 'Den')) card.setConfig({ ...card._config, christmas: 'off', house: { rooms: [{ name: 'Den', rects: [[0, 0, 4, 3]], furniture: [{ type: 'fireplace', x: 2, z: 0.3, facing: 's', entity: 'light.fire' }] }] } });
+      const h = window.hassObj; card.hass = { ...h, states: { ...h.states, 'light.fire': { entity_id: 'light.fire', state: on ? 'on' : 'off', attributes: { brightness: 255, rgb_color: colour, color_mode: 'rgb', supported_color_modes: ['rgb'] }, last_changed: '', last_updated: '' } } };
+    }, [on, colour]); await p.waitForTimeout(1500); await p.evaluate(() => { const S = card._three; for (const o of [S.goal, S.orbit]) Object.assign(o, { theta: 0.2, phi: 0.8, radius: 4.5 }); S._dirty = true; }); await p.waitForTimeout(2000); return pixels(p, await rectOf(p, '#viewport'));
+  };
+  const out = await lit(false, [255, 120, 20]), red = await lit(true, [255, 60, 0]), blue = await lit(true, [0, 60, 255]);
+  check('a fireplace lights the room in its flame\'s color, and nothing when it is out', red.r - red.b > out.r - out.b + 6 && blue.b - blue.r > out.b - out.r + 6, JSON.stringify({ out, red, blue }));
+  check('no page errors (fireplace)', !p.errors.length, p.errors.join(' | '));
   await p.close();
   }
 } finally { await browser.close(); server.close(); }

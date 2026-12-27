@@ -1,12 +1,18 @@
-// What a door is made of (`material` of a door, gate or garage door): the list, its default colour, how it shines, and its
+// What a door, a cabinet or a counter is made of (`material`): the list (stone only for cabinets and counters), its default colour, how it shines, and its
 // grain. The grain is grey (white = the door's own colour), so any colour can be given to any material. Pure, unit-tested;
-// scene.js puts the grain on the door.
+// scene.js puts the grain on them.
 
 // [value, name, default colour, roughness, metalness]
 export const DOOR_MATERIALS = [
   ['oak', 'Oak', '#c69c6d', 0.6, 0], ['pine', 'Pine', '#ddb67f', 0.65, 0], ['walnut', 'Walnut', '#8a5a3a', 0.5, 0], ['dark', 'Dark wood', '#5a3d2e', 0.45, 0],
   ['planks', 'Wood planks', '#9a7048', 0.75, 0], ['painted', 'Painted', '#f1f1ee', 0.35, 0], ['metal', 'Metal', '#b4bac2', 0.3, 0.4]];
-export const doorMaterial = v => DOOR_MATERIALS.find(m => m[0] === String(v ?? '').trim().toLowerCase()) || null;
+// a cabinet's and a counter's (furniture `box` and `block`): the same, and stone
+export const PIECE_MATERIALS = [...DOOR_MATERIALS, ['marble', 'Marble', '#efedea', 0.2, 0], ['granite', 'Granite', '#a9a7a6', 0.3, 0]];
+const find = (list, v) => list.find(m => m[0] === String(v ?? '').trim().toLowerCase()) || null;
+export const doorMaterial = v => find(DOOR_MATERIALS, v);
+export const pieceMaterial = f => (['box', 'block'].includes(f?.type) ? find(PIECE_MATERIALS, f.material) : null);
+export const pieceColor = f => pieceMaterial(f)?.[2] || '#8b6b45'; // a cabinet's or counter's when none is given
+export const isStone = kind => kind === 'marble' || kind === 'granite'; // no grain to run along
 
 // a door's colour when none is given (`color`): its material's, else a glass door's is its frame's, a garage door's its curtain's
 export const doorColor = d => doorMaterial(d.material)?.[2] || (!d.gate && d.garage ? '#cbd5e1' : !d.gate && (d.style === 'glass' || d.style === 'sliding') ? '#3f4752' : d.main ? '#5b3a1e' : '#6b4423');
@@ -24,9 +30,29 @@ export function grainUV(uv, w, h, d, along, ox = 0, oy = 0) {
   return out;
 }
 
+// marble's veins, granite's specks
+function stone(kind, n, rnd) {
+  const P = 2 * Math.PI, ph = Array.from({ length: 12 }, () => rnd() * P), px = new Float32Array(n * n).fill(1);
+  if (kind === 'marble') {
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = i / n, y = j / n, S = (a, b, k) => Math.sin(P * (a * x + b * y) + ph[k]);
+      const bend = 0.8 * S(1, -1, 0) + 0.5 * S(2, 1, 1) + 0.22 * S(-3, 4, 2) + 0.1 * S(7, 5, 3) + 0.05 * S(-13, 11, 4) + 0.025 * S(23, 19, 5);
+      const vein = (v, w) => Math.exp(-Math.abs(Math.sin(v / 2)) / w), main = P * (x + y) + bend * 1.45, thin = P * (3 * x + y) + bend * 3.1 + S(1, 2, 6); // thin lines the bend sends wandering
+      px[j * n + i] = 0.96 + 0.02 * S(1, 1, 7) - 0.3 * vein(main, 0.022) * (0.6 + 0.4 * S(2, -1, 8)) - 0.13 * vein(thin, 0.03) * (0.5 + 0.5 * S(1, 2, 9)) - 0.09 * vein(main + 0.25 * S(3, -2, 10), 0.22);
+    }
+  } else {
+    for (let k = 0; k < Math.round(n * n * 0.09); k++) {
+      const cx = Math.floor(rnd() * n), cy = Math.floor(rnd() * n), r = 0.6 + rnd() * rnd() * 2.4 * (n / 512), v = rnd() < 0.3 ? 0.25 + rnd() * 0.2 : 0.65 + rnd() * 0.5, m = Math.ceil(r);
+      for (let b = -m; b <= m; b++) for (let a = -m; a <= m; a++) if (a * a + b * b <= r * r) px[((cy + b + n) % n) * n + (cx + a + n) % n] = v;
+    }
+  }
+  return Uint8ClampedArray.from(px, v => v * 255);
+}
+
 // The grain as n × n greys (0…255), running down the picture; it repeats without a seam both ways. null: a smooth material.
 export function grain(kind, n = 512, rnd = Math.random) {
-  if (!doorMaterial(kind) || kind === 'painted') return null;
+  if (!find(PIECE_MATERIALS, kind) || kind === 'painted') return null;
+  if (isStone(kind)) return stone(kind, n, rnd);
   const px = new Float32Array(n * n), P = 2 * Math.PI, at = (x, y) => ((y % n + n) % n) * n + (x % n + n) % n;
   const ph = Array.from({ length: 8 }, () => rnd() * P), near = v => v - Math.round(v); // the shortest way round the repeat
   const knots = kind === 'pine' ? Array.from({ length: 3 }, (_, i) => [(i + 0.2 + rnd() * 0.6) / 3, rnd(), 0.018 + rnd() * 0.014]) : [];

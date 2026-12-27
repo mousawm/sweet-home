@@ -228,7 +228,7 @@ try {
       return out;
     });
     const near = (a, b) => Math.abs(a - b) < 0.01;
-    check('light colours: rgb_color read as sRGB (128 → 0.216 linear), a ceiling lamp at 10 % brightness is dim, and two TV lights mix', near(r.colR, 0.2158) && near(r.colB, 1) && near(r.t, 0.15 + 0.85 * 26 / 255) && r.tvR > 0.3 && r.tvB > 0.3 && near(r.tintR, 0.2158), JSON.stringify(r));
+    check('light colors: rgb_color read as sRGB (128 → 0.216 linear), a ceiling lamp at 10 % brightness is dim, and two TV lights mix', near(r.colR, 0.2158) && near(r.colB, 1) && near(r.t, 0.15 + 0.85 * 26 / 255) && r.tvR > 0.3 && r.tvB > 0.3 && near(r.tintR, 0.2158), JSON.stringify(r));
   }
   { // a room with a strip per light (each on its own wall) settles once the strips have faded in: the 3D view stops
     // drawing at full speed (strips / spots drawn per light used to count as still changing for as long as they were on)
@@ -256,7 +256,7 @@ try {
       const out = { tint: row?.classList.contains('tint'), lc: row?.style.getPropertyValue('--lc'), offTint: off ? off.classList.contains('tint') : false };
       card._select(null); return out;
     });
-    check('a light\'s row takes the bulb\'s colour while it is on (rows of lights that are off stay plain)', r.tint && r.lc === 'rgb(255,170,90)' && !r.offTint, JSON.stringify(r));
+    check('a light\'s row takes the bulb\'s color while it is on (rows of lights that are off stay plain)', r.tint && r.lc === 'rgb(255,170,90)' && !r.offTint, JSON.stringify(r));
   }
   { // the same colour everywhere else a light shows: the Media tab's TV light (row, slider, pill), a light among the Media card's
     // buttons, a light in a room's furniture rows, the room label's bulb icon and the lamp's badge in the 3D view
@@ -280,7 +280,7 @@ try {
       return out;
     });
     const C = 'rgb(255,170,90)';
-    check('the Media tab\'s TV light, a light button, furniture rows, the room label\'s bulb and a lamp\'s badge take the bulb\'s colour (plain when off)', ['row', 'wrap', 'slider', 'button', 'badge'].every(k => r[k] === C) && r.pill?.includes(C) && !!r.label && r.ent && r.off, JSON.stringify(r));
+    check('the Media tab\'s TV light, a light button, furniture rows, the room label\'s bulb and a lamp\'s badge take the bulb\'s color (plain when off)', ['row', 'wrap', 'slider', 'button', 'badge'].every(k => r[k] === C) && r.pill?.includes(C) && !!r.label && r.ent && r.off, JSON.stringify(r));
   }
   { // the light look: a white light's row, slider and words, the "Light on" pill and a button stand out from the white card
     const r = await p.evaluate(async () => {
@@ -1063,7 +1063,7 @@ try {
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('tabs: a swipe on the footer or the empty space under the cards changes tab, not one on the header', r === true, r); }
   await p.evaluate(() => card._setTab('car')); await p.waitForTimeout(150);
-  check('EV charging card on the Car tab: name, charging power, battery and range, colour', await p.evaluate(() => {
+  check('EV charging card on the Car tab: name, charging power, battery and range, color', await p.evaluate(() => {
     const c = card.shadowRoot.getElementById('car'), t = c?.textContent || '', v = card.shadowRoot.getElementById('vehicle')?.textContent || '';
     return c.style.display !== 'none' && v.includes('Model Y') && t.includes('7.20') && t.includes('64%') && t.includes('310') && !!c.querySelector('stop[stop-color="#dc2626"]');
   }));
@@ -1233,7 +1233,14 @@ try {
       const m = card._three.doors.slice(0, 6).map(x => x.mat), out = [m.map(x => x.color.getHexString() + (x.map ? '+' : '')).join(), m[0].map === m[1].map, m[0].map !== m[2].map, m[3].metalness].join(' ');
       card.setConfig(JSON.parse(keep)); await settle({ still: true }); return out;
     });
-    check('doors, gates and garage doors take their `material`: its colour and grain, tinted by `color`', r === 'c69c6d+,ff0000+,9a7048+,b4bac2+,f1f1ee,6b4423 true true 0.4', JSON.stringify(r));
+    check('doors, gates and garage doors take their `material`: its color and grain, tinted by `color`', r === 'c69c6d+,ff0000+,9a7048+,b4bac2+,f1f1ee,6b4423 true true 0.4', JSON.stringify(r));
+    const f = await p.evaluate(async () => {
+      const keep = JSON.stringify(card._config), c = JSON.parse(keep); const P = (type, x, o) => ({ type, x, z: 1, w: 0.5, d: 0.5, h: 0.9, ...o });
+      c.house.rooms[0].furniture = [P('block', 1, { material: 'marble' }), P('box', 2, { material: 'oak', color: '#ff0000' }), P('box', 3, { material: 'painted' }), P('block', 4, {}), P('sofa', 5, { material: 'oak' })]; card.setConfig(c); await settle({ still: true });
+      const at = i => card._three.pick.filter(m => m.userData.fi === card._model.furniture[i].idx).map(m => m.material), k = card._model.furniture.findIndex(x => x.type === 'block'), out = [0, 1, 2, 3].map(i => at(k + i)[0]).map(m => m.color.getHexString() + (m.map ? '+' : '')).join() + ' ' + at(k + 4).some(m => m.map);
+      card.setConfig(JSON.parse(keep)); await settle({ still: true }); return out;
+    });
+    check('a cabinet and a counter take their `material` too, stone included; other furniture does not', f === 'efedea+,ff0000+,f1f1ee,8b6b45 false', JSON.stringify(f));
   }
   { // door_flash: false: an open door is shown open without the red pulse (default: it pulses)
     const r = await p.evaluate(async () => {
@@ -1553,7 +1560,7 @@ try {
     el.editMode = false; return quick && later || JSON.stringify({ quick, later });
   }) === true);
   check('nothing is loaded from outside (fonts are bundled)', !p.outside.length, p.outside.join(' '));
-  check('a °F home: 72 °F is the colour of 22 °C (comfortable), not of a heat wave', await p.evaluate(async () => {
+  check('a °F home: 72 °F is the color of 22 °C (comfortable), not of a heat wave', await p.evaluate(async () => {
     const h = window.hassObj, col = async (t, unit) => { card.hass = { ...h, config: { ...(h.config || {}), unit_system: { temperature: unit } }, states: { ...h.states, 'sensor.living_room_temperature': { ...h.states['sensor.living_room_temperature'], state: String(t) } } }; await new Promise(r => setTimeout(r, 200)); card._select('living_room'); await new Promise(r => setTimeout(r, 200)); return card.shadowRoot.querySelector('#drawer .dstats b')?.style.color; };
     const f = await col(71.6, '°F'), c = await col(22, '°C'), hot = await col(71.6, '°C'); card._select(null); card.hass = h;
     return f && f === c && f !== hot;
@@ -1730,6 +1737,37 @@ try {
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('kitchen appliances: doors open, windows glow, steam and drums run with their entities; a kettle sits on the counter; a tap opens the piece', r === true, r); }
   check('no page errors (appliances)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+
+  // fireplaces: the flames in 3D and on their own card follow the device's settings, whichever of its entities is linked
+  p = await open('?config=demo');
+  { const r = await p.evaluate(async () => {
+    const { brands } = await import('/test/brands.mjs'), B = brands(), base = window.hassObj, out = {}, calls = (window.calls = []);
+    const mk = (over = {}) => ({ ...base, states: { ...base.states, ...B.states, ...Object.fromEntries(Object.entries(over).map(([k, v]) => [k, { ...B.states[k], ...(typeof v === 'object' ? { ...v, attributes: { ...B.states[k].attributes, ...v.attributes } } : { state: String(v) }) }])) }, entities: { ...base.entities, ...B.entities }, devices: { ...base.devices, ...B.devices }, areas: { ...base.areas, den: { area_id: 'den', name: 'Den' } } });
+    const piece = (x, style, o) => ({ type: 'fireplace', x, z: 0.3, facing: 's', style, ...o });
+    card.setConfig({ ...card._config, house: { rooms: [{ name: 'Den', area: 'den', rects: [[0, 0, 10, 4]], furniture: [piece(1, 'mantel', { entity: 'light.intelli_lights' }), piece(3, 'linear', { entity: 'switch.electric_power' }), piece(5, 'stove', { entity: 'climate.pellet' }), piece(7, 'stove', { lit: true }), piece(9, 'mantel', {})] }] } });
+    card.hass = mk(); await settle();
+    const s = () => card._three, F = i => s().fires[i], R = card.shadowRoot, sheet = () => R.querySelector('#sheet .sheet'), q = x => sheet()?.querySelector(x), txt = () => sheet()?.textContent || '', last = () => JSON.stringify(calls[calls.length - 1] || null), flames = () => sheet().querySelectorAll('.firesvg .fl').length;
+    out.built = s().fires.length === 5 && F(3).S.on && card._model.furniture[4].entities.length === 1; // the one left over follows the only fireplace no piece has (Proflame)
+    out.burns = await until(() => F(0).now?.a > 0.95 && F(0).parts.flames[0].m.visible && F(0).rl.intensity > 0.5);
+    const c = i => F(i).now.c.map(x => x[1].getHexString()), warm = F(0).rl.color; out.warm = warm.r > warm.b * 2; out.two = F(1).now.two > 0.9 && c(1)[0] !== c(1)[1];
+    // higher, lower, another colour, the light, the front burner, out
+    const h0 = F(0).now.h; card.hass = mk({ 'number.intelli_flame_control': 5, 'select.electric_flammenfarbe': 'blue', 'switch.proflame_front_burner': 'on', 'light.electric_oberlicht': 'on' });
+    out.higher = await until(() => F(0).now.h > h0 + 0.2); out.blue = await until(() => F(1).rl.color.b > F(1).rl.color.r * 2); out.front = await until(() => F(4).parts.flames[1].m.visible); out.lamp = await until(() => F(1).parts.lampMat.emissiveIntensity > 1.5);
+    card.hass = mk({ 'binary_sensor.intelli_flame': 'off', 'switch.intelli_flame': 'off' }); out.out = await until(() => !F(0).parts.flames[0].m.visible && F(0).rl.intensity < 0.01 && F(0).parts.pilot.visible && F(0).parts.lampMat.emissiveIntensity > 1);
+    // its card: on asks twice, off does not; the settings
+    card._selectFurn(0); await settle(); out.off = /Hearth/.test(txt()) && /Pilot lit/.test(txt()) && flames() === 0 && /Fan error/i.test(txt()); let n = calls.length; q('[data-op="power"][data-id="switch.intelli_flame"]').click(); out.asks = calls.length === n; q('[data-op="power"][data-id="switch.intelli_flame"]').click(); out.on = /"homeassistant","turn_on".*switch.intelli_flame/.test(last());
+    card.hass = mk(); await settle(); out.card = /Burning/.test(txt()) && /Flame 3 of 5/.test(txt()) && /Goes out at/.test(txt()) && flames() > 0 && !!q('[data-pct="fan.intelli_fan"]') && !!q('[data-bright="light.intelli_lights"]') && /Thermostat/.test(txt());
+    const sl = q('[data-num="number.intelli_flame_control"]'); sl.value = 5; sl.dispatchEvent(new Event('change', { bubbles: true })); out.height = /"number","set_value".*"value":5/.test(last());
+    n = calls.length; q('[data-op="power"][data-id="switch.intelli_flame"]').click(); out.offOnce = calls.length === n + 1 && /turn_off/.test(last());
+    const th = () => q('[data-op="power"][data-id="climate.intelli"]'); n = calls.length; th().click(); out.heatAsks = calls.length === n; th().click(); out.heat = /"climate","turn_on"/.test(last());
+    card._closeSheet(); card._selectFurn(1); await settle(); const sw = [...sheet().querySelectorAll('.fsw .sw')]; out.colours = sw.length === 7 && sw[2].classList.contains('swcur'); sw[3].click(); out.pick = /"select","select_option".*"option":"blue"/.test(last());
+    card._openInfo('dev:pellet'); await settle(); out.stove = /Lighting up/.test(txt()) && /Low fuel/i.test(txt()) && /Temperature/.test(txt()); card._closeSheet();
+    // in the room's panel
+    card._select('den'); await settle(); const rows = [...R.querySelectorAll('#drawer .aprow')].map(x => x.textContent); out.rows = rows.length === 4 && rows.some(x => /Fan error/i.test(x)) && rows.some(x => /Burning/.test(x));
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('fireplaces: flames, their light, colors, embers and lamp follow the settings in 3D and on the card; lighting one asks twice', r === true, r); }
+  check('no page errors (fireplaces)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
   // device cards: each brand's appliances (brands.mjs) in the room panel and in 3D, their cards and what is tapped on them
@@ -2048,7 +2086,7 @@ try {
       editor._config.house.doors = JSON.parse(keep); editor._dsel = it; editor._emit(); editor._render(); await wait(20);
       const got = JSON.stringify(out), want = JSON.stringify({ def: '#6b4423', none: false, main: '#5b3a1e,false', red: '#ff0000', shown: '#ff0000', typed: '#00aaff', pasted: '#00aaff', empty: false, back: false });
       return got === want || got;
-    }); check('a door\'s Colour: picked, typed, copied onto another door, back to the default (which is not saved)', r === true, r); }
+    }); check('a door\'s Color: picked, typed, copied onto another door, back to the default (which is not saved)', r === true, r); }
   { // two forms one under the other: 24px between them, like the fields of one form; people in the room keeps clear of the box below it
     const r = await p.evaluate(async () => {
       const keep = [editor._step, editor._mode, editor._sel, editor._dsel], wait = ms => new Promise(r => setTimeout(r, ms)), bad = []; let n = 0;
@@ -2068,9 +2106,9 @@ try {
   { // a door's Material: saved, the picker follows its colour; a colour stays when the material changes; Default removes it
     const r = await p.evaluate(() => {
       const d = () => editor._config.house.doors.at(-1), q = n => editor.querySelector(`.sh-ditem ha-form [name=${n}]`), out = [], mat = v => { const s = q('material'); s.value = v; s.dispatchEvent(new Event('change')); out.push([d().material, d().color, q('color').value].join()); };
-      out.push(q('material').options.length); mat('walnut'); mat('metal'); const c = q('color'); c.value = '#ff0000'; c.dispatchEvent(new Event('change')); mat('oak'); const k = editor.querySelector('.sh-ditem .sh-cols [data-ci]'); k.value = ''; k.dispatchEvent(new Event('change')); mat(q('material').options[0].value);
+      out.push(q('material').options.length); mat('walnut'); mat('metal'); const c = q('color'); c.value = '#ff0000'; c.dispatchEvent(new Event('change')); mat('oak'); editor.querySelector('.sh-ditem .sh-cols [data-cr]').click(); mat(q('material').options[0].value);
       return out.join(' ') + ('material' in d() ? ' kept' : '');
-    }); check('a door\'s Material: saved with its own colour shown, a colour of yours stays, Default removes it', r === '8 walnut,,#8a5a3a metal,,#b4bac2 oak,#ff0000,#ff0000 ,,#6b4423', r); }
+    }); check('a door\'s Material: saved with its own color shown, a color of yours stays, Default removes it', r === '8 walnut,,#8a5a3a metal,,#b4bac2 oak,#ff0000,#ff0000 ,,#6b4423', r); }
   { // a window's "Bottom of the glass": a slider (0.75 m by default) that writes the window's 6th item, and drops it at 0.75
     const had = await p.evaluate(() => Array.isArray(editor._config.house.windows) ? editor._config.house.windows.length : null);
     await p.evaluate(() => { editor._dtool = 'window'; editor._dsel = null; editor._render(); }); // nothing selected, so the drag draws
@@ -2183,6 +2221,14 @@ try {
     await p.evaluate(() => editor.querySelector('[data-rlsw]').click());
     check('…All-lights switch (only with the lights_switch option on): off writes lights_switch: false, on removes it', lswHidden && lswOff === false && !('lights_switch' in (await room0())));
     await p.evaluate(() => { delete editor._config.lights_switch; editor._render(); });
+  // a fireplace: its type's fields, the shelf's colour only on a mantelpiece, crystals or logs by type, Always burning only with nothing linked
+  { const r = await p.evaluate(async () => {
+    const keep = JSON.stringify(editor._config), was = [editor._sel, editor._mode], out = {}; editor._sel = 0; const room = editor._config.house.rooms[0]; room.furniture = [{ type: 'fireplace', x: 2, z: 2, w: 1.3, d: 0.42, facing: 's', style: 'mantel' }]; editor._fsel = 0; editor._mode = 'furniture'; editor._render();
+    const f = () => editor._config.house.rooms[0].furniture[0], field = n => editor.querySelector(`.sh-piece ha-form [name=${n}]`), pick = (n, v) => { const x = field(n); x.value = v; x.dispatchEvent(new Event('change')); };
+    out.mantel = !!field('c_top') && !field('y') && !!field('lit') && field('fuel').value === 'logs'; pick('style', 'linear'); out.linear = f().w === 1.5 && !field('c_top') && !!field('y') && field('fuel').value === 'crystals' && f().fuel === undefined;
+    pick('fuel', 'stones'); pick('style', 'stove'); out.kept = f().fuel === 'stones' && f().w === 0.58; f().entity = 'switch.fire'; editor._render(); out.linked = !field('lit');
+    editor._config = JSON.parse(keep); [editor._sel, editor._mode] = was; editor._fsel = null; editor._emit(); editor._render(); return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('a fireplace in the editor: its fields follow its type; what it burns is kept only when picked', r === true, r); }
   { const r = await p.evaluate(async () => {
     // device cards: the option, and what a room's Devices and Furniture say about the appliances found
     const { brands } = await import('/test/brands.mjs'), B = brands(), h = window.hassObj, keep = JSON.stringify(editor._config), out = {};
@@ -3244,20 +3290,28 @@ try {
   await p.evaluate(() => { delete editor._config.house.rooms[0].furniture; editor._sel = 0; editor._render(); });
   // a sofa's parts each get a colour: frame and back, seat cushions, pillows
   await p.evaluate(() => { const r = editor._config.house.rooms[0]; r.furniture = [{ type: 'sofa', x: 3, z: 2.5, w: 2, d: 0.9, back: 'n' }]; editor._fsel = 0; editor._render(); });
-  check('a sofa has colours for its seat cushions and pillows, showing the 3D defaults', await p.evaluate(() => { const c = editor.querySelector('ha-form input[name=c_cushion]'), pl = editor.querySelector('ha-form input[name=c_pillow]'); return c?.value === '#64748b' && pl?.value === '#e2e8f0'; }));
+  check('a sofa has colors for its seat cushions and pillows, showing the 3D defaults', await p.evaluate(() => { const c = editor.querySelector('ha-form input[name=c_cushion]'), pl = editor.querySelector('ha-form input[name=c_pillow]'); return c?.value === '#64748b' && pl?.value === '#e2e8f0'; }));
   await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=c_cushion]'); i.value = '#7c3aed'; i.dispatchEvent(new Event('change')); });
   check('…changing the cushions writes only the cushions', await p.evaluate(() => { const f = editor._config.house.rooms[0].furniture[0]; return f.cushion === '#7c3aed' && f.pillow === undefined; }));
   await p.evaluate(() => settle());
   check('…and the 3D sofa uses it', await p.evaluate(() => card._model.furniture.find(f => f.type === 'sofa' && f.room === 'living_room')?.cushion === 0x7c3aed));
   // colour codes: typed in, copied from one piece and pasted onto another
-  check('the sofa\'s colour codes are listed, the cushions with the new code', await p.evaluate(() => [...editor.querySelectorAll('.sh-cols [data-ci]')].map(i => i.value).join() === ',#7c3aed,#e2e8f0'));
+  check('the sofa\'s color codes are listed, the cushions with the new code', await p.evaluate(() => [...editor.querySelectorAll('.sh-cols [data-ci]')].map(i => i.value).join() === ',#7c3aed,#e2e8f0'));
   await p.evaluate(() => { const i = editor.querySelector('.sh-cols [data-ci="0"]'); i.value = 'E2725B'; i.dispatchEvent(new Event('change')); });
-  check('…a typed code (no #, capitals) sets the main colour', await p.evaluate(() => editor._config.house.rooms[0].furniture[0].color === '#e2725b'));
+  check('…a typed code (no #, capitals) sets the main color', await p.evaluate(() => editor._config.house.rooms[0].furniture[0].color === '#e2725b'));
   await p.evaluate(() => { const i = editor.querySelector('.sh-cols [data-ci="0"]'); i.value = 'nope'; i.dispatchEvent(new Event('change')); });
   check('…a bad code is refused and the old one put back', await p.evaluate(() => editor._config.house.rooms[0].furniture[0].color === '#e2725b' && editor.querySelector('.sh-cols [data-ci="0"]').value === '#e2725b'));
   await p.evaluate(() => { const r = editor._config.house.rooms[0]; editor.querySelector('[data-ccopy]').click(); r.furniture.push({ type: 'sofa', x: 3, z: 4, w: 2, d: 0.9, back: 'n' }, { type: 'chair', x: 1, z: 4 }); editor._fsel = 1; editor._render(); editor.querySelector('[data-cpaste]').click(); editor._fsel = 2; editor._render(); editor.querySelector('[data-cpaste]').click(); });
-  check('…Copy colours / Paste colours gives another sofa the same colours, and a chair the main one', await p.evaluate(() => { const [, s, c] = editor._config.house.rooms[0].furniture; return s.color === '#e2725b' && s.cushion === '#7c3aed' && s.pillow === '#e2e8f0' && c.color === '#e2725b' && c.seat === undefined; }));
+  check('…Copy colors / Paste colors gives another sofa the same colors, and a chair the main one', await p.evaluate(() => { const [, s, c] = editor._config.house.rooms[0].furniture; return s.color === '#e2725b' && s.cushion === '#7c3aed' && s.pillow === '#e2e8f0' && c.color === '#e2725b' && c.seat === undefined; }));
   await p.evaluate(() => { editor._config.house.rooms[0].furniture.splice(1); editor._fsel = 0; editor._emit(); editor._render(); });
+  // back to the default color with a tap, for the main color and a part; a counter's material brings its own color, which is not saved
+  { const r = await p.evaluate(() => {
+    const f = () => editor._config.house.rooms[0].furniture[0], keep = JSON.stringify(f()), reset = i => editor.querySelector(`.sh-cols [data-cr="${i}"]`), out = {}, q = n => editor.querySelector(`.sh-piece ha-form [name=${n}]`), pick = (n, v) => { const x = q(n); x.value = v; x.dispatchEvent(new Event('change')); };
+    out.can = !reset(0).disabled && !reset(1).disabled && reset(2).disabled; reset(0).click(); reset(1).click(); out.reset = !('color' in f()) && !('cushion' in f()) && reset(0).disabled && reset(1).disabled;
+    editor._config.house.rooms[0].furniture[0] = { type: 'block', x: 3, z: 3, w: 2, d: 0.6 }; editor._render(); out.plain = q('color').value === '#8b6b45' && !f().color; pick('material', 'marble'); out.marble = f().material === 'marble' && !f().color && q('color').value === '#efedea' && /239, 237, 234/.test(editor.querySelector('.sh-cols .sw').style.background);
+    pick('color', '#102030'); pick('material', 'oak'); out.kept = f().color === '#102030'; reset(0).click(); out.own = !f().color && q('color').value === '#c69c6d'; pick('material', ''); out.none = !('material' in f()) && !f().color;
+    editor._config.house.rooms[0].furniture[0] = JSON.parse(keep); editor._emit(); editor._render(); return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('Color codes: a tap brings back the default color; a counter\'s material sets its color until one is picked', r === true, r); }
   // the same for a counter (written with corners, as the suggested kitchen set writes it) and a counter at its default size
   for (const piece of [{ type: 'block', from: [1, 1], to: [3.5, 1.6], h: 0.9 }, { type: 'block', x: 3, z: 3, w: 2, d: 0.6 }]) {
     await p.evaluate(pc => { const r = editor._config.house.rooms[0]; r.furniture = [pc]; editor._fsel = 0; editor._render(); editor.querySelector('[data-turn]').click(); }, piece);
@@ -3290,10 +3344,10 @@ try {
   await drag([1, 1.5], [3, 3.5]);
   await p.evaluate(() => { const s = editor.querySelector('[data-wt]'); s.value = 'half'; s.dispatchEvent(new Event('change')); });
   check('drawing a separate wall at an angle and making it a half wall', await p.evaluate(n => { const w = editor._config.house.extra_walls; return w.length === n + 1 && JSON.stringify(w.at(-1)) === '{"from":[1,1.5],"to":[3,3.5],"type":"half"}'; }, nw));
-  check('separate walls: listed as buttons (kind and length) to pick a thin fence; a trellis fence has a colour', await p.evaluate(async () => {
+  check('separate walls: listed as buttons (kind and length) to pick a thin fence; a trellis fence has a color', await p.evaluate(async () => {
     const n = editor._config.house.extra_walls.length, btn = editor.querySelector(`[data-wpick="${n - 1}"]`); if (!btn) return 'no list';
     const s = editor.querySelector('[data-wt]'); s.value = 'trellis'; s.dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 30));
-    const c = editor.querySelector('[data-wc]'); if (!c) return 'no colour'; c.value = '#336699'; c.dispatchEvent(new Event('change'));
+    const c = editor.querySelector('[data-wc]'); if (!c) return 'no color'; c.value = '#336699'; c.dispatchEvent(new Event('change'));
     const w = editor._config.house.extra_walls.at(-1), ok = w.type === 'trellis' && w.color === '#336699' && /Trellis/.test(editor.querySelector(`[data-wpick="${n - 1}"]`)?.textContent || '');
     const s2 = editor.querySelector('[data-wt]'); s2.value = 'half'; s2.dispatchEvent(new Event('change')); delete editor._config.house.extra_walls.at(-1).color; editor._emit(); editor._render();
     return ok || JSON.stringify(w);
@@ -3470,7 +3524,7 @@ try {
     for (const k of [...root]) if (k.startsWith('--')) root.removeProperty(k);
     card.hass = h; editor._step = 'rooms'; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }); check('editor, Look: Theme Home Assistant: the colours, shadow, font and card-mod card rules of the Home Assistant theme in use (a spooky one, then a light one), no Appearance row', r === true, r); }
+  }); check('editor, Look: Theme Home Assistant: the colors, shadow, font and card-mod card rules of the Home Assistant theme in use (a spooky one, then a light one), no Appearance row', r === true, r); }
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const row = () => editor.querySelector('[data-seg=christmas]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();

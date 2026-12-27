@@ -27,20 +27,21 @@ import { t, setLang, isRTL, uiLang, LANGS } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
+import { FUELS, fuelOf } from './fireart.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
 import { PIECE_GROUPS, groupPieces, groupsOnce, groupFor, findPieces } from './palette.js';
-import { DOOR_MATERIALS, doorColor, doorMaterial } from './doormat.js';
+import { DOOR_MATERIALS, PIECE_MATERIALS, doorColor, doorMaterial, pieceColor, pieceMaterial } from './doormat.js';
 import { movePiece, buildModel, registry, roomWords, roomIcon, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // the full card's themes (`theme`), and what each looks like (the Theme dropdown's help)
 const THEMES = [['classic', 'Classic'], ['terracotta', 'Terracotta'], ['winter', 'Winter'], ['frieren', 'Frieren'], ['carbon', 'Carbon'], ['home-assistant', 'Home Assistant']];
 const THEME_HELP = {
   classic: 'Classic: glass cards on a deep blue night (Appearance: dark, light, or as Home Assistant).',
-  terracotta: 'Terracotta: warm earth colours on textured cards (Appearance: dark, light, or as Home Assistant).',
+  terracotta: 'Terracotta: warm earth colors on textured cards (Appearance: dark, light, or as Home Assistant).',
   winter: 'Winter: icy frosted glass with frost in the corners (Appearance: dark, light, or as Home Assistant).',
   frieren: 'Frieren: a storybook night sky with gold-framed cards and blue flowers (Appearance: dark, light, or as Home Assistant).',
   carbon: 'Carbon: matte graphite cards with raised panels and glowing ring gauges (Appearance: dark, light, or as Home Assistant).',
-  'home-assistant': 'Home Assistant: the colours, shadows, font and card style of the theme picked in your Home Assistant profile (the default one or one from HACS), light or dark as that theme is.',
+  'home-assistant': 'Home Assistant: the colors, shadows, font and card style of the theme picked in your Home Assistant profile (the default one or one from HACS), light or dark as that theme is.',
 };
 // what the Media card's own buttons can be: turned on / off, pressed, or run
 const MEDIA_BTN_DOMAINS = ['switch', 'input_boolean', 'light', 'fan', 'button', 'input_button', 'script', 'scene'];
@@ -131,6 +132,7 @@ const NEW_PIECE = {
   // kitchen and laundry appliances: standing on the floor, or (no height: they sit on it by themselves) on a counter
   fridge: { w: 0.7, d: 0.7, facing: 's', style: 'bottom' }, freezer: { w: 0.6, d: 0.65, facing: 's', style: 'upright' }, oven: { w: 0.6, d: 0.6, facing: 's', style: 'range' }, cooktop: { w: 0.6, d: 0.52, facing: 's' },
   hood: { w: 0.6, d: 0.5, facing: 's', style: 'chimney' }, dishwasher: { w: 0.6, d: 0.6, h: 0.85, facing: 's' }, dryer: { w: 0.6, d: 0.6, h: 0.85, facing: 's' }, airfryer: { w: 0.3, d: 0.36, facing: 's' }, coffee: { w: 0.28, d: 0.38, facing: 's', style: 'espresso' }, kettle: {},
+  fireplace: { w: 1.3, d: 0.42, facing: 's', style: 'mantel' },
   // garden pieces
   path: { w: 1, d: 3, surface: 'stone' }, planter: { w: 2, d: 0.8, h: 0.45, fill: 'bark' }, bench: { w: 1.6, d: 0.6, back: 'n' }, picnic: { w: 1.6, d: 1.8 },
   shed: { w: 2, d: 1.2, h: 2, facing: 's' }, bbq: {},
@@ -143,8 +145,10 @@ const PART_COLORS = {
   sofa: [['cushion', 'Seat cushions', '#64748b'], ['pillow', 'Pillows', '#e2e8f0']],
   bed: [['frame', 'Frame', '#7c5a3c'], ['headboard', 'Headboard', '#e8dcc8'], ['pillow', 'Pillows', '#ffffff']],
   table: [['leg', 'Legs', '#b7a684']], sink: [['top', 'Countertop', '#f8fafc']], nightstand: [['top', 'Top', '#7c5a3c'], ['handle', 'Handles', '#d4b483']], chair: [['seat', 'Seat', '#334155']],
-  curtain: [['rod', 'Rod', '#6b7280']], shed: [['roof', 'Roof', '#3f3f46'], ['door', 'Door', '#614a37']],
+  fireplace: [['top', 'Shelf', '#8a6a4b']], curtain: [['rod', 'Rod', '#6b7280']], shed: [['roof', 'Roof', '#3f3f46'], ['door', 'Door', '#614a37']],
 };
+// (only a mantelpiece has a shelf)
+const partsOf = f => (f.type === 'fireplace' && (f.style || 'mantel') !== 'mantel' ? [] : PART_COLORS[f.type] || []);
 const DIRS = ['n', 'e', 's', 'w'];
 // Security: what a gate / entrance is (its icon), and what a lock locks ('': found from its name)
 const ENTRANCE_KINDS = [['', 'Automatic (from its name)'], ['gate', 'Gate'], ['garage', 'Garage door'], ['barrier', 'Barrier'], ['shutter', 'Shutter'], ['door', 'Door']];
@@ -167,11 +171,12 @@ const sel = opts => ({ select: { mode: 'dropdown', options: opts.map(([value, la
 // kiosk mode: what is hidden from someone
 const KIOSK_SEL = sel([['none', 'Show everything'], ['header', 'Hide the top bar'], ['sidebar', 'Hide the sidebar'], ['both', 'Hide the top bar and the sidebar']]);
 const HOBS = [['induction', 'Glass (induction)'], ['gas', 'Gas']];
+const MATERIAL_OPTS = [['', 'Default'], ...PIECE_MATERIALS.map(([v, n]) => [v, n])];
 const PIECE_FIELDS = {
   toilet: [['facing', sel(DIR_OPTS)]], sink: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)]], shower: [['w', num()], ['d', num()], ['facing', sel(DIR_OPTS)]],
   bathtub: [['w', num()], ['d', num()], ['facing', sel(DIR_OPTS)]], washer: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)]], towel: [['w', num()], ['y', num()], ['facing', sel(DIR_OPTS)]],
   ac: [['style', sel([['wall', 'Wall split'], ['cassette', 'Ceiling cassette'], ['floor', 'Floor standing']])], ['facing', sel(DIR_OPTS)]],
-  box: [['w', num()], ['d', num()], ['h', num()], ['y', num()]], nightstand: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)], ['drawers', num(0, 1, 1, 4, '')], ['lamp', { boolean: {} }], ['plug', { entity: { filter: { domain: ['switch', 'input_boolean'] } } }], ['power', { entity: { filter: { domain: 'sensor' } } }]], charger: [['y', num()], ['plug', { entity: { filter: { domain: ['switch', 'input_boolean'] } } }], ['power', { entity: { filter: { domain: 'sensor' } } }], ['charging_w', num(0, 0.5, 0, 50, 'W')]], block: [['h', num()], ['y', num()], ['opacity', num(0, 0.05, 0.1, 1, '')]], rug: [['w', num()], ['d', num()]],
+  box: [['w', num()], ['d', num()], ['h', num()], ['y', num()], ['material', sel(MATERIAL_OPTS)]], nightstand: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)], ['drawers', num(0, 1, 1, 4, '')], ['lamp', { boolean: {} }], ['plug', { entity: { filter: { domain: ['switch', 'input_boolean'] } } }], ['power', { entity: { filter: { domain: 'sensor' } } }]], charger: [['y', num()], ['plug', { entity: { filter: { domain: ['switch', 'input_boolean'] } } }], ['power', { entity: { filter: { domain: 'sensor' } } }], ['charging_w', num(0, 0.5, 0, 50, 'W')]], block: [['h', num()], ['y', num()], ['opacity', num(0, 0.05, 0.1, 1, '')], ['material', sel(MATERIAL_OPTS)]], rug: [['w', num()], ['d', num()]],
   table: [['w', num()], ['d', num()], ['h', num()]], chair: [['face', sel(DIR_OPTS)]],
   sofa: [['back', sel(DIR_OPTS)], ['arms', sel([['both', 'Both'], ['start', 'Start'], ['end', 'End'], ['none', 'None']])]],
   bed: [['width', num()], ['length', num()], ['head', sel(DIR_OPTS)]], plant: [['kind', sel([['pot', 'Pot plant'], ['palm', 'Palm (fan palm)'], ['banana', 'Banana'], ['fern', 'Fern'], ['shrub', 'Shrub'], ['grass', 'Ornamental grass']])], ['size', num(0, 0.1, 0.2, 3, '×')], ['stems', num(0, 1, 1, 7, '')], ['y', num()]],
@@ -183,6 +188,7 @@ const PIECE_FIELDS = {
   dishwasher: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)]], dryer: [['w', num()], ['d', num()], ['h', num()], ['y', num()], ['facing', sel(DIR_OPTS)]],
   airfryer: [['w', num()], ['d', num()], ['h', num()], ['y', num()], ['facing', sel(DIR_OPTS)]],
   coffee: [['style', sel([['espresso', 'Espresso machine'], ['drip', 'Filter coffee maker']])], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()], ['y', num()]], kettle: [['h', num()], ['y', num()]],
+  fireplace: [['style', sel([['mantel', 'Mantelpiece'], ['linear', 'Modern (wide)'], ['stove', 'Stove']])], ['fuel', sel(FUELS)], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()], ['y', num()], ['lit', { boolean: {} }]],
   // garden pieces
   path: [['surface', sel(SURFACES.map(([v, l]) => [v, l]))], ['w', num()], ['d', num()]], planter: [['fill', sel(SURFACES.map(([v, l]) => [v, l]))], ['h', num()], ['edge', num(0, 0.01, 0.02, 0.4)], ['w', num()], ['d', num()]],
   bench: [['back', sel([...DIR_OPTS, ['none', 'No back']])], ['w', num()], ['d', num()], ['h', num()]], picnic: [['w', num()], ['d', num()]], shed: [['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()]],
@@ -194,19 +200,20 @@ const PIECE_FIELDS = {
 const ENTITY_FILTER = { ac: { domain: 'climate' }, sink: { domain: ['light', 'switch'] }, towel: { domain: ['switch', 'climate', 'input_boolean'] },
   washer: { domain: ['switch', 'sensor', 'binary_sensor', 'input_boolean'] }, shower: { domain: ['switch', 'sensor', 'binary_sensor', 'water_heater', 'input_boolean'] }, lamp: { domain: 'light' }, nightstand: { domain: ['light', 'switch', 'sensor', 'binary_sensor', 'media_player'] }, fan: { domain: 'fan' }, tv: { domain: 'media_player' }, blinds: { domain: 'cover' }, curtain: { domain: 'cover' }, vacuum: { domain: 'vacuum' },
   car: { domain: ['binary_sensor', 'device_tracker', 'person', 'sensor', 'input_boolean'] }, sprinkler: { domain: ['valve', 'switch', 'input_boolean'] },
-  ...Object.fromEntries(APPLIANCES.map(k => [k, { domain: [...(k === 'hood' ? ['fan', 'light'] : []), 'switch', 'sensor', 'binary_sensor', 'input_boolean', ...(['kettle', 'fridge', 'freezer', 'oven'].includes(k) ? ['water_heater', 'climate'] : []), 'select', 'number', 'button'] }])) };
-const ENT_LABEL = { fridge: 'Door sensor (the door opens in 3D), temperatures…', freezer: 'Door sensor (the door opens in 3D), temperatures…', oven: 'Plug, power sensor or status (it glows while it runs)', cooktop: 'Plug, power sensor or status (the zones glow while it runs)',
+  ...Object.fromEntries(APPLIANCES.map(k => [k, { domain: [...(k === 'hood' ? ['fan', 'light'] : []), 'switch', 'sensor', 'binary_sensor', 'input_boolean', ...(['kettle', 'fridge', 'freezer', 'oven'].includes(k) ? ['water_heater', 'climate'] : []), 'select', 'number', 'button'] }])),
+  fireplace: { domain: ['switch', 'climate', 'light', 'input_boolean', 'binary_sensor', 'number', 'select', 'fan', 'sensor'] } };
+const ENT_LABEL = { fireplace: 'Its switch, thermostat or any of its entities (its whole device is followed: flame, color, light, embers, fan…)', fridge: 'Door sensor (the door opens in 3D), temperatures…', freezer: 'Door sensor (the door opens in 3D), temperatures…', oven: 'Plug, power sensor or status (it glows while it runs)', cooktop: 'Plug, power sensor or status (the zones glow while it runs)',
   hood: 'Fan, switch or light (steam rises while it runs, its light glows)', dishwasher: 'Plug, power sensor or status (its light shows while it runs)', dryer: 'Plug, power sensor or status (the drum turns while it runs)', airfryer: 'Plug, power sensor or status (it glows while it runs)',
   coffee: 'Plug, power sensor or status (steam while it runs)', kettle: 'Plug, power sensor or status (steam while it runs)', sink: 'Mirror light (the mirror glows while it is on)', washer: 'Plug, power sensor or status (the drum turns while it runs)',
   shower: 'Water heater, switch or humidity sensor (steam while it is on, or above 70 %)', towel: 'Switch (the rails glow warm while it is on)' };
-const PIECE_LABELS = { w: 'Width', surface: 'Surface', fill: 'Filled with', edge: 'Border thickness', plug: 'Phone charger plug (the phone shows while it charges)', power: 'Charger power sensor (found from the plug when empty)', charging_w: 'Charging above', drawers: 'Drawers', lamp: 'Table lamp on top', trunk: 'Trunk colour', d: 'Depth', h: 'Height', y: 'Height above the floor', width: 'Width', length: 'Length', head: 'Head of the bed', back: 'Back side', arms: 'Arms', face: 'Faces', facing: 'Front faces', size: 'Size', radius: 'Radius', axis: 'Direction', mode: 'Mode', steps: 'Steps', side: 'Curtain panels', inset: 'Distance from the wall', hob: 'Hob', reverse: 'Climbs the other way' };
+const PIECE_LABELS = { fuel: 'In the fire', lit: 'Always burning (a fire with nothing to link)', w: 'Width', surface: 'Surface', fill: 'Filled with', edge: 'Border thickness', plug: 'Phone charger plug (the phone shows while it charges)', power: 'Charger power sensor (found from the plug when empty)', charging_w: 'Charging above', drawers: 'Drawers', lamp: 'Table lamp on top', trunk: 'Trunk color', d: 'Depth', h: 'Height', y: 'Height above the floor', width: 'Width', length: 'Length', head: 'Head of the bed', back: 'Back side', arms: 'Arms', face: 'Faces', facing: 'Front faces', size: 'Size', radius: 'Radius', axis: 'Direction', mode: 'Mode', steps: 'Steps', side: 'Curtain panels', inset: 'Distance from the wall', hob: 'Hob', reverse: 'Climbs the other way' };
 
 // garden pieces. Clearer labels for their fields and main colour; the palette of an outdoor room starts with them
 const ON_TOP = 'Height above the floor (empty: sits on the counter under it)';
 const GARDEN_LABELS = { ...Object.fromEntries(COUNTERTOP.map(k => [k, { y: ON_TOP }])), dryer: { y: 'Height above the floor (empty: sits on the washing machine under it)' },
-  ...Object.fromEntries(['fridge', 'freezer', 'oven', 'hood', 'coffee'].map(k => [k, { style: 'Type', ...(k === 'coffee' ? { y: ON_TOP } : {}) }])), planter: { h: 'Height', edge: 'Border thickness', fill: 'Filled with' }, bench: { h: 'Seat height', back: 'Back side' }, shed: { facing: 'Door faces', h: 'Wall height' },
+  ...Object.fromEntries(['fridge', 'freezer', 'oven', 'hood', 'coffee', 'fireplace'].map(k => [k, { style: 'Type', ...(k === 'coffee' ? { y: ON_TOP } : {}) }])), planter: { h: 'Height', edge: 'Border thickness', fill: 'Filled with' }, bench: { h: 'Seat height', back: 'Back side' }, shed: { facing: 'Door faces', h: 'Wall height' },
   plant: { kind: 'Kind of plant', stems: 'Stems (more than 1: a clump, palms)', y: 'Raised by (empty: sits on a raised bed by itself)' }, path: { surface: 'Surface' } };
-const MAIN_LABEL = { sofa: 'Colour (frame and back)', planter: 'Border colour', bench: 'Timber colour', picnic: 'Timber colour', shed: 'Wall colour', plant: 'Leaf colour' };
+const MAIN_LABEL = { sofa: 'Color (frame and back)', planter: 'Border color', bench: 'Timber color', picnic: 'Timber color', shed: 'Wall color', plant: 'Leaf color' };
 const clone = o => JSON.parse(JSON.stringify(o || {}));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const r2 = v => Math.round(v * 100) / 100;
@@ -1513,7 +1520,7 @@ class SweetHomeCardEditor extends HTMLElement {
       }).join('')}</div>` : ''}
       ${o ? `<div class="sh-ent"><span class="nm">${t('Kind')}</span><select data-wt>${WALL_TYPES.map(([v, l]) => `<option value="${v}" ${(o.type || 'wall') === v ? 'selected' : ''}>${t(l)}</option>`).join('')}</select></div>
       <div class="sh-ent"><span class="nm">${t('Height (m, empty: automatic)')}</span><input data-wh type="number" min="0.2" max="3" step="0.05" value="${o.height ?? ''}"></div>
-      ${o.type === 'trellis' ? `<div class="sh-ent"><span class="nm">${t('Colour')}</span><input data-wc type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(o.color || '') ? o.color : '#1f1f22')}"></div>` : ''}
+      ${o.type === 'trellis' ? `<div class="sh-ent"><span class="nm">${t('Color')}</span><input data-wc type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(o.color || '') ? o.color : '#1f1f22')}"></div>` : ''}
       <div class="sh-ent"><span class="nm">${t('Bend (m, + one side, − the other)')}</span><input data-wb type="number" min="-5" max="5" step="0.1" value="${o.bow ?? ''}"></div>
       <div class="sh-row"><span class="sh-hint">${t('Length')}: ${r2(Math.hypot(o.to[0] - o.from[0], o.to[1] - o.from[1]))} m</span><span style="flex:1"></span><button data-wdel class="del"><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete wall')}</button></div>` : ''}`;
     box.appendChild(d);
@@ -1775,7 +1782,7 @@ class SweetHomeCardEditor extends HTMLElement {
       else if (fx === 'tv' && !r.tv_glow && !arr(r.furniture).some(f => f?.type === 'tv')) sub = `<div class="sh-hint">${t('No TV in this room yet: add one in Furniture and this light glows around it.')}</div>`;
       const col = arr(r.color_lights).includes(id), simple = arr(r.simple_lights).includes(id);
       opts = `<select data-lfx="${id}" title="How it is drawn in 3D">${LIGHT_FX.map(([v, n]) => `<option value="${v}" ${v === fx ? 'selected' : ''}>${t(n)}</option>`).join('')}</select>${this._placeHtml(r, id, GARDEN_FX.includes(fx) ? 'center' : fx || 'center')}
-        <label><input type="checkbox" data-lcol="${id}" ${col ? 'checked' : ''}>${t('Colours')}</label><label><input type="checkbox" data-lsim="${id}" ${simple ? 'checked' : ''}>${t('On / off only')}</label>`;
+        <label><input type="checkbox" data-lcol="${id}" ${col ? 'checked' : ''}>${t('Colors')}</label><label><input type="checkbox" data-lsim="${id}" ${simple ? 'checked' : ''}>${t('On / off only')}</label>`;
     }
     // The name can be changed right here, for this dashboard only; Home Assistant is not changed.
     const own = this._given(id), cur = own || (ok ? R.name(id) : id);
@@ -2121,7 +2128,7 @@ class SweetHomeCardEditor extends HTMLElement {
   // take on the Calendar tab (empty: one of the card's own, in order).
   _calOptions(box, C, kk) {
     const list = arr(C[kk]); if (!list.length) return;
-    box.insertAdjacentHTML('beforeend', `<div class="sh-co-tab"><b>${t('Names and colours')}</b></div><div class="sh-hint">${t('Leave a field empty for the default: the entity’s name, and a colour of its own.')}</div>`);
+    box.insertAdjacentHTML('beforeend', `<div class="sh-co-tab"><b>${t('Names and colors')}</b></div><div class="sh-hint">${t('Leave a field empty for the default: the entity’s name, and a color of its own.')}</div>`);
     list.forEach((e, i) => {
       const id = entityId(e); if (!id) return;
       const o = typeof e === 'object' && e ? e : { entity: id };
@@ -2133,7 +2140,7 @@ class SweetHomeCardEditor extends HTMLElement {
           if (v.icon) obj.icon = v.icon; else delete obj.icon;
           const hx = rgb2hex(v.color); if (hx) obj.color = hx; else delete obj.color;
           C[kk][i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
-        }, { name: 'Name (empty: the entity’s name)', color: 'Colour', icon: 'Icon (empty: from the event)' }, true));
+        }, { name: 'Name (empty: the entity’s name)', color: 'Color', icon: 'Icon (empty: from the event)' }, true));
       box.appendChild(row);
     });
   }
@@ -2721,8 +2728,8 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   // an appliance piece with nothing linked: says which device of the room it follows by itself (as the model does)
   _pieceFollows(slot, r, f, list) {
-    const kinds = f.type !== 'vacuum' && PIECE_KINDS[f.type]; if (!kinds || !r.area || furnEntities(f).length || this._config?.device_cards === false) return;
-    if (list.filter(p => p.type === f.type && !furnEntities(p).length).length !== 1) return;
+    const kinds = f.type !== 'vacuum' && PIECE_KINDS[f.type]; if (!kinds || !r.area || furnEntities(f).length || f.lit === true || this._config?.device_cards === false) return;
+    if (list.filter(p => p.type === f.type && !furnEntities(p).length && p.lit !== true).length !== 1) return;
     const R = this._reg, taken = this._linkedDevs();
     const found = roomAppliances(R, r, discoverRoom(R, r.area).appliances).filter(a => kinds.includes(a.kind) && !taken.has(a.device)); if (found.length !== 1) return;
     const h = document.createElement('div'); h.className = 'sh-hint'; h.dataset.follows = '1'; slot.appendChild(h);
@@ -2740,15 +2747,18 @@ class SweetHomeCardEditor extends HTMLElement {
     f.w = w1; f.d = d1; this._toWall(f);
   }
   _pieceForm(slot, r, f) {
-    const ty = f.type, ck = COLOR_KEY[ty] || 'color', fields = (PIECE_FIELDS[ty] || []).filter(([k]) => !(ty === 'plant' && k === 'stems' && f.kind !== 'palm') && !(ty === 'oven' && k === (f.style === 'built-in' ? 'hob' : 'y'))), mainLabel = MAIN_LABEL[ty] || 'Colour'; // Stems only for a palm
+    const ty = f.type, ck = COLOR_KEY[ty] || 'color', fields = (PIECE_FIELDS[ty] || []).filter(([k]) => !(ty === 'plant' && k === 'stems' && f.kind !== 'palm') && !(ty === 'oven' && k === (f.style === 'built-in' ? 'hob' : 'y')) && !(ty === 'fireplace' && (k === 'y' ? f.style !== 'linear' : k === 'lit' && furnEntities(f).length > 0))), mainLabel = MAIN_LABEL[ty] || 'Color'; // Stems only for a palm
     const ents = furnEntities(f);
-    const parts = PART_COLORS[ty] || [];
+    const parts = partsOf(f);
     const data = { name: f.name || '', entities: ents, badge: f.badge !== false, color: hex2rgb(f[ck]) };
     for (const [k, , d] of parts) data['c_' + k] = hex2rgb(typeof f[k] === 'string' ? f[k] : d);
     for (const [k] of fields) if (f[k] !== undefined) data[k] = f[k];
     if (ty === 'nightstand') { data.lamp = f.lamp !== false; data.drawers ??= 2; }
     if (DEFAULT_STYLE[ty]) data.style ??= DEFAULT_STYLE[ty];
     if (fields.some(([k]) => k === 'hob')) data.hob ??= 'induction';
+    const own = ['box', 'block'].includes(ty) ? pieceColor(f) : null; // the color it has with none given: shown, not saved
+    if (own) { data.material = pieceMaterial(f)?.[0] || ''; data.color ||= hex2rgb(own); }
+    if (ty === 'fireplace') { data.fuel ??= fuelOf(f); data.lit = f.lit === true; }
     // a car with a text sensor (a camera's state, "parked" / "away"…): the exact state that means parked
     const carState = ty === 'car' && ents.length ? this._hass.states[ents[0]]?.state : undefined;
     if (ty === 'car' && ents.length) data.parked_state = f.parked_state != null ? String(f.parked_state) : '';
@@ -2775,33 +2785,35 @@ class SweetHomeCardEditor extends HTMLElement {
       if (v.name) f.name = v.name; else delete f.name;
       if (ty === 'car') { const ps = String(v.parked_state ?? '').trim(); if (ps && ids.length) f.parked_state = ps; else delete f.parked_state; } // empty: on, home, parked… count as parked
       const kind0 = f.kind, style0 = f.style || DEFAULT_STYLE[ty];
-      for (const [k] of fields) { if (v[k] !== undefined && v[k] !== '' && v[k] !== null) f[k] = v[k]; else if (k === 'stems' || APPLIANCES.includes(ty)) delete f[k]; } // cleared: back to the default
+      for (const [k] of fields) { if (v[k] !== undefined && v[k] !== '' && v[k] !== null) f[k] = v[k]; else if (['stems', 'material'].includes(k) || APPLIANCES.includes(ty)) delete f[k]; } // cleared: back to the default
+      if (ty === 'fireplace') { if (!f.lit) delete f.lit; if (f.fuel === fuelOf({ style: style0 })) delete f.fuel; } // kept only when it is not the type's own
       if (ty === 'plant' && (v.y === undefined || v.y === '' || v.y === null)) delete f.y; // cleared: back to sitting on the ground or a raised bed
       for (const k of ['plug', 'power']) if (fields.some(([n]) => n === k) && !v[k]) delete f[k]; // a cleared entity is gone
-      const hx = rgb2hex(v.color); if (hx) f[ck] = hx;
+      const hx = rgb2hex(v.color); if (hx && (hx !== own || (typeof f[ck] === 'string' && hex2rgb(f[ck])))) { if (hx === own) delete f[ck]; else f[ck] = hx; }
       for (const [k, , d] of parts) { const c = rgb2hex(v['c_' + k]); if (c && (c !== d || typeof f[k] === 'string')) f[k] = c; } // the other parts' colours
       if (v.badge === false && (ids.length || ty === 'ac')) f.badge = false; else delete f.badge;
       if (APPLIANCES.includes(ty) && f.style !== style0) this._styleSize(f, style0);
-      const relink = (ids.length > 0) !== (ents.length > 0) || (APPLIANCES.includes(ty) && f.style !== style0) || (ty === 'plant' && f.kind !== kind0); // a new kind of plant redraws the form (Stems for a palm)
+      const relink = (ids.length > 0) !== (ents.length > 0) || (APPLIANCES.includes(ty) && f.style !== style0) || (ty === 'plant' && f.kind !== kind0) || (own && pieceColor(f) !== own); // another material: its color; a new kind of plant redraws the form (Stems for a palm)
       this._emit(typing);
-      if (relink) this._render(); else { const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); this._colourCodes(slot, f, mainLabel); } // a picked colour shows its code
+      if (relink) this._render(); else { const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); this._colourCodes(slot, f, mainLabel, own); } // a picked colour shows its code
     }, { ...PIECE_LABELS, ...(GARDEN_LABELS[ty] || {}), parked_state: carState != null ? t('State that means parked (empty: on, home, parked…; the sensor reads “{0}” now)', carState) : 'State that means parked (empty: on, home, parked…)', entities: ty === 'car' ? 'Car sensor (shows the car while it is parked)' : ty === 'sprinkler' ? 'Valve or switch (sprays water while it is on)' : 'Linked entities (tap the piece in 3D to control them)', badge: 'Show a badge over it in 3D', ...(ty === 'nightstand' ? { facing: 'Drawers face', entities: 'Linked entities (a light makes its lamp glow)' } : {}), ...(ty === 'tv' ? { facing: 'Screen faces' } : {}), ...(ENT_LABEL[ty] ? { entities: ENT_LABEL[ty] } : {}), ...(ty === 'ac' ? { facing: 'Blows towards', style: 'Type', entities: 'Climate entity (empty: the room\'s own)' } : {}), ...(ty === 'charger' ? { entities: 'Linked entities (tap the phone in 3D to control them)' } : {}), ...(f.plug && !f.power ? { power: this._reg.powerOf(f.plug) ? t('Charger power sensor (empty: uses {0})', this._reg.name(this._reg.powerOf(f.plug))) : 'Charger power sensor (none found: the phone shows while the plug is on)' } : {}), color: mainLabel, ...Object.fromEntries(parts.map(([k, l]) => ['c_' + k, l])) }, true));
-    this._colourCodes(slot, f, mainLabel);
+    this._colourCodes(slot, f, mainLabel, own);
   }
   // The piece's colours as hex codes: typed or pasted in, copied one by one, or all copied and pasted onto another piece
   // (the main colour onto its main colour, each part onto the part of the same name).
-  _colourCodes(slot, f, mainLabel) {
-    const ty = f.type, ck = COLOR_KEY[ty] || 'color', parts = PART_COLORS[ty] || [];
+  // `def`: the main color it has with none given, when known (its swatch).
+  _colourCodes(slot, f, mainLabel, def) {
+    const ty = f.type, ck = COLOR_KEY[ty] || 'color', parts = partsOf(f);
     const rows = [...(['path', 'stairs', 'vacuum'].includes(ty) ? [] : [['', ck, mainLabel, undefined]]), ...parts.map(([k, l, d]) => [k, k, l, d])];
     if (!rows.length) return;
     const cur = ([, key, , d]) => (typeof f[key] === 'string' && hex2rgb(f[key]) ? f[key].toLowerCase() : d || '');
     const clip = this._colClip;
     const box = document.createElement('div'); box.className = 'sh-cols';
-    box.innerHTML = `<div class="sh-row"><b style="flex:1">${t('Colour codes')}</b>
-      <button data-ccopy title="${t('Copy all of this piece\'s colours')}"><ha-icon icon="mdi:content-copy"></ha-icon>${t('Copy colours')}</button>
-      <button data-cpaste ${clip ? '' : 'disabled'} title="${clip ? esc(t('Paste the copied colours ({0})', [clip.main, ...Object.values(clip.parts)].filter(Boolean).join(', '))) : t('Copy the colours of another piece first')}"><ha-icon icon="mdi:content-paste"></ha-icon>${t('Paste colours')}</button></div>
-      ${rows.map((r, i) => { const v = cur(r); return `<label class="sh-col"><span class="sw" style="background:${v || 'transparent'}"></span><span class="nm">${esc(t(r[2]))}</span>
-        <input data-ci="${i}" value="${esc(v)}" placeholder="${t('Default')}" spellcheck="false" autocomplete="off" maxlength="7"><button type="button" class="sh-x" data-cc="${i}" title="${t('Copy code')}" ${v ? '' : 'disabled'}><ha-icon icon="mdi:content-copy"></ha-icon></button></label>`; }).join('')}`;
+    box.innerHTML = `<div class="sh-row"><b style="flex:1">${t('Color codes')}</b>
+      <button data-ccopy title="${t('Copy all of this piece\'s colors')}"><ha-icon icon="mdi:content-copy"></ha-icon>${t('Copy colors')}</button>
+      <button data-cpaste ${clip ? '' : 'disabled'} title="${clip ? esc(t('Paste the copied colors ({0})', [clip.main, ...Object.values(clip.parts)].filter(Boolean).join(', '))) : t('Copy the colors of another piece first')}"><ha-icon icon="mdi:content-paste"></ha-icon>${t('Paste colors')}</button></div>
+      ${rows.map((r, i) => { const v = cur(r); return `<label class="sh-col"><span class="sw" style="background:${v || (!r[0] && def) || 'transparent'}"></span><span class="nm">${esc(t(r[2]))}</span>
+        <input data-ci="${i}" value="${esc(v)}" placeholder="${t('Default')}" spellcheck="false" autocomplete="off" maxlength="7"><button type="button" class="sh-x" data-cc="${i}" title="${t('Copy code')}" ${v ? '' : 'disabled'}><ha-icon icon="mdi:content-copy"></ha-icon></button><button type="button" class="sh-x" data-cr="${i}" title="${t('Reset to the default color')}" aria-label="${t('Reset to the default color')}" ${f[r[1]] != null ? '' : 'disabled'}><ha-icon icon="mdi:restore"></ha-icon></button></label>`; }).join('')}`;
     const old = slot.querySelector('.sh-cols'); if (old) old.replaceWith(box); else slot.appendChild(box);
     const put = text => { try { navigator.clipboard?.writeText(text)?.catch?.(() => {}); } catch (e) { /* no clipboard: the card's own copy still works */ } };
     box.querySelectorAll('[data-ci]').forEach(inp => {
@@ -2821,6 +2833,7 @@ class SweetHomeCardEditor extends HTMLElement {
       e.preventDefault(); const r = rows[+b.dataset.cc], v = cur(r); if (!v) return;
       put(v); this._colClip = { main: v, parts: {} }; this._render(); // one code: pasted as a main colour
     }));
+    box.querySelectorAll('[data-cr]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); delete f[rows[+b.dataset.cr][1]]; this._emit(); this._render(); }));
     box.querySelector('[data-ccopy]').addEventListener('click', () => {
       const c = { main: undefined, parts: {} };
       for (const r of rows) { const v = cur(r); if (!v) continue; if (r[0]) c.parts[r[0]] = v; else c.main = v; }
@@ -2866,7 +2879,7 @@ class SweetHomeCardEditor extends HTMLElement {
         }, { sill: 'Bottom of the glass, above the floor (0 = a floor-length window; usual 0.75 m)', top: 'Top of the glass, above the floor (at the wall height: up to the top, as usual)' }));
     }
     if (it.k === 'door') {
-      const d = H.doors[it.i], gd = !d.gate && !!d.garage, def = doorColor(d), codes = () => this._colourCodes(slot, d, 'Colour');
+      const d = H.doors[it.i], gd = !d.gate && !!d.garage, def = doorColor(d), codes = () => this._colourCodes(slot, d, 'Color', doorColor(d));
       slot.appendChild(this._form([
         { name: 'entity', selector: { entity: { domain: d.gate || gd ? ['binary_sensor', 'cover'] : 'binary_sensor' } } },
         ...(d.gate ? [{ name: 'height', selector: { number: { min: 0.5, max: 3, step: 0.05, mode: 'box', unit_of_measurement: 'm' } } }] : []),
@@ -2883,7 +2896,7 @@ class SweetHomeCardEditor extends HTMLElement {
         if (was !== doorColor(d) || mat !== d.material) { this._emit(); this._render(); return; } // another default colour (its material's, the main entrance's)
         if (d.color !== c0) codes();
         this._emit(); const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg);
-      }, gd ? { entity: 'Sensor or cover (optional: the garage door rolls up in 3D while it is open)', material: 'Material', color: 'Colour', main: 'Main entrance' } : d.gate ? { entity: 'Sensor or cover (optional: the gate opens in 3D while it is open)', height: 'Gate height', material: 'Material', color: 'Colour', main: 'Main entrance' } : { entity: 'Contact sensor (optional: the door opens in 3D while it is open)', style: 'Type', material: 'Material', color: 'Colour', main: 'Main entrance' }));
+      }, gd ? { entity: 'Sensor or cover (optional: the garage door rolls up in 3D while it is open)', material: 'Material', color: 'Color', main: 'Main entrance' } : d.gate ? { entity: 'Sensor or cover (optional: the gate opens in 3D while it is open)', height: 'Gate height', material: 'Material', color: 'Color', main: 'Main entrance' } : { entity: 'Contact sensor (optional: the door opens in 3D while it is open)', style: 'Type', material: 'Material', color: 'Color', main: 'Main entrance' }));
       codes(); // as for furniture: typed, copied onto another door, or emptied for the default
     } else if (it.k === 'badge') {
       const b = H.lock_badges[it.i];
@@ -3294,7 +3307,7 @@ class SweetHomeCardEditor extends HTMLElement {
             set(k, next);
           };
           const formLabels = { exclude_devices: 'Hidden devices', exclude_entities: 'Hidden entities', battery_exclude_devices: 'Hidden from low batteries only', battery_threshold: 'Battery alert below', wifi_threshold: 'Weak Wi-Fi below', tunnels: k === 'timeline' ? 'Include Cloudflare tunnels (down while not healthy)' : 'Cloudflare tunnels', device_pulse: 'Include Device Pulse devices (offline while their pings fail)',
-            name: k === 'car' ? 'Name' : undefined, color: 'Colour', charging: 'Charging (on while it charges)', power: 'Charging power', battery: 'Battery level', range: 'Range',
+            name: k === 'car' ? 'Name' : undefined, color: 'Color', charging: 'Charging (on while it charges)', power: 'Charging power', battery: 'Battery level', range: 'Range',
             status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_meter: 'Charger’s energy meter', price: 'Price per kWh', month_start_day: 'Month starts on day', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
             cost_month: 'This month: cost', energy_year: 'This year: energy', cost_year: 'This year: cost',
             model: 'Car model (draws its picture)', device: 'The car’s device (empty: found from the entities below)', image: 'Your own picture of the car from above (URL, e.g. /local/car.png; empty: drawn)',

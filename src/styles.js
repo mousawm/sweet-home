@@ -45,24 +45,24 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 .tabs::-webkit-scrollbar{display:none}
 .tb{position:relative;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:600;color:var(--mu);white-space:nowrap;transition:background .25s;flex:none}
 .tb ha-icon{--mdc-icon-size:19px}
-/* the icon and the label fade themselves, not the button: a lit tab has colours of its own on them, so when it opened they
-   dropped to the button's colour while that was still fading (a flash of grey / white before the open tab's colour) */
+/* the icon and the label fade themselves, not the button: a lit tab has colors of its own on them, so when it opened they
+   dropped to the button's color while that was still fading (a flash of grey / white before the open tab's color) */
 .tb .ti ha-icon,.tb .tl{transition:color .25s,filter .25s}
 .tb .ti{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
 @media (hover:hover){.tb:hover{color:var(--tx);background:rgba(var(--ink),.05)}}
 /* the open tab's highlight (fill, outline and glow) is one layer behind the tabs' icons and labels; on a tab change it
-   glides over from the tab before (card.js, _tabGlide). Themes style .tb.on::before; .tb.on holds only the text's colour */
+   glides over from the tab before (card.js, _tabGlide). Themes style .tb.on::before; .tb.on holds only the text's color */
 .tb.on{color:var(--hi);background:none}
 .tb.on::before{content:'';position:absolute;top:0;left:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,rgba(99,102,241,.42),rgba(20,184,166,.3));box-shadow:inset 0 0 0 1px rgba(var(--ink),.13),inset 0 1px 0 rgba(var(--ink),.1),0 2px 9px -4px rgba(99,102,241,.75)}
 /* the tab's icon carries its signals: a counter on its corner (needs attention; the opposite corner in Arabic, with a
-   cut-out ring in the bar's colour) or a soft glow in the tab's colour (something running; on the open tab the
-   icon takes the open tab's own colour, and the glow with it: it is always drawn in the icon's colour) */
+   cut-out ring in the bar's color) or a soft glow in the tab's color (something running; on the open tab the
+   icon takes the open tab's own color, and the glow with it: it is always drawn in the icon's color) */
 .tb .ti{position:relative;display:grid;place-items:center;line-height:0}
 .tb .bd{position:absolute;top:-8px;inset-inline-end:-10px;font-style:normal;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:9px;display:grid;place-items:center;font-size:10px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;color:#0b1222;background:#cbd5e1;box-shadow:0 0 0 2px rgb(var(--s3));pointer-events:none}
 :host([tabbadge=bottom]) .tb .bd{top:auto;bottom:-8px}
 .tb.glow .ti ha-icon{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--gc) var(--gl,45%),transparent))}
-/* --gc: the glow's colour, the same as the icon's (written out, not currentColor: browsers can't fade a mix with that, the
-   glow went out for the length of the fade). Stronger on the open tab, whose fill has nearly the same colour */
+/* --gc: the glow's color, the same as the icon's (written out, not currentColor: browsers can't fade a mix with that, the
+   glow went out for the length of the fade). Stronger on the open tab, whose fill has nearly the same color */
 .tb{--gc:var(--g)}.tb.on{--gc:var(--hi);--gl:95%}
 .tb.glow:not(.on) .ti ha-icon{color:var(--g)}
 .tb.glow:not(.on) .tl{color:color-mix(in srgb,var(--g) 70%,var(--mu))}
@@ -88,7 +88,7 @@ main{scroll-margin-top:84px}
 .tgrid.wide1{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
 /* glance */
 .glance{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-/* Calendar: the header badge (lit in the event's colour while something is due), the At a glance tile and the event rows */
+/* Calendar: the header badge (lit in the event's color while something is due), the At a glance tile and the event rows */
 .chip.calchip>span{display:block;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .chip.calchip.due{border-color:color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 14%,transparent)}
 .gl.due{border-color:color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 8%,transparent)}.gl.due em{color:var(--c)}
@@ -524,7 +524,7 @@ main{scroll-margin-top:84px}
 .mq{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .mqr{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:4px 8px;padding:8px 10px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:12px;cursor:pointer}
 .mqr ha-icon{--mdc-icon-size:16px;color:#60a5fa}.mqr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mqr b{font-size:12px;color:#93c5fd}.mqr .jfbar{grid-column:1/-1;margin-top:0}
-/* a queue row's state under its name (Downloading, Waiting to import, Importing…), in the state's colour */
+/* a queue row's state under its name (Downloading, Waiting to import, Importing…), in the state's color */
 .mqr span small{display:block;margin-top:2px;font-size:11px;font-weight:600;color:var(--c,#60a5fa)}
 .mup{display:grid;grid-template-columns:74px 34px 1fr;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px;cursor:pointer}
 .mud{display:flex;flex-direction:column}.mud b{font-size:12px}.mud span{font-size:10.5px;color:var(--mu)}
@@ -773,13 +773,13 @@ main{scroll-margin-top:84px}
 .lrow ha-icon,.mrow ha-icon{color:var(--mu)}
 .lrow.on{background:linear-gradient(100deg,rgba(251,191,36,.25),rgba(251,191,36,.05));border-color:rgba(251,191,36,.5)}.lrow.on ha-icon{color:var(--amber);filter:drop-shadow(0 0 6px var(--amber))}.lrow.on b{color:var(--amber)}
 .lrow.on.cool{background:linear-gradient(100deg,rgba(96,165,250,.25),transparent);border-color:rgba(96,165,250,.5)}.lrow.on.cool ha-icon{color:var(--blue);filter:none}
-/* a light's row in its real colour */
+/* a light's row in its real color */
 .lwrap.on.tint{background:color-mix(in srgb,var(--lc) 9%,transparent)}
 .lrow.on.tint{background:linear-gradient(100deg,color-mix(in srgb,var(--lc) 34%,transparent),color-mix(in srgb,var(--lc) 7%,transparent));border-color:color-mix(in srgb,var(--lc) 60%,transparent)}
 .lrow.on.tint ha-icon{color:color-mix(in srgb,var(--lc) 80%,#fff);filter:drop-shadow(0 0 6px var(--lc))}.lrow.on.tint b{color:color-mix(in srgb,var(--lc) 60%,#fff)}
 :host([look=light]) .lrow.on.tint :is(ha-icon,b){color:color-mix(in srgb,var(--lc) 75%,#000)}
-/* light look: a white light still looks on: the row and its slider keep the light's colour inside an outline a shade darker (the
-   slider's: a 6 px bar in the outline's colour under a 4 px one in the light's, on its filled part only), its words and the "Light on" pill are darker */
+/* light look: a white light still looks on: the row and its slider keep the light's color inside an outline a shade darker (the
+   slider's: a 6 px bar in the outline's color under a 4 px one in the light's, on its filled part only), its words and the "Light on" pill are darker */
 :host([look=light]) .lrow.on.tint{border-color:color-mix(in srgb,var(--lc) 75%,#000)}
 :host([look=light]) .lwrap.on.tint .sl{--so:color-mix(in srgb,var(--lc) 75%,#000);background:linear-gradient(var(--sa,90deg),var(--c) var(--p),transparent var(--p)) center/calc(100% - 2px) 4px no-repeat,linear-gradient(var(--sa,90deg),var(--so) var(--p),rgba(var(--ink),.1) var(--p));background-clip:padding-box}
 :host([look=light]) [dir=rtl] .lwrap.on.tint .sl{--sa:270deg}
@@ -899,7 +899,7 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .kpis div{padding:9px 10px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);display:flex;flex-direction:column;cursor:pointer;min-width:0}
 .kpis span{font-size:10.5px;color:var(--mu)}.kpis b{font-size:15px;font-weight:700;white-space:nowrap}.kpis em{font-style:normal;font-size:11px;color:var(--green)}
 .kpis.small b{font-size:12.5px}
-/* units beside numbers (kWh, W, %): small and grey, whatever the number's colour */
+/* units beside numbers (kWh, W, %): small and grey, whatever the number's color */
 .kpis b small,.crow b small,.ehdh small{color:var(--mu);opacity:1;font-weight:600;white-space:nowrap}
 .pill.pillsw{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font:inherit;font-size:11px;font-weight:600}.pill.pillsw ha-icon{--mdc-icon-size:16px}
 .pill.tankpill{display:inline-flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap}.pill.tankpill ha-icon{--mdc-icon-size:13px}
@@ -1117,8 +1117,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([solo][layout=grid]) .app.solo .viewport{flex:1 1 auto;height:auto;min-height:120px}
 /* Sweet Home 3D sits among other cards, so it follows the dashboard theme like they do. It is drawn inside a real
    ha-card: the theme's card background, corners, border and shadow apply (and card-mod theme rules such as
-   card-mod-card: ha-card {...}). Its text, dividers and buttons take the theme's colours; the 3D picture stays dark (like
-   a camera image), with its own colours for the labels on it. Without a theme (or before ha-card is loaded) it falls back
+   card-mod-card: ha-card {...}). Its text, dividers and buttons take the theme's colors; the 3D picture stays dark (like
+   a camera image), with its own colors for the labels on it. Without a theme (or before ha-card is loaded) it falls back
    to the card's own dark look. */
 .sh-card{display:block;box-sizing:border-box;min-width:0}
 :host([layout=grid]) .sh-card{height:100%}
@@ -1129,7 +1129,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .app.solo .seg button.on{background:color-mix(in srgb,var(--tx) 12%,transparent);color:var(--tx);box-shadow:none}
 @media (hover:hover){.app.solo .ibtn:hover{background:color-mix(in srgb,var(--tx) 10%,transparent)}}
 .app.solo .viewport{--tx:#e7ecf6;--mu:#8b97b2;--line:rgba(var(--ink),.08);--panel2:rgba(var(--ink),.04);color:var(--tx);border-color:var(--divider-color,rgba(var(--ink),.08));border-radius:max(4px,calc(var(--ha-card-border-radius,12px) - 4px))}
-/* the room pop-up: the theme's card surface and text colours */
+/* the room pop-up: the theme's card surface and text colors */
 .rpop{--tx:var(--primary-text-color,#e7ecf6);--mu:var(--secondary-text-color,#8b97b2);--line:var(--divider-color,rgba(var(--ink),.12));--panel2:color-mix(in srgb,var(--tx) 6%,transparent)}
 .rpop .dh{background:var(--ha-card-background,var(--card-background-color,#0f172a))}
 .rpop .drawer.open{border-color:var(--divider-color,rgba(var(--ink),.12));color:var(--tx)}
@@ -1153,7 +1153,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([look=light]) .viewport,:host([look=light]) .cam{--ink:255,255,255;--s1:8,12,24;--s2:10,15,30;--s3:13,19,36;--hi:#fff;--tx:#e7ecf6;--mu:#8b97b2;--line:rgba(255,255,255,.08);--panel2:rgba(255,255,255,.04);--teal:#2dd4bf;--amber:#fbbf24;--rose:#fb7185;--violet:#a78bfa;--blue:#60a5fa;--green:#34d399;color:var(--tx)}
 :host([look=light]) .viewport .drawer{--ink:15,23,42;--s1:255,255,255;--s2:255,255,255;--s3:255,255,255;--hi:#0f172a;--tx:#0f172a;--mu:#5b6478;--line:rgba(15,23,42,.1);--panel2:rgba(15,23,42,.04);--teal:#0d9488;--amber:#b45309;--rose:#e11d48;--violet:#7c3aed;--blue:#2563eb;--green:#059669;color:var(--tx);background:rgba(255,255,255,.96);border-color:rgba(15,23,42,.08);box-shadow:0 20px 50px -20px rgba(15,23,42,.5)}
 :host([look=light]) .viewport .drawer .dh{background:rgba(255,255,255,.96)}:host([look=light]) .viewport .drawer .dstats b{filter:brightness(.72) saturate(1.3)} /* light look: a white room panel */
-/* pale text colours chosen for the dark look: darker shades of the same colours on a light background */
+/* pale text colors chosen for the dark look: darker shades of the same colors on a light background */
 :host([look=light]) .seg{background:rgba(15,23,42,.06);border-color:rgba(15,23,42,.08)}
 :host([look=light]) .seg button{color:var(--mu)}
 :host([look=light]) .seg button.on,:host([look=light]) .app.solo .seg button.on{background:var(--card-background-color,#fff);color:var(--tx);box-shadow:0 1px 3px rgba(15,23,42,.18),0 0 0 1px rgba(15,23,42,.04)}
@@ -1341,6 +1341,11 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .apsvg .hot{fill:#fb923c;stroke:none}.apsvg .burn{fill:#f97316}.apsvg :is(.glow,.steam,.jet,.air,.heat){opacity:0;fill:none;stroke-linecap:round}.apsvg .steam,.apsvg .air{stroke:color-mix(in srgb,var(--hi) 60%,transparent);stroke-width:2.2}.apsvg .jet{stroke:#7dd3fc;stroke-width:2.5;stroke-dasharray:3 4}.apsvg .jet.pour{stroke:#92400e;stroke-dasharray:none}.apsvg .heat{stroke:#fb923c;stroke-width:2.5}
 .apsvg.run .glow{opacity:.5;animation:apglow 2.4s ease-in-out infinite}.apsvg.run .heat,.apsvg.run .jet{opacity:.95}.apsvg.run .steam,.apsvg.run .air{animation:apsteam 2.4s ease-out infinite}.apsvg.run .s1{animation-delay:.7s}.apsvg.run .s2{animation-delay:1.4s}.apsvg.run .drum{transform-origin:60px 68px;animation:apspin 3.2s linear infinite}.apsvg.run .spray{transform-origin:60px 58px}.apsvg.run .jet:not(.pour){animation:apdash 1s linear infinite}.apsvg.run .drive{animation:apdrive 3s ease-in-out infinite}
 .apsvg.off{opacity:.62}@keyframes apglow{50%{opacity:.85}}@keyframes apsteam{0%{opacity:0;transform:translateY(5px)}45%{opacity:.8}100%{opacity:0;transform:translateY(-7px)}}@keyframes apspin{to{transform:rotate(360deg)}}@keyframes apdash{to{stroke-dashoffset:-14}}@keyframes apdrive{25%{transform:translateX(3px)}75%{transform:translateX(-3px)}}
+.apart.fire{flex-direction:column;align-items:stretch;gap:10px;padding:12px}.apart.fire.run{background:radial-gradient(90% 90% at 50% 45%,color-mix(in srgb,var(--ac) 20%,transparent),transparent 75%),var(--panel2);border-color:color-mix(in srgb,var(--ac) 40%,transparent)}.apart.fire .apst{align-items:center;text-align:center}
+.firesvg{display:block;width:100%;max-width:380px;height:auto;margin:0 auto}.firesvg.off{opacity:.55}.firesvg .fl{transform-box:fill-box;transform-origin:50% 100%;animation:fpflick var(--fd,1.4s) ease-in-out infinite}.firesvg .fl:nth-child(2n){animation-name:fpsway}.firesvg .fl:nth-child(3n){animation-duration:calc(var(--fd,1.4s)*1.35)}.firesvg .fls{mix-blend-mode:screen}
+.firesvg .glo{opacity:var(--go,.5);animation:fpglow calc(var(--fd,1.4s)*1.7) ease-in-out infinite}.firesvg.on .bed{animation:fpbed 3.6s ease-in-out infinite}.firesvg .pil{transform-box:fill-box;transform-origin:50% 100%;animation:fpflick 1.1s ease-in-out infinite}
+@keyframes fpflick{0%,100%{transform:scale(1,.86) skewX(2deg)}35%{transform:scale(.93,1.06) skewX(-3deg)}65%{transform:scale(1.05,.93) skewX(3deg)}}@keyframes fpsway{0%,100%{transform:scale(1,1.04) skewX(-3deg)}40%{transform:scale(1.06,.84) skewX(3deg)}75%{transform:scale(.94,1) skewX(-1deg)}}@keyframes fpglow{50%{opacity:calc(var(--go,.5)*.78)}}@keyframes fpbed{50%{filter:brightness(.82)}}
+.sws.fsw{flex:1 0 100%;padding:4px 0 2px}.fsw .sw{width:32px;height:32px}.fsw .sw.swcur{border-color:var(--sheet);box-shadow:0 0 0 2.5px var(--hi)}@media (prefers-reduced-motion:reduce){.firesvg *{animation:none!important}}
 @media (prefers-reduced-motion:reduce){.apsvg.run *{animation:none!important}.apsvg.run :is(.steam,.air){opacity:.7}}
 .apchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.apchip{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;font-size:12px;color:var(--mu);background:var(--panel2);border:1px solid var(--line)}.apchip ha-icon{--mdc-icon-size:15px}.apchip.bad{color:var(--rose);border-color:color-mix(in srgb,var(--rose) 50%,transparent);background:color-mix(in srgb,var(--rose) 12%,transparent)}
 .apchip.warn{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
@@ -1397,7 +1402,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .mlp ha-icon{--mdc-icon-size:18px;color:#fff}
 @media (max-width:520px){.mart{width:78px;height:78px}.mtx b{font-size:15.5px}}
 /* Christmas (`christmas`: on, or in the season): a string of lights along the top of each card, its bulbs swapping
-   colours, and light snow falling behind the cards. Only transforms and opacity are animated (cheap); none with reduced motion */
+   colors, and light snow falling behind the cards. Only transforms and opacity are animated (cheap); none with reduced motion */
 .xsnow{display:none}
 :host([xmas]) .xsnow{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 /* the snow falls at the same speed on any page (it went faster the taller the page was: a blizzard on a phone), in 2 px
@@ -1426,8 +1431,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 @media (pointer:coarse) and (max-width:860px){.sheet,.rpop .drawer,.rpop .drawer.open,[dir=rtl].rpop .drawer{animation:shup .28s cubic-bezier(.2,.8,.2,1)}@keyframes shup{from{transform:translateY(100%)}}}
 @media (pointer:coarse) and (prefers-reduced-motion:reduce){.sheet,.rpop .drawer,.rpop .drawer.open,[dir=rtl].rpop .drawer{animation:none}}
 /* Terracotta theme (`theme: terracotta`), in a dark and a light version (`appearance` picks which, as for the classic
-   look): warm earth colours (terracotta, mustard, sage, dusty blue) on textured, paper-like cards instead of glass.
-   Each tab has its own colour. Only the full card has it. */
+   look): warm earth colors (terracotta, mustard, sage, dusty blue) on textured, paper-like cards instead of glass.
+   Each tab has its own color. Only the full card has it. */
 :host([theme=terracotta]){--bg:#19212d;--card:#222c3a;--panel:#222c3a;--panel2:rgba(255,240,222,.045);--line:rgba(255,236,214,.1);--tx:#f1e7d8;--mu:#a69e92;--ink:255,242,226;--s1:28,36,49;--s2:31,40,54;--s3:36,46,61;--hi:#fbf3e7;--sheet:#212b39;
   --teal:#93c19d;--green:#93c19d;--amber:#e6a94d;--rose:#e97a5c;--violet:#c99bb9;--blue:#92b2cf;
   --t-clay:#c9573e;--t-rust:#7d3a2c;--t-sage:#5f8a69;--t-mustard:#b77c2c;--t-slate:#4a6684;
@@ -1444,23 +1449,23 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=terracotta]) .card{background:var(--grain),var(--weave),var(--card);border:1px solid var(--line);border-radius:22px;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 1px 0 rgba(255,240,220,.06) inset,0 14px 30px -18px rgba(0,0,0,.75),0 0 0 4px rgba(0,0,0,.08)}
 :host([theme=terracotta][look=light]) .card{box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 12px 26px -18px rgba(92,62,40,.45),0 0 0 4px rgba(92,62,40,.04)}
 :host([theme=terracotta]) .ch>ha-icon{color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,transparent);border:1px solid color-mix(in srgb,var(--teal) 35%,transparent)}
-:host([theme=terracotta]) .title>ha-icon{color:var(--teal);background:color-mix(in srgb,var(--teal) 18%,transparent);border:1px solid color-mix(in srgb,var(--teal) 40%,transparent);box-shadow:0 8px 20px -12px rgba(0,0,0,.6)} /* the header's home icon, in the theme's colours */
+:host([theme=terracotta]) .title>ha-icon{color:var(--teal);background:color-mix(in srgb,var(--teal) 18%,transparent);border:1px solid color-mix(in srgb,var(--teal) 40%,transparent);box-shadow:0 8px 20px -12px rgba(0,0,0,.6)} /* the header's home icon, in the theme's colors */
 :host([theme=terracotta]) .ch h3{font-size:16px;font-weight:600}
 :host([theme=terracotta]) .clock #time,:host([theme=terracotta][look=light]) .clock #time{background:none;color:var(--hi);-webkit-text-fill-color:currentColor}
 :host([theme=terracotta]) :is(.person,.person i){border-color:var(--bg)}
 :host([theme=terracotta]) .person{background:linear-gradient(135deg,#c9573e,#e6a94d)}
 :host([theme=terracotta]) .foot{color:var(--mu);opacity:.75}
-/* header chips: each tinted with its own colour */
+/* header chips: each tinted with its own color */
 :host([theme=terracotta]) .chip{background:var(--grain),color-mix(in srgb,var(--c,#7f8ea3) 18%,var(--card));border-color:color-mix(in srgb,var(--c,#7f8ea3) 40%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none}
 :host([theme=terracotta]) .chip.warn{background:color-mix(in srgb,var(--rose) 26%,var(--card));border-color:color-mix(in srgb,var(--rose) 60%,transparent)}
-/* the tab bar: one colour per tab, the open one filled */
+/* the tab bar: one color per tab, the open one filled */
 :host([theme=terracotta]) .tabs{background:var(--grain),color-mix(in srgb,var(--card) 92%,transparent);border-color:var(--line);box-shadow:0 12px 26px -16px rgba(0,0,0,.6)}
 :host([theme=terracotta][look=light]) .tabs{box-shadow:0 10px 22px -16px rgba(92,62,40,.45)}
 :host([theme=terracotta]) .tb{--tc:var(--teal);--gc:var(--tc)}
 :host([theme=terracotta]) .tb:is([data-tab=security],[data-tab=car]){--tc:var(--rose)}
 :host([theme=terracotta]) .tb:is([data-tab=energy],[data-tab=system]){--tc:var(--amber)}
 :host([theme=terracotta]) .tb:is([data-tab=calendar],[data-tab=water],[data-tab=media]){--tc:var(--blue)}
-/* something running (an AC on…): only the icon glows, in the tab's colour; the tab is not filled like the open one */
+/* something running (an AC on…): only the icon glows, in the tab's color; the tab is not filled like the open one */
 :host([theme=terracotta]) .tb.glow .ti ha-icon,:host([theme=terracotta][look=light]) .tb.glow .ti ha-icon{color:var(--tc);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--gc) var(--gl,60%),transparent))}
 :host([theme=terracotta]) .tb.glow:not(.on) .tl{color:color-mix(in srgb,var(--tc) 70%,var(--tx))}
 :host([theme=terracotta]) .tb.on{color:var(--hi)}
@@ -1468,12 +1473,12 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=terracotta]) .tb.on ha-icon{color:var(--tc)}
 :host([theme=terracotta]) .seg{background:rgba(var(--ink),.06)}
 :host([theme=terracotta]) .seg button.on,:host([theme=terracotta][look=light]) .seg button.on{background:var(--card);color:var(--tx);box-shadow:inset 0 0 0 1px var(--line),0 2px 6px rgba(0,0,0,.18)}
-/* rows: tinted with the theme's colours */
+/* rows: tinted with the theme's colors */
 :host([theme=terracotta]) .mrow.on{border-color:color-mix(in srgb,var(--teal) 50%,transparent);background:color-mix(in srgb,var(--teal) 13%,transparent)}
 :host([theme=terracotta]) .mrow.open{border-color:color-mix(in srgb,var(--rose) 50%,transparent);background:color-mix(in srgb,var(--rose) 13%,transparent)}
 :host([theme=terracotta]) .mrow.zbw{border-color:color-mix(in srgb,var(--amber) 50%,transparent);background:color-mix(in srgb,var(--amber) 13%,transparent)}
 :host([theme=terracotta]) .ibtn.on{background:color-mix(in srgb,var(--teal) 20%,transparent);border-color:color-mix(in srgb,var(--teal) 50%,transparent)}
-/* Home Lab: earth-coloured gauges */
+/* Home Lab: earth-colored gauges */
 :host([theme=terracotta]) #lab .r4 .ring:nth-child(1) .rf{stroke:var(--teal)!important}
 :host([theme=terracotta]) #lab .r4 .ring:nth-child(2) .rf{stroke:#7fb5a8!important}
 :host([theme=terracotta]) #lab .r4 .ring:nth-child(3) .rf{stroke:var(--amber)!important}
@@ -1488,12 +1493,12 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=terracotta]) .drawer,:host([theme=terracotta][look=light]) .viewport .drawer{background:var(--grain),var(--weave),rgb(var(--s2));border-color:var(--line);backdrop-filter:none;-webkit-backdrop-filter:none}
 :host([theme=terracotta]) .drawer .dh,:host([theme=terracotta][look=light]) .viewport .drawer .dh{background:var(--grain),var(--weave),rgb(var(--s2));backdrop-filter:none;-webkit-backdrop-filter:none}
 :host([theme=terracotta]) .toast{background:var(--grain),var(--weave),var(--sheet);color:var(--tx);border-color:var(--line)}
-/* the 3D view keeps a dark picture: in the light version it takes the dark version's warm colours */
+/* the 3D view keeps a dark picture: in the light version it takes the dark version's warm colors */
 :host([theme=terracotta][look=light]) :is(.viewport,.cam){--ink:255,242,226;--s1:28,36,49;--s2:31,40,54;--s3:36,46,61;--hi:#fbf3e7;--tx:#f1e7d8;--mu:#a69e92;--line:rgba(255,236,214,.1);--panel2:rgba(255,240,222,.045);--teal:#93c19d;--green:#93c19d;--amber:#e6a94d;--rose:#e97a5c;--violet:#c99bb9;--blue:#92b2cf}
 :host([theme=terracotta][look=light]) .viewport .drawer{--ink:70,48,32;--s1:248,240,228;--s2:248,240,228;--s3:248,240,228;--hi:#2e231c;--tx:#3a2d25;--mu:#85766a;--line:rgba(92,62,40,.13);--panel2:rgba(92,62,40,.05);--teal:#4e8a5c;--green:#4e8a5c;--amber:#a8691a;--rose:#c4513a;--violet:#8d5a7d;--blue:#45729a}
 /* Carbon theme (`theme: carbon`), in a dark and a light version (`appearance` picks which, as for the classic look):
    matte graphite instead of glass. Opaque cards, and inside them raised panels (rows, tiles, the open tab, the heading
-   icons) with a thin light top edge and a soft shadow below; thick ring gauges with a glow in their own colour. */
+   icons) with a thin light top edge and a soft shadow below; thick ring gauges with a glow in their own color. */
 :host([theme=carbon]){--bg:#131418;--card:#1c1d22;--panel:#1c1d22;--panel2:rgba(255,255,255,.035);--line:rgba(255,255,255,.065);--tx:#f4f5f7;--mu:#8e929b;--ink:255,255,255;--s1:28,29,34;--s2:31,32,38;--s3:35,36,41;--hi:#fff;--sheet:#1c1d22;
   --teal:#45bf6c;--green:#45bf6c;--amber:#f7a43b;--rose:#e8594a;--violet:#6973ec;--blue:#4fa3d9;
   --zb-ok:#45bf6c;--zb-ok2:#6973ec;--zb-warn:#f7a43b;--zb-bad:#e8594a;--bt-ok:#45bf6c;--bt-mid:#f7a43b;--bt-low:#e8594a;
@@ -1539,7 +1544,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) :is(.lrow,.mrow,.tile,.vm,.vmmore,.dev,.zbfact,.ibtn,.stats3>div,.kpis>div){background:var(--c-raise);border-color:transparent;box-shadow:var(--c-raise-sh)}
 :host([theme=carbon][look=light]) :is(.lrow,.mrow,.tile,.vm,.vmmore,.dev,.zbfact,.ibtn,.stats3>div,.kpis>div){border-color:var(--line)}
 /* the other tabs' tiles, buttons and panels (At a glance, locks, alarm, AC, car, valves, players…): raised too; one showing a
-   state (on, open, an alert) keeps its tint and its coloured edge */
+   state (on, open, an alert) keeps its tint and its colored edge */
 :host([theme=carbon]) :is(.gl,.lock,.abtn,.alarm,.dsum>*,.ac,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.cbtn,.valve,.ni,.mpl>*,.mnp,.ubtn,.dstats>div){box-shadow:var(--c-raise-sh)}
 :host([theme=carbon]) :is(.gl,.lock,.abtn,.dsum button,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.valve,.mpl>*,.dstats>div):not(.on,.bad,.warn,.open,.low,.playing){background:var(--c-raise);border-color:transparent}
 :host([theme=carbon][look=light]) :is(.gl,.lock,.abtn,.dsum button,.mbtn,.rtemp,.pick,.vact,.vchip,.vtrip>div,.cnum,.valve,.mpl>*,.dstats>div):not(.on,.bad,.warn,.open,.low,.playing){border-color:var(--line)}
@@ -1555,7 +1560,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) .mrow.on{background:color-mix(in srgb,var(--teal) 12%,var(--c-raise));border-color:color-mix(in srgb,var(--teal) 42%,transparent)}
 :host([theme=carbon]) .mrow.open{background:color-mix(in srgb,var(--rose) 13%,var(--c-raise));border-color:color-mix(in srgb,var(--rose) 45%,transparent)}
 :host([theme=carbon]) .mrow.zbw{background:color-mix(in srgb,var(--amber) 12%,var(--c-raise));border-color:color-mix(in srgb,var(--amber) 42%,transparent)}
-:host([theme=carbon]) .ibtn.big{background:linear-gradient(135deg,#ec4899,#8b5cf6);border-color:transparent} /* the main play button keeps its colour (its icon is white) */
+:host([theme=carbon]) .ibtn.big{background:linear-gradient(135deg,#ec4899,#8b5cf6);border-color:transparent} /* the main play button keeps its color (its icon is white) */
 :host([theme=carbon]) .ibtn.on{background:color-mix(in srgb,var(--teal) 16%,var(--c-raise));border-color:color-mix(in srgb,var(--teal) 45%,transparent)}
 :host([theme=carbon]) .zbgo,:host([theme=carbon][look=light]) .zbgo{color:var(--blue);background:var(--c-raise);border-color:transparent;box-shadow:var(--c-raise-sh)}
 :host([theme=carbon]) .zbgo span{color:var(--mu);font-weight:500}
@@ -1563,7 +1568,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) .ch .pill.cnt,:host([theme=carbon]) .alsec i{display:grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:999px;color:#f08b82;background:color-mix(in srgb,var(--rose) 28%,var(--card));border:0;font-size:12px}
 :host([theme=carbon]) .acard .alsec i{min-width:18px;height:18px;font-size:10px;padding:0 4px;line-height:1}
 :host([theme=carbon][look=light]) :is(.ch .pill.cnt,.alsec i){color:#b42318;background:color-mix(in srgb,var(--rose) 16%,var(--card))}
-/* ring gauges: thick, on a matte track, with a glow in the ring's own colour */
+/* ring gauges: thick, on a matte track, with a glow in the ring's own color */
 :host([theme=carbon]) .ring::before{content:'';position:absolute;top:13px;left:50%;width:58px;height:58px;margin-left:-29px;border-radius:50%;background:var(--c-raise);box-shadow:var(--c-raise-sh);pointer-events:none} /* a raised disc inside the ring (84 px rings) */
 :host([theme=carbon]) .r4 .ring::before{top:10.5px;width:47px;height:47px;margin-left:-23.5px} /* Home Lab's 68 px rings */
 :host([theme=carbon]) .ring svg{position:relative}
@@ -1587,14 +1592,14 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=carbon]) .drawer,:host([theme=carbon][look=light]) .viewport .drawer{background:rgb(var(--s2));border-color:var(--line);backdrop-filter:none;-webkit-backdrop-filter:none}
 :host([theme=carbon]) .drawer .dh,:host([theme=carbon][look=light]) .viewport .drawer .dh{background:rgb(var(--s2));backdrop-filter:none;-webkit-backdrop-filter:none}
 :host([theme=carbon]) .toast{background:var(--sheet);color:var(--tx);border-color:var(--line)}
-/* the 3D view keeps a dark picture: in the light version it takes the dark version's colours */
+/* the 3D view keeps a dark picture: in the light version it takes the dark version's colors */
 :host([theme=carbon][look=light]) :is(.viewport,.cam){--ink:255,255,255;--s1:28,29,34;--s2:31,32,38;--s3:35,36,41;--hi:#fff;--tx:#f4f5f7;--mu:#8e929b;--line:rgba(255,255,255,.065);--panel2:rgba(255,255,255,.035);--teal:#45bf6c;--green:#45bf6c;--amber:#f7a43b;--rose:#e8594a;--violet:#6973ec;--blue:#4fa3d9;--c-raise:#232429;--c-raise-sh:inset 0 1px 0 rgba(255,255,255,.075),0 6px 12px -6px rgba(0,0,0,.75)}
 :host([theme=carbon][look=light]) .viewport .drawer{--ink:20,22,28;--s1:246,247,249;--s2:246,247,249;--s3:246,247,249;--hi:#0e0f12;--tx:#1b1d22;--mu:#6a6e78;--line:rgba(20,22,28,.085);--panel2:rgba(20,22,28,.035);--teal:#1f9a4a;--green:#1f9a4a;--amber:#c47a12;--rose:#d0402f;--violet:#4f55db;--blue:#2675b0;--c-raise:#eeeff2;--c-raise-sh:inset 0 1px 0 rgba(255,255,255,.95),0 4px 10px -6px rgba(20,22,28,.35)}
 /* Winter theme (`theme: winter`), in a dark and a light version (`appearance` picks which, as for the classic look;
    the light one, `wtone`, is a frosted steel-blue sky with white text, so it builds on the dark look's styles):
    icy frosted glass, cyan accents, frost in the cards' four corners (the owner's artwork, as WebP pictures) (painted as extra background layers, so the
    Christmas decorations' ::before / ::after stay free: with both on, Christmas keeps the top and the frost the bottom
-   corners). Only the look changes: the open tab, the status colours and the battery thresholds work as in the classic look. */
+   corners). Only the look changes: the open tab, the status colors and the battery thresholds work as in the classic look. */
 :host([theme=winter]){--bg:#08182a;--panel:rgba(22,46,70,.5);--panel2:rgba(190,225,255,.05);--line:rgba(190,225,255,.14);--tx:#e8f2fb;--mu:#8fa8c0;--ink:225,240,255;--s1:10,26,42;--s2:13,31,49;--s3:17,38,58;--hi:#fff;--sheet:#0f2639;
   --teal:#5fd8ee;--green:#5eead4;--amber:#fbbf24;--rose:#fb7185;--violet:#b4b4fb;--blue:#7cc4fa;
   --zb-ok:#5fd8ee;--zb-ok2:#b4b4fb;--zb-warn:#fbbf24;--zb-bad:#fb7185;--bt-ok:#2dd4bf;--bt-mid:#fbbf24;--bt-low:#f43f5e;
@@ -1648,13 +1653,13 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=winter]) .seg button.on{background:rgba(var(--ink),.1);color:var(--hi)}
 :host([theme=winter][wtone]) .seg button.on{background:rgba(255,255,255,.16)}
 /* rows and tiles: their frost comes from --panel2 / --line; status rows keep their classic tint (light version: neutral frost,
-   the coloured outline and words still tell the state) */
+   the colored outline and words still tell the state) */
 :host([theme=winter][wtone]) :is(.lrow,.mrow){background:rgba(255,255,255,.07)!important}
 :host([theme=winter][wtone]) .lrow.on.tint{background:linear-gradient(100deg,color-mix(in srgb,var(--lc) 34%,transparent),color-mix(in srgb,var(--lc) 7%,transparent)),rgba(255,255,255,.07)!important}
 :host([theme=winter]) .vm{border:1px solid var(--line)}
 :host([theme=winter]) .vmmore{border-style:solid;background:var(--panel2)}
 :host([theme=winter]) .ibtn.on{background:color-mix(in srgb,var(--teal) 18%,transparent);border-color:color-mix(in srgb,var(--teal) 50%,transparent);color:var(--teal)}
-/* Home Lab: one winter colour per gauge */
+/* Home Lab: one winter color per gauge */
 :host([theme=winter]) #lab .r4 .ring:nth-child(1) .rf{stroke:var(--teal)!important}
 :host([theme=winter]) #lab .r4 .ring:nth-child(2) .rf{stroke:var(--zb-ok2)!important}
 :host([theme=winter]) #lab .r4 .ring:nth-child(3) .rf{stroke:#5cc8f5!important}
@@ -1675,7 +1680,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
    artwork, as WebP pictures drawn as each card's border image, so the Christmas decorations' ::before / ::after stay free),
    titles and the clock in a serif face, card and tab icons in eight-pointed badges. Dark: navy cards. Light: parchment
    cards, and see-through sky cards for the pictures (Online / Offline, Zigbee and its map, cameras, music, the car).
-   Only the look changes: the open tab, the status colours and the battery thresholds work as in the classic look. */
+   Only the look changes: the open tab, the status colors and the battery thresholds work as in the classic look. */
 :host([theme=frieren]){--bg:#0b1429;--panel:#151e37;--card:#151e37;--panel2:rgba(232,210,160,.05);--line:rgba(201,170,110,.3);--tx:#efe6d2;--mu:#a9a28f;--ink:239,230,210;--s1:16,23,42;--s2:20,28,50;--s3:24,33,58;--hi:#fbf4e4;--sheet:#151e37;
   --teal:#4fd1b5;--green:#45c486;--amber:#e3b443;--rose:#e0667a;--violet:#9d95ec;--blue:#86a9e0;
   --zb-ok:#4fd1b5;--zb-ok2:#9d95ec;--zb-warn:#e3b443;--zb-bad:#e0667a;--bt-ok:#3fc58c;--bt-mid:#e3b443;--bt-low:#e06464;
@@ -1736,7 +1741,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=frieren]) .ch>ha-icon{--mdc-icon-size:19px;flex:none;width:45px;height:45px;padding:0;margin-block:-6px;margin-inline:-4px 0;border:0;border-radius:0;display:grid;place-items:center;color:#7ff0d4;background:var(--fz-b-teal) center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(40,25,5,.25))}
 :host([theme=frieren]) .acard .ch>ha-icon{color:#f6dfe3;background-image:var(--fz-b-wine)}
 :host([theme=frieren]) .title>ha-icon{--mdc-icon-size:22px;flex:none;width:52px;height:52px;padding:0;margin:-6px -4px -6px -6px;border:0;border-radius:0;box-shadow:none;display:grid;place-items:center;color:#7ff0d4;background:var(--fz-b-teal) center/contain no-repeat;filter:drop-shadow(0 2px 4px rgba(40,25,5,.3))}
-/* counters: round wine-red badges; status pills: filled in their colour */
+/* counters: round wine-red badges; status pills: filled in their color */
 :host([theme=frieren]) .ch .pill.cnt,:host([theme=frieren]) .alsec i{display:grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:999px;font-size:12.5px;font-weight:700;color:#fff;background:radial-gradient(circle at 50% 35%,#b7566a,#8a3346);border:0;box-shadow:0 0 0 2px rgba(240,190,200,.55),0 2px 5px rgba(60,10,20,.35)}
 :host([theme=frieren]) .acard .alsec i{color:#fff;min-width:17px;height:17px;padding:0 4px;font-size:10px;font-weight:600;line-height:1;box-shadow:0 0 0 1px rgba(240,190,200,.5),0 1px 3px rgba(60,10,20,.3)}
 :host([theme=frieren]) .alsec{color:var(--mu);letter-spacing:1px}
@@ -1782,8 +1787,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=frieren]) .seg button.on{color:var(--tx);background:#243154;box-shadow:inset 0 0 0 1px var(--fz-gold2)}
 :host([theme=frieren][look=light]) .seg{background:rgba(20,35,55,.35)}
 :host([theme=frieren][look=light]) .seg button.on{background:#f4ecda;box-shadow:inset 0 0 0 1px var(--fz-gold),0 2px 6px rgba(10,20,35,.3)}
-/* Home Lab: gauges in a gold rim, the track in the gauge's colour seen through, the value as a square-ended band
-   with dark edges, a fine line of the same colour inside; a dark disc under the number */
+/* Home Lab: gauges in a gold rim, the track in the gauge's color seen through, the value as a square-ended band
+   with dark edges, a fine line of the same color inside; a dark disc under the number */
 :host([theme=frieren]) #lab .r4 .ring{--rc:#40e0cf}
 :host([theme=frieren]) #lab .r4 .ring:nth-child(2){--rc:#9cc2fb}
 :host([theme=frieren]) #lab .r4 .ring:nth-child(3){--rc:#f2b632}
@@ -1793,7 +1798,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=frieren]) #lab .r4 .rf{stroke:var(--rc)!important;stroke-width:5.8;r:27.6px;stroke-linecap:butt;filter:drop-shadow(0 0 .6px rgba(10,12,10,.95)) drop-shadow(0 0 .4px rgba(10,12,10,.9))}
 :host([theme=frieren]) #lab .r4 .ring span{margin-top:5px}
 :host([theme=frieren]) #lab .ring b{color:#f6ecd6}:host([theme=frieren]) #lab .ring b small{color:#d3dad9}
-/* Zigbee: the rings in the artwork's gold compass (its picture around each ring), the band drawn in its status colour */
+/* Zigbee: the rings in the artwork's gold compass (its picture around each ring), the band drawn in its status color */
 :host([theme=frieren]) #zigbee .ring svg{width:91px;height:91px}
 :host([theme=frieren]) #zigbee .ring b{height:91px}
 :host([theme=frieren]) #zigbee .ring::before{content:'';position:absolute;top:-7px;left:50%;width:105px;height:105px;margin-left:-52.5px;background:var(--fz-zring) center/contain no-repeat;pointer-events:none}
@@ -1820,14 +1825,14 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=frieren]) .sheet .ch h3,:host([theme=frieren]) .sheet h3{font-family:var(--fz-serif);font-weight:400}
 :host([theme=frieren]) .toast{background:var(--sheet);color:var(--tx);border-color:var(--fz-gold)}
 :host([theme=frieren]) .drawer{border-color:var(--fz-gold2)}
-/* Home Assistant theme (`theme: home-assistant`): the colours of the Home Assistant theme in use (the default one, a HACS
+/* Home Assistant theme (`theme: home-assistant`): the colors of the Home Assistant theme in use (the default one, a HACS
    theme, a seasonal or spooky one…). The card reads them (src/hatheme.js) and sets its own variables on itself (--tx, --bg,
    --card, --teal…), light or dark as that theme is; the theme's card corners, shadow, border, blur and dashboard background
-   come in as --sh-ha-*, with its font. The stylesheet's fixed colours and drop shadows are repainted as the theme has them
+   come in as --sh-ha-*, with its font. The stylesheet's fixed colors and drop shadows are repainted as the theme has them
    by the #hacss rules (hatheme.js), and a card-mod theme's ha-card rules are put on the cards by #hacm. */
 :host([theme=home-assistant]) .app:not(.solo){background:var(--sh-ha-page,var(--bg))}
 :host([theme=home-assistant]){font-family:var(--sh-ha-font,Inter),'Segoe UI',Roboto,system-ui,sans-serif} /* the theme's font (Arabic keeps the device's Arabic font: [dir=rtl]) */
-/* a tab's signal (an AC running, the car charging, something playing; the Calendar's counter) in a colour of the theme's
+/* a tab's signal (an AC running, the car charging, something playing; the Calendar's counter) in a color of the theme's
    that is clearly not its accent (hatheme.js picks it), so a signalling tab never looks selected */
 :host([theme=home-assistant]) .tb.glow[data-tab=climate]{--g:var(--sh-ha-g-climate,#22d3ee)!important}
 :host([theme=home-assistant]) .tb.glow[data-tab=car]{--g:var(--sh-ha-g-car,#34d399)!important}
@@ -1843,7 +1848,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=home-assistant]) .title>ha-icon,:host([theme=home-assistant][look=light]) .title>ha-icon{color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,transparent);box-shadow:none}
 :host([theme=home-assistant]) :is(.sheet,.toast){background:var(--sheet);color:var(--tx);border-color:var(--line)}
 :host([theme=home-assistant]) .drawer{background:rgba(var(--s2),.92)}
-/* the 3D view: its labels keep the 3D view's colours, in the theme's accent; the room panel over it takes the theme's */
+/* the 3D view: its labels keep the 3D view's colors, in the theme's accent; the room panel over it takes the theme's */
 :host([theme=home-assistant]) :is(.viewport,.cam){--teal:var(--sh-ha-accent,#2dd4bf)}
 :host([theme=home-assistant][look=light]) .viewport .drawer,:host([theme=home-assistant][look=light]) .viewport .drawer .dh{--tx:var(--sh-ha-tx,#0f172a);--hi:var(--sh-ha-tx,#0f172a);--mu:var(--sh-ha-mu,#5b6478);--ink:var(--sh-ha-ink,15,23,42);--line:var(--sh-ha-line,rgba(15,23,42,.1));--s1:var(--sh-ha-s,255,255,255);--s2:var(--sh-ha-s,255,255,255);--s3:var(--sh-ha-s,255,255,255);--teal:var(--sh-ha-accent,#0d9488);background:var(--sh-ha-sheet,#fff)}
 `;
