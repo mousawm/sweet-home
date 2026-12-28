@@ -265,7 +265,10 @@ try {
     await p.evaluate(async ([on, colour]) => {
       if (!card._config.house.rooms.some(r => r.name === 'Den')) card.setConfig({ ...card._config, christmas: 'off', house: { rooms: [{ name: 'Den', rects: [[0, 0, 4, 3]], furniture: [{ type: 'fireplace', x: 2, z: 0.3, facing: 's', entity: 'light.fire' }] }] } });
       const h = window.hassObj; card.hass = { ...h, states: { ...h.states, 'light.fire': { entity_id: 'light.fire', state: on ? 'on' : 'off', attributes: { brightness: 255, rgb_color: colour, color_mode: 'rgb', supported_color_modes: ['rgb'] }, last_changed: '', last_updated: '' } } };
-    }, [on, colour]); await p.waitForTimeout(1500); await p.evaluate(() => { const S = card._three; for (const o of [S.goal, S.orbit]) Object.assign(o, { theta: 0.2, phi: 0.8, radius: 4.5 }); S._dirty = true; }); await p.waitForTimeout(2000); return pixels(p, await rectOf(p, '#viewport'));
+    }, [on, colour]);
+    // the new house is built in the background: seconds on a slow machine
+    await p.waitForFunction(() => Object.values(card._three?.rooms || {}).some(R => R.r.name === 'Den'), null, { timeout: 30000 });
+    await p.waitForTimeout(1500); await p.evaluate(() => { const S = card._three; for (const o of [S.goal, S.orbit]) Object.assign(o, { theta: 0.2, phi: 0.8, radius: 4.5 }); S._dirty = true; }); await p.waitForTimeout(2000); return pixels(p, await rectOf(p, '#viewport'));
   };
   const out = await lit(false, [255, 120, 20]), red = await lit(true, [255, 60, 0]), blue = await lit(true, [0, 60, 255]);
   check('a fireplace lights the room in its flame\'s color, and nothing when it is out', red.r - red.b > out.r - out.b + 6 && blue.b - blue.r > out.b - out.r + 6, JSON.stringify({ out, red, blue }));
