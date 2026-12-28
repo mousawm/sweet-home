@@ -7,7 +7,7 @@ import {
   DoubleSide, EqualStencilFunc, ExtrudeGeometry, Float32BufferAttribute, FrontSide, Group, HemisphereLight, InstancedMesh, KeepStencilOp, LatheGeometry, Matrix4, OctahedronGeometry,
   FloatType, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   NearestFilter, PCFSoftShadowMap, Path, PerspectiveCamera, Plane, PlaneGeometry, PointLight, Points, PointsMaterial, RGBAFormat, Raycaster,
-  RepeatWrapping, ReplaceStencilOp, RingGeometry, SRGBColorSpace, Scene, ShadowMaterial, Shape, ShapeGeometry,
+  RepeatWrapping, ReplaceStencilOp, RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, ShadowMaterial, Shape, ShapeGeometry,
   SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 
@@ -17,6 +17,6 @@ export const THREE_LIB = {
   DoubleSide, EqualStencilFunc, ExtrudeGeometry, Float32BufferAttribute, FrontSide, Group, HemisphereLight, InstancedMesh, KeepStencilOp, LatheGeometry, Matrix4, OctahedronGeometry,
   FloatType, Line, LineBasicMaterial, LineDashedMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   NearestFilter, PCFSoftShadowMap, Path, PerspectiveCamera, Plane, PlaneGeometry, PointLight, Points, PointsMaterial, RGBAFormat, Raycaster,
-  RepeatWrapping, ReplaceStencilOp, RingGeometry, SRGBColorSpace, Scene, ShadowMaterial, Shape, ShapeGeometry,
+  RepeatWrapping, ReplaceStencilOp, RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, ShadowMaterial, Shape, ShapeGeometry,
   SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 };

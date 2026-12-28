@@ -6,12 +6,18 @@
  */
 
 import { zbConfig } from './zigbee.js';
+import { doorMaterial } from './doormat.js';
 import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calendar.js';
 import { carFind, carModel, guessModel, carKind } from './car.js';
+import { chargeMeter } from './carcost.js';
+import { isPeopleCount, peopleSensors } from './people.js';
+import { appIcon } from './appuse.js';
+import { countOf } from './sttrack.js';
+import { cameraSensors } from './cameras.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
-import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS } from './devcard.js';
+import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './devcard.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -122,9 +128,9 @@ export const areaLevel = (R, a) => { const f = R.areas[a]?.floor_id; return f !=
 export function discoverRoom(R, areaId) {
   const all = R.byArea[areaId] || [];
   // an appliance keeps its own entities (its card shows them): a fridge's thermometer is not the room's, its door not a door of
-  // the room. Only a hood's light lights the room (an oven's or a fridge's lamp is inside it). A purifier's or a humidifier's thermometer does read the room.
+  // the room. Only a hood's light lights the room (an oven's or a fridge's lamp is inside it). A purifier's, a humidifier's or a fireplace's thermometer does read the room.
   const appliances = (R.appliances?.() || []).filter(a => a.area === areaId), own = new Map(appliances.flatMap(a => a.ids.map(id => [id, a.kind])));
-  const ids = all.filter(id => { const k = own.get(id), dom = id.split('.')[0]; return !k || (dom === 'light' && (k === 'hood' || !CLOSED.includes(k))) || (dom === 'sensor' && !CLOSED.includes(k)); });
+  const ids = all.filter(id => { const k = own.get(id), dom = id.split('.')[0]; return !k || (dom === 'light' && (k === 'hood' || !CLOSED.includes(k))) || (dom === 'sensor' && (!CLOSED.includes(k) || (k === 'fireplace' && R.dc(id) === 'temperature' && /^(room_|current_)?temperature$/.test(keyOf({ entities: R.ents, devices: R.devs }, id))))); });
   const d = id => id.split('.')[0];
   const lc = id => R.name(id).toLowerCase();
   const temps = ids.filter(id => d(id) === 'sensor' && R.dc(id) === 'temperature' && !/cpu|battery|device temp|processor|chip|board|water|outdoor|fridge|freezer|refrigerat|\boven\b|k[uü]hlschrank|gefrier|r[eé]frig[eé]|cong[eé]l|ثلاجة|فريزر/.test(lc(id))); // a thermometer kept in the fridge is not the room's
@@ -144,6 +150,7 @@ export function discoverRoom(R, areaId) {
     fan: ids.find(id => d(id) === 'fan') || null,
     plugs,
     media: ids.find(id => d(id) === 'media_player') || null,
+    count: peopleSensors(R, areaId).filter(id => !own.has(id)), // people.js
     // everything else worth a button in the room popup: blinds, plain switches, valves, vacuums…
     entities: ids.filter(id => OTHER_DOMAINS.includes(d(id)) && !R.isPlug(id)),
     appliances,
@@ -159,7 +166,7 @@ const OTHER_DOMAINS = ['cover', 'switch', 'valve', 'vacuum', 'humidifier', 'sire
 
 // Which room setting an entity belongs to (the YAML key of the room). Anything else is shown under "Other" (`entities`).
 // Single-value keys hold one entity; the others hold lists.
-export const ROLE_KEYS = ['lights', 'climate', 'temperature', 'humidity', 'motion', 'doors', 'locks', 'fan', 'plugs', 'media', 'entities'];
+export const ROLE_KEYS = ['lights', 'climate', 'temperature', 'humidity', 'motion', 'doors', 'locks', 'fan', 'plugs', 'media', 'count', 'entities'];
 export const SINGLE_ROLES = ['climate', 'temperature', 'humidity', 'fan', 'media'];
 export function roleOf(R, id) {
   const d = String(id).split('.')[0], dc = R.dc(id);
@@ -173,6 +180,7 @@ export function roleOf(R, id) {
   if (d === 'fan') return 'fan';
   if (d === 'switch' && (R.isPlug ? R.isPlug(id) : dc === 'outlet')) return 'plugs';
   if (d === 'media_player') return 'media';
+  if (isPeopleCount(R, id)) return 'count';
   return 'entities';
 }
 // the same room id the model gives a room config
@@ -192,21 +200,56 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   fridge: ['Refrigerator', 'mdi:fridge-outline'], freezer: ['Freezer', 'mdi:snowflake'], oven: ['Oven / range', 'mdi:stove'], cooktop: ['Cooktop', 'mdi:gas-burner'],
   hood: ['Extractor hood', 'mdi:fan-chevron-up'], dishwasher: ['Dishwasher', 'mdi:dishwasher'], dryer: ['Dryer', 'mdi:tumble-dryer'], airfryer: ['Air fryer', 'mdi:toaster-oven'],
   coffee: ['Coffee machine', 'mdi:coffee-maker-outline'], kettle: ['Kettle', 'mdi:kettle-outline'],
+  fireplace: ['Fireplace', 'mdi:fireplace'], // fireplace.js, fireart.js
   // garden pieces
   path: ['Path / paving', 'mdi:road-variant'], planter: ['Raised bed', 'mdi:flower-outline'], bench: ['Garden bench', 'mdi:bench'], picnic: ['Picnic table', 'mdi:table-picnic'],
   shed: ['Garden shed', 'mdi:home-outline'], bbq: ['BBQ', 'mdi:grill'] };
 // surfaces for paths, raised beds and room floors: [value, label, plan colour]
 export const SURFACES = [['patio', 'Patio tiles', '#8b8f94'], ['slabs', 'Paving slabs', '#c9bba4'], ['stone', 'Stone', '#a8a29e'], ['gravel', 'Gravel', '#b9ae9c'], ['bark', 'Bark', '#7a4f36'], ['soil', 'Soil', '#5b4332'], ['decking', 'Decking', '#a0714b'], ['grass', 'Grass', '#3f7d3a']];
 
-// French and Arabic room names: each adds the English word it stands for, so the name-based rules below (icon, floor, outdoor,
+// room names in the card's other languages: each adds the English word it stands for, so the name-based rules below (icon, floor, outdoor,
 // automatic furniture, stairs) and the card editor's match them too. Accents, case and the kind of apostrophe don't matter.
-const ROOM_WORDS = [[/\bsejour|\bpiece de vie/, 'living'], [/\bcuisine/, 'kitchen'], [/\bsalle a manger/, 'dining'],
+const ROOM_WORDS = [
+  // Spanish room names (accents are stripped by roomWords, so salon/cocina/bano match Salón/Cocina/Baño). "Cuarto" is a bedroom only
+  // when it does not say what else it is for, and "principal" a master bedroom only after a bedroom word. "Patio" is the English word already.
+  [/\bsala de estar|\bcuarto de estar|\bsalon\b/, 'living'], [/\bcocina/, 'kitchen'], [/\bcomedor/, 'dining'],
+  [/\bbano/, 'bathroom'], [/\baseo\b/, 'toilet'], [/\bducha/, 'shower'],
+  [/\bdormitorio|\bhabitacion|\bcuarto\b(?! de (?:la )?(?:estar|bano|aseo|ducha|lavado|plancha|juegos|limpieza|maquinas|herramientas)\b)/, 'bedroom'], [/\bcuarto de invitados|\bhabitacion de invitados/, 'guest room'],
+  [/\b(?:dormitorio|habitacion|cuarto|suite) principal\b/, 'master'], [/\bninos?\b/, 'kid'], [/\bbebes?\b/, 'nursery'], [/\bcuarto de juegos|sala de juegos/, 'playroom'],
+  [/\bdespacho|\boficina/, 'office'], [/\bgaraje|\bcochera/, 'garage'], [/\bjardin|\bcesped/, 'garden'],
+  [/\bterraza/, 'terrace'], [/\bbalcon/, 'balcony'], [/\bexterior/, 'outdoor'], [/\bpasillo/, 'corridor'],
+  [/\bentrada|\brecibidor|\bvestibulo/, 'entry'], [/\bdescansillo|\brellano/, 'landing'], [/\bdistribuidor/, 'hall'],
+  [/\bescaleras?\b/, 'stairs'], [/\blavanderia|\blavadero|\bcuarto de lavado/, 'laundry'], [/\bbodega/, 'cellar'],
+  [/\bsotano/, 'basement'], [/\bdespensa|\btrastero|\bdesvan|\baltillo|\bvestidor/, 'storage'],
+  [/\bsejour|\bpiece de vie/, 'living'], [/\bcuisine/, 'kitchen'], [/\bsalle a manger/, 'dining'],
   [/\bsalles? de bains?|\bsalles? d'eau/, 'bathroom'], [/\btoilettes?\b/, 'toilet'], [/\bdouches?\b/, 'shower'],
   [/\bchambres?\b/, 'bedroom'], [/\bchambres? d'amis/, 'guest room'], [/\benfants?\b/, 'kid'], [/\bbebes?\b/, 'nursery'], [/\bsalle de jeux/, 'playroom'],
   [/\bbureau/, 'office'], [/\ballee\b/, 'driveway'], [/\babri voiture/, 'carport'], [/\bjardin|\bpelouse/, 'garden'], [/\bcour\b/, 'yard'],
   [/\bterrasse/, 'terrace'], [/\bbalcon/, 'balcony'], [/\bexterieur/, 'outdoor'], [/\bcouloir/, 'corridor'], [/\bentree/, 'entry'], [/\bpalier/, 'landing'],
   [/\bdegagement/, 'hall'], [/\bescalier/, 'stairs'], [/\bbuanderie|\blingerie|\bcellier/, 'laundry'], [/\bcave\b/, 'cellar'], [/\bsous-sol/, 'basement'],
   [/\bgrenier|\bdebarras|\brangement/, 'storage'],
+  // German, Italian, Dutch, Portuguese and Turkish (ı keeps its form after the clean-up; the others lose their accents). German and Dutch
+  // join words ("Elternschlafzimmer", "achtertuin"), so theirs match inside one; "Waschküche" and "bijkeuken" are laundries, not kitchens.
+  // No look-behind: older Safari can't read it.
+  [/wohnzimmer|wohnbereich|wohnraum|wohnkuche|\bstube\b|\bsoggiorno|\bsalotto|\bsalone\b|\bzona giorno|woonkamer|woonkeuken|huiskamer|zitkamer|^sala$|\boturma odas/, 'living'],
+  [/(?:^|[^h])kuche\b|\bcucin|\bangolo cottura|(?:^|[^j])keuken|\bcozinha|\bmutfa/, 'kitchen'],
+  [/\besszimmer|\bessbereich|\bessecke|\bsala da pranzo|\bzona pranzo|\beetkamer|\beethoek|\bsala de jantar|\byemek odas/, 'dining'],
+  [/badezimmer|\bbad\b|gastebad|badkamer|\bbagno|\bbanheiro|\bcasa de banho|\bbanyo/, 'bathroom'], [/\blavabo\b|\btuvalet/, 'toilet'], [/\bdusche|\bdoccia|\bdus\b/, 'shower'],
+  [/schlafzimmer|\belternzimmer|slaapkamer|\bcamera (?:da letto|padronale|matrimoniale|degli|dei|della|delle|di|ospiti)\b|^camera(?: \d+)?$|\bcameretta|\bquarto\b(?! de (?:brinquedos|brincar)\b)|\byatak odas|\bebeveyn odas/, 'bedroom'],
+  [/\beltern(?:schlaf)?zimmer|\bcamera (?:da letto )?(?:padronale|matrimoniale|principale)|hoofdslaapkamer|ouderslaapkamer|\bquarto (?:principal|master|d[eo] casal)|\bsuite (?:master|d[eo] casal)|\bebeveyn (?:yatak )?odas/, 'master'],
+  [/gastezimmer|\b(?:camera|stanza) (?:degli )?ospiti|logeerkamer|gastenkamer|\bhospedes|\bmisafir odas/, 'guest room'],
+  [/\bkinder(?!garten)|\bcameretta|\bbambin[aeio]\b|\bcriancas?\b|\bcocuk/, 'kid'], [/babyzimmer|babykamer|\bneonato|\bbebek/, 'nursery'],
+  [/spielzimmer|\b(?:sala|stanza)(?: dei)? giochi|speelkamer|\bsala de jogos|\bbrinquedoteca|\bquarto de (?:brinquedos|brincar)|\boyun odas/, 'playroom'],
+  [/\bburo\b|arbeitszimmer|\bufficio|werkkamer|kantoor|studeerkamer|\bescritorio|\bcal[ıi]sma odas|\bofis\b/, 'office'], [/\bgaraj\b|\bbox auto/, 'garage'],
+  [/stellplatz|parkplatz|\bposto auto|\bparcheggio|\bestacionamento|\botopark/, 'parking'], [/\beinfahrt|\bauffahrt|\boprit\b/, 'driveway'],
+  [/garten(?!haus)|\bgiardino|\bprato\b|tuin(?!huis)|\bjardim|\bgramado|\bbahce/, 'garden'], [/\bhof\b|innenhof|\bcortile|binnenplaats|\bquintal|\bavlu/, 'yard'],
+  [/\bterrazz|\bterras\b|\bterraco|\bteras\b/, 'terrace'], [/\bbalkon|\bvaranda\b|\bsacada/, 'balcony'],
+  [/\bau(?:ss|ß)en|\bdrau(?:ss|ß)en|\bestern[io]\b|\bbuiten|\barea externa|\bd[ıi]s mekan|\bd[ıi]sar[ıi]/, 'outdoor'],
+  [/flur\b|\bkorridor|\bdiele\b|\bgang\b|\bcorridoio|\bcorredor|\bkoridor/, 'corridor'], [/\beingang|\bvorraum|\bvorzimmer|\bingresso|\bingang|\bgiris|\bantre\b/, 'entry'],
+  [/\bpianerottolo|\boverloop/, 'landing'], [/\bdisimpegno|\bhal\b|\binkomhal|\bhol\b/, 'hall'], [/\btreppe|\bscal[ae]\b|\btrap\b|\btrappenhuis|\bescadas?\b|\bmerdiven/, 'stairs'],
+  [/waschkuche|waschraum|waschkeller|hauswirtschaft|\bhwr\b|wasruimte|washok|waskamer|bijkeuken|\blavandaria|\barea de servico|\bcamas[ıi]r/, 'laundry'], [/\bcantina|weinkeller|\badega/, 'cellar'],
+  [/keller\b|\bseminterrato|\bscantinato|\bkelder|\bsubsolo|\bporao|\bbodrum/, 'basement'],
+  [/abstellraum|abstellkammer|speisekammer|vorratsraum|vorratskammer|dachboden|\bankleide|\bripostiglio|\bsgabuzzino|\bdispensa|\bsoffitta|\bcabina armadio|\bberging|\bzolder|inloopkast|\bdeposito|\bsotao|\barrecadacao|\bkiler\b|\bdepo\b|\btavan aras|\bgiyinme odas/, 'storage'],
   // Arabic room names (written after the clean-up in roomWords: no short vowels, ا for أ / إ / آ, ه for ة, ي for ى and ئ):
   // whole words, with or without ال / و / لل in front, so a short word does not match inside a longer one
   ...[[/معيشه|جلوس|مجلس|صالون|صاله(?! ?(ال)?طعام)|ليوان/, 'living'], [/مطبخ/, 'kitchen'], [/طعام|سفره/, 'dining'],
@@ -216,12 +259,15 @@ const ROOM_WORDS = [[/\bsejour|\bpiece de vie/, 'living'], [/\bcuisine/, 'kitche
     [/تراس|سطح/, 'terrace'], [/شرفه|بلكون/, 'balcony'], [/خارج/, 'outdoor'], [/ممر|رواق|دهليز/, 'corridor'], [/بهو/, 'hall'], [/مدخل/, 'entry'],
     [/درج|سلم/, 'stairs'], [/غسيل|مغسله/, 'laundry'], [/مخزن|مستودع|تخزين/, 'storage'], [/قبو|سرداب|بدروم/, 'basement'], [/غرفه/, 'room']]
     .map(([re, en]) => [new RegExp(`(?:^|[^\u0621-\u064a])(?:وال|ال|لل|و)?(?:${re.source})`), en])];
+// just "a room" ("Annas Zimmer", "Ayşe'nin Odası"), when nothing says which: like an English "Anna's Room"
+const PLAIN_ROOM = /zimmer|\bstanza|kamer\b|\boda(?:s[ıi])?(?![a-zıi])/;
 // a room name for the rules: lower case, no accents, one kind of apostrophe; Arabic without its short vowels and with
 // one form of alef, ta marbuta and alef maqsura (أ / إ / آ → ا, ة → ه, ى → ي), so spelling variants match
 export const roomWords = n => {
   const s = String(n ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'")
     .replace(/[\u064b-\u065f\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
-  return ROOM_WORDS.reduce((w, [re, en]) => (re.test(s) ? `${w} ${en}` : w), s);
+  const w = ROOM_WORDS.reduce((w, [re, en]) => (re.test(s) ? `${w} ${en}` : w), s);
+  return w === s && PLAIN_ROOM.test(s) ? `${s} room` : w;
 };
 const ROOM_ICONS = [[/stair/, 'mdi:stairs'], [/parking|carport|driveway/, 'mdi:car'], [/living|lounge|family|salon/, 'mdi:sofa'], [/kitchen/, 'mdi:countertop'], [/dining/, 'mdi:table-chair'],
   [/bath|toilet|wc|shower/, 'mdi:shower'], [/master|bedroom|bed room|guest room/, 'mdi:bed'], [/office|study|work/, 'mdi:desk'],
@@ -852,7 +898,9 @@ export function buildModel(cfg = {}, hass) {
       noWalls: rc.walls === false || garage === 'open' || undefined, anchor: rc.anchor || undefined,
       lights: arr(pick('lights')), temp: pick('temperature', 'temp') || null, hum: pick('humidity', 'hum') || null,
       motion: arr(pick('motion')), doors: arr(pick('doors')), locks: arr(pick('locks')),
-      climate: pick('climate') || null, fan: pick('fan') || null, count: rc.count || null,
+      climate: pick('climate') || null, fan: pick('fan') || null, 
+      // people in the room (people.js): one sensor or several; not set: the counts found in the area, unless they have a row of their own (`entities`)
+      count: rc.count !== undefined ? arr(rc.count).filter(id => typeof id === 'string' && id) : (found.count || []).filter(id => !arr(rc.entities).some(e => (e?.entity || e?.id || e) === id)),
       plugs: arr(rc.plugs !== undefined ? rc.plugs : found.plugs).map(p => typeof p === 'string' ? { id: p, name: rc.names?.[p] || R.name(p), icon: R.plugIcon(p), power: R.powerOf(p) } : { icon: 'mdi:power-socket-eu', ...p, name: rc.names?.[p.id || p.entity] || p.name }),
       media: rc.media !== undefined ? rc.media : found.media || null,
       // names for this card only (`names`, and the older `light_names` for lights)
@@ -955,7 +1003,7 @@ export function buildModel(cfg = {}, hass) {
     // `style: glass` (a glass door that swings) or `style: sliding` (a sliding glass door: two glass panes, the one
     // at `to` slides in front of the one at `from` while it is open)
     const style = d.gate || garage ? null : d.style === 'sliding' ? 'sliding' : d.style === 'glass' ? 'glass' : null;
-    return { id: d.entity || d.id || null, x, z, axis, dir, w, vx, vz, side: d.side ?? 1, main: !!d.main, level, gate: !!d.gate, garage, style, gh: d.gate ? num(d.height, null) : null,
+    return { id: d.entity || d.id || null, x, z, axis, dir, w, vx, vz, side: d.side ?? 1, main: !!d.main, level, gate: !!d.gate, garage, style, gh: d.gate ? num(d.height, null) : null, color: d.color != null ? toColor(d.color, null) : null, material: doorMaterial(d.material)?.[0] ?? null,
       seg: [x, z, rnd4(x + vx * w), rnd4(z + vz * w)] };
   }).filter(Boolean);
 
@@ -1097,7 +1145,7 @@ export function buildModel(cfg = {}, hass) {
   // an appliance piece with no entity of its own, in a room with one device of its kind: it follows that device
   const devOf = id => rootOf(R.devs, R.ents[id]?.device_id), taken = new Set(furniture.flatMap(f => furnEntities(f)).map(devOf).filter(Boolean));
   for (const r of rooms) for (const type of Object.keys(PIECE_KINDS)) {
-    const list = type === 'vacuum' ? [] : furniture.filter(f => f.type === type && f.room === r.id && !furnEntities(f).length), found = list.length === 1 ? r.appliances.filter(a => PIECE_KINDS[type].includes(a.kind) && !taken.has(a.device)) : [];
+    const list = type === 'vacuum' ? [] : furniture.filter(f => f.type === type && f.room === r.id && !furnEntities(f).length && f.lit !== true), found = list.length === 1 ? r.appliances.filter(a => PIECE_KINDS[type].includes(a.kind) && !taken.has(a.device)) : [];
     if (found.length === 1) { list[0].entities = pieceLinks({ states: R.states, entities: R.ents, devices: R.devs }, found[0]); taken.add(found[0].device); }
   }
   placeAppliances(furniture); // a kettle on its counter, a range as high as the one it is in…
@@ -1183,10 +1231,8 @@ export function buildModel(cfg = {}, hass) {
     .map(d => typeof d === 'string' ? { id: d, name: R.name(d) } : { id: d.entity || d.id, name: d.name || R.name(d.entity || d.id), open: d.open_state });
   const camList = (P.security === false ? [] : sec.cameras ? arr(sec.cameras) : secOwn ? [] : allOf('camera')).map(c => { // Security off: its cameras too
     const id = typeof c === 'string' ? c : c.entity || c.id;
-    const obj = id.split('.')[1].replace(/_(rtsp|stream|main|sub|high|low)$/, '');
-    const ex = s => states[`binary_sensor.${obj}_${s}`] ? `binary_sensor.${obj}_${s}` : null;
-    const face = c.face || (states[`sensor.${obj}_last_recognized_face`] ? `sensor.${obj}_last_recognized_face` : null); // Frigate face recognition
-    return { id, name: (typeof c === 'object' && c.name) || R.name(id), person: c.person || ex('person_occupancy'), car: c.car || ex('car_occupancy'), motion: c.motion || ex('motion'), face, faceSet: !!c.face, plate: c.plate, door: c.door, relay: c.relay };
+    const o = typeof c === 'object' ? c : {}, f = cameraSensors(id, R), of = k => (o[k] === false ? null : o[k] || f[k]); // set for this camera (false: none), else found (cameras.js)
+    return { id, name: o.name || R.name(id), person: of('person'), car: of('car'), motion: of('motion'), face: of('face'), faceSet: !!o.face, plate: of('plate'), door: o.door, relay: o.relay };
   });
 
   // Proxmox VE (custom integration "proxmoxve"): the first node
@@ -1333,6 +1379,14 @@ export function buildModel(cfg = {}, hass) {
     const RHD = ['GB', 'IE', 'CY', 'MT', 'JP', 'AU', 'NZ', 'ZA', 'IN', 'PK', 'BD', 'LK', 'MY', 'SG', 'TH', 'ID', 'HK', 'MO', 'KE', 'UG', 'TZ', 'ZM', 'ZW', 'BW', 'NA', 'MZ', 'JM', 'TT', 'BS', 'BB', 'GY', 'SR', 'BN', 'NP', 'BT', 'MU', 'FJ', 'PG', 'MV'];
     const seat = (h, k) => pick(`seat_${h}_${k}`);
     const tire = c => (off ? null : CAR[`tire_${c}`] || F.tires?.[c] || null);
+    // the charger's energy meter: on the device of its switch, its power sensor or its charging state, the car's own device last
+    const foundMeter = () => {
+      if (off || CAR.auto === false) return null;
+      const near = [pick('charge_switch'), pick('power'), pick('charging')], sc = id => states[id]?.attributes?.state_class;
+      const devs = [...new Set([...near.map(devOf), dev])].filter(Boolean).sort((a, b) => (a === dev) - (b === dev));
+      for (const d of devs) { const id = chargeMeter(look(d).map(e => ({ ...e, sc: sc(e.id) })), near, d === dev); if (id) return id; }
+      return null;
+    };
     const E2 = {
       device: dev, model: M, modelKey: M?.key || null, image: given('image'), cabinImage: given('cabin_image'),
       name: CAR.name || (M ? M.model && M.brand ? `${M.brand} ${M.model}` : M.model : null) || D.name_by_user || D.name || null,
@@ -1345,6 +1399,10 @@ export function buildModel(cfg = {}, hass) {
       battery12: pick('battery_12v'), service: pick('service'), software: pick('software'), fuel: pick('fuel'), fuelRange: pick('fuel_range'),
       power: pick('power'), time: pick('time'), perCharge: given('energy_per_charge'), costCharge: given('cost_per_charge'),
       month: given('energy_month'), costMonth: given('cost_month'), year: given('energy_year'), costYear: given('cost_year'), parking: pick('status'),
+      // what charging took and cost, worked out by the card (carcost.js): the charger's energy meter, the price (not set: Home
+      // Assistant's Energy settings'), the day a month starts (not set: the Energy card's)
+      meter: given('energy_meter') || foundMeter(), meterSet: !!given('energy_meter'), price: CAR.price ?? null,
+      monthDay: Math.min(31, Math.max(1, Math.round(Number(CAR.month_start_day ?? (P.energy || {}).month_start_day)) || 1)),
       battery: pick('battery'), range: pick('range'), odometer: pick('odometer'), lock: pick('lock'), location: pick('location'),
       inside: pick('inside_temp'), outside: pick('outside_temp'), pm25: pick('pm25'), sunroof: pick('sunroof'), powerState: pick('power_state'), sentry: pick('sentry'),
       tires: { fl: tire('fl'), fr: tire('fr'), rl: tire('rl'), rr: tire('rr') },
@@ -1455,16 +1513,23 @@ export function buildModel(cfg = {}, hass) {
       ytTimer: media.watch_timer || null, ytSelect: media.limit_select || null,
       ytBlock: media.block_switch || null, ytForce: media.unblock_switch || null,
       // screen time, one box each: the fields above (named with watch_name / watch_icon), then `screen_time`: a list of
-      // {name, icon, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch} (a TV, an app or a
+      // {name, icon, app, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch, tracker, count, count_apps} (a TV, an app or a
       // child each); one without its watched-today entity is not shown. limit_selects: more pickers in the same box (a
       // weekend limit, a bedtime…), each `entity_id` or {entity, name, icon}; `selects` holds limit_select first (def: shown
       // as "Daily limit" when it has no name of its own)
-      screens: [{ name: media.watch_name, icon: media.watch_icon, watch_timer: media.watch_timer, limit_select: media.limit_select, limit_selects: media.limit_selects, block_switch: media.block_switch, unblock_switch: media.unblock_switch, tv: media.watch_tv },
+      screens: [{ name: media.watch_name, app: media.watch_app, icon: media.watch_icon, watch_timer: media.watch_timer, limit_select: media.limit_select, limit_selects: media.limit_selects, block_switch: media.block_switch, unblock_switch: media.unblock_switch, tv: media.watch_tv },
         ...arr(media.screen_time)].filter(x => x && typeof x === 'object' && x.watch_timer)
-        .map(x => ({ name: String(x.name || '').trim() || null, icon: x.icon || null, tvs: arr(x.tv).filter(id => typeof id === 'string'), timer: x.watch_timer, block: x.block_switch || null, force: x.unblock_switch || null,
+        .map(x => ({ name: String(x.name || x.app || '').trim() || null, icon: x.icon || appIcon(x.app), tvs: arr(x.tv).filter(id => typeof id === 'string'), timer: x.watch_timer, block: x.block_switch || null, force: x.unblock_switch || null,
           selects: [...(x.limit_select ? [{ id: x.limit_select, name: ownNames[x.limit_select] || null, icon: null, def: true }] : []),
             ...arr(x.limit_selects).map(o => (typeof o === 'string' ? { id: o } : { id: o?.entity || o?.id, name: String(o?.name || '').trim() || null, icon: o?.icon || null })).filter(o => o.id).map(o => ({ icon: null, ...o, name: o.name || ownNames[o.id] || null, def: false }))] })),
       // `tv` (watch_tv for the first): the TV it belongs to; shown on that TV's tab only (none: on every tab)
+      // the Apps used today button and its popup (appuse.js); `apps: false` hides it. limits: the daily limits it reads, of an app
+      // (`app`, watch_app for the first one; it needs no watch_timer: its time comes from the TV's history) or of a TV
+      apps: media.apps !== false,
+      // tracker: the on / off helper behind its watch_timer (sttrack.js); count, count_apps: which apps count
+      limits: [{ name: media.watch_name, app: media.watch_app, watch_timer: media.watch_timer, limit_select: media.limit_select, tv: media.watch_tv, tracker: media.watch_tracker, count: media.watch_count, count_apps: media.watch_count_apps }, ...arr(media.screen_time)]
+        .filter(x => x && typeof x === 'object' && (x.limit_select || x.tracker || x.count))
+        .map(x => ({ app: String(x.app || '').trim() || null, name: String(x.name || '').trim() || null, timer: x.watch_timer || null, limit: x.limit_select || null, tvs: arr(x.tv).filter(id => typeof id === 'string'), tracker: x.tracker || null, count: countOf(x) })),
       // buttons: `entity_id` or {entity, name, icon, presses, tv}: (tv: as for screen time) a switch turns on / off, a button is pressed, a script or scene runs;
       // presses: 2 asks for a second tap to confirm (turning a switch off is always one tap), 1 (default) acts at once
       buttons: arr(media.buttons).map(b => (typeof b === 'string' ? { id: b, confirm: false, tvs: [] } : { id: b?.entity || b?.id, name: b?.name || null, icon: b?.icon || null, confirm: Number(b?.presses) === 2, tvs: arr(b?.tv).filter(id => typeof id === 'string') })).filter(b => b.id),
@@ -1485,7 +1550,7 @@ export function buildModel(cfg = {}, hass) {
     // modes on the Home tab: switches, helpers, scenes, scripts, automations; `entity_id` or {entity, name, icon}
     modes: P.modes === false ? [] : arr(cfg.modes).map(m => (typeof m === 'string' ? { entity: m } : m)).filter(m => typeof m?.entity === 'string' && m.entity.includes('.'))
       .map(m => [m.entity, m.name || null, m.icon || null, MODE_ICON[m.entity.split('.')[0]] || 'mdi:toggle-switch-outline']), // [id, own name, own icon, the domain's icon]
-    face: sec.face || null,
+    faces: arr(sec.face).map(f => (typeof f === 'string' ? f : f?.entity)).filter(Boolean), // face recognition sensors: one or a list
     forecast,
     // Calendar & To-do (`panels.calendar`): the picked calendars (`entity_id` or {entity, name, color, icon}) and to-do
     // lists (`todo`, the same way), shown on their own tab; `mode` keeps only one of them (calendar / todo; both by

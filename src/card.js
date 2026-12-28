@@ -5,9 +5,11 @@
  */
 import { THREE_LIB } from './three.js'; // the parts of three.js the scene uses
 import INTER from './fonts/inter-latin-wght-normal.woff2'; // Inter (SIL Open Font License 1.1, see src/fonts/OFL-Inter.txt)
+import INTER_TR from './fonts/inter-turkish-wght-normal.woff2'; // …and its Turkish letters (Ğ ğ İ Ş ş), cut out of Inter's latin-ext file
+import MARCELLUS_EXT from './fonts/marcellus-latin-ext-400-normal.woff2';
 import MARCELLUS from './fonts/marcellus-latin-400-normal.woff2'; // Marcellus, the Frieren theme's titles and clock (SIL Open Font License 1.1, see src/fonts/OFL-Marcellus.txt)
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
-import { t as tr, setLang, isRTL } from './i18n.js';
+import { t as tr, setLang, isRTL, uiLang } from './i18n.js';
 import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
@@ -27,6 +29,7 @@ import { CalendarPanels } from './panels/calendar.js';
 import { CarPanels } from './panels/car.js';
 import { StartViewPanels } from './panels/startview.js';
 import { DevicePanels } from './panels/device.js';
+import { FirePanels } from './panels/fireplace.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
 import { xmasOn, xmasCss } from './christmas.js';
@@ -387,7 +390,8 @@ export class SweetHomeCard extends HTMLElement {
     this._built = true;
     if (!document.getElementById('h3d-font')) { // Inter, bundled with the card: nothing is loaded from outside (works offline, no third party)
       const l = document.createElement('style'); l.id = 'h3d-font';
-      l.textContent = `@font-face{font-family:'Inter';font-style:normal;font-display:swap;font-weight:100 900;src:url(${INTER}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:'Marcellus';font-style:normal;font-display:swap;font-weight:400;src:url(${MARCELLUS}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}`;
+      l.textContent = `@font-face{font-family:'Inter';font-style:normal;font-display:swap;font-weight:100 900;src:url(${INTER}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:'Marcellus';font-style:normal;font-display:swap;font-weight:400;src:url(${MARCELLUS}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}`
+        + `@font-face{font-family:'Inter';font-style:normal;font-display:swap;font-weight:100 900;src:url(${INTER_TR}) format('woff2');unicode-range:U+011E-011F,U+0130,U+015E-015F}@font-face{font-family:'Marcellus';font-style:normal;font-display:swap;font-weight:400;src:url(${MARCELLUS_EXT}) format('woff2');unicode-range:U+011E-011F,U+0130,U+015E-015F}`;
       document.head.appendChild(l);
     }
     // Arabic uses the device's own Arabic font (SF Arabic on Apple, Noto on Android, Segoe UI on Windows): nothing loaded from outside
@@ -401,7 +405,7 @@ export class SweetHomeCard extends HTMLElement {
     this._noModes = !VM.length; // no mode picked: the view stays as Lights, with no legend
     const modeBar = `<div class="seg" id="modeSeg"${VM.length < 2 ? ' hidden' : ''}>${VM.map(m => `<button data-act="mode" data-mode="${m}"${m === this._mode ? ' class="on"' : ''}>${ic(MI[m][0])}<span>${tr(MI[m][1])}</span></button>`).join('')}</div>`;
     this.shadowRoot.innerHTML = `<style id="hacss"></style><style>${CSS}</style><style id="hacm"></style><style id="xcss"></style><i id="haprobe" hidden></i>
-    ${this._solo ? '<ha-card class="sh-card">' : ''}<div class="app${this._solo ? ' solo' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(this._hass?.locale?.language || 'en')}">
+    ${this._solo ? '<ha-card class="sh-card">' : ''}<div class="app${this._solo ? ' solo' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
       <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div><div class="xsnow" aria-hidden="true"></div>
       <header class="top">
         <div class="hello">
@@ -458,9 +462,9 @@ export class SweetHomeCard extends HTMLElement {
       </main>
       <footer class="foot">Sweet Home · v${VERSION}</footer>
     </div>${this._solo ? '</ha-card>' : ''}
-    ${this._solo ? `<div class="rpop" id="rpop" data-act="roomclose" dir="${isRTL() ? 'rtl' : 'ltr'}"><aside class="drawer" id="drawer" role="dialog" aria-modal="true"></aside></div>` : ''}
-    <div class="sheet-bg" id="sheet" data-act="sheetclose" dir="${isRTL() ? 'rtl' : 'ltr'}"></div>
-    <div class="toast" id="toast" role="status" aria-live="polite" dir="${isRTL() ? 'rtl' : 'ltr'}"></div>`;
+    ${this._solo ? `<div class="rpop" id="rpop" data-act="roomclose" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}"><aside class="drawer" id="drawer" role="dialog" aria-modal="true"></aside></div>` : ''}
+    <div class="sheet-bg" id="sheet" data-act="sheetclose" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}"></div>`;
     if (this._solo) { // Sweet Home 3D: only the 3D view; `height` sets it outside a sections grid
       const hh = this._config?.height, px = typeof hh === 'number' || /^\d+$/.test(String(hh ?? '')) ? `${hh}px` : hh;
       this.toggleAttribute('solo', true);
@@ -518,7 +522,7 @@ export class SweetHomeCard extends HTMLElement {
       // the Calendar tab: the month / week / day of the calendars, and the to-do lists (the header badge and the tiles also follow them)
       { el: $('calendar'), deps: E.calendar.cals.map(c => c.id), render: () => this._rCalendar(), after: () => this._cwScroll() },
       { el: $('todo'), deps: E.calendar.lists.map(c => c.id), render: () => this._rTodo() },
-      { el: $('hdr'), deps: all(E.calendar.cals.map(c => c.id), E.weather, E.persons, E.alarm, E.doors.map(d => d.id), roomEnts, E.energy.grid, E.energy.solar, E.face, E.car.parking, E.locks.map(l => l.id)), render: () => this._rHeader() },
+      { el: $('hdr'), deps: all(E.calendar.cals.map(c => c.id), E.weather, E.persons, E.alarm, E.doors.map(d => d.id), roomEnts, E.energy.grid, E.energy.solar, E.car.parking, E.locks.map(l => l.id)), render: () => this._rHeader() },
       { el: $('security'), deps: all(E.alarm, E.locks.map(l => l.id), E.doors.map(d => d.id), E.entrances.flatMap(g => [g.id, ...(g.sensors || [])])), render: () => this._rSecurity() },
       { el: $('climate'), deps: all(acEnts, roomEnts), render: () => this._rClimate() },
       { el: $('modes'), deps: all(E.modes.map(m => m[0]), kioskTile(this._config?.kiosk)), render: () => this._rModes() },
@@ -536,7 +540,7 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('cartrip'), deps: all(E.car.charging, E.car.battery, E.car.odometer), render: () => this._rCarTrip() },
       // Music (panels/media.js): the music players; the progress bar moves with the clock (_tick)
       { el: $('music'), deps: E.music.players, render: () => this._rMusic() },
-      { el: $('cams'), deps: all(E.cameras.map(c => [c.person, c.car, c.motion, c.face, c.plate, c.relay, c.door]), E.face), render: () => this._rCams(), after: () => this._refreshCams(true) },
+      { el: $('cams'), deps: all(E.cameras.map(c => [c.person, c.car, c.motion, c.face, c.plate, c.relay, c.door]), E.faces), render: () => this._rCams(), after: () => this._refreshCams(true) },
       { el: $('media'), deps: all((E.media.tvs || []).map(x => x.id), E.media.shield, E.media.echoes, E.media.screens.flatMap(x => [x.timer, x.block, x.force, ...x.selects.map(o => o.id)]), E.media.buttons.map(b => b.id)), render: () => this._rMedia() },
       { el: $('mserver'), deps: all(Object.values(E.mserver).map(o => [Object.values(o).filter(v => typeof v === 'string'), (o.more || []).map(m => Object.values(m))]), this._jfPlayers()), render: () => this._rMServer() },
       // Zigbee: the Summary and Device list cards (panels/zigbee.js); also redrawn when something new is heard on MQTT / from ZHA
@@ -777,9 +781,11 @@ export class SweetHomeCard extends HTMLElement {
   _openInfo(kind) {
     this._closeSheet();
     this._info = kind;
-    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind.startsWith('mlib:') ? tr('Library') : kind === 'carclim' ? tr('Climate & comfort') : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind === 'startview' ? tr('Start view') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : kind.startsWith('st:') ? tr('Screen time') : /^(ap|dev):/.test(kind) ? esc(this._apGet(kind)?.name || tr('Device')) : tr("Phone")}"></div>`;
+    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind.startsWith('mlib:') ? tr('Library') : kind === 'carclim' ? tr('Climate & comfort') : kind.startsWith('carhist') ? tr('Charging history') : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind === 'startview' ? tr('Start view') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : kind.startsWith('st:') ? tr('Screen time') : kind.startsWith('apps:') ? tr('Apps used today') : /^(ap|dev):/.test(kind) ? esc(this._apGet(kind)?.name || tr('Device')) : tr("Phone")}"></div>`;
     sh.classList.add('open');
     if (kind === 'weather') this._wxSub();
+    if (kind.startsWith('apps:')) this._apuMore = false;
+    if (kind.startsWith('carhist')) { this._ccSel = {}; this._ccMax = {}; this._ccDeep(); }
     if (kind.startsWith('wanted') && (!this._wanted || Date.now() - this._wanted.at > 5 * 60e3 || this._wanted.n !== String(this._wantedCount().tv))) this._loadWanted();
     if (kind.startsWith('wanted') || kind.startsWith('queue')) this._mTab = {}; // each opening starts on the tab it was opened for
     if (kind.startsWith('jf') && this._jfc && Date.now() - (this._jfcAt || 0) > 10 * 60e3) this._jfc = null; // library cache: 10 min
@@ -795,9 +801,11 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._info.startsWith('upd:')) html = this._updSheet(head, this._info.slice(4));
     else if (this._info === 'torrents') html = this._torrentsHTML(head);
     else if (this._info.startsWith('st:')) html = this._stSheet(head, Number(this._info.slice(3)));
+    else if (this._info.startsWith('apps:')) html = this._appsSheet(head, this._info.slice(5)); // the apps used today on a TV (panels/media.js)
     else if (this._info.startsWith('mlib:')) html = this._mlibHTML(head);
     else if (/^(ap|dev):/.test(this._info)) html = this._devSheet(head); // an appliance's card (panels/device.js)
     else if (this._info === 'carclim') html = this._carClimSheet(head);
+    else if (this._info.startsWith('carhist:')) html = this._ccSheet(head, this._info.slice(8)); // the charging history (panels/car.js)
     else if (this._info === 'startview') html = this._svSheet(head);
     else if (this._info === 'calev') html = this._calEvSheet(head);
     else if (this._info === 'caladd') html = this._calAddSheet(head);
@@ -926,7 +934,7 @@ export class SweetHomeCard extends HTMLElement {
       if (c.k && !ct) return '';
       return `<button class="sw ${sel ? 'swcur' : ''}" data-act="color" data-id="${id}" ${c.k ? `data-k="${c.k}"` : `data-rgb="${c.rgb.join(',')}"`} title="${c.n}" aria-label="${c.n}" style="--sw:${c.css || `rgb(${c.rgb.join(',')})`}"></button>`;
     }).join('');
-    return `<div class="swrow">${ic('mdi:palette')}<div class="sws">${sw}<label class="sw cust" title="Custom colour" style="--sw:${hex}">${ic('mdi:eyedropper-variant')}<input type="color" value="${hex}" data-color="${id}" aria-label="Custom colour"></label></div></div>`;
+    return `<div class="swrow">${ic('mdi:palette')}<div class="sws">${sw}<label class="sw cust" title="Custom color" style="--sw:${hex}">${ic('mdi:eyedropper-variant')}<input type="color" value="${hex}" data-color="${id}" aria-label="Custom color"></label></div></div>`;
   }
   // the label that shows the slider's % while it moves; ownLabel false: the row above already shows it (a room's lights),
   // and that label (id: sliderLabel(id, kind)) is the one kept up to date
@@ -1033,7 +1041,7 @@ export class SweetHomeCard extends HTMLElement {
   _tick() {
     if (!(this._xmT = ((this._xmT || 0) + 1) % 60)) this._applyLook(); // once a minute: the Christmas season may have started or ended
     if (this._tab === 'media') this._musTick(); // the music track's progress
-    if (!(this._apTk = ((this._apTk || 0) + 1) % 20)) { if (/^(ap|dev):/.test(this._info || '')) this._renderInfo(); if (this._sel && MODEL?.deviceCards) this._rerender('drawer'); } // the time an appliance has left
+    if (!(this._apTk = ((this._apTk || 0) + 1) % 20)) { if (/^(ap|dev|apps):/.test(this._info || '')) this._renderInfo(); if (this._sel && MODEL?.deviceCards) this._rerender('drawer'); } // the time an appliance has left
     if (this._tab === 'water') this.shadowRoot?.querySelectorAll('.ptime[data-since]').forEach(el => { const t = pumpTime(Date.now() - Number(el.dataset.since)); if (el.textContent !== t) el.textContent = t; });
     if (!this.$) return;
     const d = new Date();
@@ -1223,6 +1231,7 @@ export class SweetHomeCard extends HTMLElement {
       }
       case 'acfan': this.call('climate', 'set_fan_mode', { entity_id: id, fan_mode: t.dataset.fan }); break;
       case 'media': this.call('media_player', t.dataset.svc, { entity_id: id }); break;
+      case 'apumore': this._apuMore = !this._apuMore; this._renderInfo(); break; // Apps used today: the apps that don't count
       case 'stopen': this._openInfo('st:' + t.dataset.k); break; // a screen time's row: its sheet (panels/media.js)
       case 'stacc': this._stAccess(Number(t.dataset.k), t.dataset.mode); break; // its Access: By limit / Block now / Allow anyway
       case 'devcard': this._openInfo(t.dataset.k); break; // an appliance's row: its card (panels/device.js)
@@ -1244,6 +1253,9 @@ export class SweetHomeCard extends HTMLElement {
       case 'jfreconnect': this._jfReconnect?.(); break;
       case 'jfcancel': this._jfCancel = true; break;
       case 'jfagain': this._jfAgain?.(); break;
+      case 'cchv': this._info = 'carhist:' + t.dataset.k; this._renderInfo(); break; // the charging history's tabs, and one of its bars or rows
+      case 'ccmore': (this._ccMax ||= {})[t.dataset.k] = Number(t.dataset.n); this._renderInfo(); break;
+      case 'cchs': { (this._ccSel ||= {})[t.dataset.k] = Number(t.dataset.s); this._renderInfo(); const sh = this.$('sheet')?.querySelector('.sheet'); if (sh) sh.scrollTo({ top: 0, behavior: 'smooth' }); break; }
       case 'jfapp': devSet('jfapp', t.dataset.k); this._renderInfo(); break;
       case 'jfqc': this._jfQcDone = true; break;
       case 'mtab': this._mTab = { ...(this._mTab || {}), [t.dataset.s]: t.dataset.k }; this._renderInfo(); { const sh = this.$('sheet')?.querySelector('.sheet'); if (sh) sh.scrollTop = 0; } break;
@@ -1547,7 +1559,7 @@ export class SweetHomeCard extends HTMLElement {
 }
 
 // the panels and tools, kept in src/panels/: their methods become the card's own
-for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels])
+for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
 // every method of the card and the scene works on its own instance's model (several cards / the editor preview)

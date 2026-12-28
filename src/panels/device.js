@@ -116,6 +116,10 @@ export class DevicePanels {
     const running = d.stage === 'run' || (d.stage === 'on' && ['hood', 'kettle', 'purifier', 'humidifier', 'dehumidifier', 'cooktop', 'oven'].includes(a.kind));
     const art = devArt(a.kind, { run: running, off: d.offline || d.stage === 'off', open: oth, freezerOpen: frz, lit: R.lights.some(id => this.on(id)), top: show(by('fridge') || by('') || by('wine') || (a.kind !== 'fridge' && by('freezer'))), bottom: show(by('freezer')) });
 
+    /* a fireplace: its own picture and settings (panels/fireplace.js) */
+    const cb = (icon, label, attrs, cl = '') => `<button class="cbtn ${cl}" ${attrs}>${ic(icon)}<span>${tr(label)}</span></button>`;
+    const X = d.F ? this._fireBits(a, d, { cb, ask, L }) : null;
+
     /* what it is doing: the state, the program and the phase, the time left */
     const prog = d.program ? d.program.text || this._apTxt(d.program.id) : '', phase = d.phase ? this._apTxt(d.phase) : '';
     const sub = [busy ? prog : '', phase !== say ? phase : ''].filter(Boolean).join(' · ');
@@ -130,10 +134,9 @@ export class DevicePanels {
     const alerts = d.alerts.map(x => `<button class="mrow apal ${x.level}" data-act="more" data-id="${x.id}">${ic(x.level === 'bad' ? 'mdi:alert-circle' : 'mdi:alert-circle-outline')}<span>${esc(L(x.id))}</span><b>${bidi(esc(this._apVal(x.id)))}</b></button>`);
 
     /* start, pause, stop; a switch; a vacuum's own buttons */
-    const cb = (icon, label, attrs, cl = '') => `<button class="cbtn ${cl}" ${attrs}>${ic(icon)}<span>${tr(label)}</span></button>`;
     const ctl = (c, icon, label, cl, twice) => { if (!c) return ''; const op = c.opt ? 'opt' : 'press', q = twice ? ask(op, c.id, c.opt) : ['', '']; return cb(icon, label, `data-act="ap" data-op="${op}" data-id="${c.id}"${c.opt ? ` data-o="${esc(c.opt)}"` : ''}${q[1]}`, cl + q[0]); };
-    const go = [];
-    if (!d.offline) {
+    const go = X ? X.act : [];
+    if (!X && !d.offline) {
       go.push(ctl(d.ctl.start, 'mdi:play', 'Start', '', true), ctl(d.ctl.resume, 'mdi:play', 'Resume', ''), ctl(d.ctl.pause, 'mdi:pause', 'Pause', 'soft'), ctl(d.ctl.stop, 'mdi:stop', 'Stop', 'stop', true));
       const m = R.main[0];
       if (m && dom(m) === 'vacuum') {
@@ -160,7 +163,7 @@ export class DevicePanels {
     }).filter(Boolean);
     // a fan's speed, a (de)humidifier's target, their modes, a vacuum's suction
     const more = [];
-    for (const id of R.main) {
+    if (!X) for (const id of R.main) {
       const st = this.s(id), at = st.attributes, dm = dom(id);
       if (dm === 'fan' && at.percentage != null && Number(at.supported_features || 1) & 1) more.push(this._apRange(id, 'pct', 'mdi:fan', tr('Speed'), at.percentage, 0, 100, Math.max(1, Math.round(at.percentage_step || 1)), '%'));
       if (dm === 'humidifier' && at.humidity != null) more.push(this._apRange(id, 'hum', 'mdi:water-percent', at.current_humidity != null ? tr('Target · now {0}%', Math.round(at.current_humidity)) : tr('Target humidity'), at.humidity, at.min_humidity ?? 0, at.max_humidity ?? 100, at.target_humidity_step || 1, '%'));
@@ -188,17 +191,18 @@ export class DevicePanels {
     const fold = d.more.length ? `<button class="almore" data-act="ap" data-op="more" aria-expanded="${!!this._apMore}">${tr(this._apMore ? 'Show less' : 'All details ({0})', d.more.length)}</button>${this._apMore ? d.more.map(info).join('') : ''}` : '';
     const maker = [D?.manufacturer, D?.model].filter(Boolean).join(' · ');
     const link = D && this._hass?.user?.is_admin && !(this._viewOnly() && !this._unlocked()) ? `<button class="almore" data-act="ap" data-op="page" data-dev="${esc(a.device)}">${ic('mdi:open-in-new')} ${tr('Open in Home Assistant')}</button>` : '';
-    return `${head(a.icon, a.name, [a.room, maker].filter(Boolean).join(' · ') || tr(DEV_KINDS[a.kind]?.[0] || 'Device'))}<div class="apcard">${hero}
+    return `${head(a.icon, a.name, [a.room, maker].filter(Boolean).join(' · ') || tr(DEV_KINDS[a.kind]?.[0] || 'Device'))}<div class="apcard">${X ? X.hero : hero}
       ${chips.length ? `<div class="apchips">${chips.join('')}</div>` : ''}${alerts.join('')}
       ${d.offline ? `<div class="empty">${ic('mdi:cloud-off-outline')} ${tr('Home Assistant can’t reach it now. Its controls come back with it.')}</div>` : ''}
-      ${sec('Temperature', tz.join(''))}
+      ${X ? '' : sec('Temperature', tz.join(''))}
       ${picks.length || act.length || more.length ? `<div class="dsec">${tr('Controls')}</div><div class="cctl">${picks.join('')}${act.length ? `<div class="apgo">${act.join('')}</div>` : ''}${more.join('')}</div>` : ''}
+      ${X ? X.html + sec('Temperature', tz.join('')) : ''}
       ${sec('Options', (tiles.length ? `<div class="vcts">${tiles.join('')}</div>` : '') + (rows.length ? `<div class="cctl">${rows.join('')}</div>` : ''))}
       ${sec(['purifier', 'humidifier', 'dehumidifier'].includes(a.kind) ? 'Readings' : 'Usage', stats.length ? `<div class="vtrip">${stats.join('')}</div>` : '')}
       ${sec('Care', d.care.map(pct).join(''))}
       ${fold}${link}</div>`;
   }
-  _apOn(id) { return dom(id) === 'water_heater' ? !['off', ...BAD].includes(this.v(id)) : this.on(id); }
+  _apOn(id) { return ['water_heater', 'climate'].includes(dom(id)) ? !['off', ...BAD].includes(this.v(id)) : this.on(id); }
   // an entity's value in words: a problem or a door by its class, a time as "in 5 min", else as Home Assistant writes it
   _apVal(id) {
     const st = this.s(id), dc = st.attributes.device_class; if (BAD.includes(st.state)) return tr(pretty(st.state));
@@ -228,8 +232,8 @@ export class DevicePanels {
     if (t.dataset.confirm && !this._armConfirm(t, `${op}:${id}:${t.dataset.o || ''}`, op === 'power' && !this._apOn(id) ? 'Tap again to turn on' : 'Tap again to confirm')) return;
     switch (op) {
       case 'press': this.call(d, 'press', { entity_id: id }); break;
-      case 'opt': this.call('select', 'select_option', { entity_id: id, option: t.dataset.o }); break;
-      case 'toggle': case 'power': this.call('homeassistant', this._apOn(id) ? 'turn_off' : 'turn_on', { entity_id: id }); break;
+      case 'opt': this.call(d, 'select_option', { entity_id: id, option: t.dataset.o }); break;
+      case 'toggle': case 'power': this.call(d === 'climate' ? d : 'homeassistant', this._apOn(id) ? 'turn_off' : 'turn_on', { entity_id: id }); break;
       case 'vac': this.call('vacuum', t.dataset.svc, { entity_id: id }); break;
       case 'quick': if (d === 'vacuum') this.call('vacuum', ['cleaning', 'returning'].includes(this.v(id)) ? 'pause' : 'start', { entity_id: id }); else this.call(d, this.on(id) ? 'turn_off' : 'turn_on', { entity_id: id }); break;
       case 'temp': { // taps change the number on screen; one call goes out 1.2 s after the last (as the AC's)

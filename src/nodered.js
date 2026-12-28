@@ -7,11 +7,11 @@ import { screenTimeParts, plainT } from './stsetup.js';
 import { isAdguard, RULE_MARK, ruleEnd, denyRegex } from './stblock.js';
 
 // The code of the function nodes. Kept as text, so the build leaves it readable for whoever opens the node.
-const DECIDE = String.raw`// What to do now. msg.payload: {active: a TV is being watched, over: time is up or blocked, sure: time and limit are known, warn}
+const DECIDE = String.raw`// What to do now. msg.payload: {active: a TV is being watched, over: time is up or blocked, sure: time and limit are known, warn, tvs: the TVs being watched}
 const now = typeof msg.payload === 'string' ? JSON.parse(msg.payload) : msg.payload;
 const was = context.get('was') || {};
 const up = now.active && now.over, todo = [];
-if (up && !was.up) todo.push(...UP);
+if (up && !was.up) todo.push(...UP.filter(x => !x.tv || now.tvs.includes(x.tv)).map(({ tv, ...x }) => x)); // several TVs: only those being watched
 if (now.warn && !was.warn && now.active) todo.push(...WARN);
 const net = now.over ? 'on' : now.sure ? 'off' : was.net;
 // the network block: when it changes, and again at each check (the server may have been out of reach)
@@ -108,8 +108,8 @@ export function screenTimeFlow(hass, x, o, t = plainT) {
   const node = (n, type, name, x0, y0, more, wires = []) => ({ id: id(n), type, z, name, ...more, x: x0, y: y0, wires });
   const fn = (n, name, x0, y0, func, outputs, wires) => node(n, 'function', name, x0, y0, { func, outputs, timeout: 0, noerr: 0, initialize: '', finalize: '', libs: [] }, wires);
   const inject = (n, name, x0, y0, more, wires) => node(n, 'inject', name, x0, y0, { props: [{ p: 'payload' }, { p: 'topic', vt: 'str' }], repeat: '', crontab: '', once: false, onceDelay: 0.1, topic: '', payload: '', payloadType: 'date', ...more }, wires);
-  const watch = [...new Set([x.timer, x.select, x.block, x.allow, ...x.tvs].filter(Boolean))];
-  const template = `${P.NV}{{ {'active': active, 'over': over, 'sure': sure, 'warn': ${P.warn ? `not blocked and not allowed and lim > 0 and used >= 0 and 0 < lim - used <= ${P.warn * 60}` : 'false'}} | to_json }}`;
+  const watch = [...new Set([x.timer, x.tracker, x.select, x.block, x.allow, ...x.tvs].filter(Boolean))];
+  const template = `${P.NV}{{ {'active': active, 'tvs': w.tvs, 'over': over, 'sure': sure, 'warn': ${P.warn ? `not blocked and not allowed and lim > 0 and used >= 0 and 0 < lim - used <= ${P.warn * 60}` : 'false'}} | to_json }}`;
   const sw = (entity, on) => ({ action: `homeassistant.turn_${on ? 'on' : 'off'}`, target: { entity_id: entity } });
   const NET = !net ? null : http ? true : [sw(net.entity, net.blocked === 'on'), sw(net.entity, net.blocked !== 'on')];
   const app = ag ? 'AdGuard Home' : 'Pi-hole';

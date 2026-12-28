@@ -37,7 +37,7 @@ Your `calendar.*` entities (bin collection, a family
 calendar…) and `todo.*` lists on their own **Calendar & To-do** tab. The tab shows once you pick at least one calendar
 or list, and is named after what it holds: *Calendar & To-do*, *Calendar* or *To-do*.
 - `mode`: `both` (default), `calendar` (calendars only) or `todo` (to-do lists only)
-- `entities`: the calendars (`entity_id` or `{entity, name, color, icon}`; `color` is the colour of its events and
+- `entities`: the calendars (`entity_id` or `{entity, name, color, icon}`; `color` is the color of its events and
   its chip, set per calendar in the card editor)
 - `todo`: the to-do lists (`entity_id` or `{entity, name, color}`)
 - `view`: the view the calendar opens on: `month` (default), `week` or `day`
@@ -47,7 +47,7 @@ or list, and is named after what it holds: *Calendar & To-do*, *Calendar* or *To
 - `home`: the **Today & tomorrow** card on the Home tab, under At a glance (default `true`; `false` puts a Next up
   tile in At a glance instead)
 
-**Calendar**: Month (a tap on a day lists its events under the month; on a phone the days show coloured dots), Week
+**Calendar**: Month (a tap on a day lists its events under the month; on a phone the days show colored dots), Week
 and Day (an hour grid, events side by side when they overlap, a line at the time now), with ‹ › and Today. Each
 calendar has a chip to show or hide its events (remembered on that device). Tap an event for its details (tap its
 place to open it in your maps app), and to delete it where Home Assistant can (Local Calendar and Google can; CalDAV, such as iCloud or Nextcloud, can't: delete
@@ -62,7 +62,7 @@ Outside the tab: the header badge, the **Today & tomorrow** card on the Home tab
 the to-do items due by tomorrow, late ones under Today; its title opens the tab, its arrow folds the list away), a **To-do** tile in At a glance, and a counter on the tab
 while something is on today.
 
-Each event is coloured by its calendar's colour, or by a colour word in its name (*Yellow bin*, *Poubelle jaune*,
+Each event is colored by its calendar's color, or by a color word in its name (*Yellow bin*, *Poubelle jaune*,
 *Gelber Sack*), or by what a bin collection takes (paper, garden waste, glass, plastic). A bin due tomorrow says
 *Put out tonight*.
 
@@ -79,7 +79,8 @@ panels:
 
 `panels.security`
 
-`alarm`, `locks`, `entrances`, `doors`, `doors_view`, `doors_timeline`, `cameras` (`entity`, `person`, `car`, `motion`, `face`, `plate`), `gate` (`relay`, `sensor`; an older way to add one entrance), `face` (a sensor with the last face recognised, shown as a badge on the Cameras card: the name, or *No face*. Without it, the cameras' own face sensors are used; Frigate's `sensor.<camera>_last_recognized_face` is found by itself)
+`alarm`, `locks`, `entrances`, `doors`, `doors_view`, `doors_timeline`, `cameras` (`entity`, `person`, `car`, `motion`, `face`, `plate`), `gate` (`relay`, `sensor`; an older way to add one entrance), `face` (one or more sensors whose state is the recognised name, from Frigate or any other NVR, e.g. one per camera; no template sensor needed. The newest face any of them saw stays as a badge on the Cameras card with how long ago, *Sam · 12 min*, also after the sensor goes back to *None*; *No face* when there was none in Home Assistant's last 7 days of history. Without it, the cameras' own face sensors are used; Frigate's `sensor.<camera>_last_recognized_face` is found by itself)
+- `cameras`: `entity_id` or `{entity, name, person, car, motion, face, plate, door, relay}`. Each camera's person, car, motion, face and number plate sensors are found by themselves, by the camera's name (Frigate's `binary_sensor.<camera>_person_occupancy`…) or on its device (Reolink, UniFi Protect and other brands), so no template sensor is needed. For one that is not found, or to use another, pick the camera and its sensors in the card editor under Tabs & panels → Security; `false` (e.g. `motion: false`) hides one. The last plate read in the last 7 days stays on the camera with how long ago: `{entity: camera.street, plate: sensor.street_last_recognized_plate}`.
 - `locks`: `entity_id` or `{entity, name, kind, icon}`. A lock shows a padlock (green locked, red unlocked, amber locking or jammed). To show what it locks instead, with a small padlock for the state, set `kind`: `door`, `sliding`, `gate`, `garage`, `window`, `safe`, `car`, `locker`, or an `icon`. A lock's name, kind and icon are set in the card editor under Tabs & panels → Security.
 - `doors`: door sensors (`binary_sensor` with the door or garage door class; not given: all of them). `doors_view`: `both` (default), `timeline` or `list`; `doors_timeline`: `fill` (default) or `aligned`; `doors_hours`: `6`, `12`, `18` or `24` (default); see [Doors](#doors-the-last-24-hours).
 - `entrances`: gates, garage doors, barriers and shutters next to the locks (pick them in the card editor under Tabs & panels → Security). A `cover` opens, closes, or stops while moving; a relay (`switch`, `button`, `script`) is pulsed, with an optional `sensor` that says whether it is open (without one it shows as closed). The sensor can be a door / contact sensor (on = open), a cover or lock, or a text sensor such as a camera's Frigate state classification (`open`, `closed`, `opening`…; words of your own with `open_states` / `closed_states`, which the card editor asks for once a text sensor is picked). `sensor_2` (or a list) is a backup used when the first gives no clear reading. In the card editor, Tabs & panels → Security shows two sensor pickers per gate, with suggestions: `{entity: switch.gate_relay, sensor: binary_sensor.gate, name: Main Gate, kind: gate}` (`kind`: `gate`, `garage`, `barrier`, `shutter`, `door`, for the icon; the name and kind are set there too). Every tap needs a second tap to confirm. Not given: every garage door and gate cover is shown.
@@ -117,7 +118,7 @@ One switch decides where the data comes from (card editor: Tabs & panels → Ene
 - **On** (new dashboards): everything comes from **Settings → Dashboards → Energy**: grid (every tariff), solar (every source, added up), home batteries, prices, devices (with *included in* another device), gas, water and the solar forecasts linked to the solar sources. The editor lists what it found there; to change sources, prices or devices, go to Home Assistant's Energy settings.
 - **Off**: the card uses **only** the sensors picked in the card, nothing from Home Assistant's Energy settings: `grid_power`, `grid_import`, `grid_export` (energy meters, kWh), `price` (a sensor or a number, per kWh), `solar_power`, `solar_energy` (one or a list, added up), `battery_power` (+ discharging, − charging), `battery_energy_in`, `battery_energy_out`, `devices` (energy meters: `entity_id` or `{entity, name, icon, color, included_in}`), `consumers` (power sensors), `gas_meter`, `water_meter`. In the editor they are grouped by Grid, Solar, Battery, Devices and Gas & water.
 - Not set: **on**. A card that names its own sensors (any of the keys above) without setting the switch takes everything from Home Assistant's Energy settings except those sensors, which are used in their place (the editor lists them under the switch). Switched off with no sensor picked, it reads Home Assistant's Energy settings, and the editor shows it on again (hiding the Energy tab is its own switch).
-- In both modes (Home Assistant's Energy settings can't hold them): `current` (a current sensor, A, shown next to Home: *Home · 2.2 A*; tapping Home opens it), `exclude` (meters to leave out, e.g. a charger that is not behind the house meter), `battery_level` (the battery's charge, %; empty: a battery sensor on the battery's device is found), `stored_sensor` (shown as **Stored** next to Today / Month / Year), `extra` (more rows for the energy card, `entity_id` or `{entity, name, icon}`), `devices` (names and colours for the history chart)
+- In both modes (Home Assistant's Energy settings can't hold them): `current` (a current sensor, A, shown next to Home: *Home · 2.2 A*; tapping Home opens it), `exclude` (meters to leave out, e.g. a charger that is not behind the house meter), `battery_level` (the battery's charge, %; empty: a battery sensor on the battery's device is found), `stored_sensor` (shown as **Stored** next to Today / Month / Year), `extra` (more rows for the energy card, `entity_id` or `{entity, name, icon}`), `devices` (names and colors for the history chart)
 - `energy_dashboard_totals` (on by default): Today, Month and Year come from the energy meters' statistics (the same as Energy History). `false`: your own `month_sensor` and `year_sensor` instead
 - `month_start_day` (1–31, default 1): the day Month counts from, e.g. `15` for a bill that runs from the 15th to the 15th of the next month (the card shows *from 15 Dec* under it); a shorter month starts on its last day. Its cost follows the same days. With your own `month_sensor`, the sensor's own value shows and only the cost follows this day
 - `show`: what the Energy tab shows, one switch each (all on; stored only when off, e.g. `show: {cost: false}`): `flow` (the energy flow), `chart` (today's power), `battery`, `cost`, `gauges` (self-sufficiency), `compare` (Energy History's Compare button), `gas_water`, `low_carbon`, `forecast`, `devices`. A part with no data does not show (the editor greys its switch, with the reason). `solar_forecast: false` (older) is the same as `show: {forecast: false}`
@@ -154,18 +155,30 @@ editor). With no `device`, a car is found on its own (a device with an odometer 
   see the release notes and install).
 - **Climate & comfort** (a popup: tap the car's **A/C** button or its cabin temperature): the cabin seen from above with the seats glowing as they heat or cool, the climate target
   (− / +), A/C, fresh air, steering wheel and battery heating, defrost, and each seat (tap to step off → low → high).
-- **Charging**: your car from the side (the same model, body style and colour as the Car card), charging power, time left, battery and range, **Start / Stop charging** (`charge_switch`, or
+- **Charging**: your car from the side (the same model, body style and color as the Car card), charging power, time left, battery and range, **Start / Stop charging** (`charge_switch`, or
   `charge_start` / `charge_stop` buttons), sliders for the **charge limit** (`charge_limit`) and the **charging current**
   (`charge_current`), and this charge / month / year with their cost
   (`charging`, `power`, `battery`, `range`, `status`, `time`, `energy_per_charge`, `cost_per_charge`, `energy_month`,
   `cost_month`, `energy_year`, `cost_year`).
+  The energy and cost are **worked out by the card**, with no template or utility meter sensors:
+  - `energy_meter`: the charger's energy meter (kWh, one that only counts up). Not set: found on the device of the charger's switch
+    or power sensor, else the one Home Assistant's Energy settings link to that power sensor; with none, the charging power's
+    average is used.
+  - `price`: a price sensor or a number, per kWh. Not set: the price picked for the Energy card, else the one in Home Assistant's
+    Energy settings. Each hour's energy is counted at that hour's price (a price sensor without statistics: at its price now),
+    also when solar covered it.
+  - `month_start_day` (1–31): the day the car's month starts. Not set: the Energy card's.
+  - **Tap one of the three numbers** for the charging history: the last 60 charges (10 at a time), the last 12 months and the years since the meter was
+    added, with energy, cost and price per kWh, a chart, and the meter they are read from. Charges of about the last 9 days are timed to 5 minutes, older ones to the hour.
+  - A sensor of your own (`energy_per_charge`, `cost_per_charge`, `energy_month`…) shows its own number on the card in place of the
+    worked-out one; it is listed in the history too.
 - **Since last charge**: from the last 30 days of history: the level it was charged to, the battery used, the distance
   driven, kWh per 100 km and the range a full battery gives at that rate (`capacity`: the battery's usable kWh).
 - `model`: the car drawn (about 75 models: BYD, Tesla, Hyundai, Kia, Toyota, Nissan, Volkswagen, Geely, Zeekr, Deepal,
   MG, XPeng, NIO, Polestar, BMW, Mercedes-Benz, Audi, Porsche, Lucid, Rivian, Ford, Chevrolet, Renault, Škoda, Volvo,
   Lexus, plus a generic SUV, crossover, hatchback, sedan, estate, coupé, van and pickup), e.g. `model: byd_atto_3`.
   Not set: guessed from the car's device (its make and model). Pick it from the list in the card editor.
-- `color` (`#hex`; not set: the model's usual colour), `name`, `image` / `cabin_image` (your own picture instead of the
+- `color` (`#hex`; not set: the model's usual color), `name`, `image` / `cabin_image` (your own picture instead of the
   drawing, seen from above with the front at the top), `drive` (`left` / `right`; not set: from your country),
   `charge_port_side` (`left` / `right`).
 
@@ -206,13 +219,29 @@ Turning it off is always one tap. Both are set per pump in the card editor under
 
 How long a TV, an app or a child has watched today, against a daily limit you pick.
 
-- `watch_timer` (watched today), `limit_select` (the daily limit picker), `block_switch`, `unblock_switch` (Force Unblock). Pick them in the card editor under Tabs & panels → Media. `watch_timer` can be H:MM:SS, a duration sensor (hours, minutes) or a number helper in minutes. Several (a child, an app or a TV each): `screen_time`, a list of `{name, icon, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch}`; `limit_selects` adds more pickers to the same box, such as a weekend limit or a bedtime. The single one above takes `watch_name`, `watch_icon` and `watch_tv`
+- `watch_timer` (watched today), `limit_select` (the daily limit picker), `block_switch`, `unblock_switch` (Force Unblock). Pick them in the card editor under Tabs & panels → Media. `app` is for a limit of one app (see Apps used today). `watch_timer` can be H:MM:SS, a duration sensor (hours, minutes) or a number helper in minutes. Several (a child, an app or a TV each): `screen_time`, a list of `{name, icon, app, tv, watch_timer, limit_select, limit_selects, block_switch, unblock_switch, count, count_apps, tracker}` (`tv`: one TV or a list); `limit_selects` adds more pickers to the same box, such as a weekend limit or a bedtime. The single one above takes `watch_name`, `watch_icon`, `watch_app`, `watch_tv`, `watch_count`, `watch_count_apps` and `watch_tracker`
 - No helpers yet? In the card editor (Tabs & panels → Media → Screen time, admins only), **Create for this TV** makes a
-  History stats sensor and a daily limit picker for that TV and fills them in, and **Add Block and Force Unblock** makes
+  tracker (below) and a daily limit picker for that TV and fills them in, and **Add Block and Force Unblock** makes
   those two on / off helpers. **When the time is up** then creates a Home Assistant automation for that screen time: go to
   the home screen (Android TV, Fire TV, Apple TV and Roku), pause or turn off, a warning some minutes before, and a
   notification to the phones you pick. It acts again if the TV is used after the time is up; Block acts at once, and Force
   Unblock lasts until midnight. Edit or delete it under Settings → Automations.
+- **What counts as watched**: every app, every app except some (`count: except`), or only some (`count: only`), with the apps in
+  `count_apps`. Paused time, the home screen and the screensaver never count.
+- **The tracker** counts by that choice, so *Watched today*, *Apps used today*, the limit and the automation all go by one number.
+  It is two helpers in Home Assistant (Settings → Devices & services → Helpers): an on / off helper that is on while an app that
+  counts is on screen (`tracker`), and a History stats sensor of its time today (`watch_timer`).
+  - For one app (`app`, e.g. a YouTube limit), the tracker counts that app alone: it gets its own row, and when its time is up
+    only that app is acted on, not the others.
+  - Changed the TVs or the apps? Press **Update the tracker**: the new choice counts from then on, not for the hours before.
+  - A sensor of your own (Node-RED, an automation…) goes on working as *Watched today*. **Use a tracker instead** replaces it on the
+    card only: the sensor stays in Home Assistant, and picking it again goes back to it. To compare the two for a day, add a second
+    screen time for the same TV.
+  - It counts from the moment it is made, so its first day is not complete.
+  - An automation or a Node-RED flow made for the old sensor keeps following that sensor: create or copy it again.
+- **Its entities in Home Assistant** lists what a screen time uses (the tracker, its sensor, the limit picker, the switches, the
+  automation), by name and entity id: tap one to open it, then its gear to rename, change or delete it. What was just made is also
+  named under its button. Removing a screen time does not delete them: the editor then says which are still there.
 - **Also block on the network** (same place): while the time is up or Block is on, that TV alone loses the whole internet, or
   only the services you pick (YouTube, Netflix…) and the sites you type. The block is lifted when time is available again.
   - With **AdGuard Home** (as a Home Assistant app or on another device), **Pi-hole 6**, or **a switch** already in Home
@@ -241,7 +270,32 @@ panels:
         limit_select: input_select.kids_daily_limit
         block_switch: input_boolean.kids_block
         unblock_switch: input_boolean.kids_force_unblock
+        count: except                      # optional: every app counts, except these
+        count_apps: [Spotify]
+      - app: YouTube                       # a limit of its own for one app
+        limit_select: input_select.youtube_daily_limit
 ```
+
+### Apps used today
+
+A button on the Media card. It opens the apps used today on the TV shown, how long each was on screen, and a percentage:
+
+- of the app's **own limit**, when a screen time has that app (`app`, or the same name): the time counts on every TV that
+  screen time covers;
+- else of the TV's **daily limit** (its screen time's picker);
+- else, with no limit picked, of today's time on the TV.
+
+The times come from the TV's history in Home Assistant, since midnight: no sensor or template is needed, but the TV must be
+recorded, and its integration must say which app is open (Android TV, Google TV, Fire TV, Apple TV, Roku, webOS…). The home screen,
+screensavers and paused time are left out. With a tracker (see Screen time), the total is the tracker's own number. The apps that
+don't count are folded under **Not counted**: tap it to see them. System screens (settings, voice search, notification overlays) and
+names the TV reports broken are left out, unless they count toward the limit; a "watched today" sensor of your own counts by its own rules, so it can differ. A TV that names no app shows its time as
+"Other".
+
+- `apps`: `false` hides the button. Card editor: Tabs & panels → Media → Apps used today.
+- A limit for one app: add a screen time, choose the app in "Limit for one app only" and its daily limit picker. It needs no
+  `watch_timer`; with one, it also gets its own row on the card, and its own sensor is what counts. A limit without a
+  `watch_timer` is shown, not enforced: nothing is blocked when it is reached.
 
 ## Music
 
@@ -371,7 +425,7 @@ devices are then no longer listed again under Unavailable. Options (card editor:
 - `source`: `z2m` or `zha` (not set: whichever Home Assistant has); `base_topic` (Zigbee2MQTT, default `zigbee2mqtt`)
 - `views`: what shows on the System tab, any of `summary`, `list`, `map` (default: all)
 - **Network map** (`map`, also a tab in the Zigbee sheet): the coordinator in the middle, routers around it, end
-  devices outside, each link coloured by its link quality (offline links dashed). Tap a device for its way to the
+  devices outside, each link colored by its link quality (offline links dashed). Tap a device for its way to the
   coordinator with the link quality of each hop, and what is wrong with it. **By area** puts the devices in one box
   per Home Assistant area; **All links** off shows only each device's link to its parent. **Scan network** asks
   Zigbee2MQTT for a new map (it takes a minute or two and keeps the mesh busy, so it only runs when you tap it; the
@@ -382,7 +436,7 @@ devices are then no longer listed again under Unavailable. Options (card editor:
 - `auto_scan` (on by default): opening the map scans the network when the last map is 10 minutes old or more, at most every 10 minutes (admins). The map's *Names* button shows every device's name, spread so none sits on another.
 - **Zigbee mode on the 3D view** (a button next to Lights, Climate and Presence): each Zigbee device is a dot in the
   room of its Home Assistant area (routers bigger, the coordinator in the room most of its direct devices are in),
-  each device's link to its router an arc over the walls coloured by its link quality, and rooms with an offline
+  each device's link to its router an arc over the walls colored by its link quality, and rooms with an offline
   device turn red (amber: a weak one). Offline and weak devices are named; tap a dot for the device. Devices with no
   area are left out (the legend counts them).
 - Offline is what Zigbee2MQTT or ZHA says (their own availability), so the card matches Home Assistant. With

@@ -12,6 +12,11 @@ import { configEntities, brokenEntities } from './repairs.js';
 import { dashNames, setDashName } from './names.js';
 import { TV_APPS, tvApp } from './tvapp.js';
 import { CAR_MODELS } from './car.js';
+import { faceSensors } from './faces.js';
+import { isPeopleCount } from './people.js';
+import { appKey, appOf, appTimes, historyRows, COMMON_APPS } from './appuse.js';
+import { countOf, trackAnswers, trackMark, trackTemplate } from './sttrack.js';
+import { cameraSensors } from './cameras.js';
 import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel, OWN_KEYS } from './energysrc.js';
 import { xmasMode } from './christmas.js';
 import { myViewOk, angleOk, devType, devGet, devSet, ownView, forgetOwn, saveUserView } from './myview.js';
@@ -19,23 +24,25 @@ import { durSec, textSec, fmtDur } from './screentime.js';
 import { LIMIT_OPTIONS, historyAnswers, homeAction, notifyTargets, autoId, autoEntity, screenTimeAutomation } from './stsetup.js';
 import { NET_KINDS, SERVICES, EVERYTHING, isAdguard, netConfig, netUrl, netYaml, netReady, findBlocker, findAddress } from './stblock.js';
 import { screenTimeFlow } from './nodered.js';
-import { t, setLang, isRTL } from './i18n.js';
+import { t, setLang, isRTL, uiLang, LANGS } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
+import { FUELS, fuelOf } from './fireart.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
 import { PIECE_GROUPS, groupPieces, groupsOnce, groupFor, findPieces } from './palette.js';
+import { DOOR_MATERIALS, PIECE_MATERIALS, doorColor, doorMaterial, pieceColor, pieceMaterial, topColor, TOPPED, wallTable } from './doormat.js';
 import { movePiece, buildModel, registry, roomWords, roomIcon, discoverRoom, roomAppliances, roleOf, SINGLE_ROLES, roomIdOf, garageOf, autoFurnitureConfig, wallsFromRooms, FURN_TYPES, furnEntities, arr, floorLevels, areaLevel, roomOutline, polyRects, polyArea, lightPlaces, GARDEN_FX, SURFACES, placesClash, placePts, roomBox as lightBox, zonePoint, zoneSpots, tableSpots, LIGHT_ZONES, POINT_KINDS, SPOT_GAP, inPoly, lineOf, extraWalls, cutNear, cleanConfig, VIEW_MODES, CARD_ORDER, tabCards, ownTab, cardsOff, HEADER_CHIPS, PHONE_BADGES, PHONE_BADGES_DEFAULT, tabLabels, tabBadge } from './model.js';
 
 // the full card's themes (`theme`), and what each looks like (the Theme dropdown's help)
 const THEMES = [['classic', 'Classic'], ['terracotta', 'Terracotta'], ['winter', 'Winter'], ['frieren', 'Frieren'], ['carbon', 'Carbon'], ['home-assistant', 'Home Assistant']];
 const THEME_HELP = {
   classic: 'Classic: glass cards on a deep blue night (Appearance: dark, light, or as Home Assistant).',
-  terracotta: 'Terracotta: warm earth colours on textured cards (Appearance: dark, light, or as Home Assistant).',
+  terracotta: 'Terracotta: warm earth colors on textured cards (Appearance: dark, light, or as Home Assistant).',
   winter: 'Winter: icy frosted glass with frost in the corners (Appearance: dark, light, or as Home Assistant).',
   frieren: 'Frieren: a storybook night sky with gold-framed cards and blue flowers (Appearance: dark, light, or as Home Assistant).',
   carbon: 'Carbon: matte graphite cards with raised panels and glowing ring gauges (Appearance: dark, light, or as Home Assistant).',
-  'home-assistant': 'Home Assistant: the colours, shadows, font and card style of the theme picked in your Home Assistant profile (the default one or one from HACS), light or dark as that theme is.',
+  'home-assistant': 'Home Assistant: the colors, shadows, font and card style of the theme picked in your Home Assistant profile (the default one or one from HACS), light or dark as that theme is.',
 };
 // what the Media card's own buttons can be: turned on / off, pressed, or run
 const MEDIA_BTN_DOMAINS = ['switch', 'input_boolean', 'light', 'fan', 'button', 'input_button', 'script', 'scene'];
@@ -106,6 +113,7 @@ const ROLES = [
   ['temperature', 'Temperature', 'temp', 'mdi:thermometer'], ['humidity', 'Humidity', 'hum', 'mdi:water-percent'],
   ['motion', 'Motion & presence', 'motion', 'mdi:motion-sensor'], ['doors', 'Doors', 'doors', 'mdi:door'], ['locks', 'Locks', 'locks', 'mdi:lock'],
   ['plugs', 'Plugs', 'plugs', 'mdi:power-socket-eu'], ['fan', 'Fan', 'fan', 'mdi:fan'], ['media', 'TV / media player', 'media', 'mdi:television'],
+  ['count', 'People Detected', 'count', 'mdi:account-multiple'],
   ['entities', 'Other', 'entities', 'mdi:dots-horizontal-circle-outline'],
 ];
 const LIGHT_FX = [['', 'Ceiling light'], ['pendant', 'Hanging light'], ['spots', 'Spots'], ['strip', 'LED strip'], ['tv', 'TV backlight'], ['pedestal', 'Garden pedestal'], ['wall', 'Wall lantern'], ['uplight', 'In-ground uplight']];
@@ -125,6 +133,7 @@ const NEW_PIECE = {
   // kitchen and laundry appliances: standing on the floor, or (no height: they sit on it by themselves) on a counter
   fridge: { w: 0.7, d: 0.7, facing: 's', style: 'bottom' }, freezer: { w: 0.6, d: 0.65, facing: 's', style: 'upright' }, oven: { w: 0.6, d: 0.6, facing: 's', style: 'range' }, cooktop: { w: 0.6, d: 0.52, facing: 's' },
   hood: { w: 0.6, d: 0.5, facing: 's', style: 'chimney' }, dishwasher: { w: 0.6, d: 0.6, h: 0.85, facing: 's' }, dryer: { w: 0.6, d: 0.6, h: 0.85, facing: 's' }, airfryer: { w: 0.3, d: 0.36, facing: 's' }, coffee: { w: 0.28, d: 0.38, facing: 's', style: 'espresso' }, kettle: {},
+  fireplace: { w: 1.3, d: 0.42, facing: 's', style: 'mantel' },
   // garden pieces
   path: { w: 1, d: 3, surface: 'stone' }, planter: { w: 2, d: 0.8, h: 0.45, fill: 'bark' }, bench: { w: 1.6, d: 0.6, back: 'n' }, picnic: { w: 1.6, d: 1.8 },
   shed: { w: 2, d: 1.2, h: 2, facing: 's' }, bbq: {},
@@ -136,9 +145,12 @@ const COLOR_KEY = { table: 'top', bed: 'duvet', lamp: 'shade', fan: 'blade', bli
 const PART_COLORS = {
   sofa: [['cushion', 'Seat cushions', '#64748b'], ['pillow', 'Pillows', '#e2e8f0']],
   bed: [['frame', 'Frame', '#7c5a3c'], ['headboard', 'Headboard', '#e8dcc8'], ['pillow', 'Pillows', '#ffffff']],
-  table: [['leg', 'Legs', '#b7a684']], sink: [['top', 'Countertop', '#f8fafc']], nightstand: [['top', 'Top', '#7c5a3c'], ['handle', 'Handles', '#d4b483']], chair: [['seat', 'Seat', '#334155']],
-  curtain: [['rod', 'Rod', '#6b7280']], shed: [['roof', 'Roof', '#3f3f46'], ['door', 'Door', '#614a37']],
+  sink: [['top', 'Countertop', '#f8fafc']], nightstand: [['top', 'Top', '#7c5a3c'], ['handle', 'Handles', '#d4b483']], chair: [['seat', 'Seat', '#334155']],
+  fireplace: [['top', 'Shelf', '#8a6a4b']], curtain: [['rod', 'Rod', '#6b7280']], shed: [['roof', 'Roof', '#3f3f46'], ['door', 'Door', '#614a37']],
 };
+// (only a mantelpiece has a shelf; a top's and a table's legs' default color is their material's)
+const hexOr = (c, d) => (typeof c === 'string' && hex2rgb(c) ? c.toLowerCase() : d);
+const partsOf = f => (f.type === 'table' ? [['leg', 'Legs', pieceColor(f)]] : TOPPED.includes(f.type) ? [['top', 'Top', topColor({ ...f, color: hexOr(f.color, undefined) })]] : f.type === 'fireplace' && (f.style || 'mantel') !== 'mantel' ? [] : PART_COLORS[f.type] || []);
 const DIRS = ['n', 'e', 's', 'w'];
 // Security: what a gate / entrance is (its icon), and what a lock locks ('': found from its name)
 const ENTRANCE_KINDS = [['', 'Automatic (from its name)'], ['gate', 'Gate'], ['garage', 'Garage door'], ['barrier', 'Barrier'], ['shutter', 'Shutter'], ['door', 'Door']];
@@ -152,16 +164,23 @@ const DIR_OPTS = [['n', 'North (up)'], ['e', 'East (right)'], ['s', 'South (down
 // option lists are translated when a form is drawn
 const trOpts = schema => schema.map(x => (x.schema ? { ...x, schema: trOpts(x.schema) } : x.selector?.select ? { ...x, selector: { select: { ...x.selector.select, options: x.selector.select.options.map(o => ({ ...o, label: t(o.label) })) } } } : x));
 const num = (o, step = 0.05, min = 0, max = 10, unit = 'm') => ({ number: { min, max, step, mode: 'box', unit_of_measurement: unit } });
+// Home Assistant's dropdown shows an empty box when '' is picked, so a default stored as '' ("Same as Home Assistant", "Automatic"…)
+// has a value of its own inside the form: DEFAULT in the form, '' outside it (_form)
+const DEFAULT = '__default__', emptyOpt = x => !!x.selector?.select && !x.selector.select.multiple && x.selector.select.options.some(o => o.value === '');
+const defOpts = schema => schema.map(x => (x.schema ? { ...x, schema: defOpts(x.schema) } : emptyOpt(x) ? { ...x, selector: { select: { ...x.selector.select, options: x.selector.select.options.map(o => (o.value === '' ? { ...o, value: DEFAULT } : o)) } } } : x));
+const defNames = schema => schema.flatMap(x => (x.schema ? defNames(x.schema) : emptyOpt(x) ? [x.name] : []));
 const sel = opts => ({ select: { mode: 'dropdown', options: opts.map(([value, label]) => ({ value, label })) } });
 // kiosk mode: what is hidden from someone
 const KIOSK_SEL = sel([['none', 'Show everything'], ['header', 'Hide the top bar'], ['sidebar', 'Hide the sidebar'], ['both', 'Hide the top bar and the sidebar']]);
 const HOBS = [['induction', 'Glass (induction)'], ['gas', 'Gas']];
+const MATERIAL_OPTS = [['', 'Default'], ...PIECE_MATERIALS.map(([v, n]) => [v, n])];
+const TOP_OPTS = [['', 'Same as the rest'], ...MATERIAL_OPTS.slice(1)];
 const PIECE_FIELDS = {
   toilet: [['facing', sel(DIR_OPTS)]], sink: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)]], shower: [['w', num()], ['d', num()], ['facing', sel(DIR_OPTS)]],
   bathtub: [['w', num()], ['d', num()], ['facing', sel(DIR_OPTS)]], washer: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)]], towel: [['w', num()], ['y', num()], ['facing', sel(DIR_OPTS)]],
   ac: [['style', sel([['wall', 'Wall split'], ['cassette', 'Ceiling cassette'], ['floor', 'Floor standing']])], ['facing', sel(DIR_OPTS)]],
-  box: [['w', num()], ['d', num()], ['h', num()], ['y', num()]], nightstand: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)], ['drawers', num(0, 1, 1, 4, '')], ['lamp', { boolean: {} }], ['plug', { entity: { filter: { domain: ['switch', 'input_boolean'] } } }], ['power', { entity: { filter: { domain: 'sensor' } } }]], charger: [['y', num()], ['plug', { entity: { filter: { domain: ['switch', 'input_boolean'] } } }], ['power', { entity: { filter: { domain: 'sensor' } } }], ['charging_w', num(0, 0.5, 0, 50, 'W')]], block: [['h', num()], ['y', num()], ['opacity', num(0, 0.05, 0.1, 1, '')]], rug: [['w', num()], ['d', num()]],
-  table: [['w', num()], ['d', num()], ['h', num()]], chair: [['face', sel(DIR_OPTS)]],
+  box: [['w', num()], ['d', num()], ['h', num()], ['y', num()], ['material', sel(MATERIAL_OPTS)], ['top_material', sel(TOP_OPTS)]], nightstand: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)], ['drawers', num(0, 1, 1, 4, '')], ['lamp', { boolean: {} }], ['plug', { entity: { filter: { domain: ['switch', 'input_boolean'] } } }], ['power', { entity: { filter: { domain: 'sensor' } } }]], charger: [['y', num()], ['plug', { entity: { filter: { domain: ['switch', 'input_boolean'] } } }], ['power', { entity: { filter: { domain: 'sensor' } } }], ['charging_w', num(0, 0.5, 0, 50, 'W')]], block: [['h', num()], ['y', num()], ['opacity', num(0, 0.05, 0.1, 1, '')], ['material', sel(MATERIAL_OPTS)], ['top_material', sel(TOP_OPTS)]], rug: [['w', num()], ['d', num()]],
+  table: [['style', sel([['', 'Four legs'], ['wall', 'On the wall (one leg)']])], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()], ['top_material', sel(MATERIAL_OPTS)], ['material', sel(MATERIAL_OPTS)]], chair: [['face', sel(DIR_OPTS)]],
   sofa: [['back', sel(DIR_OPTS)], ['arms', sel([['both', 'Both'], ['start', 'Start'], ['end', 'End'], ['none', 'None']])]],
   bed: [['width', num()], ['length', num()], ['head', sel(DIR_OPTS)]], plant: [['kind', sel([['pot', 'Pot plant'], ['palm', 'Palm (fan palm)'], ['banana', 'Banana'], ['fern', 'Fern'], ['shrub', 'Shrub'], ['grass', 'Ornamental grass']])], ['size', num(0, 0.1, 0.2, 3, '×')], ['stems', num(0, 1, 1, 7, '')], ['y', num()]],
   fridge: [['style', sel([['bottom', 'Freezer below'], ['top', 'Freezer on top'], ['side', 'Side by side'], ['single', 'One door']])], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()]],
@@ -172,6 +191,7 @@ const PIECE_FIELDS = {
   dishwasher: [['w', num()], ['d', num()], ['h', num()], ['facing', sel(DIR_OPTS)]], dryer: [['w', num()], ['d', num()], ['h', num()], ['y', num()], ['facing', sel(DIR_OPTS)]],
   airfryer: [['w', num()], ['d', num()], ['h', num()], ['y', num()], ['facing', sel(DIR_OPTS)]],
   coffee: [['style', sel([['espresso', 'Espresso machine'], ['drip', 'Filter coffee maker']])], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()], ['y', num()]], kettle: [['h', num()], ['y', num()]],
+  fireplace: [['style', sel([['mantel', 'Mantelpiece'], ['linear', 'Modern (wide)'], ['stove', 'Stove']])], ['fuel', sel(FUELS)], ['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()], ['y', num()], ['lit', { boolean: {} }]],
   // garden pieces
   path: [['surface', sel(SURFACES.map(([v, l]) => [v, l]))], ['w', num()], ['d', num()]], planter: [['fill', sel(SURFACES.map(([v, l]) => [v, l]))], ['h', num()], ['edge', num(0, 0.01, 0.02, 0.4)], ['w', num()], ['d', num()]],
   bench: [['back', sel([...DIR_OPTS, ['none', 'No back']])], ['w', num()], ['d', num()], ['h', num()]], picnic: [['w', num()], ['d', num()]], shed: [['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()]],
@@ -183,19 +203,20 @@ const PIECE_FIELDS = {
 const ENTITY_FILTER = { ac: { domain: 'climate' }, sink: { domain: ['light', 'switch'] }, towel: { domain: ['switch', 'climate', 'input_boolean'] },
   washer: { domain: ['switch', 'sensor', 'binary_sensor', 'input_boolean'] }, shower: { domain: ['switch', 'sensor', 'binary_sensor', 'water_heater', 'input_boolean'] }, lamp: { domain: 'light' }, nightstand: { domain: ['light', 'switch', 'sensor', 'binary_sensor', 'media_player'] }, fan: { domain: 'fan' }, tv: { domain: 'media_player' }, blinds: { domain: 'cover' }, curtain: { domain: 'cover' }, vacuum: { domain: 'vacuum' },
   car: { domain: ['binary_sensor', 'device_tracker', 'person', 'sensor', 'input_boolean'] }, sprinkler: { domain: ['valve', 'switch', 'input_boolean'] },
-  ...Object.fromEntries(APPLIANCES.map(k => [k, { domain: [...(k === 'hood' ? ['fan', 'light'] : []), 'switch', 'sensor', 'binary_sensor', 'input_boolean', ...(['kettle', 'fridge', 'freezer', 'oven'].includes(k) ? ['water_heater', 'climate'] : []), 'select', 'number', 'button'] }])) };
-const ENT_LABEL = { fridge: 'Door sensor (the door opens in 3D), temperatures…', freezer: 'Door sensor (the door opens in 3D), temperatures…', oven: 'Plug, power sensor or status (it glows while it runs)', cooktop: 'Plug, power sensor or status (the zones glow while it runs)',
+  ...Object.fromEntries(APPLIANCES.map(k => [k, { domain: [...(k === 'hood' ? ['fan', 'light'] : []), 'switch', 'sensor', 'binary_sensor', 'input_boolean', ...(['kettle', 'fridge', 'freezer', 'oven'].includes(k) ? ['water_heater', 'climate'] : []), 'select', 'number', 'button'] }])),
+  fireplace: { domain: ['switch', 'climate', 'light', 'input_boolean', 'binary_sensor', 'number', 'select', 'fan', 'sensor'] } };
+const ENT_LABEL = { fireplace: 'Its switch, thermostat or any of its entities (its whole device is followed: flame, color, light, embers, fan…)', fridge: 'Door sensor (the door opens in 3D), temperatures…', freezer: 'Door sensor (the door opens in 3D), temperatures…', oven: 'Plug, power sensor or status (it glows while it runs)', cooktop: 'Plug, power sensor or status (the zones glow while it runs)',
   hood: 'Fan, switch or light (steam rises while it runs, its light glows)', dishwasher: 'Plug, power sensor or status (its light shows while it runs)', dryer: 'Plug, power sensor or status (the drum turns while it runs)', airfryer: 'Plug, power sensor or status (it glows while it runs)',
   coffee: 'Plug, power sensor or status (steam while it runs)', kettle: 'Plug, power sensor or status (steam while it runs)', sink: 'Mirror light (the mirror glows while it is on)', washer: 'Plug, power sensor or status (the drum turns while it runs)',
   shower: 'Water heater, switch or humidity sensor (steam while it is on, or above 70 %)', towel: 'Switch (the rails glow warm while it is on)' };
-const PIECE_LABELS = { w: 'Width', surface: 'Surface', fill: 'Filled with', edge: 'Border thickness', plug: 'Phone charger plug (the phone shows while it charges)', power: 'Charger power sensor (found from the plug when empty)', charging_w: 'Charging above', drawers: 'Drawers', lamp: 'Table lamp on top', trunk: 'Trunk colour', d: 'Depth', h: 'Height', y: 'Height above the floor', width: 'Width', length: 'Length', head: 'Head of the bed', back: 'Back side', arms: 'Arms', face: 'Faces', facing: 'Front faces', size: 'Size', radius: 'Radius', axis: 'Direction', mode: 'Mode', steps: 'Steps', side: 'Curtain panels', inset: 'Distance from the wall', hob: 'Hob', reverse: 'Climbs the other way' };
+const PIECE_LABELS = { material: 'Material', top_material: 'Top material', fuel: 'In the fire', lit: 'Always burning (a fire with nothing to link)', w: 'Width', surface: 'Surface', fill: 'Filled with', edge: 'Border thickness', plug: 'Phone charger plug (the phone shows while it charges)', power: 'Charger power sensor (found from the plug when empty)', charging_w: 'Charging above', drawers: 'Drawers', lamp: 'Table lamp on top', trunk: 'Trunk color', d: 'Depth', h: 'Height', y: 'Height above the floor', width: 'Width', length: 'Length', head: 'Head of the bed', back: 'Back side', arms: 'Arms', face: 'Faces', facing: 'Front faces', size: 'Size', radius: 'Radius', axis: 'Direction', mode: 'Mode', steps: 'Steps', side: 'Curtain panels', inset: 'Distance from the wall', hob: 'Hob', reverse: 'Climbs the other way' };
 
 // garden pieces. Clearer labels for their fields and main colour; the palette of an outdoor room starts with them
 const ON_TOP = 'Height above the floor (empty: sits on the counter under it)';
-const GARDEN_LABELS = { ...Object.fromEntries(COUNTERTOP.map(k => [k, { y: ON_TOP }])), dryer: { y: 'Height above the floor (empty: sits on the washing machine under it)' },
-  ...Object.fromEntries(['fridge', 'freezer', 'oven', 'hood', 'coffee'].map(k => [k, { style: 'Type', ...(k === 'coffee' ? { y: ON_TOP } : {}) }])), planter: { h: 'Height', edge: 'Border thickness', fill: 'Filled with' }, bench: { h: 'Seat height', back: 'Back side' }, shed: { facing: 'Door faces', h: 'Wall height' },
+const GARDEN_LABELS = { table: { material: 'Legs material', style: 'Type', facing: 'Comes out towards' }, ...Object.fromEntries(COUNTERTOP.map(k => [k, { y: ON_TOP }])), dryer: { y: 'Height above the floor (empty: sits on the washing machine under it)' },
+  ...Object.fromEntries(['fridge', 'freezer', 'oven', 'hood', 'coffee', 'fireplace'].map(k => [k, { style: 'Type', ...(k === 'coffee' ? { y: ON_TOP } : {}) }])), planter: { h: 'Height', edge: 'Border thickness', fill: 'Filled with' }, bench: { h: 'Seat height', back: 'Back side' }, shed: { facing: 'Door faces', h: 'Wall height' },
   plant: { kind: 'Kind of plant', stems: 'Stems (more than 1: a clump, palms)', y: 'Raised by (empty: sits on a raised bed by itself)' }, path: { surface: 'Surface' } };
-const MAIN_LABEL = { sofa: 'Colour (frame and back)', planter: 'Border colour', bench: 'Timber colour', picnic: 'Timber colour', shed: 'Wall colour', plant: 'Leaf colour' };
+const MAIN_LABEL = { sofa: 'Color (frame and back)', planter: 'Border color', bench: 'Timber color', picnic: 'Timber color', shed: 'Wall color', plant: 'Leaf color' };
 const clone = o => JSON.parse(JSON.stringify(o || {}));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const r2 = v => Math.round(v * 100) / 100;
@@ -407,8 +428,13 @@ class SweetHomeCardEditor extends HTMLElement {
     const f = document.createElement('ha-form');
     f.computeLabel = s => t(labels[s.name] || s.label || s.name.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()));
     f.computeHelper = s => (s.help ? t(s.help) : undefined); // a line of help under a field (the Theme dropdown's)
-    f.hass = this._hass; f.data = data; f.schema = trOpts(schema);
-    f.addEventListener('value-changed', e => { e.stopPropagation(); onChange(e.detail.value, typing); });
+    const defs = defNames(schema); // its dropdowns with an empty default
+    f.hass = this._hass; f.data = defs.length ? { ...data, ...Object.fromEntries(defs.filter(n => !data[n]).map(n => [n, DEFAULT])) } : data; f.schema = trOpts(defOpts(schema));
+    f.addEventListener('value-changed', e => {
+      e.stopPropagation(); let v = e.detail.value;
+      if (defs.length) { f.data = v; v = { ...v }; for (const n of defs) if (v[n] === DEFAULT) v[n] = data[n] ? '' : data[n]; } // left alone: as it was given
+      onChange(v, typing);
+    });
     return f;
   }
 
@@ -466,6 +492,12 @@ class SweetHomeCardEditor extends HTMLElement {
     this._R = null; this._renderN = (this._renderN || 0) + 1;
     this.innerHTML = `<style>
       .sh-ed{display:flex;flex-direction:column;gap:14px}
+      /* Home Assistant leaves 24px between the fields of one form and nothing around it: the same between two forms, 12px to anything else (a box with a gap of its own adds the rest) */
+      .sh-ed ha-form{display:block}.sh-ed *+ha-form{margin-top:12px}.sh-ed ha-form:not(:last-child){margin-bottom:12px}.sh-ed ha-form+ha-form{margin-top:24px}
+      .sh-ed .sh-calg>*+ha-form{margin-top:4px}.sh-ed .sh-calg>ha-form:not(:last-child){margin-bottom:4px}.sh-ed .sh-calg>ha-form+ha-form{margin-top:12px}
+      .sh-ed .sh-secb>ha-form:nth-child(n){margin:0}.sh-ed .sh-secb>ha-form+ha-form:nth-child(n){margin-top:4px}
+      .sh-body>.sh-panel+.sh-panel{margin-top:10px}.sh-ditem>.sh-row+.sh-ent{margin-top:10px}.sh-panel>.sh-row+.sh-hint,.sh-panel>.sh-eshow+.sh-hint{margin-top:10px}
+      .sh-ed .sh-row>ha-form:nth-child(n),.sh-ed .sh-ent>ha-form:nth-child(n){margin:0}.sh-ed .sh-segrow>ha-form:nth-child(n){margin:4px 0}
       .sh-steps,.sh-modes{display:flex;gap:6px;flex-wrap:wrap}
       .sh-steps button,.sh-modes button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border-radius:10px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font:inherit;cursor:pointer;min-height:40px}
       .sh-modes button{font-size:13px;padding:7px 8px;white-space:nowrap}
@@ -575,7 +607,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-shapes button.on{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
       .sh-guide li{display:flex;gap:10px;align-items:flex-start;font-size:13px}.sh-guide li>ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color);flex:none}
       .sh-guide li.done>ha-icon{color:var(--success-color,#43a047)}.sh-guide li b{display:block}.sh-guide li .sh-row{margin-top:6px}
-      .sh-role{border-top:1px solid var(--divider-color);padding-top:10px}
+      .sh-role{border-top:1px solid var(--divider-color);padding-top:12px}.sh-role+.sh-role{margin-top:6px}
       .sh-role h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:6px;font-weight:600}.sh-role h4 ha-icon{--mdc-icon-size:18px;color:var(--secondary-text-color)}
       .sh-role h4 small{font-weight:400;color:var(--secondary-text-color)}.sh-role h4 a{font-weight:400;font-size:12px;color:var(--primary-color);cursor:pointer;margin-left:auto}
       .sh-ent{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:var(--secondary-background-color);margin-bottom:6px;flex-wrap:wrap;font-size:13px}
@@ -588,6 +620,10 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-ent label{font-size:12px;display:flex;align-items:center;gap:3px;color:var(--secondary-text-color)}
       .sh-sub{flex-basis:100%;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--divider-color);padding-top:8px;margin-top:2px}.sh-sub .sh-hint{margin:0}
       .sh-subrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.sh-subrow>span:first-child{color:var(--primary-text-color)}.sh-checks{display:flex;gap:10px;flex-wrap:wrap}
+      .sh-hae{display:flex;align-items:center;gap:4px}.sh-hae .sh-ento{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 8px;margin:0;border:1px solid var(--divider-color);border-radius:10px;background:none;color:var(--primary-text-color);font:inherit;text-align:start;cursor:pointer}.sh-ento:hover{border-color:var(--primary-color)}.sh-ento[disabled]{cursor:default;opacity:.7}
+      .sh-ento ha-icon{flex:none;--mdc-icon-size:20px;color:var(--secondary-text-color)}.sh-ento .nm{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}.sh-ento b{font-size:13px;font-weight:600;overflow-wrap:anywhere}.sh-ento small{font-size:11.5px;color:var(--secondary-text-color)}.sh-ento .id{font-family:monospace;overflow-wrap:anywhere;text-align:start}[dir=rtl] .sh-ento .id{text-align:right}.sh-ento u{text-decoration:none;color:var(--error-color,#ef4444)}
+      .sh-made{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid color-mix(in srgb,var(--success-color,#22c55e) 45%,transparent);border-radius:12px;background:color-mix(in srgb,var(--success-color,#22c55e) 8%,transparent)}.sh-made .hd{display:flex;align-items:center;gap:8px;font-size:13px}.sh-made .hd b{flex:1}.sh-made .hd>ha-icon{--mdc-icon-size:18px;color:var(--success-color,#22c55e)}.sh-made.left{border-color:var(--divider-color);background:none}.sh-made.left .hd>ha-icon{color:var(--secondary-text-color)}
+      .sh-hae .sh-x[data-said=ok]{color:var(--success-color,#22c55e)}.sh-hae .sh-x[data-said=no]{color:var(--error-color,#ef4444)}
       .sh-x{border:0;background:none;color:var(--secondary-text-color);cursor:pointer;padding:6px;border-radius:50%;display:inline-flex}.sh-x ha-icon{--mdc-icon-size:18px}
       .sh-chip.on{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}.sh-lpick{align-items:center;gap:8px}
       .sh-knote{border:1px solid var(--divider-color);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px}
@@ -599,12 +635,13 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-add .sh-chips{margin-bottom:10px}.sh-chips button ha-icon{--mdc-icon-size:16px;margin-inline-end:6px;vertical-align:-3px}.sh-pals{display:flex;flex-direction:column}
       .sh-pal button.on{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 14%,transparent)}
       .sh-search{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
-      .sh-cols{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px 12px;border:1px solid var(--divider-color);border-radius:12px}.sh-cols button[disabled]{opacity:.4;cursor:default}
+      .sh-cols{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:10px 12px;border:1px solid var(--divider-color);border-radius:12px}.sh-cols button[disabled]{opacity:.4;cursor:default}.sh-cols [data-said]{justify-content:center;color:var(--success-color,#22c55e);border-color:currentColor}.sh-cols [data-said=no]{color:var(--error-color,#ef4444)}
       .sh-col{display:flex;align-items:center;gap:8px;font-size:13px}.sh-col .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.sh-col .sw{width:22px;height:22px;flex:none;border-radius:6px;border:1px solid var(--divider-color)}
-      .sh-col input{width:92px;font:inherit;font-family:monospace;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
+      .sh-chand{width:100%;box-sizing:border-box}.sh-col input,.sh-chand{direction:ltr}.sh-chand,.sh-col input{font:inherit;font-family:monospace;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
+      .sh-col input{width:92px}
       .sh-tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--divider-color);color:var(--secondary-text-color)}
     </style>
-    <div class="sh-ed" dir="${isRTL() ? 'rtl' : 'ltr'}">
+    <div class="sh-ed" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
       <div class="sh-steps">${STEPS.filter(([k]) => !(this.solo && k === 'panels')).map(([k, n, i]) => `<button data-step="${k}" class="${this._step === k ? 'on' : ''}"><ha-icon icon="${i}"></ha-icon>${t(n)}</button>`).join('')}</div>
       <div class="sh-body"></div>
     </div>`;
@@ -1491,7 +1528,7 @@ class SweetHomeCardEditor extends HTMLElement {
       }).join('')}</div>` : ''}
       ${o ? `<div class="sh-ent"><span class="nm">${t('Kind')}</span><select data-wt>${WALL_TYPES.map(([v, l]) => `<option value="${v}" ${(o.type || 'wall') === v ? 'selected' : ''}>${t(l)}</option>`).join('')}</select></div>
       <div class="sh-ent"><span class="nm">${t('Height (m, empty: automatic)')}</span><input data-wh type="number" min="0.2" max="3" step="0.05" value="${o.height ?? ''}"></div>
-      ${o.type === 'trellis' ? `<div class="sh-ent"><span class="nm">${t('Colour')}</span><input data-wc type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(o.color || '') ? o.color : '#1f1f22')}"></div>` : ''}
+      ${o.type === 'trellis' ? `<div class="sh-ent"><span class="nm">${t('Color')}</span><input data-wc type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(o.color || '') ? o.color : '#1f1f22')}"></div>` : ''}
       <div class="sh-ent"><span class="nm">${t('Bend (m, + one side, − the other)')}</span><input data-wb type="number" min="-5" max="5" step="0.1" value="${o.bow ?? ''}"></div>
       <div class="sh-row"><span class="sh-hint">${t('Length')}: ${r2(Math.hypot(o.to[0] - o.from[0], o.to[1] - o.from[1]))} m</span><span style="flex:1"></span><button data-wdel class="del"><ha-icon icon="mdi:delete-outline"></ha-icon>${t('Delete wall')}</button></div>` : ''}`;
     box.appendChild(d);
@@ -1581,7 +1618,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const sugg = (R.byArea[r.area] || []).filter(id => !assigned.has(id) && !inAp.has(id));
     html.push(`<div class="sh-role"><h4><ha-icon icon="mdi:plus-circle-outline"></ha-icon>${t('Add')}</h4>
       ${sugg.length || apsOff.length ? `<div class="sh-hint" style="margin-bottom:6px">${t('Also in this area:')}</div><div class="sh-sugg">${apsOff.map(a => `<button class="sh-chip" data-addap="${esc(a.device)}"><ha-icon icon="mdi:plus"></ha-icon>${apName(a)}</button>`).join('')}${sugg.slice(0, 30).map(id => `<button class="sh-chip" data-addent="${id}"><ha-icon icon="mdi:plus"></ha-icon>${nm(id)}</button>`).join('')}</div>` : ''}
-      <div class="sh-anyslot" style="margin-top:8px"></div></div>`);
+      <div class="sh-anyslot" style="margin:12px 0 16px"></div></div>`);
     // entities in no room at all
     const free = this._unassigned();
     html.push(`<details class="sh-box" ${this._freeOpen ? 'open' : ''} data-free> <summary><b>${t('Not in any room ({0})', free.length)}</b><span class="sh-hint">${t('tap to add here')}</span></summary>
@@ -1589,6 +1626,10 @@ class SweetHomeCardEditor extends HTMLElement {
     box.innerHTML = html.join('');
     // any entity
     box.querySelector('.sh-anyslot').appendChild(this._form([{ name: 'add', selector: { entity: {} } }], { add: '' }, v => { if (v.add) { this._addEntity(r, v.add, found); } }, { add: t('Any entity') }));
+    // who is in the room: also an on / off or a room sensor, which would go under Motion or Other
+    box.querySelector('.sh-anyslot').appendChild(this._form([{ name: 'people', selector: { entity: { domain: ['sensor', 'binary_sensor', 'input_number', 'input_boolean', 'device_tracker', 'person'] } } }], { people: '' }, v => {
+      if (!v.people) return; const [ids] = lists.count; if (!ids.includes(v.people)) r.count = [...ids, v.people]; this._emit(); this._render();
+    }, { people: t('People in the room: a count, a person or presence sensor, or a phone’s room sensor') }));
     box.querySelectorAll('[data-addent]').forEach(b => b.addEventListener('click', () => this._addEntity(r, b.dataset.addent, found)));
     box.querySelectorAll('[data-reset]').forEach(a => a.addEventListener('click', () => { delete r[a.dataset.reset]; if (a.dataset.reset === 'appliances') delete r.exclude_appliances; this._emit(); this._render(); }));
     box.querySelectorAll('[data-rmap]').forEach(b => b.addEventListener('click', () => this._showAp(r, found, b.dataset.rmap, false)));
@@ -1749,7 +1790,7 @@ class SweetHomeCardEditor extends HTMLElement {
       else if (fx === 'tv' && !r.tv_glow && !arr(r.furniture).some(f => f?.type === 'tv')) sub = `<div class="sh-hint">${t('No TV in this room yet: add one in Furniture and this light glows around it.')}</div>`;
       const col = arr(r.color_lights).includes(id), simple = arr(r.simple_lights).includes(id);
       opts = `<select data-lfx="${id}" title="How it is drawn in 3D">${LIGHT_FX.map(([v, n]) => `<option value="${v}" ${v === fx ? 'selected' : ''}>${t(n)}</option>`).join('')}</select>${this._placeHtml(r, id, GARDEN_FX.includes(fx) ? 'center' : fx || 'center')}
-        <label><input type="checkbox" data-lcol="${id}" ${col ? 'checked' : ''}>${t('Colours')}</label><label><input type="checkbox" data-lsim="${id}" ${simple ? 'checked' : ''}>${t('On / off only')}</label>`;
+        <label><input type="checkbox" data-lcol="${id}" ${col ? 'checked' : ''}>${t('Colors')}</label><label><input type="checkbox" data-lsim="${id}" ${simple ? 'checked' : ''}>${t('On / off only')}</label>`;
     }
     // The name can be changed right here, for this dashboard only; Home Assistant is not changed.
     const own = this._given(id), cur = own || (ok ? R.name(id) : id);
@@ -1830,6 +1871,28 @@ class SweetHomeCardEditor extends HTMLElement {
           for (const kk of ['kind', 'icon']) { if (v[kk]) obj[kk] = v[kk]; else delete obj[kk]; }
           S.locks[i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
         }, { name: 'Name (empty: the lock’s name)', kind: 'What it locks', icon: 'Icon (empty: from what it locks)' }, true));
+      box.appendChild(row);
+    });
+  }
+  // Security → each camera picked: its person, car, motion and number plate sensors, for the ones that are not found by
+  // themselves (cameras.js) or to use another. Kept on the camera's entry in `cameras` ({entity, person, car, motion, plate}).
+  _cameraOptions(det, P) {
+    const S = typeof P.security === 'object' && P.security ? P.security : null, list = arr(S?.cameras).filter(entityId);
+    if (!list.length) return;
+    const box = document.createElement('div'); box.className = 'sh-ed'; box.style.marginTop = '10px';
+    box.innerHTML = `<div style="font-weight:600;margin-bottom:4px">${t('Cameras')}</div>`;
+    det.appendChild(box);
+    list.forEach((e, i) => {
+      const id = entityId(e), o = typeof e === 'object' ? e : {}, found = cameraSensors(id, this._reg), KEYS = ['person', 'car', 'motion', 'plate'];
+      const row = document.createElement('div'); row.className = 'sh-ent'; row.style.display = 'block';
+      row.innerHTML = `<span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}</small></span>`;
+      row.appendChild(this._form([{ type: 'grid', name: '', schema: KEYS.map(name => ({ name, help: o[name] || o[name] === false ? undefined : found[name] ? t('Found: {0}', this._reg.name(found[name])) : 'Not found: pick one if the camera has it',
+        selector: { entity: { domain: name === 'plate' ? ['sensor', 'input_text', 'text'] : ['binary_sensor', 'input_boolean'] } } })) }],
+      Object.fromEntries(KEYS.map(k => [k, o[k] || ''])), v => {
+        const now = arr(S.cameras).filter(entityId), x = now[i], obj = { ...(typeof x === 'object' ? x : {}), entity: id }; delete obj.id;
+        for (const k of KEYS) { if (v[k]) obj[k] = v[k]; else if (obj[k] !== false) delete obj[k]; } // false (YAML): none for this camera
+        now[i] = Object.keys(obj).length === 1 ? id : obj; S.cameras = now; this._emit(); this._render();
+      }, { person: 'Person detected', car: 'Car detected', motion: 'Motion', plate: 'Number plate (last one read)' }));
       box.appendChild(row);
     });
   }
@@ -2032,14 +2095,23 @@ class SweetHomeCardEditor extends HTMLElement {
     }
     if (ha) box('sh-hint', `${esc(t('To change sources, prices or devices, go to Settings → Dashboards → Energy.'))}`);
   }
+  // Charging: what the card works energy and cost out from (the meter found, the price it takes when none is picked), under the fields
+  _carCost(schema, cur) {
+    const C = buildModel(this._config, this._hass).E.car, own = 'Empty: worked out by the card';
+    const HELP = { energy_meter: C.meterSet ? null : C.meter ? t('Found: {0}', this._reg.name(C.meter)) : 'Empty: worked out from the charging power',
+      price: 'Empty: the price in Home Assistant’s Energy settings', month_start_day: 'e.g. 15: from the 15th to the 15th of next month; a shorter month starts on its last day',
+      energy_per_charge: own, cost_per_charge: own, energy_month: own, cost_month: own, energy_year: own, cost_year: own };
+    const put = f => (f.type === 'grid' ? { ...f, schema: f.schema.map(put) } : { ...f, ...(HELP[f.name] ? { help: HELP[f.name] } : {}), ...(f.name === 'price' && typeof cur.price === 'number' ? { selector: { number: { min: 0, step: 'any', mode: 'box' } } } : {}) });
+    return schema.map(put);
+  }
   _carForms(det, cur, schema, data, onForm, labels, set) {
     const pick = (sc, names) => sc.flatMap(f => (f.type === 'grid' ? (g => (g.length ? [{ ...f, schema: g }] : []))(pick(f.schema, names)) : names(f.name) ? [f] : []));
-    const form = names => { const sc = pick(schema, names); if (!sc.length) return null; const dt = {};
+    const form = (names, on = onForm) => { const sc = pick(schema, names); if (!sc.length) return null; const dt = {};
       const fill = l => l.forEach(f => (f.type === 'grid' ? fill(f.schema) : (dt[f.name] = data[f.name]))); fill(sc);
-      return this._form(sc, dt, onForm, labels); };
+      return this._form(sc, dt, on, labels); };
     const TOP = ['device', 'model', 'name', 'color', 'drive', 'battery', 'range'];
     const CHARGE = ['charging', 'power', 'status', 'time', 'charge_switch', 'charge_start', 'charge_stop', 'charge_limit', 'charge_current',
-      'energy_per_charge', 'cost_per_charge', 'energy_month', 'cost_month', 'energy_year', 'cost_year'];
+      'energy_meter', 'price', 'month_start_day', 'energy_per_charge', 'cost_per_charge', 'energy_month', 'cost_month', 'energy_year', 'cost_year'];
     const TRIP = ['capacity'];
     const top = form(n => TOP.includes(n)); if (top) det.appendChild(top);
     for (const [key, title, icon, names, hint] of [
@@ -2051,7 +2123,12 @@ class SweetHomeCardEditor extends HTMLElement {
       const sw = document.createElement('ha-switch'); sw.checked = on; sw.dataset.carCard = key; sw.setAttribute('aria-label', t(title));
       sw.addEventListener('change', () => { const o = { ...cur }; if (sw.checked) delete o[key]; else o[key] = false; set('car', Object.keys(o).length ? o : undefined); this._render(); });
       box.querySelector('.sh-calg-h').appendChild(sw);
-      if (on) { const f = form(names); if (f) box.appendChild(f); }
+      if (on && key === 'charging_card') { // the charging power, then its name (this dashboard's name for it, names.js), then the rest
+        const P1 = ['charging', 'power'], id = typeof cur.power === 'string' ? cur.power : '';
+        box.appendChild(form(n => P1.includes(n), v => { onForm(v); if ((v.power || '') !== id) this._render(); })); // the name field comes and goes with it
+        if (id) box.appendChild(this._nameForm(id, {}, [{ name: 'name', selector: { text: {} } }], {}, (v, typing) => this._emit(typing), { name: 'Charging power name (empty: the entity’s name)' }));
+        box.appendChild(form(n => names(n) && !P1.includes(n)));
+      } else if (on) { const f = form(names); if (f) box.appendChild(f); }
       det.appendChild(box);
     }
   }
@@ -2059,7 +2136,7 @@ class SweetHomeCardEditor extends HTMLElement {
   // take on the Calendar tab (empty: one of the card's own, in order).
   _calOptions(box, C, kk) {
     const list = arr(C[kk]); if (!list.length) return;
-    box.insertAdjacentHTML('beforeend', `<div class="sh-co-tab"><b>${t('Names and colours')}</b></div><div class="sh-hint">${t('Leave a field empty for the default: the entity’s name, and a colour of its own.')}</div>`);
+    box.insertAdjacentHTML('beforeend', `<div class="sh-co-tab"><b>${t('Names and colors')}</b></div><div class="sh-hint">${t('Leave a field empty for the default: the entity’s name, and a color of its own.')}</div>`);
     list.forEach((e, i) => {
       const id = entityId(e); if (!id) return;
       const o = typeof e === 'object' && e ? e : { entity: id };
@@ -2071,19 +2148,19 @@ class SweetHomeCardEditor extends HTMLElement {
           if (v.icon) obj.icon = v.icon; else delete obj.icon;
           const hx = rgb2hex(v.color); if (hx) obj.color = hx; else delete obj.color;
           C[kk][i] = Object.keys(obj).length === 1 ? id : obj; this._emit(typing);
-        }, { name: 'Name (empty: the entity’s name)', color: 'Colour', icon: 'Icon (empty: from the event)' }, true));
+        }, { name: 'Name (empty: the entity’s name)', color: 'Color', icon: 'Icon (empty: from the event)' }, true));
       box.appendChild(row);
     });
   }
   // Media → the TV a screen time or a button belongs to: a list of the card's own TVs (picked under TVs, else the ones
   // found), "Every TV" first; one picked before that is no longer a TV of the card stays listed, so it isn't lost.
   // null with fewer than two TVs: nothing to choose
-  _tvField(cur) {
-    const tvs = buildModel(this._config, this._hass).E.media.tvs || [];
-    if (tvs.length < 2 && !cur) return null;
-    const opts = [['', 'Every TV'], ...tvs.map(x => [x.id, x.name])];
-    if (cur && !tvs.some(x => x.id === cur)) opts.push([cur, this._reg.name(cur)]);
-    return { name: 'tv', selector: sel(opts) };
+  // many: several can be ticked (a screen time), none for every TV
+  _tvField(cur, many) {
+    const tvs = buildModel(this._config, this._hass).E.media.tvs || [], had = arr(cur).filter(Boolean);
+    if (tvs.length < 2 && !had.length) return null;
+    const opts = [...(many ? [] : [['', 'Every TV']]), ...tvs.map(x => [x.id, x.name]), ...had.filter(id => !tvs.some(x => x.id === id)).map(id => [id, this._reg.name(id)])];
+    return many ? { name: 'tv', selector: { select: { multiple: true, mode: 'list', options: opts.map(([value, label]) => ({ value, label })) } }, help: 'None ticked: every TV' } : { name: 'tv', selector: sel(opts) };
   }
   // Media → each button picked: its name, icon and how many taps make it act (one by default; two: tap again to confirm,
   // as the Water card's pumps). Kept on its entry in `buttons` ({entity, name, icon, presses}).
@@ -2107,6 +2184,25 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   // Media, in three parts that fold, each with a line of what it holds: TVs, Screen time (one fold per screen
   // time) and Buttons (one fold per button). Which ones are open is kept while the editor is.
+  // the app a limit is for: the apps the card's TVs know (their list, the one on now), then the common ones; any other can be typed
+  _appField(tvs, cur) { return { name: 'app', selector: { select: { mode: 'dropdown', custom_value: true, options: [{ value: '', label: t('No: the whole TV') }, ...this._appNames(tvs, [cur])] } } }; }
+  // the apps to choose from: those picked, those the TVs showed these last days (_appsSeen), know or show now, the common ones
+  _appNames(tvs, cur) {
+    const L = new Map(), add = n => { if (n && !L.has(appKey(n))) L.set(appKey(n), n); };
+    cur.forEach(add); arr(this._appSeen?.names).forEach(add); for (const x of tvs) { const a = this._hass.states[x.id]?.attributes || {}; add(appOf(a)); arr(a.source_list).forEach(s => add(appOf({ source: s }))); } COMMON_APPS.forEach(add);
+    return [...L.values()].map(n => ({ value: n, label: n }));
+  }
+  // the apps the TVs showed in the last 3 days, the longest first: read once from their history, then the lists are redrawn
+  async _appsSeen(tvs) {
+    const ids = tvs.map(x => x.id), key = ids.join(); if (!ids.length || !this._hass?.callWS || this._appSeen?.key === key) return;
+    this._appSeen = { key, names: [] };
+    try {
+      const now = Date.now(), from = now - 3 * 864e5, r = await this._hass.callWS({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(now).toISOString(), entity_ids: ids, minimal_response: false, no_attributes: false, significant_changes_only: false });
+      const sum = new Map(); for (const id of ids) for (const [k, o] of appTimes(historyRows(r?.[id]), from, now)) if (k) sum.set(k, { name: o.name, sec: (sum.get(k)?.sec || 0) + o.sec });
+      const names = [...sum.values()].filter(o => o.sec >= 60).sort((a, b) => b.sec - a.sec).map(o => o.name);
+      if (names.length && this._appSeen.key === key) { this._appSeen.names = names; if (this.isConnected && !this.contains(this.getRootNode().activeElement)) this._render(); }
+    } catch (e) { /* no history: the other names are offered */ }
+  }
   _mediaForms(det, P, schema, data, onForm, labels) {
     const form = names => { const sc = schema.filter(f => names.includes(f.name)); return this._form(sc, Object.fromEntries(sc.map(f => [f.name, data[f.name]])), onForm, labels); };
     const M = typeof P.media === 'object' && P.media ? P.media : {}, tvs = buildModel(this._config, this._hass).E.media.tvs || [];
@@ -2114,6 +2210,12 @@ class SweetHomeCardEditor extends HTMLElement {
     const n = arr(M.buttons).length, st = arr(M.screen_time).length + (this._stFirst(M) ? 1 : 0);
     this._medFold(det, 'tvs', 'mdi:television', t('TVs'), [tvs.length ? tvs.map(x => x.name).join(', ') : t('No TV found')], { media: 'tvs' }).appendChild(form(['player']));
     this._screenTimeOptions(this._medFold(det, 'screen', 'mdi:timer-sand', t('Screen time'), [st ? t('{0} set', st) : t('None yet')], { media: 'screen' }), P);
+    const ap = this._medFold(det, 'apps', 'mdi:apps', t('Apps used today'), [t(M.apps === false ? 'Off' : 'On')], { media: 'apps' });
+    ap.appendChild(this._form([{ name: 'apps', selector: { boolean: {} } }], { apps: M.apps !== false }, v => {
+      const m = { ...(typeof P.media === 'object' && P.media ? P.media : {}) }; if (v.apps === false) m.apps = false; else delete m.apps;
+      if (Object.keys(m).length) P.media = m; else delete P.media; this._config.panels = P; this._emit(); this._render();
+    }, { apps: 'Show the Apps used today button' }));
+    ap.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('Each app’s time today on the TV and how much of the daily limit it is, read from Home Assistant’s history: no sensor needed. For an app with a limit of its own, add a screen time and pick the app in it.'))}</div>`);
     const b = this._medFold(det, 'buttons', 'mdi:gesture-tap-button', t('Buttons'), [n ? t('{0} set', n) : t('None yet')], { media: 'buttons' });
     b.appendChild(form(['buttons'])); this._mediaButtonOptions(b, P);
   }
@@ -2128,11 +2230,11 @@ class SweetHomeCardEditor extends HTMLElement {
   // Media → Screen time: one fold per TV or child. The first can be written on the panel itself (watch_timer,
   // limit_select, limit_selects, block_switch, unblock_switch, with watch_name / watch_icon / watch_tv); the others, and
   // every one added here, are in `screen_time` ({name, icon, tv, watch_timer…} each). Both are edited the same way.
-  _stFirst(M) { return ['watch_timer', 'limit_select', 'limit_selects', 'block_switch', 'unblock_switch', 'watch_name', 'watch_icon', 'watch_tv'].some(k => arr(M[k]).length); }
+  _stFirst(M) { return ['watch_timer', 'limit_select', 'limit_selects', 'block_switch', 'unblock_switch', 'watch_name', 'watch_icon', 'watch_app', 'watch_tv'].some(k => arr(M[k]).length); }
   _screenTimeOptions(box, P) {
     const cur = () => (typeof P.media === 'object' && P.media ? P.media : {});
     const save = (m, redraw) => { if (Object.keys(m).length) P.media = m; else delete P.media; this._config.panels = P; this._emit(!redraw); if (redraw) this._render(); }; // P: the panels form's own object (its other fields read it)
-    const own = k => ({ name: 'watch_name', icon: 'watch_icon', tv: 'watch_tv' })[k] || k, ALL = ['name', 'icon', 'tv', 'watch_timer', 'limit_select', 'limit_selects', 'block_switch', 'unblock_switch'];
+    const own = k => ({ name: 'watch_name', icon: 'watch_icon', app: 'watch_app', tv: 'watch_tv', tracker: 'watch_tracker', count: 'watch_count', count_apps: 'watch_count_apps' })[k] || k, ALL = ['name', 'icon', 'app', 'tv', 'watch_timer', 'tracker', 'count', 'count_apps', 'limit_select', 'limit_selects', 'block_switch', 'unblock_switch'];
     // read and change one: key 'first' (on the panel) or its place in screen_time
     const read = key => { if (key === 'first') return Object.fromEntries(ALL.filter(k => cur()[own(k)] != null).map(k => [k, cur()[own(k)]])); const o = arr(cur().screen_time)[key]; return typeof o === 'object' && o ? o : {}; };
     const write = (key, add, redraw) => { // '' or an empty list clears a field
@@ -2144,40 +2246,61 @@ class SweetHomeCardEditor extends HTMLElement {
     const tvs = buildModel(this._config, this._hass).E.media.tvs || [], S = this._hass.states;
     const T = ['sensor', 'input_text', 'input_datetime', 'input_number', 'number'], SW = ['switch', 'input_boolean'];
     const FIELD = { watch_timer: T, limit_select: ['select', 'input_select'], block_switch: SW, unblock_switch: SW };
-    const labels = { name: 'Name (e.g. Living room TV, Sara)', icon: 'Icon (empty: YouTube)', tv: 'TV it belongs to', watch_timer: 'Watched today', limit_select: 'Daily limit picker', block_switch: 'Block switch', unblock_switch: 'Force Unblock switch' };
+    const labels = { name: 'Name (e.g. Living room TV, Sara)', icon: 'Icon (empty: YouTube)', app: 'Limit for one app only', tv: 'TV it belongs to', watch_timer: 'Watched today', limit_select: 'Daily limit picker', block_switch: 'Block switch', unblock_switch: 'Force Unblock switch', count: 'What counts as watched', count_apps: 'Which apps' };
     const keys = [...(this._stFirst(cur()) ? ['first'] : []), ...arr(cur().screen_time).map((x, i) => i)], used = new Set();
+    if (keys.length) this._appsSeen(tvs);
     keys.forEach((key, n) => {
-      const o = read(key), tv = typeof o.tv === 'string' ? o.tv : ''; arr(o.tv).forEach(x => used.add(x)); if (!o.tv && tvs.length === 1) used.add(tvs[0].id);
+      const o = read(key); arr(o.tv).forEach(x => used.add(x)); if (!o.tv && tvs.length === 1) used.add(tvs[0].id);
       const tvName = arr(o.tv).map(x => tvs.find(v => v.id === x)?.name || this._reg.name(x)).join(', ');
       const secs = durSec(S[o.watch_timer]), lim = textSec(S[o.limit_select]?.state), auto = o.watch_timer && autoEntity(this._hass, o.watch_timer);
-      const b = this._medFold(box, `st:${key}`, o.icon || 'mdi:timer-outline', o.name || tvName || t('Screen time {0}', n + 1), [o.name ? tvName : '',
-        ...(o.watch_timer ? [secs == null ? '' : t('{0} today', fmtDur(secs, t)), lim ? t('limit {0}', fmtDur(lim, t)) : t('no limit'), auto ? t('automation on') : ''] : [t('Not set up yet')])], { screen: key });
-      const fields = (names, into = b) => into.appendChild(this._form(names.map(name => (FIELD[name] ? { name, selector: { entity: { domain: FIELD[name] } } } : name)),
-        Object.fromEntries(['name', 'icon', 'tv', ...Object.keys(FIELD)].map(k => [k, typeof o[k] === 'string' ? o[k] : ''])), (v, typing) => {
+      const b = this._medFold(box, `st:${key}`, o.icon || 'mdi:timer-outline', o.name || o.app || tvName || t('Screen time {0}', n + 1), [o.name || o.app ? tvName : '',
+        ...(o.app && !o.watch_timer ? [t('one app'), lim ? t('limit {0}', fmtDur(lim, t)) : t('no limit')] : o.watch_timer ? [secs == null ? '' : t('{0} today', fmtDur(secs, t)), lim ? t('limit {0}', fmtDur(lim, t)) : t('no limit'), auto ? t('automation on') : ''] : [t('Not set up yet')])], { screen: key });
+      const LISTS = ['tv', 'count_apps'], fields = (names, into = b, more = {}) => into.appendChild(this._form(names.map(name => (FIELD[name] ? { name, selector: { entity: { domain: FIELD[name] } } } : name)),
+        Object.assign(Object.fromEntries(['name', 'icon', 'app', 'tv', 'count', 'count_apps', ...Object.keys(FIELD)].map(k => [k, LISTS.includes(k) ? arr(o[k]) : typeof o[k] === 'string' ? o[k] : ''])), more), (v, typing) => {
           const was = read(key), add = {};
-          for (const k of names.flatMap(x => (typeof x === 'string' ? x : x.schema ? x.schema.map(y => y.name) : x.name))) { const x = String(v[k] || '').trim(); if (x !== (typeof was[k] === 'string' ? was[k] : '')) add[k] = x; }
+          for (const k of LISTS) { const l = (Array.isArray(v[k]) ? v[k] : String(v[k] || '').split(',')).map(x => String(x).trim()).filter(Boolean); if (l.join() !== arr(was[k]).join()) add[k] = k === 'tv' && l.length === 1 ? l[0] : l; } // a comma list in plain forms
+          for (const k of names.flatMap(x => (typeof x === 'string' ? x : x.schema ? x.schema.map(y => y.name) : x.name))) { if (LISTS.includes(k)) continue; const x = String(v[k] || '').trim(); if (x !== (typeof was[k] === 'string' ? was[k] : '')) add[k] = x; }
+          if (add.count === 'all') add.count = '';
+          if ('watch_timer' in add) add.tracker = this._trKept(add.watch_timer).tracker || ''; // another sensor: no longer the tracker's; its own picked again: it is
           if (Object.keys(add).length) write(key, add, Object.keys(add).some(k => k !== 'name' && k !== 'icon')); // the lines and buttons follow what is picked
         }, labels, true));
-      const head = txt => b.insertAdjacentHTML('beforeend', `<div class="sh-esec"><small>${esc(t(txt))}</small></div>`);
+      const ents = this._stEnts(o), head = txt => b.insertAdjacentHTML('beforeend', `<div class="sh-esec"><small>${esc(t(txt))}</small></div>`);
       const put = (add, redraw) => write(key, add, redraw);
-      fields([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }, ...[this._tvField(tv)].filter(Boolean)]);
-      head('Time and limit'); this._stSetup(b, 'make', o, put); fields(['watch_timer', 'limit_select']);
-      head('Block and Force Unblock'); this._stSetup(b, 'toggles', o, put); fields(['block_switch', 'unblock_switch']);
+      fields([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }, this._appField(tvs, o.app), ...[this._tvField(o.tv, true)].filter(Boolean)]);
+      head('Time and limit');
+      if (!o.app) fields([{ name: 'count', selector: sel([['all', 'Every app'], ['except', 'Every app except…'], ['only', 'Only these apps…']]) },
+        ...(['except', 'only'].includes(o.count) ? [{ name: 'count_apps', selector: { select: { multiple: true, mode: 'dropdown', custom_value: true, options: this._appNames(tvs, arr(o.count_apps)) } }, help: 'Pick apps, or type a name as the Apps used today popup writes it.' }] : [])], b, { count: o.count || 'all' });
+      this._stSetup(b, 'make', o, put); this._madeNote(b, ents.filter(x => [o.watch_timer, o.tracker, o.limit_select].includes(x.id))); fields(['watch_timer', 'limit_select']);
+      const appOnly = o.app && !o.watch_timer; // its limit is for the Apps used today popup; nothing counts it for a block or an automation
+      if (appOnly) b.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('This app’s time is read from the TV’s history: no sensor needed. Its limit shows in the Apps used today popup; a row on the card and a block need a Watched today sensor.'))}</div>`);
+      if (!appOnly || o.block_switch || o.unblock_switch) { head('Block and Force Unblock'); this._stSetup(b, 'toggles', o, put); this._madeNote(b, ents.filter(x => [o.block_switch, o.unblock_switch].includes(x.id))); fields(['block_switch', 'unblock_switch']); }
       this._stSetup(b, 'auto', o, put);
       const more = arr(o.limit_selects).length;
       const mb = this._medFold(b, `more:${key}`, 'mdi:tune-variant', t('More pickers'), [more ? t('{0} set', more) : t('e.g. a weekend limit, bedtime')], { more: key });
       this._stPickers(mb, o.limit_selects, (L, redraw) => write(key, { limit_selects: L }, redraw));
+      if (ents.length) {
+        const eb = this._medFold(b, `ents:${key}`, 'mdi:home-assistant', t('Its entities in Home Assistant'), [ents.map(x => S[x.id]?.attributes?.friendly_name || this._made?.get(x.id) || x.id).join(', ')], { stEnts: key });
+        this._entRows(eb, ents); eb.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('Tap one to open it: its gear renames, changes or deletes it. If you change its entity id, pick it here again.'))}${o.tracker ? ' ' + esc(t('Keep the id of the tracker helper as it is.')) : ''}</div>`);
+      }
       const del = document.createElement('div'); del.className = 'sh-row';
       del.innerHTML = `<button class="sh-btn" data-st-del="${key}"><ha-icon icon="mdi:delete-outline"></ha-icon>${esc(t('Remove this screen time'))}</button>`;
       del.firstChild.addEventListener('click', ev => {
         ev.preventDefault(); const m = { ...cur() };
         if (key === 'first') ALL.forEach(k => delete m[own(k)]); else { const L = arr(m.screen_time).filter((x, j) => j !== key); if (L.length) m.screen_time = L; else delete m.screen_time; }
-        for (const k of [...this._medOpen]) if (/^(st|more):/.test(k)) this._medOpen.delete(k); // the places changed
+        for (const k of [...this._medOpen]) if (/^(st|more|ents):/.test(k)) this._medOpen.delete(k); // the places changed
+        this._stLeft = ents; // said below: they are not deleted with it
         save(m, true);
       });
       b.appendChild(del);
     });
     if (!keys.length) box.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('Shows how long a TV was watched today and its daily limit. Add one per TV or child.'))}</div>`);
+    // one was removed: what it used is still in Home Assistant
+    const using = new Set(keys.flatMap(k => this._stEnts(read(k)).map(x => x.id))), left = arr(this._stLeft).filter(x => !using.has(x.id) && (S[x.id] || this._made?.has(x.id)));
+    if (left.length) {
+      const nb = document.createElement('div'); nb.className = 'sh-made left'; nb.dataset.stLeft = ''; nb.innerHTML = `<div class="hd"><ha-icon icon="mdi:information-outline"></ha-icon><b>${esc(t('Removed from the card. Still in Home Assistant:'))}</b><button type="button" class="sh-x" title="${esc(t('Close'))}" aria-label="${esc(t('Close'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
+      nb.querySelector('.sh-x').addEventListener('click', e => { e.preventDefault(); this._stLeft = null; nb.remove(); }); box.appendChild(nb); this._entRows(nb, left);
+      nb.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('Not needed any more? Open one and delete it from its gear. An automation goes on acting on the TV until it is turned off or deleted.'))}</div>`);
+    }
     // one tap per TV that has none yet, else a blank one
     const add = document.createElement('div'); add.className = 'sh-row'; box.appendChild(add);
     const plus = (label, entry) => {
@@ -2188,8 +2311,38 @@ class SweetHomeCardEditor extends HTMLElement {
     if (tvs.length > 1) for (const x of tvs) if (!used.has(x.id)) plus(t('Add for {0}', x.name), { tv: x.id });
     plus(t(keys.length || tvs.length > 1 ? 'Add another' : 'Add a screen time'), {});
   }
+  // Entities in Home Assistant, by name and id: a tap opens one (its gear edits it there), the button copies its id.
+  // rows: [{ id, role }]. One just made here (_made: id → name) may not have its state yet, so only the others are called missing
+  _entRows(parent, rows) {
+    const ICON = { sensor: 'mdi:timer-outline', binary_sensor: 'mdi:television-play', input_select: 'mdi:timer-sand', select: 'mdi:timer-sand', automation: 'mdi:robot' };
+    for (const { id, role } of rows) {
+      const s = this._hass.states[id], made = this._made?.get(id), gone = !s && !made, d = document.createElement('div'); d.className = 'sh-hae'; d.dataset.ent = id;
+      d.innerHTML = `<button type="button" class="sh-ento" title="${esc(t('Open in Home Assistant'))}" ${gone ? 'disabled' : ''}><ha-icon icon="${esc(s?.attributes?.icon || ICON[id.split('.')[0]] || 'mdi:toggle-switch-outline')}"></ha-icon><span class="nm"><b><bdi>${esc(s?.attributes?.friendly_name || made || id)}</bdi></b><small>${esc(t(role))}${gone ? ` · <u>${esc(t('not found in Home Assistant'))}</u>` : ''}</small><small dir="ltr" class="id">${esc(id)}</small></span></button>
+        <button type="button" class="sh-x" title="${esc(t('Copy the entity id'))}" aria-label="${esc(t('Copy the entity id'))}"><ha-icon icon="mdi:content-copy"></ha-icon></button>`;
+      const [open, copy] = d.querySelectorAll('button');
+      open.addEventListener('click', e => { e.preventDefault(); this.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId: id } })); });
+      copy.addEventListener('click', async e => {
+        e.preventDefault(); const ok = await this._toClip(id, d), i = copy.firstElementChild; copy.dataset.said = ok ? 'ok' : 'no'; i.setAttribute('icon', ok ? 'mdi:check' : 'mdi:alert-circle-outline'); copy.title = t(ok ? 'Copied' : 'Not copied');
+        clearTimeout(copy._t); copy._t = setTimeout(() => { delete copy.dataset.said; i.setAttribute('icon', 'mdi:content-copy'); copy.title = t('Copy the entity id'); }, 2000);
+      });
+      parent.appendChild(d);
+    }
+  }
+  // what was just made in Home Assistant, said where its button was (while the editor is open); rows: as _entRows
+  _madeNote(parent, rows) {
+    const L = rows.filter(r => this._made?.has(r.id)); if (!L.length) return;
+    const box = document.createElement('div'); box.className = 'sh-made'; box.setAttribute('role', 'status');
+    box.innerHTML = `<div class="hd"><ha-icon icon="mdi:check-circle-outline"></ha-icon><b>${esc(t('Created in Home Assistant'))}</b></div>`; parent.appendChild(box); this._entRows(box, L);
+  }
+  // the entities one screen time uses: those made here and those of the user's own
+  _stEnts(o) {
+    const a = o.watch_timer && autoEntity(this._hass, o.watch_timer), seen = new Set();
+    return [[o.watch_timer, 'Watched today'], [o.tracker, 'Tracker helper'], [o.limit_select, 'Daily limit picker'], ...arr(o.limit_selects).map(x => [entityId(x), 'More pickers']), [o.block_switch, 'Block switch'], [o.unblock_switch, 'Force Unblock switch'], [a, 'Automation']]
+      .filter(([id]) => typeof id === 'string' && id && !seen.has(id) && seen.add(id)).map(([id, role]) => ({ id, role }));
+  }
   // Screen time → set-up in Home Assistant for one screen time (admins only; stsetup.js makes what is sent):
-  // - Create for this TV: the watched-today sensor (History stats) and the daily limit picker it has none of yet
+  // - Create for this TV: the tracker (an on / off helper and its History stats sensor, sttrack.js) and the daily limit picker it has none
+  //   of yet; a sensor of the user's own can be replaced by a tracker, and a tracker updated after another choice of apps or TVs
   // - Add Block and Force Unblock: two on / off helpers
   // - the time-limit automation: what to do on the TV when the time is up, a network block (_stNet), a warning before, who is
   //   told; made in Home Assistant, or copied as a Node-RED flow (nodered.js)
@@ -2198,7 +2351,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const h = this._hass; if (!h?.user?.is_admin || !h.callWS || !h.callApi) return;
     const found = buildModel(this._config, h).E.media.tvs || [], tvs = arr(o.tv).filter(id => typeof id === 'string');
     if (!tvs.length && found.length === 1) tvs.push(found[0].id);
-    const tvName = found.find(x => x.id === tvs[0])?.name || (tvs[0] ? this._reg.name(tvs[0]) : ''), name = String(o.name || '').trim() || tvName;
+    const tvName = tvs.map(id => found.find(x => x.id === id)?.name || this._reg.name(id)).join(', '), name = String(o.name || o.app || '').trim() || tvName;
     const sub = document.createElement('div'); sub.className = 'sh-medset'; sub.dataset.stSetup = part;
     const hint = text => sub.appendChild(Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: text }));
     const needT = !o.watch_timer, needL = !o.limit_select, needB = !o.block_switch, needF = !o.unblock_switch;
@@ -2212,20 +2365,44 @@ class SweetHomeCardEditor extends HTMLElement {
       parent.appendChild(b);
     };
     const btns = document.createElement('div'); btns.className = 'sh-row'; const say = [];
-    if (part === 'make' && ((needT && tvs.length === 1) || needL)) {
+    const made = (id, nm) => { (this._made ||= new Map()).set(id, nm); return id; }; // told to the user (_madeNote)
+    const limit = async () => { const nm = t('{0} daily limit', name); return made(`input_select.${(await h.callWS({ type: 'input_select/create', name: nm, options: LIMIT_OPTIONS, icon: 'mdi:timer-sand' })).id}`, nm); };
+    const what = o.app || tvName, count = countOf(o), mark = trackMark(trackTemplate(tvs, count));
+    const track = async () => { // checked first: a list left empty would count nothing, or everything
+      if (['except', 'only'].includes(o.count) && !o.app && count.how === 'all') throw { say: t('Pick the apps first.') };
+      const r = await this._stTrack(name, tvs, count); devSet(`sttrk:${r.watch_timer}`, JSON.stringify({ tracker: r.tracker, mark })); made(r.tracker, t('{0} screen time counting', name)); made(r.watch_timer, t('{0} screen time today', name)); return r;
+    };
+    const rule = () => say.push(t('Paused time, the home screen and the screensaver are not counted. It counts from the moment it is made, so its first day is not complete.'));
+    if (part === 'make' && (needT || needL)) {
       button(btns, 'data-st-create', 'mdi:auto-fix', t('Create for this TV'), async () => {
         const add = {};
         try {
-          if (needT && tvs.length === 1) add.watch_timer = await this._stHistory(t('{0} screen time today', name), tvs[0]);
-          if (needL) { const r = await h.callWS({ type: 'input_select/create', name: t('{0} daily limit', name), options: LIMIT_OPTIONS, icon: 'mdi:timer-sand' }); add.limit_select = `input_select.${r.id}`; }
+          if (needT) Object.assign(add, await track());
+          if (needL) add.limit_select = await limit();
         } finally { if (Object.keys(add).length) put(add, true); } // one made before the other failed is kept
       });
-      say.push(needT && needL ? t('Creates a sensor that counts how long {0} was watched today, and a daily limit picker (starts at No limit), and fills them in here.', tvName)
-        : needT ? t('Creates a sensor that counts how long {0} was watched today, and fills it in here.', tvName) : t('Creates a daily limit picker (starts at No limit), and fills it in here.'));
+      if (needT && needL && o.app) button(btns, 'data-st-limit', 'mdi:timer-sand', t('Only the limit picker'), async () => put({ limit_select: await limit() }, true)); // for the popup alone
+      say.push(needT && needL ? t('Creates a sensor that counts how long {0} was watched today, and a daily limit picker (starts at No limit), and fills them in here.', what)
+        : needT ? t('Creates a sensor that counts how long {0} was watched today, and fills it in here.', what) : t('Creates a daily limit picker (starts at No limit), and fills it in here.'));
+      if (needT) rule();
+    }
+    if (part === 'make' && !needT && !o.tracker) { // a sensor of the user's own
+      button(btns, 'data-st-track', 'mdi:swap-horizontal', t('Use a tracker instead'), async () => put(await track(), true));
+      say.push(t('This sensor counts by its own rules, so it can differ from Apps used today. A tracker counts by the choice above, and both always agree. Your sensor stays in Home Assistant as it is: pick it again below to go back.')); rule();
+      if (autoEntity(h, o.watch_timer)) say.push(t('Its automation follows the old sensor: create it again below, then delete the old one in Settings → Automations.'));
+    }
+    if (part === 'make' && o.tracker) {
+      const kept = this._trKept(o.watch_timer).mark, old = kept && kept !== mark;
+      button(btns, 'data-st-update', old ? 'mdi:alert-circle-outline' : 'mdi:refresh', t('Update the tracker'), async () => {
+        if (['except', 'only'].includes(o.count) && !o.app && count.how === 'all') throw { say: t('Pick the apps first.') };
+        await this._stTrackSet(o.tracker, tvs, count); devSet(`sttrk:${o.watch_timer}`, JSON.stringify({ tracker: o.tracker, mark })); this._trSaid = o.tracker; if (this.isConnected) this._render();
+      });
+      say.push(old ? t('The TVs or the apps changed: press Update the tracker, or it goes on counting as before.') : this._trSaid === o.tracker ? t('Tracker updated: it counts by the new choice from now on.')
+        : t('Made by a tracker: after changing the TVs or the apps above, press Update the tracker. Paused time is not counted.'));
     }
     if (part === 'toggles' && (needB || needF)) {
       button(btns, 'data-st-toggles', 'mdi:toggle-switch-outline', t('Add Block and Force Unblock'), async () => {
-        const add = {}, make = async (nm, icon) => `input_boolean.${(await h.callWS({ type: 'input_boolean/create', name: nm, icon })).id}`;
+        const add = {}, make = async (nm, icon) => made(`input_boolean.${(await h.callWS({ type: 'input_boolean/create', name: nm, icon })).id}`, nm);
         try {
           if (needB) add.block_switch = await make(t('{0} block', name), 'mdi:television-off');
           if (needF) add.unblock_switch = await make(t('{0} force unblock', name), 'mdi:lock-open-variant');
@@ -2234,7 +2411,7 @@ class SweetHomeCardEditor extends HTMLElement {
       say.push(t('Block and Force Unblock are on / off helpers: they act through the automation below.'));
     }
     if (btns.firstChild) { row.appendChild(sub); sub.appendChild(btns); say.forEach(x => hint(x)); }
-    if (part !== 'auto' || needT || needL) return; // nothing to act on yet
+    if (part !== 'auto' || !o.watch_timer || needL) return; // nothing to act on yet
     // the automation: its choices, kept while the editor is open; those of one made before are read back from it
     const id = autoId(o.watch_timer), ent = autoEntity(h, o.watch_timer), home = tvs.some(x => homeAction(h, x)), targets = notifyTargets(h);
     const mem = (this._stAuto ||= {}), A = mem[id] ||= { action: home ? 'home' : 'off', warn: 10, notify: [], ...this._stKept(id), read: false };
@@ -2255,7 +2432,7 @@ class SweetHomeCardEditor extends HTMLElement {
     this._stNet(body, id, A, tvs, button);
     const conf = () => { // the choices, checked: what is missing is said under the button pressed
       const n = netConfig(A.net); if (n?.error) throw { say: t(n.error, n.arg) };
-      return [h, { name, tvs, timer: o.watch_timer, select: o.limit_select, block: o.block_switch, allow: o.unblock_switch }, A, t];
+      return [h, { name, tvs, timer: o.watch_timer, select: o.limit_select, block: o.block_switch, allow: o.unblock_switch, tracker: o.tracker, app: !!o.app }, A, t];
     };
     if (textSec(h.states[o.limit_select]?.state) == null) line(t('No limit is set now: choose one in the daily limit picker, on the Media card.'));
     if (!home) line(t('This TV’s integration has no way to leave the app from here, so it is paused or turned off.'));
@@ -2265,12 +2442,13 @@ class SweetHomeCardEditor extends HTMLElement {
       const cfg = screenTimeAutomation(...conf());
       A.note = null; await h.callApi('POST', `config/automation/config/${id}`, cfg); A.read = true;
       let on = null; for (let i = 0; i < 20 && !(on = autoEntity(this._hass, o.watch_timer)); i++) await new Promise(r => setTimeout(r, 250));
-      A.note = on ? (ent ? 'updated' : 'created') : 'missing'; if (this.isConnected) this._render();
+      A.note = on ? (ent ? 'updated' : 'created') : 'missing'; if (A.note === 'created') made(on, cfg.alias); if (this.isConnected) this._render();
     });
     button(r2, 'data-st-nodered', 'mdi:content-copy', t('Copy for Node-RED'), () => this._stCopy(r2, JSON.stringify(screenTimeFlow(...conf())),
       t('Copied. In Node-RED: Menu → Import, paste, then follow the “Read me first” note in the new flow.') + (ent ? ' ' + t('Then turn off the Home Assistant automation: use one of the two, not both.') : '')));
     if (A.note === 'missing') line(t('Saved, but Home Assistant has not loaded it: check that configuration.yaml has “automation: !include automations.yaml”.'), true);
     else if (A.note) line(A.note === 'updated' ? t('Automation updated.') : t('Automation created: find it in Settings → Automations.'));
+    if (ent) this._madeNote(body, [{ id: ent, role: 'Automation' }]);
     line(ent ? t('Updating replaces the automation, with any changes made to it in Home Assistant. Update it after changing the TV, limit or switches here.')
       : t('Makes a Home Assistant automation for this screen time. It also acts when the TV is used again after the time is up; Force Unblock lasts until midnight.'));
     line(t('Node-RED instead: the button copies a flow that does the same. Use the automation or the flow, not both.'));
@@ -2278,13 +2456,21 @@ class SweetHomeCardEditor extends HTMLElement {
   // the choices of one automation, kept on this device too: a Node-RED flow leaves nothing in Home Assistant to read them from
   _stKept(id) { try { const v = JSON.parse(devGet(`stauto:${id}`) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
   _stKeep(id, A) { devSet(`stauto:${id}`, JSON.stringify({ action: A.action, warn: A.warn, notify: A.notify, net: A.net })); }
-  // copies a text (Home Assistant opened over http has no clipboard API: the older way), or shows it to be copied by hand
+  // puts a text on the clipboard → did it work. Home Assistant opened over http has no clipboard API: the older way, from a field
+  // put for a moment in `host` (a dialog lets nothing outside it take the focus)
+  async _toClip(text, host) {
+    if (navigator.clipboard?.writeText) try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* not allowed here */ }
+    const had = this.getRootNode().activeElement, area = Object.assign(document.createElement('textarea'), { value: text, readOnly: true }); area.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px';
+    host.appendChild(area); area.focus({ preventScroll: true }); area.select(); area.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* not allowed either */ }
+    area.remove(); had?.focus?.({ preventScroll: true }); return ok;
+  }
+  // copies a text and says so, or shows it to be copied by hand
   async _stCopy(after, text, said) {
     const box = document.createElement('div'); box.className = 'sh-medset'; box.dataset.stCopied = '';
     after.parentNode.querySelectorAll('[data-st-copied]').forEach(x => x.remove()); after.after(box);
     const area = Object.assign(document.createElement('textarea'), { className: 'sh-search', value: text, readOnly: true, rows: 5 }); area.style.cssText = 'width:100%;box-sizing:border-box;font-family:monospace;font-size:12px;direction:ltr';
-    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* not allowed here */ }
-    if (!ok) { box.appendChild(area); area.focus({ preventScroll: true }); area.select(); try { ok = document.execCommand('copy'); } catch (e) { /* not allowed either */ } if (ok) area.remove(); }
+    const ok = await this._toClip(text, box); if (!ok) { box.appendChild(area); area.focus({ preventScroll: true }); area.select(); }
     box.prepend(Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: ok ? said : t('This browser did not allow copying: select this text and copy it.') }));
   }
   // When the time is up → Also block on the network: with what (AdGuard Home, Pi-hole, a switch), its address, the TV's own, and
@@ -2344,22 +2530,42 @@ class SweetHomeCardEditor extends HTMLElement {
       const d = Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: t('{0} answered: all set.', app) }); d.dataset.stOk = ''; r3.after(d);
     });
   }
-  // Home Assistant's History stats set-up, step by step → the new sensor's entity id
-  async _stHistory(name, tv) {
-    const h = this._hass, P = 'config/config_entries/flow';
-    let f = await h.callApi('POST', P, { handler: 'history_stats', show_advanced_options: false });
-    for (let i = 0; i < 6 && f?.type === 'form'; i++) {
-      const step = f.step_id, flow = f.flow_id;
-      try { f = await h.callApi('POST', `${P}/${flow}`, historyAnswers(f.data_schema, { name, tv })); if (f?.type === 'form' && f.step_id === step) throw new Error(Object.values(f.errors || {}).join(', ') || step); } // asked again: refused
-      catch (e) { h.callApi('DELETE', `${P}/${flow}`).catch(() => {}); throw e; } // no half-done set-up left behind
+  // what this device knows of a tracker, by its sensor: its on / off helper, and the mark of the choices it was last made with
+  _trKept(timer) { try { return (timer && JSON.parse(devGet(`sttrk:${timer}`) || 'null')) || {}; } catch (e) { return {}; } }
+  // one set-up of Home Assistant (a helper's, or its options), step by step: answer(schema) → what a step is given;
+  // pick: the kind chosen in its menu, when it has one
+  async _haFlow(path, handler, answer, pick) {
+    const h = this._hass, no = f => h.callApi('DELETE', `${path}/${f.flow_id}`).catch(() => {});
+    let f = await h.callApi('POST', path, { handler, show_advanced_options: false });
+    for (let i = 0; i < 6 && ['form', 'menu'].includes(f?.type); i++) {
+      const was = f;
+      try { f = await h.callApi('POST', `${path}/${was.flow_id}`, was.type === 'menu' ? { next_step_id: pick } : answer(was.data_schema)); if (f?.type === 'form' && was.type === 'form' && f.step_id === was.step_id) throw new Error(Object.values(f.errors || {}).join(', ') || was.step_id); } // asked again: refused
+      catch (e) { no(was); throw e; } // no half-done set-up left behind
     }
-    if (f?.type !== 'create_entry') throw new Error(f?.reason || 'History stats');
-    const entry = f.result?.entry_id;
+    if (f?.type !== 'create_entry') { if (f?.flow_id) no(f); throw new Error(f?.reason || String(handler)); }
+    return f;
+  }
+  // a new helper's entity, once Home Assistant has added it
+  async _entryEntity(entry) {
     for (let i = 0; i < 20; i++) {
-      const e = arr(await h.callWS({ type: 'config/entity_registry/list' })).find(x => x.config_entry_id === entry); if (e) return e.entity_id;
+      const e = arr(await this._hass.callWS({ type: 'config/entity_registry/list' })).find(x => x.config_entry_id === entry); if (e) return e.entity_id;
       await new Promise(r => setTimeout(r, 250));
     }
     throw new Error(t('the sensor was created but not found: pick it under Watched today'));
+  }
+  // makes a tracker: the on / off helper, then the History stats sensor of its time today → { tracker, watch_timer }
+  async _stTrack(name, tvs, count) {
+    const P = 'config/config_entries/flow', made = t('{0} screen time today', name), a = await this._haFlow(P, 'template', s => trackAnswers(s, { name: t('{0} screen time counting', name), state: trackTemplate(tvs, count) }), 'binary_sensor');
+    try {
+      const tracker = await this._entryEntity(a.result?.entry_id), b = await this._haFlow(P, 'history_stats', s => historyAnswers(s, { name: made, entity: tracker }));
+      return { tracker, watch_timer: await this._entryEntity(b.result?.entry_id) };
+    } catch (e) { if (a.result?.entry_id) this._hass.callApi('DELETE', `config/config_entries/entry/${a.result.entry_id}`).catch(() => {}); throw e; } // half of it is of no use
+  }
+  // gives a tracker other TVs or apps: the options of its on / off helper
+  async _stTrackSet(tracker, tvs, count) {
+    const e = arr(await this._hass.callWS({ type: 'config/entity_registry/list' })).find(x => x.entity_id === tracker);
+    if (!e?.config_entry_id) throw { say: t('The tracker is no longer in Home Assistant: clear Watched today, then create it again.') };
+    await this._haFlow('config/config_entries/options/flow', e.config_entry_id, s => trackAnswers(s, { state: trackTemplate(tvs, count) }));
   }
   // Screen time → More pickers for one box (`limit_selects`: `entity_id` or {entity, name, icon} each), shown under the
   // Daily limit picker: picked in one field, then each one's name and icon. list: its current list; put(list, redraw) saves it.
@@ -2407,6 +2613,16 @@ class SweetHomeCardEditor extends HTMLElement {
       }, { show: 'While it runs, show', presses: 'To turn it on', power: 'Power sensor (found on the pump’s device when empty)' }));
       box.appendChild(row);
     });
+  }
+  // Security: face recognition sensors Home Assistant has that the Cameras card does not use yet, one tap to add
+  _faceSuggest(det, cur, set) {
+    const S = this._hass.states, own = arr(cur.face).map(entityId).filter(Boolean);
+    const used = own.length ? own : [...new Set(buildModel(this._config, this._hass).E.cameras.map(c => c.face))].filter(id => id && S[id]); // none picked: the cameras' own
+    const sugg = faceSensors(S).filter(id => !used.includes(id)).slice(0, 8); if (!sugg.length) return;
+    const b = document.createElement('div'); b.className = 'sh-hint'; b.style.margin = '4px 0';
+    b.innerHTML = `${t('Face recognition')} · ${t('Suggested')}: ${sugg.map(x => `<button class="sh-chip" data-face="${esc(x)}">${esc(this._reg.name(x))}</button>`).join(' ')}`;
+    b.querySelectorAll('[data-face]').forEach(c => c.addEventListener('click', () => { set('security', { ...cur, face: [...used, c.dataset.face] }); this._render(); }));
+    det.appendChild(b);
   }
   _entranceSensors(det, P) {
     const S = typeof P.security === 'object' && P.security ? P.security : null, list = arr(S?.entrances);
@@ -2538,7 +2754,7 @@ class SweetHomeCardEditor extends HTMLElement {
     for (const d of arr(H.doors)) used.add(d.entity);
     for (const b of arr(H.lock_badges)) used.add(b.lock || b.entity);
     return Object.keys(this._hass.states).filter(id => USEFUL(id) && R.visible(id) && !used.has(id) && !areas.has(R.areaOf(id))
-      && !(id.startsWith('sensor.') && !['temperature', 'humidity', 'power', 'energy', 'illuminance', 'carbon_dioxide', 'pm25'].includes(R.dc(id)))
+      && !(id.startsWith('sensor.') && !['temperature', 'humidity', 'power', 'energy', 'illuminance', 'carbon_dioxide', 'pm25'].includes(R.dc(id)) && !isPeopleCount(R, id))
       && !(id.startsWith('binary_sensor.') && !['motion', 'occupancy', 'presence', 'door', 'window', 'opening', 'garage_door', 'moisture', 'smoke'].includes(R.dc(id))))
       .sort((a, b) => R.name(a).localeCompare(R.name(b)));
   }
@@ -2586,7 +2802,7 @@ class SweetHomeCardEditor extends HTMLElement {
         for (const [d, fc] of [[z1 + IN - b[1], 's'], [z1 - IN - b[3], 'n']]) if (Math.abs(d) < bz) { bz = Math.abs(d); dz = d; fz = fc; }
       }
     }
-    if ((t === 'ac' || FRONTED.includes(t)) && !again && (fx || fz)) { // a wall AC blows away from its wall; a toilet, sink, washer… faces away from it: turn it, then put it flat against that wall
+    if ((t === 'ac' || FRONTED.includes(t) || wallTable(f)) && !again && (fx || fz)) { // a wall AC blows away from its wall; a toilet, sink, washer… faces away from it: turn it, then put it flat against that wall
       const fc = fx && (!fz || bx <= bz) ? fx : fz;
       if (fc !== (f.facing || 's')) { if (t === 'ac') f.facing = fc; else for (let k = 0; k < 3 && (f.facing || 's') !== fc; k++) turnPiece(f); return this._toWall(f, true); }
     }
@@ -2635,8 +2851,8 @@ class SweetHomeCardEditor extends HTMLElement {
   }
   // an appliance piece with nothing linked: says which device of the room it follows by itself (as the model does)
   _pieceFollows(slot, r, f, list) {
-    const kinds = f.type !== 'vacuum' && PIECE_KINDS[f.type]; if (!kinds || !r.area || furnEntities(f).length || this._config?.device_cards === false) return;
-    if (list.filter(p => p.type === f.type && !furnEntities(p).length).length !== 1) return;
+    const kinds = f.type !== 'vacuum' && PIECE_KINDS[f.type]; if (!kinds || !r.area || furnEntities(f).length || f.lit === true || this._config?.device_cards === false) return;
+    if (list.filter(p => p.type === f.type && !furnEntities(p).length && p.lit !== true).length !== 1) return;
     const R = this._reg, taken = this._linkedDevs();
     const found = roomAppliances(R, r, discoverRoom(R, r.area).appliances).filter(a => kinds.includes(a.kind) && !taken.has(a.device)); if (found.length !== 1) return;
     const h = document.createElement('div'); h.className = 'sh-hint'; h.dataset.follows = '1'; slot.appendChild(h);
@@ -2654,15 +2870,19 @@ class SweetHomeCardEditor extends HTMLElement {
     f.w = w1; f.d = d1; this._toWall(f);
   }
   _pieceForm(slot, r, f) {
-    const ty = f.type, ck = COLOR_KEY[ty] || 'color', fields = (PIECE_FIELDS[ty] || []).filter(([k]) => !(ty === 'plant' && k === 'stems' && f.kind !== 'palm') && !(ty === 'oven' && k === (f.style === 'built-in' ? 'hob' : 'y'))), mainLabel = MAIN_LABEL[ty] || 'Colour'; // Stems only for a palm
+    const ty = f.type, ck = COLOR_KEY[ty] || 'color', fields = (PIECE_FIELDS[ty] || []).filter(([k]) => !(ty === 'table' && k === 'facing' && !wallTable(f)) && !(ty === 'plant' && k === 'stems' && f.kind !== 'palm') && !(ty === 'oven' && k === (f.style === 'built-in' ? 'hob' : 'y')) && !(ty === 'fireplace' && (k === 'y' ? f.style !== 'linear' : k === 'lit' && furnEntities(f).length > 0))), mainLabel = MAIN_LABEL[ty] || 'Color'; // Stems only for a palm
     const ents = furnEntities(f);
-    const parts = PART_COLORS[ty] || [];
+    const parts = partsOf(f);
     const data = { name: f.name || '', entities: ents, badge: f.badge !== false, color: hex2rgb(f[ck]) };
     for (const [k, , d] of parts) data['c_' + k] = hex2rgb(typeof f[k] === 'string' ? f[k] : d);
     for (const [k] of fields) if (f[k] !== undefined) data[k] = f[k];
     if (ty === 'nightstand') { data.lamp = f.lamp !== false; data.drawers ??= 2; }
     if (DEFAULT_STYLE[ty]) data.style ??= DEFAULT_STYLE[ty];
+    if (ty === 'table') data.style ??= '';
     if (fields.some(([k]) => k === 'hob')) data.hob ??= 'induction';
+    const made = () => `${f.material}|${f.top_material}`, made0 = made(), own = ty === 'table' ? topColor(f) : TOPPED.includes(ty) ? pieceColor(f) : null; // the color it has with none given: shown, not saved
+    if (own) { for (const k of ['material', 'top_material']) data[k] = pieceMaterial(f, k)?.[0] || ''; data.color ||= hex2rgb(own); }
+    if (ty === 'fireplace') { data.fuel ??= fuelOf(f); data.lit = f.lit === true; }
     // a car with a text sensor (a camera's state, "parked" / "away"…): the exact state that means parked
     const carState = ty === 'car' && ents.length ? this._hass.states[ents[0]]?.state : undefined;
     if (ty === 'car' && ents.length) data.parked_state = f.parked_state != null ? String(f.parked_state) : '';
@@ -2689,35 +2909,49 @@ class SweetHomeCardEditor extends HTMLElement {
       if (v.name) f.name = v.name; else delete f.name;
       if (ty === 'car') { const ps = String(v.parked_state ?? '').trim(); if (ps && ids.length) f.parked_state = ps; else delete f.parked_state; } // empty: on, home, parked… count as parked
       const kind0 = f.kind, style0 = f.style || DEFAULT_STYLE[ty];
-      for (const [k] of fields) { if (v[k] !== undefined && v[k] !== '' && v[k] !== null) f[k] = v[k]; else if (k === 'stems' || APPLIANCES.includes(ty)) delete f[k]; } // cleared: back to the default
+      for (const [k] of fields) { if (v[k] !== undefined && v[k] !== '' && v[k] !== null) f[k] = v[k]; else if (['stems', 'material', 'top_material'].includes(k) || (ty === 'table' && k === 'style') || APPLIANCES.includes(ty)) delete f[k]; } // cleared: back to the default
+      if (ty === 'fireplace') { if (!f.lit) delete f.lit; if (f.fuel === fuelOf({ style: style0 })) delete f.fuel; } // kept only when it is not the type's own
       if (ty === 'plant' && (v.y === undefined || v.y === '' || v.y === null)) delete f.y; // cleared: back to sitting on the ground or a raised bed
       for (const k of ['plug', 'power']) if (fields.some(([n]) => n === k) && !v[k]) delete f[k]; // a cleared entity is gone
-      const hx = rgb2hex(v.color); if (hx) f[ck] = hx;
+      const hx = rgb2hex(v.color); if (hx && (hx !== own || (typeof f[ck] === 'string' && hex2rgb(f[ck])))) { if (hx === own) delete f[ck]; else f[ck] = hx; }
       for (const [k, , d] of parts) { const c = rgb2hex(v['c_' + k]); if (c && (c !== d || typeof f[k] === 'string')) f[k] = c; } // the other parts' colours
       if (v.badge === false && (ids.length || ty === 'ac')) f.badge = false; else delete f.badge;
+      const other = ty === 'table' && (f.style || undefined) !== style0; // to the wall: it comes out of it lengthwise, against the nearest wall in reach
+      if (other) { delete f.facing; if (wallTable(f)) { f.facing = N(f.w, 1.2) > N(f.d, 0.8) ? 'e' : 's'; this._toWall(f); } }
       if (APPLIANCES.includes(ty) && f.style !== style0) this._styleSize(f, style0);
-      const relink = (ids.length > 0) !== (ents.length > 0) || (APPLIANCES.includes(ty) && f.style !== style0) || (ty === 'plant' && f.kind !== kind0); // a new kind of plant redraws the form (Stems for a palm)
+      const relink = (ids.length > 0) !== (ents.length > 0) || (APPLIANCES.includes(ty) && f.style !== style0) || (ty === 'plant' && f.kind !== kind0) || made() !== made0 || other; // another material: its color; a new kind of plant redraws the form (Stems for a palm)
       this._emit(typing);
-      if (relink) this._render(); else { const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); this._colourCodes(slot, f, mainLabel); } // a picked colour shows its code
+      if (relink) this._render(); else { const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); this._colourCodes(slot, f, mainLabel, own); } // a picked colour shows its code
     }, { ...PIECE_LABELS, ...(GARDEN_LABELS[ty] || {}), parked_state: carState != null ? t('State that means parked (empty: on, home, parked…; the sensor reads “{0}” now)', carState) : 'State that means parked (empty: on, home, parked…)', entities: ty === 'car' ? 'Car sensor (shows the car while it is parked)' : ty === 'sprinkler' ? 'Valve or switch (sprays water while it is on)' : 'Linked entities (tap the piece in 3D to control them)', badge: 'Show a badge over it in 3D', ...(ty === 'nightstand' ? { facing: 'Drawers face', entities: 'Linked entities (a light makes its lamp glow)' } : {}), ...(ty === 'tv' ? { facing: 'Screen faces' } : {}), ...(ENT_LABEL[ty] ? { entities: ENT_LABEL[ty] } : {}), ...(ty === 'ac' ? { facing: 'Blows towards', style: 'Type', entities: 'Climate entity (empty: the room\'s own)' } : {}), ...(ty === 'charger' ? { entities: 'Linked entities (tap the phone in 3D to control them)' } : {}), ...(f.plug && !f.power ? { power: this._reg.powerOf(f.plug) ? t('Charger power sensor (empty: uses {0})', this._reg.name(this._reg.powerOf(f.plug))) : 'Charger power sensor (none found: the phone shows while the plug is on)' } : {}), color: mainLabel, ...Object.fromEntries(parts.map(([k, l]) => ['c_' + k, l])) }, true));
-    this._colourCodes(slot, f, mainLabel);
+    this._colourCodes(slot, f, mainLabel, own);
   }
   // The piece's colours as hex codes: typed or pasted in, copied one by one, or all copied and pasted onto another piece
   // (the main colour onto its main colour, each part onto the part of the same name).
-  _colourCodes(slot, f, mainLabel) {
-    const ty = f.type, ck = COLOR_KEY[ty] || 'color', parts = PART_COLORS[ty] || [];
+  // `def`: the main color it has with none given, when known (its swatch).
+  _colourCodes(slot, f, mainLabel, def) {
+    const ty = f.type, ck = COLOR_KEY[ty] || 'color', parts = partsOf(f);
     const rows = [...(['path', 'stairs', 'vacuum'].includes(ty) ? [] : [['', ck, mainLabel, undefined]]), ...parts.map(([k, l, d]) => [k, k, l, d])];
     if (!rows.length) return;
     const cur = ([, key, , d]) => (typeof f[key] === 'string' && hex2rgb(f[key]) ? f[key].toLowerCase() : d || '');
     const clip = this._colClip;
+    // the button just used says so for a moment, also when the editor is redrawn meanwhile: { at: the piece, k: which, ok, text, w: its width }
+    const at = JSON.stringify([this._mode, this._sel, this._fsel, this._dsel]), said = this._colSaid?.at === at ? this._colSaid : null, face = (k, icon, label = '') => (said?.k !== k ? `<ha-icon icon="${icon}"></ha-icon>${label}` : `<ha-icon icon="${said.ok ? 'mdi:check' : 'mdi:alert-circle-outline'}"></ha-icon>${label && t(!said.ok ? 'Not copied' : k === 'paste' ? 'Pasted' : 'Copied')}`);
+    const mark = k => (said?.k === k ? ` data-said="${said.ok ? 'ok' : 'no'}" style="min-width:${said.w}px"` : ''), FACES = { copy: ['mdi:content-copy', t('Copy colors')], paste: ['mdi:content-paste', t('Paste colors')] };
     const box = document.createElement('div'); box.className = 'sh-cols';
-    box.innerHTML = `<div class="sh-row"><b style="flex:1">${t('Colour codes')}</b>
-      <button data-ccopy title="${t('Copy all of this piece\'s colours')}"><ha-icon icon="mdi:content-copy"></ha-icon>${t('Copy colours')}</button>
-      <button data-cpaste ${clip ? '' : 'disabled'} title="${clip ? esc(t('Paste the copied colours ({0})', [clip.main, ...Object.values(clip.parts)].filter(Boolean).join(', '))) : t('Copy the colours of another piece first')}"><ha-icon icon="mdi:content-paste"></ha-icon>${t('Paste colours')}</button></div>
-      ${rows.map((r, i) => { const v = cur(r); return `<label class="sh-col"><span class="sw" style="background:${v || 'transparent'}"></span><span class="nm">${esc(t(r[2]))}</span>
-        <input data-ci="${i}" value="${esc(v)}" placeholder="${t('Default')}" spellcheck="false" autocomplete="off" maxlength="7"><button type="button" class="sh-x" data-cc="${i}" title="${t('Copy code')}" ${v ? '' : 'disabled'}><ha-icon icon="mdi:content-copy"></ha-icon></button></label>`; }).join('')}`;
+    box.innerHTML = `<div class="sh-row"><b style="flex:1">${t('Color codes')}</b>
+      <button data-ccopy${mark('copy')} title="${t('Copy all of this piece\'s colors')}">${face('copy', ...FACES.copy)}</button>
+      <button data-cpaste${mark('paste')} ${clip ? '' : 'disabled'} title="${clip ? esc(t('Paste the copied colors ({0})', [clip.main, ...Object.values(clip.parts)].filter(Boolean).join(', '))) : t('Copy the colors of another piece first')}">${face('paste', ...FACES.paste)}</button></div>
+      ${rows.map((r, i) => { const v = cur(r); return `<label class="sh-col"><span class="sw" style="background:${v || (!r[0] && def) || 'transparent'}"></span><span class="nm">${esc(t(r[2]))}</span>
+        <input data-ci="${i}" value="${esc(v)}" placeholder="${t('Default')}" spellcheck="false" autocomplete="off" maxlength="7"><button type="button" class="sh-x" data-cc="${i}"${mark(i)} title="${t(said?.k === i && said.ok ? 'Copied' : 'Copy code')}" aria-label="${t(said?.k === i && said.ok ? 'Copied' : 'Copy code')}" ${v ? '' : 'disabled'}>${face(i, 'mdi:content-copy')}</button><button type="button" class="sh-x" data-cr="${i}" title="${t('Reset to the default color')}" aria-label="${t('Reset to the default color')}" ${f[r[1]] != null ? '' : 'disabled'}><ha-icon icon="mdi:restore"></ha-icon></button></label>`; }).join('')}${said && !said.ok ? `<div class="sh-hint">${t('This browser did not allow copying: select this text and copy it.')}</div><input class="sh-chand" readonly value="${esc(said.text)}">` : ''}`;
+    box.querySelector('.sh-chand')?.addEventListener('focus', e => e.target.select());
     const old = slot.querySelector('.sh-cols'); if (old) old.replaceWith(box); else slot.appendChild(box);
-    const put = text => { try { navigator.clipboard?.writeText(text)?.catch?.(() => {}); } catch (e) { /* no clipboard: the card's own copy still works */ } };
+    const redraw = had => { if (!box.isConnected) return; this._colourCodes(slot, f, mainLabel, def); if (had) slot.querySelector('.sh-cols [data-said]')?.focus({ preventScroll: true }); };
+    const say = (k, ok, b, text = '') => { // back to its own face in place, so a code being typed is left alone; a text to copy by hand stays
+      this._colSaid = { at, k, ok, text, w: said?.k === k ? said.w : Math.ceil(b.getBoundingClientRect().width) }; clearTimeout(this._colSaidT);
+      if (ok) this._colSaidT = setTimeout(() => { this._colSaid = null; this._colCalm?.(); }, 2000);
+    };
+    this._colCalm = () => { const b = box.querySelector('[data-said]'); if (!b) return; const [icon, label = ''] = 'ccopy' in b.dataset ? FACES.copy : 'cpaste' in b.dataset ? FACES.paste : ['mdi:content-copy']; delete b.dataset.said; b.style.minWidth = ''; if ('cc' in b.dataset) { b.title = t('Copy code'); b.setAttribute('aria-label', b.title); } b.innerHTML = `<ha-icon icon="${icon}"></ha-icon>${label}`; };
+    const copy = async (k, b, text, c) => { this._colClip = c; const had = this.getRootNode().activeElement === b, ok = await this._toClip(text, box); say(k, ok, b, text); redraw(had); }; // the card's own copy works either way, for Paste colors
     box.querySelectorAll('[data-ci]').forEach(inp => {
       const r = rows[+inp.dataset.ci];
       const apply = () => {
@@ -2733,20 +2967,21 @@ class SweetHomeCardEditor extends HTMLElement {
     });
     box.querySelectorAll('[data-cc]').forEach(b => b.addEventListener('click', e => {
       e.preventDefault(); const r = rows[+b.dataset.cc], v = cur(r); if (!v) return;
-      put(v); this._colClip = { main: v, parts: {} }; this._render(); // one code: pasted as a main colour
+      copy(+b.dataset.cc, b, v, { main: v, parts: {} }); // one code: pasted as a main color
     }));
-    box.querySelector('[data-ccopy]').addEventListener('click', () => {
+    box.querySelectorAll('[data-cr]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); delete f[rows[+b.dataset.cr][1]]; this._emit(); this._render(); }));
+    box.querySelector('[data-ccopy]').addEventListener('click', e => {
       const c = { main: undefined, parts: {} };
       for (const r of rows) { const v = cur(r); if (!v) continue; if (r[0]) c.parts[r[0]] = v; else c.main = v; }
-      this._colClip = c; put([c.main, ...Object.values(c.parts)].filter(Boolean).join(' ')); this._render();
+      const text = [c.main, ...Object.values(c.parts)].filter(Boolean).join(' '); if (text) copy('copy', e.currentTarget, text, c);
     });
-    box.querySelector('[data-cpaste]').addEventListener('click', () => {
+    box.querySelector('[data-cpaste]').addEventListener('click', e => {
       const c = this._colClip; if (!c) return;
       for (const r of rows) {
         const v = r[0] ? c.parts[r[0]] : c.main;
         if (v) f[r[1]] = v;
       }
-      this._emit(); this._render();
+      say('paste', true, e.currentTarget); this._emit(); this._render();
     });
   }
 
@@ -2780,19 +3015,25 @@ class SweetHomeCardEditor extends HTMLElement {
         }, { sill: 'Bottom of the glass, above the floor (0 = a floor-length window; usual 0.75 m)', top: 'Top of the glass, above the floor (at the wall height: up to the top, as usual)' }));
     }
     if (it.k === 'door') {
-      const d = H.doors[it.i], gd = !d.gate && !!d.garage;
+      const d = H.doors[it.i], gd = !d.gate && !!d.garage, def = doorColor(d), codes = () => this._colourCodes(slot, d, 'Color', doorColor(d));
       slot.appendChild(this._form([
         { name: 'entity', selector: { entity: { domain: d.gate || gd ? ['binary_sensor', 'cover'] : 'binary_sensor' } } },
         ...(d.gate ? [{ name: 'height', selector: { number: { min: 0.5, max: 3, step: 0.05, mode: 'box', unit_of_measurement: 'm' } } }] : []),
         ...(d.gate || gd ? [] : [{ name: 'style', selector: sel([['', 'Door'], ['glass', 'Glass door'], ['sliding', 'Sliding glass door']].map(([v, n]) => [v, t(n)])) }]),
         ...(gd || d.style === 'sliding' ? [] : [{ name: 'side', selector: sel([['1', 'Swings one way'], ['-1', 'Swings the other way']].map(([v, n]) => [v, t(n)])) }]),
-        { name: 'main', selector: { boolean: {} } },
-      ], { entity: d.entity || '', side: String(d.side ?? 1), main: !!d.main, ...(d.gate || gd ? {} : { style: d.style || '' }), ...(d.gate ? { height: d.height ?? 1.25 } : {}) }, v => {
+        { name: 'material', selector: sel([['', t('Default')], ...DOOR_MATERIALS.map(([v, n]) => [v, t(n)])]) }, { name: 'color', selector: { color_rgb: {} } }, { name: 'main', selector: { boolean: {} } },
+      ], { entity: d.entity || '', side: String(d.side ?? 1), main: !!d.main, material: doorMaterial(d.material)?.[0] || '', color: hex2rgb(d.color) || hex2rgb(def), // none given: the picker shows the one it has
+        ...(d.gate || gd ? {} : { style: d.style || '' }), ...(d.gate ? { height: d.height ?? 1.25 } : {}) }, v => {
         if (!d.gate && !gd && v.style !== undefined) { const was = d.style || ''; if (v.style) d.style = v.style; else delete d.style; if (was !== (v.style || '')) { this._emit(); this._render(); return; } }
         if (v.entity) d.entity = v.entity; else delete d.entity;
-        if (d.gate) { if (v.height != null && v.height !== '' && Number(v.height) !== 1.25) d.height = Number(v.height); else delete d.height; } if (v.side === '-1') d.side = -1; else delete d.side; if (v.main) d.main = true; else delete d.main;
+        if (d.gate) { if (v.height != null && v.height !== '' && Number(v.height) !== 1.25) d.height = Number(v.height); else delete d.height; } if (v.side === '-1') d.side = -1; else delete d.side; const was = doorColor(d), mat = d.material, hx = rgb2hex(v.color), c0 = d.color; if (v.main) d.main = true; else delete d.main;
+        if (hx && hx !== (hex2rgb(d.color) ? d.color.toLowerCase() : def)) { if (hx === def) delete d.color; else d.color = hx; }
+        if (v.material !== undefined) { if (v.material) d.material = v.material; else delete d.material; }
+        if (was !== doorColor(d) || mat !== d.material) { this._emit(); this._render(); return; } // another default colour (its material's, the main entrance's)
+        if (d.color !== c0) codes();
         this._emit(); const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg);
-      }, gd ? { entity: 'Sensor or cover (optional: the garage door rolls up in 3D while it is open)', main: 'Main entrance' } : d.gate ? { entity: 'Sensor or cover (optional: the gate opens in 3D while it is open)', height: 'Gate height', main: 'Main entrance' } : { entity: 'Contact sensor (optional: the door opens in 3D while it is open)', style: 'Type', main: 'Main entrance' }));
+      }, gd ? { entity: 'Sensor or cover (optional: the garage door rolls up in 3D while it is open)', material: 'Material', color: 'Color', main: 'Main entrance' } : d.gate ? { entity: 'Sensor or cover (optional: the gate opens in 3D while it is open)', height: 'Gate height', material: 'Material', color: 'Color', main: 'Main entrance' } : { entity: 'Contact sensor (optional: the door opens in 3D while it is open)', style: 'Type', material: 'Material', color: 'Color', main: 'Main entrance' }));
+      codes(); // as for furniture: typed, copied onto another door, or emptied for the default
     } else if (it.k === 'badge') {
       const b = H.lock_badges[it.i];
       slot.appendChild(this._form([{ name: 'lock', selector: { entity: { domain: 'lock' } } }, { name: 'name', selector: { text: {} } }, { name: 'label', selector: { boolean: {} } }],
@@ -2844,7 +3085,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const set = (k, v) => { if (v === undefined || (typeof v === 'object' && !Object.keys(v).length)) delete P[k]; else P[k] = v; if (!Object.keys(P).length) delete this._config.panels; this._emit(); };
     const schemas = {
       security: [{ name: 'alarm', selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'locks', selector: { entity: { domain: 'lock', multiple: true } } }, { name: 'entrances', selector: { entity: { domain: ['cover', 'switch', 'button', 'input_button', 'input_boolean', 'script'], multiple: true } } }, { name: 'doors', selector: { entity: { domain: 'binary_sensor', device_class: ['door', 'garage_door'], multiple: true } } }, { name: 'doors_view', selector: { select: { mode: 'dropdown', options: [['both', 'Timeline, Show details opens more'], ['timeline', 'Timeline only (last 24 h)'], ['list', 'List only (last opened)']].map(([value, label]) => ({ value, label: t(label) })) } } }, { name: 'doors_timeline', selector: { select: { mode: 'dropdown', options: [['fill', 'Fill each row'], ['aligned', 'Aligned, with hour labels']].map(([value, label]) => ({ value, label: t(label) })) } } },
-        { name: 'doors_hours', selector: { select: { mode: 'dropdown', options: [6, 12, 18, 24].map(h => ({ value: String(h), label: t('Last {0} hours', h) })) } } }, { name: 'cameras', selector: { entity: { domain: 'camera', multiple: true } } }, { name: 'face', selector: { entity: { domain: ['sensor', 'input_text', 'text'] } } }],
+        { name: 'doors_hours', selector: { select: { mode: 'dropdown', options: [6, 12, 18, 24].map(h => ({ value: String(h), label: t('Last {0} hours', h) })) } } }, { name: 'cameras', help: 'Their person, car, motion and number plate sensors are found by themselves. Pick a camera to choose its sensors yourself.', selector: { entity: { domain: 'camera', multiple: true } } }, { name: 'face', help: 'The sensors with the recognised name, from Frigate or any other NVR. Pick as many as you have, e.g. one per camera: the newest face shows. Empty: the cameras’ own are used.', selector: { entity: { domain: ['sensor', 'image_processing', 'input_text', 'text'], multiple: true } } }],
       climate: [{ name: 'entities', selector: { entity: { domain: 'climate', multiple: true } } }],
       energy: [{ name: 'grid_power', selector: { entity: { domain: 'sensor', device_class: 'power' } } }, { name: 'solar_power', selector: { entity: { domain: 'sensor', device_class: 'power', multiple: true } } }, { name: 'solar_energy', selector: { entity: { domain: 'sensor', device_class: 'energy', multiple: true } } }, { name: 'current', label: 'Current (shown next to Home)', selector: { entity: { domain: 'sensor', device_class: 'current' } } },
         { name: 'stored_sensor', selector: { entity: { domain: 'sensor' } } },
@@ -2863,9 +3104,10 @@ class SweetHomeCardEditor extends HTMLElement {
           ['charge_limit', ['number', 'input_number', 'sensor']], ['charge_current', ['number', 'input_number']]].map(([name, domain]) => ({ name, selector: { entity: { domain } } })) },
         { type: 'grid', name: '', schema: [['fuel', 'sensor'], ['fuel_range', 'sensor'], ['battery_12v', ['sensor', 'binary_sensor']], ['service', ['sensor', 'binary_sensor']],
           ['software', 'update']].map(([name, domain]) => ({ name, selector: { entity: { domain } } })) },
-        { type: 'grid', name: '', schema: [{ name: 'energy_per_charge', selector: { entity: { domain: 'sensor' } } }, { name: 'cost_per_charge', selector: { entity: { domain: 'sensor' } } },
-          { name: 'energy_month', selector: { entity: { domain: 'sensor' } } }, { name: 'cost_month', selector: { entity: { domain: 'sensor' } } },
-          { name: 'energy_year', selector: { entity: { domain: 'sensor' } } }, { name: 'cost_year', selector: { entity: { domain: 'sensor' } } }] },
+        // what charging took and cost, worked out by the card (their help texts: _carCost, below), and sensors of your own instead
+        { type: 'grid', name: '', schema: [{ name: 'energy_meter', selector: { entity: { domain: 'sensor', device_class: 'energy' } } },
+          { name: 'price', selector: { entity: { domain: ['sensor', 'input_number', 'number'] } } }, { name: 'month_start_day', selector: { number: { min: 1, max: 31, step: 1, mode: 'box' } } }] },
+        { type: 'grid', name: '', schema: ['energy_per_charge', 'cost_per_charge', 'energy_month', 'cost_month', 'energy_year', 'cost_year'].map(name => ({ name, selector: { entity: { domain: 'sensor' } } })) },
         { type: 'grid', name: '', schema: [['lock', 'lock'], ['location', 'device_tracker'], ['odometer', 'sensor'], ['inside_temp', 'sensor'], ['outside_temp', 'sensor'], ['pm25', 'sensor'],
           ['power_state', ['binary_sensor', 'sensor']], ['sentry', ['switch', 'input_boolean']], ['sunroof', ['cover', 'binary_sensor', 'sensor']], ['windows', ['cover', 'button', 'switch']],
           ['boot', ['cover', 'button', 'switch', 'lock', 'binary_sensor']], ['frunk', ['cover', 'button', 'switch', 'binary_sensor']], ['charge_port', ['cover', 'switch', 'button', 'binary_sensor', 'lock']],
@@ -2957,6 +3199,8 @@ class SweetHomeCardEditor extends HTMLElement {
           if (k === 'media') { delete data.screen_time; delete data.watch_name; delete data.watch_icon; delete data.watch_tv; delete data.limit_selects; } // their own forms (Screen time)
           if (k === 'water' && cur.entities) data.entities = arr(cur.entities).map(entityId).filter(Boolean);
           if (k === 'security' && cur.entrances) data.entrances = arr(cur.entrances).map(entityId).filter(Boolean);
+          if (k === 'security' && cur.cameras) data.cameras = arr(cur.cameras).map(entityId).filter(Boolean);
+          if (k === 'security' && cur.face) data.face = arr(cur.face).map(entityId).filter(Boolean);
           if (k === 'security' && cur.locks) data.locks = arr(cur.locks).map(entityId).filter(Boolean);
           if (k === 'energy' && cur.extra) data.extra = arr(cur.extra).map(entityId).filter(Boolean);
           if (k === 'tv_light' && cur.selects) data.selects = arr(cur.selects).map(entityId).filter(Boolean);
@@ -3053,7 +3297,7 @@ class SweetHomeCardEditor extends HTMLElement {
           let schema = enStats ? schemas[k].filter(f => !['month_sensor', 'year_sensor'].includes(f.name)) : schemas[k];
           if (k === 'calendar') { const m = data.mode; schema = schema.filter(f => !(m === 'todo' && ['entities', 'view', 'badge', 'days'].includes(f.name)) && !(m === 'calendar' && f.name === 'todo')); } // only what the tab holds
           if (k === 'security' && cur.doors_view === 'list') schema = schema.filter(f => !['doors_timeline', 'doors_hours'].includes(f.name)); // the bars' layout and span are for the timeline
-          if (k === 'security') data.doors_hours = String(cur.doors_hours || 24); // shown as the default (24 h) when not set
+          if (k === 'security') Object.assign(data, { doors_hours: String(cur.doors_hours || 24), doors_view: cur.doors_view || 'both', doors_timeline: cur.doors_timeline || 'fill' }); // shown as the defaults when not set
           if (k === 'water') data.trend_hours = String(cur.trend_hours || 6); // shown as the default (6 h) when not set
           if (k === 'attention') { // shown as the default list when none are picked; the integrations to pick from: the ones Home Assistant has
             data.unavailable_domains = arr(cur.unavailable_domains ?? UNAVAIL_DEFAULT);
@@ -3092,6 +3336,7 @@ class SweetHomeCardEditor extends HTMLElement {
             const options = [...new Set([...keys, ...data.pinned])].map(g => ({ value: g, label: nm(g) })).sort((a, b) => a.label.localeCompare(b.label));
             schema = schema.map(f => (f.name === 'pinned' ? { ...f, selector: { select: { multiple: true, mode: 'list', options } } } : f));
           }
+          if (k === 'car') { schema = this._carCost(schema, cur); data.month_start_day = buildModel(this._config, this._hass).E.car.monthDay; }
           const onForm = v => {
             const next = { ...(typeof P[k] === 'object' && P[k] ? P[k] : {}) };
             for (const [kk, vv] of Object.entries(v)) {
@@ -3111,7 +3356,7 @@ class SweetHomeCardEditor extends HTMLElement {
                 if (was !== (vv !== false)) { set(k, next); this._render(); return; }
                 continue;
               }
-              if (k === 'media' && ['screen_time', 'watch_name', 'watch_icon', 'watch_tv', 'limit_selects'].includes(kk)) continue; // kept by Screen time below (_screenTimeOptions), not this form
+              if (k === 'media' && ['screen_time', 'watch_name', 'watch_icon', 'watch_app', 'watch_tv', 'limit_selects', 'apps'].includes(kk)) continue; // kept by Screen time below (_screenTimeOptions), not this form
               if ((k === 'media' && kk === 'buttons') || (k === 'water' && (kk === 'pumps' || kk === 'entities'))) { // a button's / pump's own options stay
                 val = arr(vv).map(id => arr(next[kk]).find(o => typeof o === 'object' && entityId(o) === id) || id);
                 // one picked or removed: its row of options below comes or goes at once
@@ -3140,13 +3385,25 @@ class SweetHomeCardEditor extends HTMLElement {
                 if (!arr(next.speakers).length && arr(vv).join() === arr(P.media.speakers).join()) continue;
                 const { speakers, ...m } = P.media; if (Object.keys(m).length) P.media = m; else delete P.media;
               }
+              if (k === 'security' && kk === 'cameras') { // a camera's own sensors and name stay; its row of options below comes or goes
+                val = arr(vv).map(id => arr(next.cameras).find(o => typeof o === 'object' && entityId(o) === id) || id);
+                if (arr(next.cameras).map(entityId).join() !== val.map(entityId).join()) { if (val.length) next.cameras = val; else delete next.cameras; set(k, next); this._render(); return; }
+              }
+              if (k === 'security' && kk === 'face') { // one is stored as before, as one entity_id; the suggestions below follow
+                val = arr(vv); if (val.length === 1) val = val[0];
+                if (arr(next.face).map(entityId).join() !== arr(val).join()) { if (arr(val).length) next.face = val; else delete next.face; set(k, next); this._render(); return; }
+              }
               if (k === 'security' && kk === 'locks') val = arr(vv).map(id => arr(next.locks).find(o => typeof o === 'object' && entityId(o) === id) || id); // a lock's name, kind and icon stay
               if (k === 'energy' && kk === 'extra') val = arr(vv).map(id => arr(next.extra).find(o => typeof o === 'object' && entityId(o) === id) || id); // a row's name and icon stay
               if (k === 'security' && kk === 'entrances') val = arr(vv).map(id => arr(next.entrances).find(o => typeof o === 'object' && entityId(o) === id) || id); // a gate's sensor and name stay
               if (k === 'irrigation' && kk === 'zones') { val = arr(vv).map(id => arr(next.zones ?? next.valves).find(o => typeof o === 'object' && entityId(o) === id) || id); delete next.valves; } // a zone's name and duration are kept
               if (k === 'car' && kk === 'color') val = rgb2hex(vv);
+              if (k === 'car' && kk === 'month_start_day') { // the Energy card's day is the default: not stored
+                const d = Math.round(Number(vv)), def = Math.round(Number(P.energy?.month_start_day)) || 1; if (d >= 1 && d <= 31 && d !== def) next[kk] = d; else delete next[kk]; continue;
+              }
               if (k === 'water' && kk === 'trend_hours') { const h = Number(vv); val = [2, 12, 24].includes(h) ? h : null; } // 6 h is the default: not stored
               if (k === 'security' && kk === 'doors_hours') { const h = Number(vv); val = [6, 12, 18].includes(h) ? h : null; } // 24 h is the default: not stored
+              if (k === 'security' && ((kk === 'doors_view' && vv === 'both') || (kk === 'doors_timeline' && vv === 'fill'))) { delete next[kk]; continue; } // …the other two defaults neither
               if (k === 'zigbee') { // the defaults are not stored: every view, both alert kinds, LQI 60, topic zigbee2mqtt
                 if (kk === 'source' && (vv || '') !== (next.source || '')) { if (vv) next.source = vv; else delete next.source; set(k, next); this._render(); return; } // the base topic field comes and goes
                 if (kk === 'views' || kk === 'alerts') {
@@ -3186,8 +3443,8 @@ class SweetHomeCardEditor extends HTMLElement {
             set(k, next);
           };
           const formLabels = { exclude_devices: 'Hidden devices', exclude_entities: 'Hidden entities', battery_exclude_devices: 'Hidden from low batteries only', battery_threshold: 'Battery alert below', wifi_threshold: 'Weak Wi-Fi below', tunnels: k === 'timeline' ? 'Include Cloudflare tunnels (down while not healthy)' : 'Cloudflare tunnels', device_pulse: 'Include Device Pulse devices (offline while their pings fail)',
-            name: k === 'car' ? 'Name' : undefined, color: 'Colour', charging: 'Charging (on while it charges)', power: 'Charging power', battery: 'Battery level', range: 'Range',
-            status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
+            name: k === 'car' ? 'Name' : undefined, color: 'Color', charging: 'Charging (on while it charges)', power: 'Charging power', battery: 'Battery level', range: 'Range',
+            status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_meter: 'Charger’s energy meter', price: 'Price per kWh', month_start_day: 'Month starts on day', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
             cost_month: 'This month: cost', energy_year: 'This year: energy', cost_year: 'This year: cost',
             model: 'Car model (draws its picture)', device: 'The car’s device (empty: found from the entities below)', image: 'Your own picture of the car from above (URL, e.g. /local/car.png; empty: drawn)',
             cabin_image: 'Your own picture of the cabin (URL; empty: drawn)', drive: 'Steering wheel side', capacity: 'Battery capacity (for kWh used since the last charge)',
@@ -3216,17 +3473,18 @@ class SweetHomeCardEditor extends HTMLElement {
             pinned: k === 'homelab' && cur.auto_guests === false ? 'Servers to show' : 'Servers pinned at the top',
             player: 'TVs (one tab each; empty: every TV found)', speakers: 'Speakers',
             buttons: 'Buttons (switches turn on / off; buttons, scripts and scenes run)', light: k === 'tv_light' ? 'TV backlight' : undefined, selects: 'Backlight modes / effects (selectors)',
-            pumps: 'Pumps', entities: k === 'calendar' ? 'Calendars' : k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition: the last recognised face (badge on the Cameras card; empty: the cameras’ own face sensors)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' };
+            pumps: 'Pumps', entities: k === 'calendar' ? 'Calendars' : k === 'devices' ? 'Batteries to show (empty: every phone, tablet and watch with the Home Assistant app)' : 'Other entities (valves, flow, pressure…)', tank: 'Tank level', quality: 'Water quality', face: 'Face recognition sensors (the last face recognised shows on the Cameras card)', temperature: k === 'homelab' ? 'CPU temperature' : 'Water temperature' };
           if (k === 'calendar') this._calForms(det, P, schema, data, onForm, formLabels); // grouped: the tab, then Calendars, then To-do lists
           else if (k === 'media') this._mediaForms(det, P, schema, data, onForm, formLabels); // grouped: TVs, Screen time, Buttons
           else if (k === 'car') this._carForms(det, cur, schema, data, onForm, formLabels, set); // grouped: the car, then one box per card with its switch
           else det.appendChild(this._form(schema, data, onForm, formLabels));
+          if (k === 'security') this._faceSuggest(det, cur, set);
           if (k === 'car') { // what was found on the car's device, so it is clear what is left to pick
             const C = buildModel(this._config, this._hass).E.car, found = [C.lock, C.location, C.battery, C.range, C.odometer, C.climate, ...Object.values(C.tires), ...Object.values(C.seats.heat)].filter(Boolean).length;
             det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${C.device ? t('Found on {0}: {1} entities. Pick one only to use another.', esc(this._hass.devices?.[C.device]?.name_by_user || this._hass.devices?.[C.device]?.name || C.device), found) : t('Pick the car’s device (or its battery sensor) and the rest is found on it.')}${C.model ? ' ' + t('Picture: {0}.', esc(C.model.name)) : ''}</div>`);
           }
           if (['security', 'irrigation', 'energy', 'music'].includes(k)) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Leave every field empty and they are found on their own. Once you pick one, only what you pick shows.')}</div>`);
-          if (k === 'security') { this._lockOptions(det, P); this._entranceSensors(det, P); }
+          if (k === 'security') { this._lockOptions(det, P); this._entranceSensors(det, P); this._cameraOptions(det, P); }
           if (k === 'irrigation') this._zoneOptions(det, P);
           if (k === 'water') this._pumpOptions(det, P);
           if (k === 'devices') this._deviceOptions(det, P);
@@ -3458,8 +3716,8 @@ class SweetHomeCardEditor extends HTMLElement {
     const all = [
       { name: 'title', selector: { text: {} } },
       { name: 'weather', selector: { entity: { domain: 'weather' } } },
-      // the card's language ('': Home Assistant's). French and Arabic are translated (Arabic laid out right to left); others fall back to English
-      { name: 'language', seg: [['', 'Same as Home Assistant'], ['en', 'English'], ['fr', 'Français'], ['ar', 'العربية']] },
+      // the card's language ('': Home Assistant's): the translated ones (Arabic laid out right to left); others fall back to English. A dropdown, like the theme: too many for a row of buttons
+      { name: 'language', selector: { select: { mode: 'dropdown', options: [['', 'Same as Home Assistant'], ...LANGS].map(([value, label]) => ({ value, label })) } } },
       // Christmas decorations on the cards and the house (christmas.js): in the season only (the default), always, or off
       { name: 'christmas', seg: [['season', 'In season'], ['on', 'Always'], ['off', 'Off']], help: 'In season: 1 December to 6 January. Lights on the cards and the house, a tree, snow.' },
       // Sweet Home 3D: the height of its 3D view (in a sections view, the size picked there wins); the full card: its first tab
@@ -3606,6 +3864,7 @@ class SweetHomeCardEditor extends HTMLElement {
         : t('Not needed: the card hides Home Assistant’s bars itself. If you install it and add a kiosk_mode block to this dashboard, that block decides instead.')));
       if (kMixed) add('sh-hint', esc(t('Some people have their own settings in the YAML: they are kept as written there.')));
       parts.access.appendChild(box);
+      if (KC.entity) { const row = [{ id: KC.entity, role: 'Kiosk mode helper' }], eb = document.createElement('div'); eb.style.marginTop = '8px'; if (this._made?.has(KC.entity)) this._madeNote(eb, row); else this._entRows(eb, row); parts.access.appendChild(eb); }
       // no entity yet: one tap creates an on / off helper (switched on, so nothing changes) and picks it
       if (!KC.entity && this._hass?.user?.is_admin && this._hass.callWS) {
         const row = document.createElement('div'); row.className = 'sh-row'; row.style.marginTop = '6px';
@@ -3615,7 +3874,7 @@ class SweetHomeCardEditor extends HTMLElement {
           b.disabled = true;
           try {
             const r = await this._hass.callWS({ type: 'input_boolean/create', name: 'Kiosk mode', icon: 'mdi:fullscreen' });
-            const id = `input_boolean.${r?.id || 'kiosk_mode'}`;
+            const id = `input_boolean.${r?.id || 'kiosk_mode'}`; (this._made ||= new Map()).set(id, 'Kiosk mode');
             try { await this._hass.callService('input_boolean', 'turn_on', { entity_id: id }); } catch (e) { /* it shows as off: turn it on in Modes */ }
             const K2 = kioskConfig(this._config.kiosk) || kioskConfig('non_admins');
             this._config.kiosk = kioskStore({ ...K2, entity: id, tile: true });
@@ -3647,7 +3906,7 @@ class SweetHomeCardEditor extends HTMLElement {
       start_tab: 'tabs', tab_labels: 'tabs', tab_badge: 'tabs', header_chips: 'tabs', hide_hint: 'advanced', smart_icons: 'advanced' })[name]
       || (/^(view_only|view_users|view_allow|view_lock|view_pin|kiosk)/.test(name) ? 'access' : 'house');
     const own = x => (x.type === 'grid' ? x.schema.map(y => y.name) : [x.name]);
-    const LANG = { '': 'Home Assistant’s language', en: 'English', fr: 'Français', ar: 'العربية' }, LOOK = { dark: 'Dark', light: 'Light', auto: 'Follows Home Assistant' };
+    const LANG = { '': 'Home Assistant’s language', ...Object.fromEntries(LANGS) }, LOOK = { dark: 'Dark', light: 'Light', auto: 'Follows Home Assistant' };
     const renamed = Object.keys(dashNames(C)).length;
     const tabName = (TAB_KEYS.find(x => x[0] === data.start_tab) || TAB_KEYS[0])[1];
     const SECS = [

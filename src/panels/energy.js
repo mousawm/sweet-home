@@ -222,7 +222,7 @@ export class EnergyPanels {
       if (['energy', 'ehist'].includes(sec.el.id)) { sec.off = !on; sec.el.style.display = on ? '' : 'none'; }
       if (['energy', 'hdr', 'glance', 'tabs'].includes(sec.el.id)) sec.deps.push(...[E.energy.grid, E.energy.solar, ...(E.energy.solars || []), ...(E.energy.batteries || []), this._batLevelId()].filter(Boolean));
     }
-    this._ehCache = {}; this._loadETotals(); this._loadForecast(true); this._rerender('energy', 'ehist', 'tabs'); // the tab bar: Energy in or out
+    this._ehCache = {}; this._loadETotals(); this._loadForecast(true); this._rerender('energy', 'ehist', 'car', 'tabs'); // the tab bar: Energy in or out; the car's cost takes its price
     if (!on && this._tab === 'energy') this._setTab('home'); // shown early (last time it had cards), but none now
   }
   // the solar forecasts linked in HA's Energy settings (energy/solar_forecast), at most every 30 minutes; their names

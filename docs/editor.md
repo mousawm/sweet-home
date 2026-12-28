@@ -72,7 +72,7 @@ The dashboard is generated for you until you take control of it:
       - **Devices**: what each room shows in its popup. Devices in the room's area are found on their own. Remove
         what you don't want (appliances too: ✕, and *Back to what the area has* undoes it), add other devices from the area, or add any entity. Edit a name to rename the entity on this
         dashboard (Home Assistant is not changed). Set how each light is drawn (ceiling
-        light, spots, LED strip, TV backlight), with or without colours. For an LED strip, pick the walls it runs along and
+        light, spots, LED strip, TV backlight), with or without colors. For an LED strip, pick the walls it runs along and
         whether it stops where a wall is missing. A list shows devices that are in no room yet.
       - **Furniture**: find a piece by name with the search box (other words work too: *fridge*, *couch*, *hob*), or in
         its group: Furniture, Kitchen & appliances, Bathroom & laundry, Lights & devices, Garden & car. A room starts on its own
@@ -82,7 +82,7 @@ The dashboard is generated for you until you take control of it:
         lights, so it can be tapped in the 3D view. **Suggest furniture** fills a room from its name
         (a kitchen with its appliances). An appliance follows the only device of its kind in the room's area by itself.
         Two sofas (or two counters) placed at a right angle with their ends overlapping become one L-shaped corner sofa
-        (or corner counter; worktops at the same height join too). Pieces made of several parts have a colour for each:
+        (or corner counter; worktops at the same height join too). Pieces made of several parts have a color for each:
         a sofa's frame and back, seat cushions and pillows; a bed's duvet, frame, headboard and pillows; a table's top and
         legs; a chair's frame and seat. A piece moved or placed within 35 cm of a wall goes flat against it. Resizing
         changes only the side you drag; the other keeps its exact size.

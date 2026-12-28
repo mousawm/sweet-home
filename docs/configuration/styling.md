@@ -14,11 +14,11 @@ light version (`auto` follows Home Assistant).
 | `theme` | Look |
 |---|---|
 | `classic` | The default: glass cards on a dark or light background |
-| `terracotta` | Swaps the glass look for warm earth colours (terracotta, mustard, sage) on textured cards, in a dark and a light version (`appearance` picks which). |
+| `terracotta` | Swaps the glass look for warm earth colors (terracotta, mustard, sage) on textured cards, in a dark and a light version (`appearance` picks which). |
 | `winter` | Turns the glass icy: frosted cards with frost in their corners, cyan accents, a snowy night sky (dark) or a frosted blue-grey sky with white text (light). |
 | `frieren` | A storybook look: a painted night sky, gold-framed cards with blue flowers in their corners, serif titles and icons in eight-pointed badges, on navy cards (dark) or parchment (light). |
-| `carbon` | Matte graphite instead of glass: solid cards with raised panels inside them, thick ring gauges with a soft glow in their own colour, on charcoal (dark) or pale graphite (light). |
-| `home-assistant` | Takes the colours of the Home Assistant theme you use (the default one or any theme from HACS, seasonal and spooky ones included): its text, cards, accent (the areas' own colours too), status colours, font, card corners and shadows (sheets and chips included; nothing inside a card has one, as on Home Assistant's cards), dashboard background, and a card-mod theme's `ha-card` rules; light or dark as that theme is. The 3D view's selected room and motion rings take its accent colour (the house keeps its own look). |
+| `carbon` | Matte graphite instead of glass: solid cards with raised panels inside them, thick ring gauges with a soft glow in their own color, on charcoal (dark) or pale graphite (light). |
+| `home-assistant` | Takes the colors of the Home Assistant theme you use (the default one or any theme from HACS, seasonal and spooky ones included): its text, cards, accent (the areas' own colors too), status colors, font, card corners and shadows (sheets and chips included; nothing inside a card has one, as on Home Assistant's cards), dashboard background, and a card-mod theme's `ha-card` rules; light or dark as that theme is. The 3D view's selected room and motion rings take its accent color (the house keeps its own look). |
 
 ```yaml
 theme: carbon
@@ -33,19 +33,19 @@ Christmas decorations go on top of any theme from 1 December to 6 January: see [
 card (`ha-card`), so it takes the theme's card background, corners, border and shadow (`--ha-card-background` /
 `--card-background-color`, `--ha-card-border-radius`, `--ha-card-border-width`, `--ha-card-border-color`,
 `--ha-card-box-shadow`). Theme rules for cards also apply, such as a card-mod theme's `card-mod-card: ha-card {...}`.
-Its title, buttons and the room pop-up use the theme's text and divider colours (`--primary-text-color`,
+Its title, buttons and the room pop-up use the theme's text and divider colors (`--primary-text-color`,
 `--secondary-text-color`, `--divider-color`). The 3D picture itself stays dark, like a camera image, with the labels
-on it keeping their own colours. The full Sweet Home dashboard has its own dark look, or a light one with `appearance: light` (or `auto`, to follow your theme's light or dark mode). To have it take your theme's colours too (text, cards, accent, status colours, card corners and shadows, the dashboard background), set `theme: home-assistant`: switch theme in your profile and the card follows straight away.
+on it keeping their own colors. The full Sweet Home dashboard has its own dark look, or a light one with `appearance: light` (or `auto`, to follow your theme's light or dark mode). To have it take your theme's colors too (text, cards, accent, status colors, card corners and shadows, the dashboard background), set `theme: home-assistant`: switch theme in your profile and the card follows straight away.
 
 ## card-mod
 
 **card-mod** works with both cards: add `card_mod:` to the card, as with any other card. On Sweet Home 3D, `ha-card {…}`
-styles the card itself; on both cards you can also style `:host` (the colours) or one of the parts below. The styles
+styles the card itself; on both cards you can also style `:host` (the colors) or one of the parts below. The styles
 stay when you edit the card.
 
-| Colour variable (on `:host`) | Used for |
+| Color variable (on `:host`) | Used for |
 |---|---|
-| `--teal` | The accent: selected buttons, icons and highlights (the 3D room outline keeps its own colour) |
+| `--teal` | The accent: selected buttons, icons and highlights (the 3D room outline keeps its own color) |
 | `--amber`, `--rose`, `--violet`, `--blue`, `--green` | Lights, alerts, media, cold and good states |
 | `--panel`, `--panel2`, `--line` | Panel background, inner rows, borders |
 | `--tx`, `--mu` | Text and muted text |
@@ -60,7 +60,7 @@ stay when you edit the card.
 | `.drawer` | A room's controls (on Sweet Home 3D: the room pop-up) |
 
 ```yaml
-# a different accent colour
+# a different accent color
 card_mod:
   style: |
     :host { --teal: #f59e0b; }

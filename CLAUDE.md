@@ -66,27 +66,48 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   options, care), by the integration's `translation_key`, else the entity id (pure, unit-tested with `test/brands.mjs`, made-up devices of
   each brand); `src/devart.js` draws their pictures (SVG); `src/panels/device.js`: their rows in the room panel and their card
   (sheet `ap:<piece number>` / `dev:<device id>`). The brands' status words are `STAGE_WORDS` in `src/appliances.js`.
+- `src/fireplace.js`: a fireplace's entities → what each is for (flame switch, height, speed, color, embers, light, fan, front burner, pilot,
+  thermostat, timer), which devices are fireplaces, and `fireState`: how the fire looks now (pure, unit-tested; `fireList` in `src/devcard.js` makes
+  its list). `src/fireart.js` draws that state: the 3D piece (`buildFireplace`, moved each frame by `tendFire`: flames are a small shader) and the card's
+  picture (`fireArt`, SVG; it moves with `.firesvg` in styles.js). `src/panels/fireplace.js`: its part of the device card (`_fireBits`) and `_fireOf`, a piece's state.
 - `src/palette.js`: the editor's furniture list: its groups, the group a room starts on and the search's other words for a piece
   (pure, unit-tested). A new piece needs a line in a group and in `WORDS`.
 - `src/christmas.js`: the optional Christmas decorations (`christmas`): when they show, the outside walls' string lights,
   where the tree stands, and the cards' pictures (garland, holly, snow… as SVG) with their CSS, `xmasCss` (pure, unit-tested);
   drawn by `setXmas` in `src/scene.js`, and on the cards by the `xmas` attribute (`src/styles.js`) and the `#xcss` style the card fills.
   styles.js can't hold `${}` (its build step minifies it as plain CSS), so CSS built from JS goes there.
-- `src/car.js`: the car models list (body shape, size, colour), guessing the model, the car device's entities → roles,
+- `src/car.js`: the car models list (body shape, size, color), guessing the model, the car device's entities → roles,
   seat levels and steps, and Since last charge (pure, unit-tested); `src/carart.js` draws the car from above and its cabin
   (SVG); `src/panels/car.js` draws the Car tab (car, Climate & comfort, Charging, Since last charge).
+- `src/carcost.js`: what charging took and cost: the charger's energy meter, the price from the Energy settings, statistics (hours and
+  5 minutes) → charges, months from any day, years (pure, unit-tested); the `_cc…` methods in `src/panels/car.js` load them and draw the
+  Charging card's three numbers and the charging history popup (sheet `carhist:charge` / `month` / `year`).
+- `src/cameras.js`: a camera's person, car, motion, face and number plate sensors, found by its name or on its device for any brand (pure, unit-tested);
+  used by the model and the editor's `_cameraOptions`. Their last 7 days are read by `_loadSeen` / `_lastSeen` in `src/panels/security.js`.
+- `src/faces.js`: face recognition sensors (Frigate, any NVR): the name in a state, the sensors to suggest, and the last face recognised from their history
+  (pure, unit-tested); `_faceBadge` in `src/panels/security.js` shows it, `_faceSuggest` in `src/editor.js` suggests them.
 - `src/screentime.js`: screen time's numbers: a timer, a duration sensor (History Stats) or a number helper → seconds, a limit
   picker's option ("1 hour") → seconds, "1 h 32 min", and a row's status (pure, unit-tested); `src/panels/media.js` draws the
   Media card's Screen time rows and their sheet.
+- `src/people.js`: a room's *People Detected* (`count`): the sensors that count people, found in its area (Frigate, mmWave, counters), and what
+  several say together: counts, on / off sensors, phones by room (pure, unit-tested); used by `discoverRoom` / `roleOf` and `src/panels/home.js`.
+- `src/appuse.js`: Apps used today (`panels.media.apps`): the app in a TV's attributes, its history → the time of each app, and which limit it
+  counts against (`E.media.limits`: an app's own, else the TV's) (pure, unit-tested); `_apuLoad` / `_appsSheet` in `src/panels/media.js`
+  read the history and draw the popup (sheet `apps:<tv>`), `_appField` in `src/editor.js` offers the app names.
 - `src/tvapp.js`: the app that plays Jellyfin's videos on the TV (`jellyfin_tv.app`: Jellyfin, Moonfin or ask): which one, Moonfin's play link
   and ADB command, and reading Android's answer (pure, unit-tested); `_jfPlay` / `_mfPlay` in `src/panels/media.js` play with it.
 - `src/stsetup.js`: what the editor sends Home Assistant to set up a screen time: the History stats answers, the limit picker's options, and the
   time-limit automation, whose templates count as `src/screentime.js` does (pure, unit-tested); `_stSetup` in `src/editor.js` sends it.
+  `src/sttrack.js`: the tracker behind Watched today (a Template on / off helper and its History stats sensor): which apps count (`countOf`, also used by
+  the popup) and the helper's template, which is `appOf` / `appKey` of appuse.js in Jinja: change them together (pure, unit-tested; `_stTrack` in the editor makes it).
   `src/stblock.js`: its network block (AdGuard Home, Pi-hole 6, a switch): the services, the `rest_command` text to paste and the
   automation's steps; `src/nodered.js`: the same automation as a Node-RED flow (both pure, unit-tested; `_stNet` in `src/editor.js`)
   (the Media panel's folds: `_mediaForms`, `_medFold`, `_screenTimeOptions`).
+- `src/doormat.js`: what a door, a cabinet or a counter is made of (`material`; stone only for the last two): the list, default colors, and the grain as grey pixels that `color` tints (pure,
+  unit-tested); `_doorMat` / `_doorBox` in `src/scene.js` put it on the door, `slab` / `topped` on a cabinet, counter or table (`top_material`: the top's own), `tableOnWall` a table of `style: wall`.
 - `src/model.js`: config + Home Assistant → model (pure, unit-tested). `src/editor.js`: the card editor. `src/i18n.js`:
-  translations (`t()`).
+  translations (`t()`): Arabic, French and Spanish in the file, the other languages in `src/lang/*.js`. A new text needs a line in
+  every language (the model tests check it); a new language also needs its room names (`ROOM_WORDS` in `src/model.js`) and furniture words (`src/palette.js`).
 - Tests: `test/model.test.mjs` (model), `test/e2e.mjs` (card and editor in a browser, fake WebGL; in parts: `E2E_PARTS=card1,editor` runs only
   those, and it waits with the test page's `settle()` rather than fixed pauses), `test/visual.mjs`
   (real WebGL screenshots, pixel checks; in parts too: `VISUAL_PARTS=house,plan`).

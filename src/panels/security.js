@@ -2,6 +2,8 @@
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
 import { E, esc, ic, pretty, ALARM, alarmInfo, agoShort } from '../core.js';
+import { faceName, lastFace } from '../faces.js';
+import { plateText } from '../cameras.js';
 
 export class SecurityPanels {
   _openKeypad(svc) {
@@ -246,10 +248,48 @@ export class SecurityPanels {
     b.querySelector('span').textContent = this._doorsExp ? tr('Show less') : tr('Show details · {0} doors', box.querySelectorAll('.dtl').length);
   }
 
+  // the face recognition sensors: the ones picked (`face`), else the cameras' own (Frigate's are found by themselves)
+  _faceIds() { return (E.faces.length ? E.faces : [...new Set(E.cameras.map(c => c.face))]).filter(id => id && this.s(id)); }
+  // the last 7 days of the face and number plate sensors, from Home Assistant's history: most go back to None soon after,
+  // so the last name or plate is found there
+  async _loadSeen(ids) {
+    if (this._snBusy) return; this._snBusy = true;
+    const now = Date.now(), pts = {};
+    try {
+      const r = await this._hass.callWS({ type: 'history/history_during_period', start_time: new Date(now - 7 * 864e5).toISOString(), end_time: new Date(now).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false });
+      for (const id of ids) pts[id] = (r?.[id] || []).map(p => ({ s: p.s, t: (p.lc ?? p.lu) * 1000 }));
+    } catch (e) { console.warn('sweet-home face and plate history', e); }
+    this._sn = { at: now, key: ids.join(), pts };
+    this._snBusy = false; this._rerender('cams');
+  }
+  // → { ready: the history was read, last(ids, read): the last name (or plate) these sensors gave }
+  _lastSeen(ids) {
+    const live = (this._snLive ||= {}), pts = {}, now = Date.now(), H = this._sn?.key === ids.join() ? this._sn : null;
+    let changed = false; // since the history was read
+    for (const id of ids) {
+      const st = this.s(id), t = Date.parse(st.last_changed) || now, L = (live[id] ||= []); // what was seen live: the recorder writes a few seconds late
+      if (L[L.length - 1]?.t !== t || L[L.length - 1].s !== st.state) { L.push({ s: st.state, t }); if (L.length > 20) L.shift(); }
+      if (H && t > H.at) changed = true;
+      pts[id] = [...(H?.pts[id] || []), ...L];
+    }
+    if (ids.length && (!H || changed || now - H.at > 5 * 60e3)) setTimeout(() => this._loadSeen(ids));
+    return { ready: !!H, last: (list, read) => lastFace(Object.fromEntries(list.map(id => [id, pts[id] || []])), read) };
+  }
+  _seenAgo(at, tag) { const iso = new Date(at).toISOString(); return `<${tag} data-ago="${iso}" data-pre="" data-short="1">${agoShort(iso, this._hass?.locale?.language)}</${tag}>`; }
+  // the badge on the Cameras card: the last face recognised and how long ago, "No face" when there was none in 7 days.
+  // No badge when nothing does face recognition.
+  _faceBadge(ids, S) {
+    if (!ids.length) return '';
+    const f = S.last(ids);
+    if (!f && !S.ready) return ''; // the history is on its way
+    return `<span class="pill tankpill"${f ? ' style="--c:#2dd4bf"' : ''} data-act="more" data-id="${f?.id || ids[0]}">${ic(f ? 'mdi:face-recognition' : 'mdi:face-man-outline')}${f
+      ? `<span><bdi>${esc(f.name)}</bdi> · ${this._seenAgo(f.at, 'span')}</span>` : tr('No face')}</span>`;
+  }
   _rCams() {
+    const faces = this._faceIds(), plates = E.cameras.map(c => c.plate).filter(id => id && this.s(id)), S = this._lastSeen([...new Set([...faces, ...plates])]);
     const tiles = E.cameras.map(c => {
       const person = this.on(c.person), car = this.on(c.car), mo = this.on(c.motion), dOpen = c.door && /^open$/i.test(this.v(c.door) || '');
-      const face = this.ok(c.face) ? this.v(c.face) : null, plate = this.ok(c.plate) ? this.v(c.plate) : null;
+      const face = faceName(this.v(c.face)), plate = plates.includes(c.plate) ? S.last([c.plate], plateText) : null; // the last plate, kept with how long ago
       return `<div class="cam" data-act="cam" data-id="${c.id}"${(c.faceSet && c.face) || c.person ? ` data-id2="${(c.faceSet && c.face) || c.person}"` : ''}>
         <img data-cam="${c.id}" alt="">
         <div class="camlive" data-live="${c.id}"></div>
@@ -257,16 +297,11 @@ export class SecurityPanels {
           <div class="cam-top"><span class="live ${mo ? 'mo' : ''}"><i></i>${mo ? tr('MOTION') : tr('LIVE')}</span>
             <span class="tags">${person ? `<i class="tag p">${ic('mdi:walk')}${tr("Person")}</i>` : ''}${car ? `<i class="tag c">${ic('mdi:car')}${tr("Car")}</i>` : ''}${dOpen ? `<i class="tag d">${ic('mdi:gate-open')}${tr("Gate Open")}</i>` : ''}</span></div>
           <div class="cam-bot"><b>${esc(c.name)}</b>
-            ${face ? `<span>${ic('mdi:face-recognition')}${esc(face)}</span>` : ''}${plate ? `<span>${ic('mdi:card-text')}${esc(plate)}</span>` : ''}
+            ${face ? `<span>${ic('mdi:face-recognition')}${esc(face)}</span>` : ''}${plate ? `<span data-act="more" data-id="${c.plate}">${ic('mdi:card-text')}<bdi dir="ltr">${esc(plate.name)}</bdi>·${this._seenAgo(plate.at, 'small')}</span>` : ''}
             ${c.relay && this.s(c.relay) ? `<button class="relay" data-act="relay" data-id="${c.relay}">${ic('mdi:gate-open')}${c.relay === E.gate.relay ? tr("Open Gate") : tr("Open")}</button>` : ''}</div>
         </div></div>`;
     }).join('');
-    // face recognition badge: panels.security.face, else the cameras' face sensors (Frigate); the newest name, or
-    // "No face" while none has one (unknown / None / "No face"). No badge when nothing does face recognition.
-    const fids = E.face ? [E.face] : [...new Set(E.cameras.map(c => c.face).filter(id => id && this.s(id)))];
-    const named = fids.filter(id => this.ok(id) && !/^no.?faces?$/i.test(this.v(id))).sort((a, b) => new Date(this.s(b).last_changed) - new Date(this.s(a).last_changed))[0];
-    const face = fids.length ? `<span class="pill tankpill"${named ? ' style="--c:#2dd4bf"' : ''} data-act="more" data-id="${named || fids[0]}">${ic(named ? 'mdi:face-recognition' : 'mdi:face-man-outline')}${esc(named ? this.v(named) : tr('No face'))}</span>` : '';
-    return `<div class="ch">${ic('mdi:cctv')}<h3>${tr("Cameras")}</h3>${face}</div><div class="camgrid">${tiles}</div>`;
+    return `<div class="ch">${ic('mdi:cctv')}<h3>${tr("Cameras")}</h3>${this._faceBadge(faces, S)}</div><div class="camgrid">${tiles}</div>`;
   }
   // Live view: HA's own picture-entity card in live mode (WebRTC / HLS, whatever the camera offers) inside each tile.
   // Only while the Security tab is open and the page is visible; snapshots stay underneath as a placeholder.

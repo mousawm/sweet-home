@@ -9,12 +9,13 @@ const num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v)
 const SIZE = {
   fridge: [0.7, 0.7], 'fridge.side': [0.9, 0.7], freezer: [0.6, 0.65], 'freezer.chest': [1, 0.65], dishwasher: [0.6, 0.6], dryer: [0.6, 0.6],
   oven: [0.6, 0.6], cooktop: [0.6, 0.52], hood: [0.6, 0.5], airfryer: [0.3, 0.36], coffee: [0.28, 0.38], kettle: [0.2, 0.2],
+  fireplace: [1.3, 0.42], 'fireplace.linear': [1.5, 0.3], 'fireplace.stove': [0.58, 0.48], // drawn by fireart.js
 };
 export const APPLIANCES = Object.keys(SIZE).filter(k => !k.includes('.'));
 // pieces that stand on a counter or a table: with no `y` they sit on the one under them
 export const COUNTERTOP = ['cooktop', 'airfryer', 'coffee', 'kettle'];
 // the type a piece with none is
-export const DEFAULT_STYLE = { fridge: 'bottom', freezer: 'upright', oven: 'range', hood: 'chimney', coffee: 'espresso' };
+export const DEFAULT_STYLE = { fridge: 'bottom', freezer: 'upright', oven: 'range', hood: 'chimney', coffee: 'espresso', fireplace: 'mantel' };
 export const applianceSize = (type, style) => SIZE[`${type}.${style}`] || SIZE[type];
 // an appliance's size on the plan: along x, along z (`w` and `d` when given)
 export function applianceBox(f) {
@@ -24,9 +25,9 @@ export function applianceBox(f) {
 // how high it is, and how high it stands: low (cut-away) walls make a tall fridge and a hood lower, so they stay by their wall
 export function applianceH(f, wallH = 1.35) {
   const chest = f.type === 'freezer' && f.style === 'chest';
-  return Math.max(0.1, num(f.h, { fridge: Math.min(1.8, wallH + 0.15), freezer: chest ? 0.85 : Math.min(1.7, wallH + 0.1), oven: f.style === 'built-in' ? 0.6 : 0.9, airfryer: 0.32, coffee: 0.36, kettle: 0.24 }[f.type] ?? 0.85));
+  return Math.max(0.1, num(f.h, { fridge: Math.min(1.8, wallH + 0.15), freezer: chest ? 0.85 : Math.min(1.7, wallH + 0.1), oven: f.style === 'built-in' ? 0.6 : 0.9, fireplace: f.style === 'linear' ? 0.55 : f.style === 'stove' ? 0.8 : Math.min(1.15, wallH - 0.05), airfryer: 0.32, coffee: 0.36, kettle: 0.24 }[f.type] ?? 0.85));
 }
-export const applianceY = (f, wallH = 1.35) => num(f.y, f.type === 'hood' ? Math.max(0.3, Math.min(1.5, wallH - 0.28)) : f.type === 'oven' && f.style === 'built-in' ? 0.12 : 0);
+export const applianceY = (f, wallH = 1.35) => num(f.y, f.type === 'hood' ? Math.max(0.3, Math.min(1.5, wallH - 0.28)) : f.type === 'oven' && f.style === 'built-in' ? 0.12 : f.type === 'fireplace' && f.style === 'linear' ? 0.35 : 0);
 
 // The top of what stands under a point: counters, tables, cabinets and low appliances, one on another (a worktop on its
 // counter). What hangs higher up (a wall cabinet) does not count. 0: nothing there.

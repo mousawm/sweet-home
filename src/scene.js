@@ -1,11 +1,15 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor, wallTable } from './doormat.js';
 import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
 import { t as tr } from './i18n.js';
 import { plantParts } from './plants.js';
 import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL, lightsCss } from './core.js';
+import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
+// a device set to show less movement: the flames stand still
+const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // metres of floor one texture repeat covers, by surface
 const N0 = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
 const SURF_REP = { marble: 1.6, tile: 1.2, wood: 2.2, asphalt: 4, patio: 2.4, slabs: 1.8, gravel: 1.2, bark: 1.4, soil: 1.4, decking: 2.2 };
@@ -837,6 +841,19 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     };
     // axis-aligned box by center
     const box = (room, x, z, w, d, h, color, y = 0, o) => add(room, new T.BoxGeometry(w, h, d), M(color, o), x, y + h / 2, z);
+    const made = (f, m, col, o) => { const map = this._grainOf(m[0]); return (mats[`${m[0]}|${col}|${f.roughness}|${f.metalness}|${JSON.stringify(o)}`] ||= new T.MeshStandardMaterial({ color: col, roughness: N(f.roughness, m[3]), metalness: N(f.metalness, m[4]), emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 0, transparent: !!o.op, opacity: o.op ?? 1, ...(map ? { map } : {}) })); };
+    // a box in a material (`m`, of PIECE_MATERIALS): its shine, and its grain at its real size running `along`; none: a plain box
+    const slab = (room, x, z, w, d, h, y, f, along, m, col, o = opt(f)) => {
+      if (!m) return box(room, x, z, w, d, h, col, y, o);
+      const geo = new T.BoxGeometry(w, h, d); geo.setAttribute('uv', new T.BufferAttribute(grainUV(geo.attributes.uv.array, w, h, d, along, x * 0.37 + z * 0.61, x * 0.53), 2));
+      return add(room, geo, made(f, m, col, o), x, y + h / 2, z);
+    };
+    // a cabinet or a counter: one box, or a body under a 4 cm top of its own material or color
+    const topped = (room, x, z, w, d, h, y, f, along) => {
+      const tm = pieceMaterial(f, 'top_material'), m = pieceMaterial(f), th = tm || f.top != null ? (h < 0.1 ? h : 0.04) : 0;
+      if (h - th > 0.001) slab(room, x, z, w, d, h - th, y, f, along, m, toColor(f.color, pieceColor(f)));
+      if (th) slab(room, x, z, w, d, th, y + h - th, f, w >= d ? 'x' : 'z', tm || m, toColor(f.top, toColor(topColor(f))));
+    };
     // box by extents
     const ext = (room, x0, z0, x1, z1, h, color, y = 0, o) => box(room, (x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(z1 - z0), h, color, y, o);
     const rug = (room, x, z, w, d, color) => box(room, x, z, w, d, 0.015, color, 0.002, { r: 1 });
@@ -911,9 +928,20 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const bx = face === 'e' ? -0.21 : face === 'w' ? 0.21 : 0, bz = face === 's' ? -0.21 : face === 'n' ? 0.21 : 0;
       box(room, x + bx, z + bz, bx ? 0.05 : 0.46, bz ? 0.05 : 0.46, 0.52, color, 0.46, { r: 0.6 });
     };
-    const table = (room, x, z, w, d, h, top, leg, o) => {
-      box(room, x, z, w, d, 0.05, top, h - 0.05, o || { r: 0.35 });
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(room, x + sx * (w / 2 - 0.07), z + sz * (d / 2 - 0.07), 0.06, 0.06, h - 0.05, leg);
+    const table = (room, x, z, w, d, h, f) => {
+      slab(room, x, z, w, d, 0.05, h - 0.05, f, w >= d ? 'x' : 'z', pieceMaterial(f, 'top_material'), toColor(f.top, topColor(f)));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) slab(room, x + sx * (w / 2 - 0.07), z + sz * (d / 2 - 0.07), 0.06, 0.06, h - 0.05, 0, f, 'y', pieceMaterial(f), toColor(f.leg, pieceColor(f)), {});
+    };
+    // a table fixed to the wall: it comes out of it towards `facing`, its free corners cut, a small upstand along the wall, on one wide leg
+    const tableOnWall = (room, x, z, w, d, h, f) => {
+      const fc = ['n', 's', 'e', 'w'].includes(f.facing) ? f.facing : 's', [ox, oz] = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[fc], ew = ox !== 0, L = ew ? w : d, S = ew ? d : w, th = 0.045, r = 0.008;
+      const m = pieceMaterial(f, 'top_material'), col = toColor(f.top, topColor(f)), lm = pieceMaterial(f), lc = toColor(f.leg, pieceColor(f)), o = opt(f), c = Math.min(0.16, S * 0.22, L * 0.25);
+      const at = t => [x + ox * (t - L / 2), z + oz * (t - L / 2)], sh = new T.Shape([[-S / 2, 0], [S / 2, 0], [S / 2, L - c], [S / 2 - c, L], [c - S / 2, L], [-S / 2, L - c]].map(([a, b]) => new T.Vector2(a, b)));
+      const geo = new T.ExtrudeGeometry(sh, { depth: th - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelOffset: -r, bevelSegments: 2 });
+      geo.translate(0, 0, r); geo.rotateX(-Math.PI / 2); geo.rotateY({ n: 0, s: Math.PI, e: -Math.PI / 2, w: Math.PI / 2 }[fc]); add(room, geo, m ? made(f, m, col, o) : M(col, o), at(0)[0], h - th, at(0)[1]);
+      const part = (t, across, out, hh, y, mt, cl, along, op) => slab(room, ...at(t), ew ? out : across, ew ? across : out, hh, y, f, along, mt, cl, op);
+      part(0.0125, S, 0.025, 0.08, h, m, col, ew ? 'z' : 'x'); // the upstand
+      const a = Math.max(0.14, Math.min(0.3, S * 0.36)), b = Math.min(0.24, L * 0.25); part(L * 0.74, a, b, h - th, 0, lm, lc, 'y', {}); part(L * 0.74, a + 0.05, b + 0.05, 0.08, 0, lm, lc, ew ? 'z' : 'x', {}); // its leg, and the leg's base
     };
     // a phone lying on its back on a charger: shown only while it charges (see _update); `ew` lays it east–west
     const phone = (room, x, z, y, ew, f) => {
@@ -938,7 +966,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const surfMat = (kind, w, d) => { const base = surfTex[kind] ||= this._tex(kind), map = base.clone(), rep = SURF_REP[kind] || 2.5; map.needsUpdate = true; map.repeat.set(w / rep, d / rep); return new T.MeshStandardMaterial({ map, roughness: 0.95 }); };
 
     // pieces from the config (house.furniture / room.furniture, or the automatic set for automatic rooms)
-    this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = [];
+    this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = []; this.fires = [];
     const N = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
     const C = (v, d) => toColor(v, d);
     const opt = f => ({ r: N(f.roughness, 0.75), m: N(f.metalness, 0), op: f.opacity != null ? N(f.opacity, 1) : undefined, e: f.emissive, ei: f.emissive ? N(f.emissive_intensity, 0.6) : 0 });
@@ -953,15 +981,18 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const before = this._at().children.length;
       try {
         switch (f.type) {
-          case 'box': box(rm, N(f.x, 0), N(f.z, 0), N(f.w, 0.5), N(f.d, 0.5), N(f.h, 0.5), C(f.color, 0x8b6b45), N(f.y, 0), opt(f)); break;
-          case 'block': ext(rm, N(f.x0, 0), N(f.z0, 0), N(f.x1, 1), N(f.z1, 1), N(f.h, 0.5), C(f.color, 0x8b6b45), N(f.y, 0), opt(f)); break;
+          case 'box': topped(rm, N(f.x, 0), N(f.z, 0), N(f.w, 0.5), N(f.d, 0.5), N(f.h, 0.5), N(f.y, 0), f, 'y'); break;
+          case 'block': {
+            const x0 = N(f.x0, 0), z0 = N(f.z0, 0), w = Math.abs(N(f.x1, 1) - x0), d = Math.abs(N(f.z1, 1) - z0);
+            topped(rm, (x0 + N(f.x1, 1)) / 2, (z0 + N(f.z1, 1)) / 2, w, d, N(f.h, 0.5), N(f.y, 0), f, w >= d ? 'x' : 'z'); break;
+          }
           case 'rug': rug(rm, N(f.x, 0), N(f.z, 0), N(f.w, 2), N(f.d, 1.5), C(f.color, 0x9ca3af)); break;
           case 'cylinder': cyl(rm, N(f.x, 0), N(f.z, 0), N(f.radius, 0.2), N(f.h, 0.5), C(f.color, 0xd6cfc4), N(f.y, 0), opt(f)); break;
           case 'ball': ball(rm, N(f.x, 0), N(f.z, 0), N(f.radius, 0.2), C(f.color, 0xf9a8d4), N(f.y, 0.2)); break;
           case 'sofa': sofa(rm, N(f.x0, 0), N(f.z0, 0), N(f.x1, 2), N(f.z1, 1), f.back || 'n', C(f.color, 0x475569), C(f.cushion, 0x64748b), f.pillow === false ? null : C(f.pillow, 0xe2e8f0), f.arms || 'both', f.cornerBack, f.cushion != null && f.cushion !== ''); break;
           case 'bed': bed(rm, N(f.x, 0), N(f.z, 0), N(f.width, 1.4), N(f.length, 2.0), f.head || 'n', C(f.frame, 0x7c5a3c), C(f.duvet, 0x93c5fd), C(f.headboard, 0xe8dcc8), { pillow: C(f.pillow, 0xffffff), house: !!f.house_headboard, hbH: f.headboard_height }); break;
           case 'chair': chair(rm, N(f.x, 0), N(f.z, 0), f.face || 'n', C(f.color, 0x334155), f.seat != null ? C(f.seat) : undefined); break;
-          case 'table': table(rm, N(f.x, 0), N(f.z, 0), N(f.w, 1.2), N(f.d, 0.8), N(f.h, 0.76), C(f.top, 0xd8ccb2), C(f.leg, 0xb7a684), opt(f)); break;
+          case 'table': (wallTable(f) ? tableOnWall : table)(rm, N(f.x, 0), N(f.z, 0), N(f.w, 1.2), N(f.d, 0.8), N(f.h, 0.76), f); break;
           case 'plant': plant(rm, N(f.x, 0), N(f.z, 0), N(f.size, 1), N(f.y, 0), f.color != null ? C(f.color, 0x2f6b3a) : undefined, f.kind || 'pot', N(f.stems, 1)); break;
           case 'tv': { // a screen that flickers while its media player plays; facing = the direction the screen looks
             const w = N(f.w, 1.6), hh = N(f.h, 0.9), y = N(f.y, 0.6), alongX = !['e', 'w'].includes(f.facing || 'n');
@@ -1090,6 +1121,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
               const l = A.light, pool = l && floorGlow(N(f.x, 0), N(f.z, 0), l.r, l.color, l.y); if (pool) { [pool.position.x, pool.position.z] = spot(l.x, l.z); pool.material.map = this._softSpot(); }
               this.appls.push({ type: f.type, glow: A.glow, door: A.door, pool, poolDoor: !!l?.door, ents: own.length ? own : ents, t: 0, a: 0, openT: 0, o: 0 });
             }
+            break;
+          }
+          case 'fireplace': { // fireart.js: its flames, embers and light follow every setting of its device; `lit`: burns with nothing linked
+            const [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), ang = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[f.facing] ?? 0;
+            const A = buildFireplace(T, M, f, { wallH: WALL_H, color: C(f.color, FIRE_COLOR[f.style] ?? FIRE_COLOR.mantel), top: C(f.top, FIRE_TOP) });
+            A.g.position.set(gx, 0, gz); A.g.rotation.y = ang; this._at().add(A.g);
+            for (const m of A.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
+            // the light it throws: a room light just in front of the flames (and one of its lamp and embers), a pool on the floor
+            const { O } = A, far = 3.6 + O.w * 1.4, rl = this._rl(rm, 0xff9d2b, far, 1.5), rl2 = this._rl(rm, 0xffffff, 2.6, 1.5); rl.position.set(O.x, O.y + O.h * 0.55, O.z + 0.12); rl2.position.set(O.x, O.y + O.h * 0.75, O.z + 0.1); A.g.add(rl, rl2);
+            const pool = floorGlow(N(f.x, 0), N(f.z, 0), Math.max(0.6, O.w * 0.75), 0xff9d2b, 0.014); pool.position.x = gx + Math.sin(ang) * (O.z + 0.3); pool.position.z = gz + Math.cos(ang) * (O.z + 0.3); pool.material.map = this._softSpot(); pool.renderOrder = 1;
+            this.fires.push({ f, parts: A.parts, rl, rl2, pool, far, S: this.card._fireOf(f) });
             break;
           }
           case 'ac': { // an AC unit: on a wall (`style: wall`), in the ceiling (`cassette`) or standing on the floor (`floor`); `facing` = where it blows
@@ -1461,15 +1503,15 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const pivot = new T.Group(); const [px, pz] = this.w(d.x, d.z); pivot.position.set(px, 0, pz);
       if (d.axis === 'a') { // on a slanted wall: a base turned along the wall, the leaf swings inside it
         const base = new T.Group(); base.position.copy(pivot.position); base.rotation.y = -Math.atan2(d.vz, d.vx); pivot.position.set(0, 0, 0); base.add(pivot); this._at().add(base);
-        const mat = new T.MeshStandardMaterial({ color: d.main ? 0x5b3a1e : 0x6b4423, roughness: 0.5, emissive: 0xff3355, emissiveIntensity: 0 });
+        const mat = this._doorMat(d, 0.5, 0);
         if (d.garage) { const g = this._garageLeaf(d); pivot.add(g.g); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: 0, roll: g }); continue; }
         if (d.gate) { pivot.add(this._gateLeaf(d, mat)); this.doors.push({ d, pivot, mat, a: 0, ang: -1.35 * d.side }); continue; }
         if (d.style) { const g = this._glassLeaf(d); pivot.add(g.g); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: d.style === 'sliding' ? 0 : -1.35 * d.side, roll: g.roll ? g : null }); continue; }
-        const dh = Math.max(0.5, WALL_H - 0.08), panel = new T.Mesh(new T.BoxGeometry(d.w - 0.04, dh, 0.06), mat); panel.castShadow = true;
+        const dh = Math.max(0.5, WALL_H - 0.08), panel = new T.Mesh(this._doorBox(d, d.w - 0.04, dh, 0.06, 'y'), mat); panel.castShadow = true;
         panel.position.set(d.w / 2, dh / 2, 0); pivot.add(panel);
         this.doors.push({ d, pivot, mat, a: 0, ang: -1.35 * d.side }); continue;
       }
-      const mat = new T.MeshStandardMaterial({ color: d.main ? 0x5b3a1e : 0x6b4423, roughness: 0.5, emissive: 0xff3355, emissiveIntensity: 0 });
+      const mat = this._doorMat(d, 0.5, 0);
       if (d.garage) { // a garage door: a roller door across the gap, turned along x / z; it rolls up while open
         const g = this._garageLeaf(d); if (d.axis === 'z') g.g.rotation.y = -Math.PI / 2 * d.dir; else if (d.dir < 0) g.g.rotation.y = Math.PI;
         pivot.add(g.g); this._at().add(pivot); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: 0, roll: g }); continue;
@@ -1483,7 +1525,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         pivot.add(g.g); this._at().add(pivot); this.doors.push({ d, pivot, mat: g.mat, a: 0, ang: d.style === 'sliding' ? 0 : -1.35 * d.side, roll: g.roll ? g : null }); continue;
       }
       const dh = Math.max(0.5, WALL_H - 0.08);
-      const geo = d.axis === 'z' ? new T.BoxGeometry(0.06, dh, d.w - 0.04) : new T.BoxGeometry(d.w - 0.04, dh, 0.06);
+      const geo = d.axis === 'z' ? this._doorBox(d, 0.06, dh, d.w - 0.04, 'y') : this._doorBox(d, d.w - 0.04, dh, 0.06, 'y');
       const panel = new T.Mesh(geo, mat); panel.castShadow = true;
       if (d.axis === 'z') panel.position.set(0, dh / 2, d.dir * d.w / 2); else panel.position.set(d.dir * d.w / 2, dh / 2, 0);
       pivot.add(panel); this._at().add(pivot);
@@ -1504,16 +1546,39 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // (the floor glow under the badge was removed on request, v1.12.26: the badge alone shows the state)
   }
 
+  // a material's grain as a picture, drawn once (null: it has none)
+  _grainOf(kind) {
+    const T = this.T, kept = this._grainTex ||= {}; if (kind in kept) return kept[kind];
+    const n = this.lite ? 256 : 512, px = grain(kind, n); if (!px) return (kept[kind] = null);
+    const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n);
+    for (let i = 0; i < px.length; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = px[i]; im.data[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(1, isStone(kind) ? 1 : 0.5); // 1 m across, 2 m along the grain
+    return (kept[kind] = t);
+  }
+  // a door's material (`material`, `color`): its colour, shine and grain (drawn once a material); it glows red while open
+  _doorMat(d, roughness, metalness) {
+    const T = this.T, m = doorMaterial(d.material), o = { color: toColor(d.color, doorColor(d)), roughness: m ? m[3] : roughness, metalness: m ? m[4] : metalness, emissive: 0xff3355, emissiveIntensity: 0 };
+    const map = m && this._grainOf(m[0]); if (map) o.map = map;
+    return new T.MeshStandardMaterial(o);
+  }
+  // a box of a door; with a material, its grain runs along it (`along`, or its longest side) at its real size
+  _doorBox(d, w, h, dep, along, ox = 0, oy = 0) {
+    const g = new this.T.BoxGeometry(w, h, dep);
+    if (d.material) g.setAttribute('uv', new this.T.BufferAttribute(grainUV(g.attributes.uv.array, w, h, dep, along, ox + d.x * 0.37 + d.z * 0.61, oy + d.x * 0.53), 2));
+    return g;
+  }
+
   // a garage door, from 0 along +x to its width: a roller curtain with slats, under its box at the top. `roll(a)`
   // rolls the curtain up into the box (a: 0 shut … 1 open).
   _garageLeaf(d) {
     const T = this.T, g = new T.Group(), w = d.w - 0.04, h = Math.max(0.5, WALL_H - 0.08), boxH = Math.min(0.14, h * 0.12), ch = h - boxH;
-    const mat = new T.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.35, emissive: 0xff3355, emissiveIntensity: 0 });
-    const slatMat = new T.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6, metalness: 0.3 });
+    const own = d.color != null || !!d.material; // a colour of its own (`color`, or its material's): less metal, which would darken it; the slats a shade darker
+    const mat = this._doorMat(d, 0.45, own ? 0.1 : 0.35);
+    const slatMat = new T.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6, metalness: own ? 0.1 : 0.3 }); if (own) slatMat.color.copy(mat.color).multiplyScalar(0.6);
     const box = new T.Mesh(new T.BoxGeometry(w + 0.04, boxH, 0.12), slatMat); box.position.set(w / 2, h - boxH / 2, 0); box.castShadow = true; g.add(box);
     // the curtain hangs from the box: scaled from the top, its slat lines with it
     const cur = new T.Group(); cur.position.set(0, ch, 0); g.add(cur);
-    const panel = new T.Mesh(new T.BoxGeometry(w, ch, 0.05), mat); panel.position.set(w / 2, -ch / 2, 0); panel.castShadow = true; cur.add(panel);
+    const panel = new T.Mesh(this._doorBox(d, w, ch, 0.05), mat); panel.position.set(w / 2, -ch / 2, 0); panel.castShadow = true; cur.add(panel);
     const n = Math.max(3, Math.round(ch / 0.12));
     for (let i = 1; i < n; i++) { const s = new T.Mesh(new T.BoxGeometry(w, 0.012, 0.062), slatMat); s.position.set(w / 2, -ch * i / n, 0); cur.add(s); }
     return { g, mat, roll: a => { cur.scale.y = Math.max(0.04, 1 - a * 0.96); } };
@@ -1524,9 +1589,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // other one while it is open (`roll(a)`: 0 shut … 1 open)
   _glassLeaf(d) {
     const T = this.T, g = new T.Group(), w = d.w - 0.02, h = Math.max(0.5, WALL_H - 0.08);
-    const mat = new T.MeshStandardMaterial({ color: 0x3f4752, roughness: 0.4, metalness: 0.6, emissive: 0xff3355, emissiveIntensity: 0 });
+    const mat = this._doorMat(d, 0.4, d.color != null ? 0.15 : 0.6);
     const glass = new T.MeshPhysicalMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.3, roughness: 0.04, metalness: 0.1, emissive: 0x60a5fa, emissiveIntensity: 0.06, depthWrite: false, side: T.DoubleSide });
-    const box = (par, mt, x, y, z, bw, bh, bd, cast = true) => { const m = new T.Mesh(new T.BoxGeometry(bw, bh, bd), mt); m.position.set(x, y, z); m.castShadow = cast && mt !== glass; par.add(m); return m; };
+    const box = (par, mt, x, y, z, bw, bh, bd, cast = true) => { const m = new T.Mesh(mt === glass ? new T.BoxGeometry(bw, bh, bd) : this._doorBox(d, bw, bh, bd, null, x, y), mt); m.position.set(x, y, z); m.castShadow = cast && mt !== glass; par.add(m); return m; };
     const pane = (par, x0, pw, z) => { // a framed pane from x0, pw wide
       const f = 0.045; box(par, mat, x0 + pw / 2, f / 2 + 0.02, z, pw, f, 0.045); box(par, mat, x0 + pw / 2, h - f / 2, z, pw, f, 0.045);
       box(par, mat, x0 + f / 2, h / 2, z, f, h, 0.045); box(par, mat, x0 + pw - f / 2, h / 2, z, f, h, 0.045);
@@ -1546,7 +1611,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // a gate's leaf, from its hinge (0) along +x to its width: a frame of two rails and two stiles, with bars between
   _gateLeaf(d, mat) {
     const T = this.T, g = new T.Group(), w = d.w - 0.04, h = Math.min(WALL_H - 0.08, d.gh ?? 1.25);
-    const bar = (x, y, bw, bh, bd = 0.05) => { const m = new T.Mesh(new T.BoxGeometry(bw, bh, bd), mat); m.position.set(x, y, 0); m.castShadow = true; g.add(m); };
+    const bar = (x, y, bw, bh, bd = 0.05) => { const m = new T.Mesh(this._doorBox(d, bw, bh, bd, null, x, y), mat); m.position.set(x, y, 0); m.castShadow = true; g.add(m); };
     bar(w / 2, 0.12, w, 0.06); bar(w / 2, h - 0.03, w, 0.06); bar(0.03, h / 2, 0.06, h); bar(w - 0.03, h / 2, 0.06, h);
     const n = Math.max(2, Math.round(w / 0.13));
     for (let i = 1; i < n; i++) bar(i * w / n, h / 2 + 0.04, 0.025, h - 0.14, 0.025);
@@ -1938,6 +2003,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const anyRuns = ids => (ids.some(id => runs(id, c.s(id))) ? 1 : 0);
     for (const W of this.washers || []) W.on = anyRuns(W.ents);
     for (const A of this.appls || []) { A.t = anyRuns(A.ents); A.openT = A.door && A.ents.some(id => doorOpen(id, c.s(id))) ? 1 : 0; }
+    for (const F of this.fires || []) F.S = c._fireOf(F.f);
     for (const S of this.steams || []) { if (S.ents) { S.t = anyRuns(S.ents); continue; } const n = c.n(S.entity); S.t = S.entity.startsWith('sensor.') ? (n != null && n > 70 ? 1 : 0) : S.entity.startsWith('water_heater.') ? (['off', 'idle'].includes(c.v(S.entity)) || BAD.includes(c.v(S.entity) ?? '') ? 0 : 1) : runs(S.entity, c.s(S.entity)) ? 1 : 0; }
     for (const tv of this.tvs || []) {
       const st = c.s(tv.entity || E.media.tv);
@@ -1980,7 +2046,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const dv = day.toFixed(2); if (this._dayV !== dv) { this._dayV = dv; this.vp.style.setProperty('--day', dv); }
     // battery: HA pushes state changes all the time; redraw only when something the scene shows changed
     const sg = [Object.values(this.rooms).map(R => [R.litT, R.stripT || 0, R.spotT || 0, R.tvT || 0, R.stripCol ? R.stripCol.getHex() : 0, R.tvCol ? R.tvCol.getHex() : 0, R.motion, R.anyLit, R.temp]),
-      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => V.st), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
+      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => V.st), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
     if (sg !== this._syncSig) { this._syncSig = sg; this._dirty = true; }
   }
 
@@ -2230,6 +2296,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       for (const [m, k] of A.glow) m.emissiveIntensity = A.a * k;
       if (A.door) { A.door.g.rotation[A.door.axis] = A.door.open * A.o; const [m, k] = A.door.inner; m.emissiveIntensity = A.o * k; }
       if (A.pool) A.pool.material.opacity = (A.poolDoor ? A.o : A.a) * 0.5;
+    }
+    for (const F of this.fires || []) { // the flames move and light the room; out, nothing is drawn again
+      F.k = 0.45 + 0.55 * (1 - (this.day ?? 0.6)) + (this.mode === 'lights' ? 0.25 : 0);
+      const r = tendFire(T, F, F.now ? dt : 0, CALM); mv += r.mv; if (r.alive && this._shown(F.rl)) anim = true; // not for one on another floor
     }
     for (const K of this.cars || []) { // a car arriving drives into its bay from behind; one leaving drives off forwards
       if (K.c == null) { K.c = K.t; K.g.visible = !!K.t; K.slide = 0; } // the first state: no animation

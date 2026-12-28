@@ -26,7 +26,7 @@
 - **It builds itself.** Your Home Assistant areas become rooms, and each tab fills with the devices it finds.
 - **No YAML needed.** Draw your floor plan and choose what shows in a visual editor.
 - **It only shows what you have.** No car, no solar, no pool pump? Those tabs stay out of the way.
-- **It fits every screen.** Phone, tablet or wall panel, dark or light, in English, French or Arabic.
+- **It fits every screen.** Phone, tablet or wall panel, dark or light, in nine languages.
 
 ---
 
@@ -54,15 +54,15 @@
 
 ## 3D house
 
-A model of your home that shows what is happening in it. Doors swing open with their sensors, lights glow in their own colour and
+A model of your home that shows what is happening in it. Doors swing open with their sensors, lights glow in their own color and
 brightness, ACs blow air, the robot vacuum drives around, and the car leaves its bay when it leaves home.
 
 **Four ways to look at it**
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/screenshots/view-lights.webp" alt="The 3D house in the Lights view"><br><b>Lights</b><br><sub>Which lights are on, in their real colour and brightness.</sub></td>
-<td width="50%" align="center"><img src="docs/screenshots/view-climate.webp" alt="The 3D house in the Climate view, each floor coloured by its temperature"><br><b>Climate</b><br><sub>Each floor coloured by its temperature, cool to warm.</sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/view-lights.webp" alt="The 3D house in the Lights view"><br><b>Lights</b><br><sub>Which lights are on, in their real color and brightness.</sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/view-climate.webp" alt="The 3D house in the Climate view, each floor colored by its temperature"><br><b>Climate</b><br><sub>Each floor colored by its temperature, cool to warm.</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/screenshots/view-presence.webp" alt="The 3D house in the Presence view"><br><b>Presence</b><br><sub>Where someone is moving, and which rooms are quiet.</sub></td>
@@ -107,13 +107,13 @@ brightness, ACs blow air, the robot vacuum drives around, and the car leaves its
 ## Calendar and To-do
 
 <p align="center">
-<img src="docs/screenshots/calendar.webp" alt="The Calendar and To-do tab: a month with coloured events beside a shopping list" width="100%">
+<img src="docs/screenshots/calendar.webp" alt="The Calendar and To-do tab: a month with colored events beside a shopping list" width="100%">
 <br><b>Calendar & To-do</b>
 <br><sub>The family's month on one side, the lists to tick off on the other.</sub>
 </p>
 
-- **Month, week and day** views, with a colour for each calendar. Add events, and delete them where the calendar allows it.
-- **Bin days** take the colour of the bin, and the evening before says *Put out tonight*.
+- **Month, week and day** views, with a color for each calendar. Add events, and delete them where the calendar allows it.
+- **Bin days** take the color of the bin, and the evening before says *Put out tonight*.
 - **To-do lists** with due dates, late items first. Tick, add or clear with a tap.
 - **A header badge** shows what's on today or tomorrow, on every tab.
 
@@ -148,7 +148,7 @@ brightness, ACs blow air, the robot vacuum drives around, and the car leaves its
 <br><sub>Room temperatures on top, then one card per AC with its target, mode and fan.</sub>
 </p>
 
-Comfort colours follow °C or °F, and the tab shows how many ACs are running.
+Comfort colors follow °C or °F, and the tab shows how many ACs are running.
 
 [Climate options →](docs/configuration/panels.md#climate)
 
@@ -178,7 +178,7 @@ Comfort colours follow °C or °F, and the tab shows how many ACs are running.
 </tr>
 </table>
 
-- **About 75 models** from 26 brands, in your colour: electric, hybrid, petrol or diesel.
+- **About 75 models** from 26 brands, in your color: electric, hybrid, petrol or diesel.
 - **Buttons the car has**: lock, A/C, flash, horn, windows, boot, frunk, charge port and find car.
 - **Charging**: start and stop, charge limit, current, time left, and the cost of this charge, month and year.
 - **Since last charge**: distance, battery used, kWh per 100 km and the real range of a full battery.
@@ -256,7 +256,7 @@ Brings Jellyfin, Plex, Sonarr, Radarr and qBittorrent together. With Jellyfin, t
 <p align="center">
 <img src="docs/screenshots/zigbee-map.webp" alt="The Zigbee network map: the coordinator in the middle, routers around it and each device named" width="70%">
 <br><b>Zigbee network map</b>
-<br><sub>Each link coloured by its quality. Tap a device to follow its way to the coordinator.</sub>
+<br><sub>Each link colored by its quality. Tap a device to follow its way to the coordinator.</sub>
 </p>
 
 Works with Zigbee2MQTT and ZHA, with nothing to set up: a summary, a list with problems first, the network map, and the
@@ -266,13 +266,13 @@ Works with Zigbee2MQTT and ZHA, with nothing to set up: a summary, a list with p
 
 ## Themes and looks
 
-Six styles: the classic glass look at the top of this page, the four below, and **Home Assistant**, which takes the colours of
+Six styles: the classic glass look at the top of this page, the four below, and **Home Assistant**, which takes the colors of
 the theme you already use. Each comes dark or light, or follows Home Assistant.
 
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/screenshots/theme-light.webp" alt="The Home tab in the classic light look"><br><b>Classic, light</b><br><sub>Bright, airy cards for a sunlit room.</sub></td>
-<td width="50%" align="center"><img src="docs/screenshots/theme-terracotta.webp" alt="The Home tab in the Terracotta theme"><br><b>Terracotta</b><br><sub>Warm earth colours on textured cards.</sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/theme-terracotta.webp" alt="The Home tab in the Terracotta theme"><br><b>Terracotta</b><br><sub>Warm earth colors on textured cards.</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/screenshots/theme-winter.webp" alt="The Home tab in the Winter theme"><br><b>Winter</b><br><sub>Frosted glass under a snowy night sky.</sub></td>
@@ -286,7 +286,7 @@ the theme you already use. Each comes dark or light, or follows Home Assistant.
 
 ### Styling
 
-Change single colours or parts with card-mod, or let the card follow your Home Assistant theme.
+Change single colors or parts with card-mod, or let the card follow your Home Assistant theme.
 [Themes and styling →](docs/configuration/styling.md)
 
 ## Family, guests and wall tablets
@@ -314,7 +314,7 @@ no extra plugin.
 
 - **Made for one hand**: swipe between tabs, pull sheets down to close them, and feel each tap.
 - **Easy on the battery**: the 3D view sleeps when nothing moves.
-- **English, French and Arabic**: it follows your Home Assistant language.
+- **English, German, Spanish, French, Italian, Dutch, Portuguese, Turkish and Arabic**: it follows your Home Assistant language.
 
 ### Gestures
 

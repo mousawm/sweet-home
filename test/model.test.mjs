@@ -1,19 +1,27 @@
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
 import assert from 'node:assert/strict';
+import { DOOR_MATERIALS, PIECE_MATERIALS, pieceColor, pieceMaterial, topColor, doorMaterial, doorColor, grain, grainUV } from '../src/doormat.js';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
 import { calItems, calDue, eventColor, isWaste, dayOffset, calRange, onDay, dayLayout, monthWeeks, viewRange, viewStep, firstWeekday, eventData, todoSort, todoLate, calTab, ymd } from '../src/calendar.js';
 import { configEntities, brokenEntities, repairsPlan, issueIdOf, issueOf, isEntityId, dashKey, similarEntity } from '../src/repairs.js';
 import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLevel, seatStep, levelWord, sinceCharge } from '../src/car.js';
 import { carSide } from '../src/carart.js';
+import { faceName, faceSensors, lastFace } from '../src/faces.js';
+import { isPeopleCount, peopleSensors, peopleIn } from '../src/people.js';
+import { appOf, appKey, isNoise, appTimes, appList, historyRows } from '../src/appuse.js';
+import { camBase, cameraSensors, plateText } from '../src/cameras.js';
 import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
 import { brands } from './brands.mjs';
-import { appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
+import { fireState, fireColors, plainFire } from '../src/fireplace.js';
+import { fireArt } from '../src/fireart.js';
+import { fireList, appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
 import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUnder } from '../src/appliances.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
-import { t, setLang, uiLang, isRTL, DICTS } from '../src/i18n.js';
+import { t, setLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
+import { HOUR, MIN5, chargeMeter, gridPrice, pricePicked, priceFactor, powerFactor, kwhBy, meanBy, ratioBy, joinRows, sumRows, findCharges, monthsBack, yearsBack } from '../src/carcost.js';
 import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
@@ -43,6 +51,56 @@ const hass = {
 hass.states['light.stairs'] = st('off'); hass.entities['light.stairs'] = { area_id: 'stairs' };
 
 console.log('model');
+test('face recognition: a sensor’s state is a name, or nobody', () => {
+  assert.deepEqual(['Sam', ' Noor Ali ', 'سارة'].map(faceName), ['Sam', 'Noor Ali', 'سارة']);
+  for (const s of ['None', 'none', 'unknown', 'unavailable', 'No face', 'no_face', 'nobody', 'no one', 'Unrecognized', '', '-', '0', null, undefined]) assert.equal(faceName(s), null, String(s));
+});
+test('face recognition: the newest name of any sensor, kept after it goes back to None', () => {
+  const P = { 'sensor.a': [{ s: 'None', t: 1 }, { s: 'Sam', t: 10 }, { s: 'None', t: 20 }], 'sensor.b': [{ s: 'Noor', t: 15 }, { s: 'None', t: 30 }] };
+  assert.deepEqual(lastFace(P), { id: 'sensor.b', name: 'Noor', at: 15 });
+  assert.deepEqual(lastFace({ a: [{ s: 'Sam', t: 50 }, { s: 'Sam', t: 10 }, { s: 'unavailable', t: 40 }] }), { id: 'a', name: 'Sam', at: 10 }, 'a restart is not a new sighting; any order');
+  assert.equal(lastFace({ a: [{ s: 'Sam', t: 10 }, { s: 'None', t: 20 }, { s: 'Sam', t: 30 }] }).at, 30, 'seen again');
+  assert.equal(lastFace({ a: [{ s: 'None', t: 1 }], b: [] }), null); assert.equal(lastFace({}), null);
+});
+// cameras: { entity_id: device_id or null }; the state is `on` / a text, dc and translation key from [device, { … }]
+const camHome = list => { const states = {}, entities = {}; for (const [id, dev, x = {}] of list) { states[id] = st(x.s || 'off', x.dc ? { device_class: x.dc } : {}); entities[id] = { device_id: dev, translation_key: x.key, entity_category: x.cat }; } return { states, entities, devices: {}, areas: {}, floors: {} }; };
+const seenBy = (cam, list) => cameraSensors(cam, registry(camHome(list)));
+const b = 'binary_sensor.';
+test('cameras: the name without the stream', () => assert.deepEqual(['camera.door', 'camera.door_sub', 'camera.door_fluent', 'camera.door_main_stream', 'camera.door_high_resolution_channel', 'camera.door_low_resolution_channel_insecure', 'camera.main', 'camera.living_room'].map(camBase),
+  ['door', 'door', 'door', 'door', 'door', 'door', 'main', 'living_room']));
+test('cameras: Frigate, by name, for a picture of another integration too', () => {
+  const L = [['camera.street_main', null], ...['person_occupancy', 'car_occupancy', 'motion', 'dog_occupancy', 'all_occupancy'].map(x => [`${b}street_${x}`, 'f']), ['sensor.street_last_recognized_face', 'f'], ['sensor.street_last_recognized_plate', 'f'], ['sensor.street_person_count', 'f']];
+  assert.deepEqual(seenBy('camera.street_main', L), { person: b + 'street_person_occupancy', car: b + 'street_car_occupancy', motion: b + 'street_motion', face: 'sensor.street_last_recognized_face', plate: 'sensor.street_last_recognized_plate' });
+});
+test('cameras: Reolink and UniFi Protect, on the camera’s device', () => {
+  const reo = [['camera.gate_cam_fluent', 'd'], ['camera.gate_cam_clear', 'd'], ...['motion', 'person', 'vehicle', 'pet'].map(x => [`${b}reolink_7_${x}`, 'd'])];
+  assert.deepEqual(seenBy('camera.gate_cam_fluent', reo), { person: b + 'reolink_7_person', car: b + 'reolink_7_vehicle', motion: b + 'reolink_7_motion', face: null, plate: null });
+  const uni = [['camera.yard_high_resolution_channel', 'd'], [b + 'yard_motion', 'd', { dc: 'motion' }], [b + 'yard_person_detected', 'd'], [b + 'yard_vehicle_detected', 'd'], [b + 'yard_detections_person', 'd', { cat: 'diagnostic' }], ['sensor.yard_license_plate_detected', 'd']];
+  assert.deepEqual(seenBy('camera.yard_high_resolution_channel', uni), { person: b + 'yard_person_detected', car: b + 'yard_vehicle_detected', motion: b + 'yard_motion', face: null, plate: 'sensor.yard_license_plate_detected' });
+});
+test('cameras: entity IDs in another language: the translation key and the device class', () => {
+  const L = [['camera.eingang', 'd'], [b + 'eingang_fahrzeug', 'd', { key: 'vehicle' }], [b + 'eingang_mensch', 'd', { key: 'person', dc: 'motion' }], [b + 'eingang_bewegung', 'd', { dc: 'motion' }]];
+  const r = seenBy('camera.eingang', L); assert.deepEqual([r.person, r.car, r.motion], [b + 'eingang_mensch', b + 'eingang_fahrzeug', b + 'eingang_bewegung']);
+});
+test('cameras: never another camera’s sensors', () => {
+  const nvr = [['camera.front', 'n'], ['camera.front_door', 'n'], ['camera.back', 'n'], [b + 'front_door_person', 'n'], [b + 'front_door_motion', 'n'], [b + 'back_motion', 'n']];
+  assert.deepEqual(['camera.front', 'camera.front_door', 'camera.back'].map(c => { const r = seenBy(c, nvr); return [r.person, r.motion]; }), [[null, null], [b + 'front_door_person', b + 'front_door_motion'], [null, b + 'back_motion']]);
+  const two = [['camera.a', 'n'], ['camera.b', 'n'], [b + 'ch1_motion', 'n'], [b + 'ch2_motion', 'n']]; assert.equal(seenBy('camera.a', two).motion, null, 'no telling which');
+  assert.equal(seenBy('camera.hall', [['camera.hall', null], [b + 'kitchen_motion', null]]).motion, null);
+});
+test('cameras: sensors set by hand win, false hides one; a plate can be digits only', () => {
+  const H = camHome([['camera.street', null], [b + 'street_person_occupancy', null], [b + 'street_motion', null]]);
+  const c = buildModel({ panels: { security: { cameras: [{ entity: 'camera.street', person: 'binary_sensor.x', motion: false }] } } }, H).E.cameras[0];
+  assert.deepEqual([c.person, c.motion, c.car], ['binary_sensor.x', null, null]);
+  assert.deepEqual(['12-34567', '1234567', 'None', 'unknown', '', 'no plate', '0'].map(plateText), ['12-34567', '1234567', null, null, null, null, null]);
+  assert.equal(lastFace({ a: [{ s: '1234567', t: 5 }, { s: 'None', t: 9 }] }, plateText).name, '1234567');
+});
+test('face recognition: sensors found, and `face` as one or a list', () => {
+  const S = { 'sensor.street_last_recognized_face': st('None'), 'sensor.street_last_recognized_plate': st('None'), 'sensor.door_last_face_name': st('Sam'), 'sensor.surface_temp': st('4'), 'binary_sensor.face_name': st('on') };
+  assert.deepEqual(faceSensors(S), ['sensor.door_last_face_name', 'sensor.street_last_recognized_face']);
+  const faces = face => buildModel({ panels: { security: { face } } }, { ...hass, states: { ...hass.states, ...S } }).E.faces;
+  assert.deepEqual([faces(undefined), faces('sensor.x'), faces(['sensor.x', { entity: 'sensor.y' }])], [[], ['sensor.x'], ['sensor.x', 'sensor.y']]);
+});
 test('roles by domain and device class', () => {
   const R = registry(hass);
   assert.equal(roleOf(R, 'light.living'), 'lights');
@@ -313,8 +371,9 @@ test('screen time set-up: History stats answers, home screen, who to notify, and
   const { LIMIT_OPTIONS, historyAnswers, homeAction, notifyTargets, autoId, autoEntity, screenTimeAutomation } = await import('../src/stsetup.js');
   const { textSec } = await import('../src/screentime.js');
   assert.deepEqual(LIMIT_OPTIONS.map(textSec), [null, 1800, 3600, 5400, 7200, 10800, 14400]); // the card reads every option
-  const f = (...n) => n.map(name => ({ name })), ro = name => ({ name, selector: { entity: { read_only: true } } }), who = { name: 'Kids', tv: 'media_player.k' };
-  assert.deepEqual(historyAnswers(f('name', 'entity_id', 'type'), who), { name: 'Kids', entity_id: 'media_player.k', type: 'time' });
+  const f = (...n) => n.map(name => ({ name })), ro = name => ({ name, selector: { entity: { read_only: true } } }), who = { name: 'Kids', entity: 'binary_sensor.k' };
+  assert.deepEqual(historyAnswers(f('name', 'entity_id', 'type'), who), { name: 'Kids', entity_id: 'binary_sensor.k', type: 'time' });
+  assert.deepEqual(historyAnswers(f('state'), who), { state: ['on'] });
   assert.deepEqual(Object.keys(historyAnswers([ro('entity_id'), ...f('state')], who)), ['state']); // shown again, not asked
   assert.deepEqual(historyAnswers(f('start', 'end', 'duration'), who), { start: '{{ today_at() }}', end: '{{ now() }}' });
   assert.deepEqual(historyAnswers(f('period', 'start', 'end', 'duration'), who), { period: 'today' }); // newer versions
@@ -337,6 +396,12 @@ test('screen time set-up: History stats answers, home screen, who to notify, and
   assert.deepEqual(warn.map(s => s.data.message), ['10 minutes of screen time left', '10 minutes of screen time left']);
   assert.deepEqual(day, [{ action: 'homeassistant.turn_off', target: { entity_id: 'input_boolean.f' } }]);
   assert.deepEqual(A.variables.sweet_home, { action: 'home', warn: 10, notify: ['notify.mobile_app_pixel_8', 'entity:notify.mail'] }); // read back by the editor
+  // a tracker: watched means an app that counts is on; Block is every app, unless the limit is one app's
+  const act = y => /set active = (.*?) -%}/.exec(screenTimeAutomation(hass, { ...x, ...y }, { action: 'off', warn: 0, notify: [] }).triggers[0].value_template)[1];
+  assert.deepEqual([act({}), act({ tracker: 'binary_sensor.t' }), act({ tracker: 'binary_sensor.t', app: true })], ['w.on', "is_state('binary_sensor.t', 'on') or (blocked and w.on)", "is_state('binary_sensor.t', 'on')"]);
+  // several TVs: only those being watched are acted on
+  const two = screenTimeAutomation(hass, { ...x, tvs: ['media_player.k', 'media_player.lg'] }, { action: 'off', warn: 0, notify: [] }).actions[0].choose[0].sequence;
+  assert.deepEqual(two.map(s => [/\{\{ '(.*)' in w\.tvs \}\}$/.exec(s.if[0].value_template)[1], s.then[0].target.entity_id, 'tv' in s.then[0]]), [['media_player.k', 'media_player.k', false], ['media_player.lg', 'media_player.lg', false]]);
   // no way to the home screen: turned off; no one to tell: no warning; no Force Unblock: nothing at midnight
   const B = screenTimeAutomation(hass, { ...x, tvs: ['media_player.lg'], allow: null }, { action: 'home', warn: 10, notify: [] });
   assert.deepEqual([B.triggers.map(y => y.id), B.actions[0].choose[0].sequence.map(s => s.action)], [['up'], ['media_player.turn_off']]);
@@ -576,6 +641,36 @@ test('roomWords: a room name with the English words it stands for, for the name-
   assert.equal(roomWords('Living Room'), 'living room');
 });
 
+test('Spanish room names: the same icon and furniture as the English names', () => {
+  const icon = n => buildModel({ house: { rooms: [{ name: n, rect: [0, 0, 4, 4] }] } }, hass).rooms[0].icon;
+  for (const [es, en] of [['Salón', 'Living room'], ['Cuarto de estar', 'Living room'], ['Cocina', 'Kitchen'], ['Comedor', 'Dining room'], ['Baño', 'Bathroom'], ['Cuarto de baño', 'Bathroom'],
+    ['Baño principal', 'Bathroom'], ['Dormitorio', 'Bedroom'], ['Cuarto de Ana', 'Bedroom'], ['Dormitorio principal', 'Master bedroom'], ['Habitación de invitados', 'Guest room'], ['Cuarto de lavado', 'Laundry'],
+    ['Cuarto de juegos', 'Playroom'], ['Despacho', 'Office'], ['Garaje', 'Garage'], ['Jardín', 'Garden'], ['Terraza', 'Terrace'], ['Pasillo', 'Corridor'], ['Entrada principal', 'Entrance'], ['Escalera', 'Stairs'], ['Trastero', 'Storage']]) {
+    assert.equal(icon(es), icon(en), `${es}: icon`);
+    const T = n => autoFurnitureConfig({ name: n, rects: [[0, 0, 4, 4]] }).map(p => p.type);
+    assert.deepEqual(T(es), T(en), `${es}: furniture`);
+  }
+  assert.doesNotMatch(roomWords('Cuarto de lavado'), /bed/); assert.doesNotMatch(roomWords('Baño principal'), /master/);
+  assert.equal(roomWords('Patio'), 'patio', 'an English Patio stays a patio, not a yard');
+});
+
+test('German, Italian, Dutch, Portuguese and Turkish room names: the same icon and furniture as the English names', () => {
+  const icon = n => buildModel({ house: { rooms: [{ name: n, rect: [0, 0, 4, 4] }] } }, hass).rooms[0].icon, T = n => autoFurnitureConfig({ name: n, rects: [[0, 0, 4, 4]] }).map(p => p.type);
+  const EN = ['Living room', 'Kitchen', 'Dining room', 'Bathroom', 'Bedroom', 'Master bedroom', 'Guest room', 'Playroom', 'Office', 'Garage', 'Garden', 'Terrace', 'Balcony', 'Corridor', 'Entrance', 'Stairs', 'Laundry', 'Basement', 'Storage'];
+  const BY = { de: ['Wohnzimmer', 'Küche', 'Esszimmer', 'Badezimmer', 'Schlafzimmer', 'Elternschlafzimmer', 'Gästezimmer', 'Spielzimmer', 'Arbeitszimmer', 'Garage', 'Garten', 'Terrasse', 'Balkon', 'Flur', 'Eingang', 'Treppe', 'Waschküche', 'Keller', 'Abstellraum'],
+    it: ['Soggiorno', 'Cucina', 'Sala da pranzo', 'Bagno', 'Camera da letto', 'Camera matrimoniale', 'Camera degli ospiti', 'Sala giochi', 'Ufficio', 'Garage', 'Giardino', 'Terrazzo', 'Balcone', 'Corridoio', 'Ingresso', 'Scale', 'Lavanderia', 'Seminterrato', 'Ripostiglio'],
+    nl: ['Woonkamer', 'Keuken', 'Eetkamer', 'Badkamer', 'Slaapkamer', 'Hoofdslaapkamer', 'Logeerkamer', 'Speelkamer', 'Werkkamer', 'Garage', 'Achtertuin', 'Terras', 'Balkon', 'Gang', 'Ingang', 'Trap', 'Bijkeuken', 'Kelder', 'Berging'],
+    pt: ['Sala de estar', 'Cozinha', 'Sala de jantar', 'Banheiro', 'Quarto', 'Quarto de casal', 'Quarto de hóspedes', 'Brinquedoteca', 'Escritório', 'Garagem', 'Jardim', 'Terraço', 'Varanda', 'Corredor', 'Entrada', 'Escada', 'Lavanderia', 'Porão', 'Despensa'],
+    tr: ['Oturma Odası', 'Mutfak', 'Yemek Odası', 'Banyo', 'Yatak Odası', 'Ebeveyn Yatak Odası', 'Misafir Odası', 'Oyun Odası', 'Çalışma Odası', 'Garaj', 'Bahçe', 'Teras', 'Balkon', 'Koridor', 'Giriş', 'Merdiven', 'Çamaşırlık', 'Bodrum', 'Kiler'] };
+  for (const l in BY) BY[l].forEach((n, i) => {
+    for (const x of [n, l === 'tr' ? n.toLocaleUpperCase('tr') : n.toUpperCase()]) assert.equal(icon(x), icon(EN[i]), `${l} ${x}: icon`);
+    assert.deepEqual(T(n), T(EN[i]), `${l} ${n}: furniture`);
+  });
+  for (const n of ['Annas Zimmer', 'Stanza di Anna', 'Anna’s kamer', 'Anna’nın Odası']) { assert.equal(icon(n), icon('Anna’s Room'), n); assert.deepEqual(T(n), T('Anna’s Room'), n); }
+  assert.doesNotMatch(roomWords('Waschküche') + roomWords('Bijkeuken'), /kitchen/); assert.doesNotMatch(roomWords('Ebeveyn Banyosu') + roomWords('Bagno padronale'), /master|bed/);
+  for (const n of ['Living Room', 'Kitchen', 'Bedroom', 'Master Bathroom', 'Hall', 'Studio', 'Camera Room', 'Storage', 'Patio']) assert.equal(roomWords(n), n.toLowerCase(), `${n}: an English name stays as it is`);
+});
+
 test('Plex: found by its integration, library sensors split into shows and movies, plex: false leaves it out', () => {
   const h = JSON.parse(JSON.stringify(hass));
   const add = (id, p, state = 'idle', attributes = {}) => { h.states[id] = { ...st(state), attributes }; h.entities[id] = { platform: p }; };
@@ -750,7 +845,7 @@ test('strip_runs: a strip along one drawn stretch, moved with the plan; bad entr
   assert.equal(run.height, 0.6);
   assert.ok(!('light.t' in r.stripRuns), 'a run with a bad point is dropped');
 });
-test('garden pieces: centre and size give extents; a plant in a raised bed sits on its fill; a trellis is a fence with its colour', () => {
+test('garden pieces: centre and size give extents; a plant in a raised bed sits on its fill; a trellis is a fence with its color', () => {
   const m = buildModel({ house: { windows: 'none', rooms: [{ name: 'Garden', outdoor: true, walls: false, rects: [[0, 0, 8, 6]], furniture: [
     { type: 'planter', x: 2, z: 1, w: 2, d: 1, h: 0.5 }, { type: 'plant', x: 2.2, z: 1.1 }, { type: 'plant', x: 6, z: 4 }, { type: 'path', x: 5, z: 3, w: 1, d: 4, surface: 'gravel' },
     { type: 'shed', from: [6, 0], to: [8, 1.2], roof: '#333333' }, { type: 'bbq', x: 4, z: 5 }] }], extra_walls: [{ from: [0, 6], to: [4, 6], type: 'trellis', color: '#112233' }] } }, hass);
@@ -759,9 +854,9 @@ test('garden pieces: centre and size give extents; a plant in a raised bed sits 
   assert.deepEqual([by('path')[0].x0, by('path')[0].z1], [4.5, 5]);
   assert.equal(by('plant')[0].y, 0.45, 'in the bed: on its fill (its height less 5 cm)');
   assert.equal(by('plant')[1].y, undefined, 'outside it: on the ground');
-  assert.equal(typeof by('shed')[0].roof, 'number', 'a shed\'s roof colour is read like the other colours');
+  assert.equal(typeof by('shed')[0].roof, 'number', 'a shed\'s roof color is read like the other colors');
   const tr = m.walls.find(w => w[6]?.style === 'trellis');
-  assert.ok(tr && tr[4] === 'fence' && tr[6].color === '#112233', 'a trellis is a fence, drawn as a lattice in its colour');
+  assert.ok(tr && tr[4] === 'fence' && tr[6].color === '#112233', 'a trellis is a fence, drawn as a lattice in its color');
   for (const t of ['path', 'planter', 'bench', 'picnic', 'shed', 'bbq']) assert.ok(FURN_TYPES[t], t + ' is a furniture type');
 });
 test('garage: a building keeps its walls and gets a roller garage door; an open one has no walls or railing, only its gate', () => {
@@ -975,8 +1070,77 @@ test('French: every text translated to Arabic has a French translation too, with
   assert.deepEqual(Object.entries(DICTS.fr).filter(([k, v]) => marks(k) !== marks(v)).map(([k]) => k), [], 'placeholders differ');
   assert.deepEqual(Object.entries(DICTS.fr).filter(([, v]) => !String(v).trim()).map(([k]) => k), [], 'empty translations');
 });
+test('Every language has the same texts as French, with the same {0} placeholders, and shows for its regions too (es-MX, pt-BR…)', () => {
+  for (const [code, home] of [['es-MX', 'Inicio'], ['de-AT', 'Zuhause'], ['it', 'Casa'], ['nl-BE', 'Thuis'], ['pt-BR', 'Início'], ['tr', 'Ev']]) {
+    setLang(code); assert.equal(isRTL(), false, code); assert.equal(t('Home'), home, code);
+  }
+  setLang('en');
+  assert.deepEqual(LANGS.map(([k]) => k).sort(), ['en', ...Object.keys(DICTS)].sort(), 'the languages to pick from are the translated ones');
+  const marks = x => (x.match(/\{\d+\}/g) || []).sort().join();
+  for (const l of Object.keys(DICTS).filter(x => x !== 'fr' && x !== 'ar')) {
+    const D = DICTS[l];
+    assert.deepEqual(Object.keys(DICTS.fr).filter(k => !(k in D)), [], `missing in ${l}`);
+    assert.deepEqual(Object.keys(D).filter(k => !(k in DICTS.fr)), [], `${l}: not in the French dictionary`);
+    assert.deepEqual(Object.entries(D).filter(([k, v]) => marks(k) !== marks(v)).map(([k]) => k), [], `${l}: placeholders differ`);
+    assert.deepEqual(Object.entries(D).filter(([, v]) => !String(v).trim()).map(([k]) => k), [], `${l}: empty translations`);
+    assert.deepEqual(Object.entries(D).filter(([k, v]) => /<|&(?!amp;)/.test(v) && !/[<&]/.test(k)).map(([k]) => k), [], `${l}: markup in a text`);
+  }
+});
 
-test('Calendar: events sorted by day, over ones left out, colours from the name', () => {
+test('Car costs: the charger\'s energy meter is found, not a session, exported, driving or another channel\'s one', () => {
+  const e = (id, sc = 'total_increasing', dc = 'energy') => ({ id: 'sensor.' + id, dc, sc, text: '' });
+  assert.equal(chargeMeter([e('wb_session_energy'), e('wb_total_energy'), e('wb_energy_returned'), e('wb_power', 'measurement', 'power')], ['switch.wb']), 'sensor.wb_total_energy');
+  assert.equal(chargeMeter([e('pro4_1_energy'), e('pro4_3_energy'), e('pro4_2_energy')], ['switch.pro4_3', 'sensor.pro4_3_power']), 'sensor.pro4_3_energy', 'the channel of the charger\'s switch');
+  assert.equal(chargeMeter([e('wb_energy', 'measurement')]), null, 'one that does not count up');
+  assert.equal(chargeMeter([e('car_total_energy_consumption')], [], true), null, 'the car\'s own device: what it drives on is not a charge');
+  assert.equal(chargeMeter([e('car_total_energy_consumption'), e('car_charge_energy_added')], [], true), 'sensor.car_charge_energy_added');
+  const st = (state, a = {}) => ({ state, attributes: a }), kwh = { device_class: 'energy', state_class: 'total_increasing', unit_of_measurement: 'kWh' };
+  const hass = { states: { 'switch.wb': st('off'), 'sensor.wb_power': st('0', { device_class: 'power' }), 'sensor.wb_total_energy': st('10', kwh), 'sensor.other_energy': st('5', kwh) },
+    entities: { 'switch.wb': { device_id: 'd' }, 'sensor.wb_power': { device_id: 'd' }, 'sensor.wb_total_energy': { device_id: 'd' }, 'sensor.other_energy': { device_id: 'x' } }, devices: { d: { id: 'd' }, x: { id: 'x' } }, areas: {} };
+  const car = (c, energy) => buildModel({ panels: { car: c, ...(energy ? { energy } : {}) } }, hass).E.car;
+  assert.equal(car({ charge_switch: 'switch.wb' }).meter, 'sensor.wb_total_energy');
+  assert.equal(car({ power: 'sensor.wb_power', energy_meter: 'sensor.other_energy' }).meter, 'sensor.other_energy', 'the one picked wins');
+  assert.equal(car({ power: 'sensor.wb_power', auto: false }).meter, null);
+  assert.equal(car({}).monthDay, 1);
+  assert.equal(car({}, { month_start_day: 16 }).monthDay, 16, 'the Energy card\'s day when the car has none');
+  assert.equal(car({ month_start_day: 1 }, { month_start_day: 16 }).monthDay, 1, 'its own wins, the 1st too');
+});
+test('Car costs: the price from the Energy settings: a sensor, a number, a cost sensor, one per tariff', () => {
+  const P = (...flow_from) => ({ energy_sources: [{ type: 'grid', flow_from, flow_to: [] }] });
+  assert.deepEqual(gridPrice(P({ stat_energy_from: 'a', entity_energy_price: 'sensor.p' }), { cost_sensors: { a: 'sensor.a_cost' } }), { id: 'sensor.p' });
+  assert.deepEqual(gridPrice(P({ stat_energy_from: 'a', number_energy_price: 0.25 })), { num: 0.25 });
+  assert.deepEqual(gridPrice({ energy_sources: [{ type: 'grid', stat_energy_from: 'a', number_energy_price: 0.25 }] }), { num: 0.25 }, 'the newer form');
+  assert.deepEqual(gridPrice(P({ stat_energy_from: 'a', stat_cost: 'c' })), { cost: ['c'], energy: ['a'] });
+  assert.deepEqual(gridPrice(P({ stat_energy_from: 'lo', number_energy_price: 0.1 }, { stat_energy_from: 'hi', number_energy_price: 0.3 }), { cost_sensors: { lo: 'lc', hi: 'hc' } }), { cost: ['lc', 'hc'], energy: ['lo', 'hi'] });
+  assert.equal(gridPrice(P({ stat_energy_from: 'a' })), null);
+  assert.equal(gridPrice(null), null);
+  assert.deepEqual([pricePicked(''), pricePicked(null), pricePicked(0), pricePicked('0.2'), pricePicked('sensor.x')], [null, null, { num: 0 }, { num: 0.2 }, { id: 'sensor.x' }]);
+  assert.deepEqual([priceFactor('EUR/MWh'), priceFactor('EUR/kWh'), priceFactor(undefined), powerFactor('W'), powerFactor('kW')], [1e-3, 1, 1, 1e-3, 1]);
+  // two tariffs: each hour what it cost over what came in; an hour of solar keeps the last price
+  const r = ratioBy([[{ start: 0, change: 1 }], [{ start: HOUR, change: 3 }]], [[{ start: 0, change: 10 }], [{ start: HOUR, change: 10 }]], [2 * HOUR]);
+  assert.deepEqual(Object.values(r).map(x => +x.toFixed(3)), [0.1, 0.3, 0.3]);
+});
+test('Car costs: charges, their energy and cost, months from any day and years', () => {
+  const H0 = +new Date(2026, 11, 20, 0), at = h => H0 + h * HOUR;
+  assert.deepEqual(kwhBy([{ start: 1, change: 5 }, { start: 2, change: -5 }, { start: 3, change: 4000 }, { start: 4, change: 0 }, { start: new Date(9).toISOString(), change: 1 }], HOUR), { 1: 5, 9: 1 }, 'resets and jumps left out');
+  assert.deepEqual(kwhBy([{ start: 0, mean: 7200 }], MIN5, { mean: true, factor: 1e-3 }), { 0: 0.6 }, 'from a power sensor in W');
+  // hours 1–3 charging (known by the hour), an hour's pause, hour 5; then hour 20 known by 5 minutes; a few watts between
+  const hours = { [at(1)]: 3, [at(2)]: 7, [at(3)]: 7, [at(5)]: 2, [at(10)]: 0.01, [at(20)]: 99 }, five = { [at(20)]: 0.6, [at(20) + MIN5]: 0.6, [at(20) + 2 * MIN5]: 0.001 };
+  const rows = joinRows(hours, five), price = t => (t < at(3) ? 0.1 : 0.2);
+  assert.ok(!rows.some(r => r[2] === 99), 'an hour known by 5 minutes is not counted twice');
+  const C = findCharges(rows, price);
+  assert.deepEqual(C.map(c => [c.s, c.e, +c.kwh.toFixed(2), +c.cost.toFixed(2), c.exact]), [[at(1), at(6), 19, 2.8, false], [at(20), at(20) + 2 * MIN5, 1.2, 0.24, true]]);
+  assert.equal(findCharges(rows, null)[0].cost, null, 'no price: no cost');
+  const S = sumRows(rows, at(2), at(6), price); assert.deepEqual([S.kwh, +S.cost.toFixed(2)], [16, 2.5]);
+  assert.deepEqual(meanBy([{ start: 0, mean: 90 }, { start: 1, mean: null }], 1e-3), { 0: 0.09 });
+  const d = x => { const t = new Date(x); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; };
+  assert.deepEqual(monthsBack(+new Date(2027, 0, 5, 12), 16, 3).map(p => [d(p.s), d(p.e)]), [['2026-12-16', '2027-1-16'], ['2026-11-16', '2026-12-16'], ['2026-10-16', '2026-11-16']]);
+  assert.deepEqual(monthsBack(+new Date(2026, 2, 10), 31, 3).map(p => [d(p.s), d(p.e)]), [['2026-2-28', '2026-3-31'], ['2026-1-31', '2026-2-28'], ['2025-12-31', '2026-1-31']], 'short months');
+  assert.deepEqual(monthsBack(+new Date(2026, 11, 27), 1, 2).map(p => [d(p.s), d(p.e)]), [['2026-12-1', '2027-1-1'], ['2026-11-1', '2026-12-1']]);
+  assert.deepEqual(yearsBack(+new Date(2026, 5, 1), 2).map(p => [d(p.s), d(p.e)]), [['2026-1-1', '2027-1-1'], ['2025-1-1', '2026-1-1']]);
+});
+
+test('Calendar: events sorted by day, over ones left out, colors from the name', () => {
   const now = new Date(2026, 11, 3, 19, 0); // Thursday 3 December, 7 pm
   const iso = (d, h, m = 0) => new Date(2026, 11, d, h, m).toISOString();
   const src = [
@@ -996,9 +1160,9 @@ test('Calendar: events sorted by day, over ones left out, colours from the name'
   const items = calItems(src, now, 7);
   // all-day events first on each day; Garden waste (day 8) and Too far (day 7) are past the 7 days, the Dentist is over
   assert.deepEqual(items.map(x => `${x.day}:${x.name}`), ['0:Trip', '0:Dinner', '1:Yellow bin', '1:Football', '5:Paper']);
-  assert.equal(items.find(x => x.name === 'Yellow bin').color, '#facc15', 'a colour word in the name');
+  assert.equal(items.find(x => x.name === 'Yellow bin').color, '#facc15', 'a color word in the name');
   assert.equal(items.find(x => x.name === 'Paper').color, '#60a5fa', 'paper: blue');
-  assert.equal(items.find(x => x.name === 'Dinner').color, '#60a5fa', 'a calendar’s own colour');
+  assert.equal(items.find(x => x.name === 'Dinner').color, '#60a5fa', 'a calendar’s own color');
   assert.equal(items.find(x => x.name === 'Yellow bin').icon, 'mdi:trash-can-outline');
   assert.equal(items.find(x => x.name === 'Dinner').icon, 'mdi:calendar');
   assert.ok(items.find(x => x.name === 'Trip').allDay && !items.find(x => x.name === 'Dinner').allDay);
@@ -1024,7 +1188,7 @@ test('Calendar: the badge (today / tomorrow / both / off)', () => {
   assert.equal(items[2].end.getTime(), items[2].start.getTime(), 'no end: ends when it starts');
 });
 
-test('Calendar: waste words and colours in other languages; whole days across a clock change', () => {
+test('Calendar: waste words and colors in other languages; whole days across a clock change', () => {
   for (const n of ['Poubelle jaune', 'Gelber Sack', 'Restmüll', 'Papiertonne', 'Restafval', 'Ramassage des encombrants', 'GFT', 'Recycling']) assert.ok(isWaste(n), n);
   for (const n of ['Dentist', 'Binder meeting', 'Birthday']) assert.ok(!isWaste(n), n);
   assert.equal(eventColor('Poubelle jaune', '#000'), '#facc15');
@@ -1406,7 +1570,7 @@ test('christmas: string lights along the outside walls only, just outside them',
   assert.equal(b.length, 8 + 6 + 8);
   assert.ok(b.every(p => p.z < 0.01 || p.x < 0.01 || p.z > 2.99), 'every bulb sits on an outside wall');
   assert.ok(b.filter(p => p.z < 0.01).every(p => p.z < 0 && p.z > -0.2), 'just outside the wall');
-  assert.deepEqual(b.slice(0, 5).map(p => p.c), BULB_COLORS, 'the colours take turns');
+  assert.deepEqual(b.slice(0, 5).map(p => p.c), BULB_COLORS, 'the colors take turns');
 });
 test('christmas: the tree goes in the living room, in the corner furthest from its furniture', () => {
   const rooms = [{ id: 'k', name: 'Kitchen', rects: [[0, 0, 6, 6]] }, { id: 'l', name: 'Living room', rects: [[6, 0, 10, 4]] }, { id: 'g', name: 'Garden', rects: [[0, 6, 20, 20]] }];
@@ -1470,7 +1634,7 @@ test('Media buttons: an entity id or {entity, name, icon}; empty entries dropped
   assert.deepEqual(buildModel({}, hass).E.media.buttons, []);
 });
 
-test('Home Assistant theme: colours read from the theme → the card’s variables, light or dark as the theme is', () => {
+test('Home Assistant theme: colors read from the theme → the card’s variables, light or dark as the theme is', () => {
   assert.deepEqual(parseColor('rgb(3, 169, 244)'), [3, 169, 244, 1]);
   assert.deepEqual(parseColor('rgba(0, 0, 0, 0)'), [0, 0, 0, 0]);
   assert.deepEqual(parseColor('#ff8800'), [255, 136, 0, 1]);
@@ -1481,10 +1645,10 @@ test('Home Assistant theme: colours read from the theme → the card’s variabl
     divider: 'rgba(255, 117, 24, 0.2)', red: 'rgb(200, 30, 30)', amber: 'rgba(0, 0, 0, 0)' }, { radius: ' 20px', shadow: '0 0 20px #f60', font: '"Creepster", Roboto, sans-serif', page: 'center / cover url("/local/bats.jpg")', bc: '' }, false);
   assert.equal(spooky.look, 'dark', 'dark cards: dark look, whatever Home Assistant’s dark mode says');
   assert.equal(spooky.accent, '#ff7518');
-  assert.equal(spooky.vars['--teal'], '#ff7518'); assert.equal(spooky.vars['--violet'], '#ff7518', 'the areas’ own colours: the accent'); assert.equal(spooky.vars['--tx'], '#f0e6d2'); assert.equal(spooky.vars['--ink'], '240,230,210');
+  assert.equal(spooky.vars['--teal'], '#ff7518'); assert.equal(spooky.vars['--violet'], '#ff7518', 'the areas’ own colors: the accent'); assert.equal(spooky.vars['--tx'], '#f0e6d2'); assert.equal(spooky.vars['--ink'], '240,230,210');
   assert.equal(spooky.vars['--s2'], '28,18,30'); assert.equal(spooky.vars['--sheet'], '#1c121e'); assert.equal(spooky.vars['--rose'], '#c81e1e');
   assert.equal(spooky.vars['--line'], 'rgba(255,117,24,0.2)');
-  assert.ok(!('--amber' in spooky.vars), 'a transparent colour is not set: the card’s own stays');
+  assert.ok(!('--amber' in spooky.vars), 'a transparent color is not set: the card’s own stays');
   assert.equal(spooky.vars['--sh-ha-radius'], '20px'); assert.equal(spooky.vars['--sh-ha-page'], 'center / cover url("/local/bats.jpg")');
   assert.ok(!('--sh-ha-bc' in spooky.vars)); assert.equal(spooky.vars['--sh-ha-font'], '"Creepster", Roboto, sans-serif');
   assert.equal(haTheme({}, { shadow: 'none' }).vars['--sh-ha-shadow'], '0 0 #0000', 'no shadow: a layer that draws nothing (other layers can follow it)');
@@ -1499,18 +1663,18 @@ test('Home Assistant theme: colours read from the theme → the card’s variabl
   assert.ok(!('--sh-ha-shadow' in haTheme({}, { shadow: 'none;} .x{color:red' }).vars));
 });
 
-test('Home Assistant theme: the stylesheet’s fixed colours and drop shadows as the theme has them', () => {
+test('Home Assistant theme: the stylesheet’s fixed colors and drop shadows as the theme has them', () => {
   assert.equal(recolour('color:#2dd4bf'), 'color:var(--teal)');
   assert.equal(recolour('background:#2dd4bf1f'), 'background:color-mix(in srgb,var(--teal) 12.2%,transparent)');
   assert.equal(recolour('border:1px solid rgba(45,212,191,.5)'), 'border:1px solid color-mix(in srgb,var(--teal) 50%,transparent)');
   assert.equal(recolour('color:#fbbf24;background:#f43f5e33;border-color:rgba(167,139,250,.6);fill:#60a5fa;stroke:#34d399'),
     'color:var(--amber);background:color-mix(in srgb,var(--rose) 20%,transparent);border-color:color-mix(in srgb,var(--violet) 60%,transparent);fill:var(--blue);stroke:var(--green)');
-  assert.equal(recolour('color:#94a3b8;background:rgba(1,2,3,.5)'), 'color:#94a3b8;background:rgba(1,2,3,.5)', 'other colours (greys…) stay');
+  assert.equal(recolour('color:#94a3b8;background:rgba(1,2,3,.5)'), 'color:#94a3b8;background:rgba(1,2,3,.5)', 'other colors (greys…) stay');
   // shadows: a card-like surface takes the theme's, other drop shadows go, glows and inset lines stay
   assert.equal(shadowFor('.sheet', '0 30px 80px -20px #000c'), 'var(--sh-ha-shadow,0 0 #0000)');
   assert.equal(shadowFor('.ibtn.big', '0 4px 14px #00000040'), 'none');
   assert.equal(shadowFor('.card', '0 20px 50px -20px #0009,inset 0 1px rgba(var(--ink),.05)'), 'var(--sh-ha-shadow,0 0 #0000),inset 0 1px rgba(var(--ink),.05)');
-  assert.equal(shadowFor('.x', '0 0 0 2px var(--teal),0 0 28px -4px #2dd4bf99'), null, 'a glow: as it is (its colour recoloured with the rule)');
+  assert.equal(shadowFor('.x', '0 0 0 2px var(--teal),0 0 28px -4px #2dd4bf99'), null, 'a glow: as it is (its color recolored with the rule)');
   assert.equal(shadowFor(':host([look=light]) .card', '0 10px 30px -18px rgba(15,23,42,.35),inset 0 1px 0 rgba(255,255,255,.6)'), 'var(--sh-ha-shadow,0 0 #0000),inset 0 1px 0 rgba(255,255,255,.6)');
   const css = haThemeCss('.a{color:#2dd4bf;padding:4px}.b{color:red}:host([look=light]) .c,.d:hover{background:#14b8a633}:host([theme=winter]) .e{color:#2dd4bf}'
     + ':host([look=light]) .viewport{--teal:#2dd4bf;--c:#fbbf24;color:#2dd4bf}@media (hover:hover){.f:hover{border-color:#2dd4bf}}@keyframes k{0%{color:#2dd4bf}}/* #2dd4bf */'
@@ -1524,7 +1688,7 @@ test('Home Assistant theme: the stylesheet’s fixed colours and drop shadows as
   assert.equal(haInline('<i style="--c:#fbbf24"></i><b style="width:3px">#2dd4bf</b>'), '<i style="--c:var(--amber)"></i><b style="width:3px">#2dd4bf</b>');
 });
 
-test('Home Assistant theme: the tabs’ signals in theme colours clearly apart from the accent (never like the selected tab)', () => {
+test('Home Assistant theme: the tabs’ signals in theme colors clearly apart from the accent (never like the selected tab)', () => {
   const sig = (primary, more = {}) => { const v = haTheme({ primary, text: 'rgb(240,240,240)', card: 'rgb(30,30,40)', ...more }, {}).vars; return ['climate', 'car', 'media', 'info'].map(k => v[`--sh-ha-g-${k}`]); };
   // a blue accent (Home Assistant's default theme): climate's cyan and blue are too close, so the theme's purple; car green; media pink
   const def = { blue: 'rgb(33,150,243)', cyan: 'rgb(0,188,212)', cool: 'rgb(42,147,250)', purple: 'rgb(146,107,199)', pink: 'rgb(233,30,99)', green: 'rgb(76,175,80)' };
@@ -1536,7 +1700,7 @@ test('Home Assistant theme: the tabs’ signals in theme colours clearly apart f
   for (const p of ['rgb(3,169,244)', 'rgb(255,117,24)', 'rgb(233,30,99)', 'rgb(76,175,80)', 'rgb(156,39,176)', 'rgb(0,150,136)']) {
     const acc = parseColor(p); for (const g of [...sig(p, def), ...sig(p)]) assert.ok(apart(parseColor(g), acc), `${g} apart from ${p}`);
   }
-  assert.deepEqual(sig(undefined), [undefined, undefined, undefined, undefined], 'no accent read: the card’s own colours');
+  assert.deepEqual(sig(undefined), [undefined, undefined, undefined, undefined], 'no accent read: the card’s own colors');
 });
 
 test('Home Assistant theme: a card-mod theme’s ha-card rules on the card’s own cards', () => {
@@ -1713,14 +1877,14 @@ test('appliances: when one runs, and when its door is open', () => {
   const ends = (x, s) => assert.ok(String(x).endsWith(s), `${x} ends with ${s}`), tail = l => l.map(x => (x.id || x).split('.')[1]);
   test('device cards: every brand is recognised, by its keys or its name; a plug, a contact sensor, an AC… are not appliances', () => {
     assert.deepEqual(Object.fromEntries(all.map(a => [a.device, a.kind])), { sam_fridge: 'fridge', sam_washer: 'washer', bosch_dw: 'dishwasher', siemens_coffee: 'coffee', lg_dryer: 'dryer', miele_oven: 'oven', miele_fridge: 'fridge', miele_hood: 'hood', aeg_oven: 'oven', whirl_washer: 'washer',
-      cosori: 'airfryer', marzocco: 'coffee', tuya_kettle: 'kettle', midea_dw: 'dishwasher', matter_dw: 'dishwasher', lgw: 'washer', xiaomi_cn_123_maf65: 'airfryer', xiaomi_kettle: 'kettle', ge_dw: 'dishwasher', roomba: 'vacuum', purifier: 'purifier', dehum: 'dehumidifier' });
-    for (const d of ['plug_kettle', 'door_fridge', 'thermo', 'ac_unit', 'ceiling_fan', 'charger']) assert.equal(by[d], undefined, d);
-    for (const [n, k] of [['U6 Long Range', null], ['Placas solares', null], ['Neighbourhood', null], ['Range Rover Evoque', null], ['Coven lamp', null], ['ثلاجة المطبخ', 'fridge'], ['غسالة الصحون', 'dishwasher'], ['غسالة', 'washer'], ['غلاية الماء', 'kettle'], ['Lave-vaisselle', 'dishwasher'], ['Sèche-linge', 'dryer'], ['Kühlschrank', 'fridge'], ['RC90V9 (DRYER)', 'dryer'], ['Air Fryer 5L', 'airfryer'], ['Dehumidifier', 'dehumidifier']]) assert.equal(nameKind(n), k, n);
+      cosori: 'airfryer', marzocco: 'coffee', tuya_kettle: 'kettle', midea_dw: 'dishwasher', matter_dw: 'dishwasher', lgw: 'washer', xiaomi_cn_123_maf65: 'airfryer', xiaomi_kettle: 'kettle', ge_dw: 'dishwasher', roomba: 'vacuum', purifier: 'purifier', dehum: 'dehumidifier', intelli: 'fireplace', proflame: 'fireplace', electric: 'fireplace', pellet: 'fireplace' });
+    for (const d of ['plug_fire', 'boiler', 'vent', 'plug_kettle', 'door_fridge', 'thermo', 'ac_unit', 'ceiling_fan', 'charger']) assert.equal(by[d], undefined, d);
+    for (const [n, k] of [['U6 Long Range', null], ['Placas solares', null], ['Neighbourhood', null], ['Range Rover Evoque', null], ['Coven lamp', null], ['ثلاجة المطبخ', 'fridge'], ['غسالة الصحون', 'dishwasher'], ['غسالة', 'washer'], ['غلاية الماء', 'kettle'], ['Lave-vaisselle', 'dishwasher'], ['Sèche-linge', 'dryer'], ['Kühlschrank', 'fridge'], ['RC90V9 (DRYER)', 'dryer'], ['Air Fryer 5L', 'airfryer'], ['Dehumidifier', 'dehumidifier'], ['Living room fireplace', 'fireplace'], ['Cheminée du salon', 'fireplace'], ['Pellet stove', 'fireplace'], ['Gas stove', 'oven']]) assert.equal(nameKind(n), k, n);
   });
   test('device cards: what each is doing, the program, the time left in any unit, how far it is', () => {
     const w = {}; for (const a of all) { const d = rd(a.device); w[a.device] = [d.stage, d.left, d.progress]; }
     assert.deepEqual(w, { sam_fridge: [null, null, null], sam_washer: ['run', 42, null], bosch_dw: ['run', 85, 34], siemens_coffee: ['idle', null, null], lg_dryer: ['run', 12, 90], miele_oven: ['run', 25, 17], miele_fridge: [null, null, null], miele_hood: ['on', null, null], aeg_oven: ['run', 25, 38], whirl_washer: ['done', null, 100],
-      cosori: ['run', 9, 40], marzocco: ['on', null, null], tuya_kettle: ['on', null, null], midea_dw: ['run', 18, null], matter_dw: ['pause', 30, null], lgw: ['run', 8, 90], xiaomi_cn_123_maf65: ['run', 11, null], xiaomi_kettle: ['run', null, null], ge_dw: ['run', 72, null], roomba: ['run', null, null], purifier: ['on', null, null], dehum: ['on', null, null] });
+      cosori: ['run', 9, 40], marzocco: ['on', null, null], tuya_kettle: ['on', null, null], midea_dw: ['run', 18, null], matter_dw: ['pause', 30, null], lgw: ['run', 8, 90], xiaomi_cn_123_maf65: ['run', 11, null], xiaomi_kettle: ['run', null, null], ge_dw: ['run', 72, null], roomba: ['run', null, null], purifier: ['on', null, null], dehum: ['on', null, null], intelli: ['run', 45, null], proflame: ['run', null, null], electric: ['run', null, null], pellet: ['run', null, null] });
     ends(rd('sam_washer').phase, 'etat_du_travail'); ends(rd('bosch_dw').program.id, 'aktives_programm'); assert.equal(rd('lgw').program.text, 'Cotton'); assert.equal(rd('lgw').word.text, 'Spinning'); ends(rd('ge_dw').program.id, 'cycle_name');
     assert.equal(rd('matter_dw').end, null, 'paused: no end time'); assert.equal(rd('bosch_dw').end, now + 85 * 6e4);
     for (const [v, u, m] of [[90, 's', 1.5], [1.5, 'h', 90], [12, 'min', 12], ['1:05', '', 65], ['0:42:30', '', 42.5], ['unavailable', 'min', null], ['-', '', null]]) assert.equal(toMinutes({ state: String(v), attributes: { unit_of_measurement: u } }), m, `${v} ${u}`);
@@ -1745,6 +1909,38 @@ test('appliances: when one runs, and when its door is open', () => {
     const lo = { ...H, states: { ...H.states, 'sensor.plug_kettle_power': { ...H.states['sensor.plug_kettle_power'], state: '0.4' } } }; assert.equal(readDevice(lo, k, now).stage, 'idle', 'a plug left on, nothing drawn');
     assert.deepEqual(P('fridge', 'binary_sensor.door_fridge_opening').ids, ['binary_sensor.door_fridge_opening']); assert.equal(P('marker', 'vacuum.roomba').kind, 'vacuum'); assert.equal(P('fridge', 'sensor.gone').ids.length, 0);
     assert.deepEqual(pieceLinks(H, by.sam_fridge), ['binary_sensor.sam_fridge_fridge_door', 'binary_sensor.sam_fridge_freezer_door']); assert.deepEqual(pieceLinks(H, by.bosch_dw), ['sensor.bosch_dw_betriebszustand', 'sensor.bosch_dw_tur']);
+  });
+  test('fireplaces: every setting gets its place, for each brand, and nothing is on the card twice', () => {
+    const roles = d => Object.fromEntries(Object.entries(rd(d).F.R).filter(x => x[1]).map(([k, e]) => [k, e.id.replace(`.${d}_`, '.').replace(`.${d}`, '')]));
+    assert.deepEqual(roles('intelli'), { pilot: 'switch.pilot_light', fan: 'fan.fan', light: 'light.lights', height: 'number.flame_control', heightS: 'sensor.flame_height', lit: 'binary_sensor.flame', power: 'switch.flame', climate: 'climate', timer: 'sensor.timer_end' });
+    assert.deepEqual(roles('proflame'), { front: 'switch.front_burner', fan: 'number.fan', lightLevel: 'number.light', height: 'number.flame', power: 'switch.power' });
+    assert.deepEqual(roles('electric'), { emberLight: 'light.medienlicht', color: 'select.flammenfarbe', speed: 'number.geschwindigkeit', brightness: 'select.helligkeit', light: 'light.oberlicht', power: 'switch.power' });
+    assert.deepEqual(roles('pellet'), { fan: 'number.fan_speed', height: 'number.power_level', status: 'sensor.stove_status', climate: 'climate' });
+    assert.deepEqual(rd('intelli').alerts, [{ id: 'binary_sensor.intelli_fan_error', level: 'bad' }]); assert.deepEqual(rd('pellet').alerts, [{ id: 'sensor.pellet_alert', level: 'bad' }]);
+    assert.deepEqual(rd('proflame').options, ['switch.proflame_aux']); assert.deepEqual(rd('electric').options, ['switch.electric_signalton']); assert.equal(rd('intelli').word.text, 'Burning'); assert.equal(rd('pellet').word.text, 'Lighting up');
+    assert.deepEqual(rd('pellet').temps.map(z => z.set), ['climate.pellet']); assert.ok(rd('pellet').more.includes('sensor.pellet_combustion_chamber_temperature'));
+    assert.deepEqual(pieceLinks(H, by.intelli), ['switch.intelli_flame']); assert.equal(pieceDevice(H, 'fireplace', ['light.intelli_lights']).ids.length, by.intelli.ids.length, 'any of its entities brings the whole device');
+    const k = pieceDevice(H, 'fireplace', ['switch.plug_fire']); assert.deepEqual([k.kind, k.device, k.ids.length], ['fireplace', null, 2]); assert.equal(readDevice(H, k, now).stage, 'run', 'a fireplace on a smart plug');
+  });
+  test('fireplaces: the flame, its colors, embers, light, fan, front burner and pilot follow the settings', () => {
+    const at = (d, over = {}) => fireState(fireList({ ...H, states: { ...H.states, ...Object.fromEntries(Object.entries(over).map(([id, v]) => [id, { ...H.states[id], ...(typeof v === 'object' ? { ...v, attributes: { ...H.states[id].attributes, ...v.attributes } } : { state: String(v) }) }])) } }, by[d].ids), now), near = (a, b) => assert.ok(Math.abs(a - b) < 0.02, `${a} ≈ ${b}`);
+    const g = at('intelli'); assert.deepEqual([g.on, g.h, g.fan, g.front, g.pilot, g.light.on, g.colors], [true, 0.5, 0.5, true, true, true, []]); near(g.light.level, 0.667); assert.equal(g.end, now + 45 * 6e4);
+    assert.equal(at('intelli', { 'number.intelli_flame_control': 5 }).h, 1); assert.equal(at('intelli', { 'number.intelli_flame_control': 1 }).h, 0);
+    const o = at('intelli', { 'binary_sensor.intelli_flame': 'off', 'switch.intelli_flame': 'off' }); assert.deepEqual([o.on, o.ember.on, o.light.on, o.pilot], [false, false, true, true], 'out: its light and pilot stay as they are');
+    const p = at('proflame'); assert.deepEqual([p.on, p.h, p.front, p.light.on], [true, 1, false, false]); near(p.fan, 0.2); assert.equal(at('proflame', { 'number.proflame_flame': 0 }).on, false, 'flame 0: only the pilot burns');
+    const e = at('electric'); assert.deepEqual([e.on, e.speed, e.colors, e.ember.color, e.ember.on, e.light.on], [true, 1, ['#ffc933', '#2f74ff'], '#ff00ff', true, false]); near(e.ember.level, 0.5); near(e.bright, 0.35);
+    assert.equal(at('electric', { 'select.electric_helligkeit': 'high' }).bright, 1); assert.equal(at('electric', { 'select.electric_flammenfarbe': 'all' }).colors.length, 5); assert.equal(at('electric', { 'switch.electric_power': 'off' }).ember.on, true, 'an ember light has a switch of its own');
+    const s = at('pellet'); assert.deepEqual([s.on, s.phase, s.h], [true, 'lighting', 0.5]); assert.equal(at('pellet', { 'sensor.pellet_stove_status': 'cooling' }).on, false); assert.equal(at('pellet', { 'sensor.pellet_stove_status': 'burning' }).h, 1);
+    const gone = at('proflame', Object.fromEntries(by.proflame.ids.map(id => [id, 'unavailable']))); assert.deepEqual([gone.offline, gone.on, gone.light.on], [true, false, false]);
+    // a colour light put in a fireplace is its flame
+    const L = fireState([{ id: 'light.x', d: 'light', k: 'x', st: { state: 'on', attributes: { brightness: 255, rgb_color: [0, 80, 255], color_mode: 'rgb' } } }], now); assert.deepEqual([L.on, L.colors, L.ember.color, L.light.own], [true, ['#0050ff'], '#0050ff', false]);
+    assert.deepEqual([fireColors('Orange & Blue'), fireColors('light_blue').length, fireColors('3'), fireColors('yellowblue')], [['#ff8a24', '#2f74ff'], 1, [], ['#ffc933', '#2f74ff']]); assert.deepEqual([plainFire(true).on, plainFire(false).on], [true, false]);
+    // the card's picture: taller flames, no front row without the front burner, the pilot when it is out
+    const svg = (st, f) => fireArt(st, f), n = x => (x.match(/class="fl"/g) || []).length; assert.ok(n(svg(p)) < n(svg({ ...p, front: true }))); assert.equal(n(svg(o)), 0); assert.ok(/class="pil"/.test(svg(o))); for (const f of [null, { style: 'linear' }, { style: 'stove', color: 0xff0000, fuel: 'stones' }]) for (const st of [g, o, e, p, s, L, gone]) assert.ok(!/NaN|undefined/.test(svg(st, f)));
+  });
+  test('fireplaces: a room’s climate is not its fireplace’s, but its thermometer reads the room', () => {
+    const h = { ...H, areas: { den: { area_id: 'den', name: 'Den' } }, floors: {} }, k = discoverRoom(registry(h), 'den'); assert.deepEqual([k.climate, k.fan, k.lights], ['climate.vent', null, []]); assert.equal(k.temp, 'sensor.intelli_temperature'); assert.equal(k.appliances.length, 4);
+    const m = buildModel({ house: { rooms: [{ name: 'Den', rects: [[0, 0, 5, 4]], furniture: [{ type: 'fireplace', x: 2, z: 0.3, entity: 'light.intelli_lights', top: '#112233' }] }] } }, h).furniture[0]; assert.equal(m.top, 0x112233); assert.deepEqual(m.entities, ['light.intelli_lights']);
   });
   test('device cards: an appliance’s own readings are not the room’s; a piece follows the only device of its kind', () => {
     const h = { ...H, areas: { kitchen: { area_id: 'kitchen', name: 'Kitchen' }, laundry: { area_id: 'laundry', name: 'Laundry' }, living: { area_id: 'living', name: 'Living' } }, floors: {} };
@@ -1806,7 +2002,7 @@ test('furniture list: every piece is in a group, once under All; a room starts o
   assert.deepEqual(ALL_PIECES.filter(k => !FURN_TYPES[k]), []);
   assert.deepEqual(Object.keys(FURN_TYPES).filter(k => !ALL_PIECES.includes(k)), ['cylinder', 'ball'], 'only the plain shapes are YAML-only');
   assert.deepEqual(groupsOnce().flatMap(g => g[3]).sort(), [...ALL_PIECES].sort());
-  for (const k of APPLIANCES) assert.ok(groupPieces(k === 'dryer' ? 'bath' : 'kitchen').includes(k), k);
+  for (const k of APPLIANCES) assert.ok(groupPieces({ dryer: 'bath', fireplace: 'furniture' }[k] || 'kitchen').includes(k), k);
   for (const [rc, g] of [[{ name: 'Kitchen' }, 'kitchen'], [{ name: 'المطبخ' }, 'kitchen'], [{ name: 'Buanderie' }, 'bath'], [{ name: 'Guest WC' }, 'bath'], [{ name: 'Bedroom' }, 'furniture'], [{ name: 'Anything', outdoor: true }, 'outdoor'], [{ name: 'Box', garage: 'building' }, 'outdoor'], [{}, 'furniture']]) assert.equal(groupFor(rc), g, JSON.stringify(rc));
 });
 
@@ -1814,7 +2010,7 @@ test('furniture list: the search finds a piece by its name, other words for it, 
   for (const [q, k] of [['fridge', 'fridge'], ['Refrig', 'fridge'], ['range', 'oven'], ['hob', 'cooktop'], ['extractor', 'hood'], ['espresso', 'coffee'], ['air fryer', 'airfryer'], ['couch', 'sofa'], ['tumble', 'dryer'], ['dish wash', 'dishwasher'], ['ثلاجة', 'fridge'], ['réfrig', 'fridge'], ['sensor', 'marker']]) assert.equal(findPieces(q)[0], k, q);
   assert.equal(findPieces('bouil', s => ({ Kettle: 'Bouilloire' })[s] || s)[0], 'kettle');
   assert.equal(findPieces('table')[0], 'table', 'the name first'); assert.deepEqual(findPieces('  '), []); assert.deepEqual(findPieces('zzz'), []);
-  for (const l of ['fr', 'ar']) for (const [, name] of [...PIECE_GROUPS, ...ALL_PIECES.map(k => [k, FURN_TYPES[k][0]])]) assert.ok(name in DICTS[l], `${l}: ${name}`);
+  for (const l of Object.keys(DICTS)) for (const [, name] of [...PIECE_GROUPS, ...ALL_PIECES.map(k => [k, FURN_TYPES[k][0]])]) assert.ok(name in DICTS[l], `${l}: ${name}`);
 });
 
 test('TV app: Jellyfin, Moonfin or the one picked on this device; a package or source only for its own app', () => {
@@ -1837,14 +2033,136 @@ test('Moonfin: the play link, the ADB command (nothing but the id gets in it) an
   assert.ok(sameItem('0f8fad5b-d9cb-469f-a165-70867728950e', '0F8FAD5BD9CB469FA16570867728950E') && !sameItem('', undefined) && !sameItem('a', 'b'));
 });
 
+test('People in a room: the sensors that count people are found in its area, for Frigate, mmWave and people counters', () => {
+  const st = (id, state = '0') => [id, { entity_id: id, state, attributes: {} }];
+  const mk = (list, cfg = {}) => { const h = { states: Object.fromEntries(list.map(([id, s]) => st(id, s))), entities: Object.fromEntries(list.map(([id, , area = 'living']) => [id, { entity_id: id, area_id: area }])), devices: {}, areas: { living: { area_id: 'living', name: 'Living room' } } };
+    return { R: registry(h), room: buildModel({ house: { rooms: [{ area: 'living', rects: [[0, 0, 4, 4]], ...cfg }] } }, h).rooms[0] }; };
+  const yes = ['sensor.lounge_person_count', 'sensor.lounge_person_active_count', 'sensor.ld2450_presence_target_count', 'sensor.zone_1_all_target_count', 'sensor.fp2_people_counting', 'sensor.number_of_people', 'sensor.living_people', 'sensor.room_people_detected', 'sensor.hall_occupancy_count_2'];
+  const no = ['sensor.lounge_car_count', 'sensor.ld2450_moving_target_count', 'sensor.ld2450_still_target_count', 'sensor.people_today', 'sensor.person_count_reset', 'binary_sensor.lounge_person_occupancy'];
+  const { R } = mk([...yes, ...no].map(id => [id, '1']));
+  assert.deepEqual([...yes, ...no].filter(id => isPeopleCount(R, id)), yes);
+  assert.ok(!isPeopleCount(mk([['sensor.living_people', 'Sam, Lina']]).R, 'sensor.living_people'), 'names are not a count');
+  assert.deepEqual(peopleSensors(mk([[yes[0], '1'], [yes[1], '1'], ['light.a', 'on']]).R, 'living'), [yes[0]], 'the count of everyone, not of those who move');
+  assert.deepEqual(peopleSensors(mk([['camera.lounge', 'idle'], [yes[0], '2', null]]).R, 'living'), [yes[0]], 'a camera\'s count by the camera\'s name');
+  const L = [[yes[0], '2'], ['sensor.other', '1']];
+  assert.deepEqual(mk(L).room.count, [yes[0]]); assert.deepEqual(mk(L, { count: 'sensor.other' }).room.count, ['sensor.other'], 'your own first'); assert.deepEqual(mk(L, { count: false }).room.count, []); assert.deepEqual(mk(L, { count: [] }).room.count, []);
+  assert.deepEqual(mk(L, { entities: [yes[0]] }).room.count, [], 'one with a row of its own is not shown twice');
+  assert.equal(roleOf(R, yes[0]), 'count');
+});
+
+test('People in a room: what its sensors say together (counts, on / off, phones by room)', () => {
+  const S = o => Object.fromEntries(Object.entries(o).map(([id, s]) => [id, Array.isArray(s) ? { state: s[0], attributes: s[1] } : { state: s, attributes: {} }]));
+  const n = (o, places = ['Living room', 'living_room']) => peopleIn(Object.keys(o), S(o), places);
+  assert.deepEqual(n({ 'sensor.a': '2', 'sensor.b': '1' }), { n: 2, exact: true }, 'two cameras see the same people');
+  assert.deepEqual(n({ 'binary_sensor.a': 'on', 'binary_sensor.b': 'off' }), { n: 1, exact: false }); assert.deepEqual(n({ 'binary_sensor.a': 'off' }), { n: 0, exact: false });
+  assert.deepEqual(n({ 'sensor.a': '0', 'binary_sensor.b': 'on' }), { n: 1, exact: true });
+  assert.deepEqual(n({ 'sensor.sam_area': 'Living Room', 'sensor.lina_area': 'living_room', 'sensor.omar_area': 'Kitchen' }), { n: 2, exact: true }, 'each phone is another person');
+  assert.deepEqual(n({ 'device_tracker.sam': ['home', { area: 'Living room' }], 'person.lina': 'not_home' }), { n: 1, exact: true });
+  assert.deepEqual(n({ 'sensor.a': '2 people' }), { n: 2, exact: true }); assert.deepEqual(n({ 'sensor.a': '3.0' }), { n: 3, exact: true });
+  assert.equal(n({ 'sensor.a': 'unavailable' }), null); assert.equal(peopleIn([], {}), null); assert.equal(peopleIn(['sensor.gone'], {}), null);
+});
+
+test('Apps used today: the app\'s name from each TV integration, home screens and screensavers left out', () => {
+  const N = a => appOf(a);
+  assert.equal(N({ app_name: 'YouTube', app_id: 'com.google.android.youtube.tv' }), 'YouTube'); assert.equal(N({ app_id: 'com.netflix.ninja', source: 'com.netflix.ninja' }), 'Netflix');
+  assert.equal(N({ source: 'Netflix' }), 'Netflix'); assert.equal(N({ app_id: 'com.shahid.nettv' }), 'Shahid'); assert.equal(N({ source: 'HDMI 1' }), 'HDMI 1'); assert.equal(N({}), '');
+  for (const a of [{ app_id: 'com.google.android.apps.tv.launcherx' }, { app_id: 'com.amazon.tv.launcher', app_name: 'Home' }, { app_name: 'Roku' }, { source: 'Home' }, { app_id: 'com.google.android.apps.tv.dreamx', app_name: 'Ambient' }, { app_name: 'Android TV Home' }]) assert.equal(N(a), null, JSON.stringify(a));
+  assert.equal(N({ app_name: 'Home Assistant' }), 'Home Assistant');
+  assert.ok(appKey('YouTube time') === appKey('youtube') && appKey('YouTube Kids') !== appKey('YouTube') && appKey('Disney+') !== appKey('Disney') && appKey('شاهد') === 'شاهد' && appKey('Time') === 'time');
+});
+
+test('Apps used today: the time of each app, and the share of its own limit, of the daily limit or of the day', () => {
+  const M = 60e3, H = 60 * M, t0 = 1e12, yt = { app_name: 'YouTube' }, nf = { app_name: 'Netflix' }, at = (m, s, a) => ({ s, a, t: t0 + m * M });
+  const A = appTimes([at(-30, 'playing', yt), at(20, 'paused', yt), at(30, 'idle', yt), at(60, 'on', { app_id: 'com.google.android.tvlauncher' }), at(70, 'playing', nf), at(100, 'off', {}), at(110, 'playing', yt)], t0, t0 + 2 * H);
+  assert.deepEqual([...A.values()], [{ name: 'YouTube', sec: 30 * 60, now: true }, { name: 'Netflix', sec: 30 * 60, now: false }], 'from midnight, the last one until now; paused is not watched');
+  assert.deepEqual([...appTimes([], t0, t0 + H)], []);
+  assert.deepEqual(historyRows([{ s: 'on', a: yt, lu: 5 }, { s: 'off', lu: 9, lc: 7 }]), [{ s: 'on', a: yt, t: 5000 }, { s: 'off', a: yt, t: 9000 }]);
+  const T = { tv: A, tv2: new Map([['youtube', { name: 'YouTube', sec: 20 * 60, now: false }]]) }, V = { day: 2 * 3600, yt: 3600, off: null };
+  const L = (limits, used = () => null) => appList('tv', T, limits, { used, lim: id => V[id] }), pct = r => r.rows.map(x => [x.name, Math.round(x.pct), x.own]);
+  const day = { app: null, name: 'Kids', timer: 'sensor.k', limit: 'day', tvs: ['tv'] }, own = { app: 'YouTube', name: null, timer: null, limit: 'yt', tvs: [] };
+  assert.deepEqual(pct(L([])), [['YouTube', 50, false], ['Netflix', 50, false]]); assert.equal(L([]).lim, null); assert.equal(L([]).total, 60 * 60);
+  assert.deepEqual(pct(L([day])), [['YouTube', 25, false], ['Netflix', 25, false]]);
+  assert.deepEqual(pct(L([day, own])), [['YouTube', 83, true], ['Netflix', 25, false]], 'its own limit, on every TV it covers (30 + 20 min of 1 h)');
+  assert.deepEqual(pct(L([day, { ...own, tvs: ['tv'] }])), [['YouTube', 50, true], ['Netflix', 25, false]]);
+  assert.deepEqual(pct(L([day, { ...own, timer: 'sensor.y' }], () => 2700))[0], ['YouTube', 75, true], 'its own sensor counts');
+  assert.deepEqual(pct(L([day, { ...own, app: null, name: 'YouTube time' }]))[0], ['YouTube', 83, true], 'named like the app');
+  assert.deepEqual(pct(L([day, { ...own, limit: 'off' }]))[0], ['YouTube', 25, false], 'no limit picked today');
+  assert.equal(L([{ ...own, app: null, name: 'Netflix', tvs: ['tv2'] }]).lim, null, 'a limit of another TV');
+  assert.equal(L([{ ...day, limit: 'yt', tvs: [] }, day]).lim, 7200, 'the one linked to this TV first');
+  assert.equal(L([{ ...own, app: 'Shahid' }]).lim, null, 'an app\'s limit is never the TV\'s');
+  // a tracker: its sensor's number is the total, on every TV it counts; the apps left out come last, dimmed
+  const trk = { app: null, name: 'Kids', timer: 'sensor.k', limit: 'day', tvs: ['tv', 'tv2'], tracker: 'binary_sensor.k', count: { how: 'except', keys: ['youtube'] } }, R = L([trk], () => 1900);
+  assert.deepEqual([R.total, R.lim, R.tvs, R.rows.map(x => [x.name, x.sec, x.counted, x.pct])], [1900, 7200, ['tv', 'tv2'], [['Netflix', 1800, true, 25], ['YouTube', 3000, false, null]]]);
+  assert.equal(L([trk]).total, 1800, 'its sensor unavailable: the apps that count, added up');
+  assert.deepEqual(L([trk, own]).rows.map(x => [x.name, x.counted, x.own, Math.round(x.pct)]), [['Netflix', true, false, 25], ['YouTube', false, true, 83]], 'left out of the total, but with its own limit');
+  assert.deepEqual([L([{ ...trk, limit: null }]).lim, L([{ ...trk, limit: null }], () => 60).total], [null, 60], 'no limit picker');
+  assert.equal(L([day, trk], () => 60).total, 60, 'next to a sensor of one\'s own: the tracker');
+  assert.equal(L([{ ...trk, limit: null }, day], () => 60).total, 3600, 'the screen time with a limit is the day\'s');
+});
+
+test('Apps used today: system screens and broken names that do not count are left out; those that count stay', () => {
+  const noise = a => isNoise(a, appOf(a)), M = 60e3, t0 = 1e12;
+  for (const a of [{ app_id: 'ipt}', source: 'ipt}' }, { app_id: 'com.android.tv.settings', source: 'Paramètres' }, { source: 'Settings' }, { app_id: 'com.google.android.katniss' }, { app_id: 'com.tabdeveloper.tvoverlay' }, { app_id: 'android', app_name: 'Android System' }, { app_id: 'com.amazon.tv.settings.v2' }, { app_name: 'unknown' }]) assert.equal(noise(a), true, JSON.stringify(a));
+  for (const a of [{ app_id: 'com.netflix.ninja' }, { app_id: 'com.android.vending', source: 'Play Store' }, { source: 'HDMI 1' }, { source: '9' }, { app_name: 'شاهد' }, { app_id: 'com.tabdeveloper.player' }, { app_name: 'Home Assistant' }, {}]) assert.equal(noise(a), false, JSON.stringify(a));
+  const at = (m, a) => ({ s: 'on', a, t: t0 + m * M }), T = { tv: appTimes([at(0, { app_name: 'YouTube' }), at(10, { app_id: 'com.netflix.ninja' }), at(15, { app_id: 'ipt}', source: 'ipt}' }), at(20, { app_id: 'com.android.tv.settings', source: 'Settings' })], t0, t0 + 30 * M) };
+  const day = { app: null, name: 'Kids', timer: null, limit: 'day', tvs: ['tv'], count: { how: 'only', keys: ['youtube'] } }, names = L => { const r = appList('tv', T, L, { used: () => null, lim: () => 3600 }); return [r.total, r.rows.map(x => x.name)]; };
+  assert.deepEqual(names([day]), [600, ['YouTube', 'Netflix']]);
+  assert.deepEqual(names([{ ...day, count: undefined }]), [1800, ['YouTube', 'Settings', 'Netflix', 'ipt}']], 'every app counts: the rows add up to the total');
+  assert.deepEqual(names([day, { app: 'Settings', name: null, timer: null, limit: 'x', tvs: [] }])[1], ['YouTube', 'Settings', 'Netflix'], 'one with a limit of its own stays');
+});
+
+test('Screen time tracker: what counts, the helper\'s template, the set-up\'s answers, and its place in the config', async () => {
+  const { countOf, counts, trackTemplate, trackAnswers, trackMark } = await import('../src/sttrack.js');
+  assert.deepEqual([{}, { count: 'only' }, { count: 'except', count_apps: ['Disney+', 'YouTube app', 'youtube'] }, { app: 'Netflix', count: 'except', count_apps: 'YouTube' }].map(countOf),
+    [{ how: 'all', keys: [] }, { how: 'all', keys: [] }, { how: 'except', keys: ['disneyplus', 'youtube'] }, { how: 'only', keys: ['netflix'] }], 'no app picked: all; one app\'s limit counts that app');
+  const c = (how, k) => counts({ how, keys: ['youtube'] }, k);
+  assert.deepEqual([c('all', ''), c('except', 'youtube'), c('except', ''), c('only', 'youtube'), c('only', 'netflix'), c('only', ''), counts(undefined, 'x')], [true, false, true, true, false, false, true]);
+  // the template was compared with appOf / appKey in a real Home Assistant (2024.8 and 2026.12): here, what it is made of
+  const T = trackTemplate(['media_player.a', 'media_player.b'], countOf({ count: 'except', count_apps: ["Kid's Time", 'YouTube'] })), all = trackTemplate(['media_player.a'], countOf({}));
+  assert.ok(T.includes("in ['media_player.a', 'media_player.b'] if states(e) in ['on', 'playing', 'buffering']") && T.includes("k not in ['kids', 'youtube']") && T.endsWith('{{ on.v }}'), 'paused is not watched');
+  assert.ok(T.includes("'com.google.android.youtube.tv': 'youtube'") && T.includes("'com.google.android.youtube.tvkids': 'youtube kids'") && !T.includes('com.netflix'), 'only the packages that matter, YouTube Kids kept apart');
+  assert.ok(!all.includes('set k =') && all.includes('launcher|leanback')); assert.ok(trackTemplate(['a.b'], countOf({ app: 'Plex' })).includes("k in ['plex']"));
+  assert.notEqual(trackMark(T), trackMark(all));
+  const f = (...n) => n.map(name => ({ name })), v = { name: 'Kids', state: '{{ x }}' };
+  assert.deepEqual([trackAnswers(f('name', 'state', 'device_class', 'device_id'), v), trackAnswers(f('state', 'device_id'), { state: '{{ y }}' })], [v, { state: '{{ y }}' }], 'the helper, then its options');
+  const m = buildModel({ panels: { media: { watch_timer: 'sensor.a', watch_tracker: 'binary_sensor.a', watch_count: 'only', watch_count_apps: ['YouTube'], screen_time: [{ watch_timer: 'sensor.b', tv: ['media_player.x', 'media_player.y'], tracker: 'binary_sensor.b' }, { watch_timer: 'sensor.c' }] } } }, { states: {}, entities: {}, devices: {}, areas: {} }).E.media;
+  assert.deepEqual(m.limits.map(x => [x.timer, x.tracker, x.count.how, x.tvs.length, x.limit]), [['sensor.a', 'binary_sensor.a', 'only', 0, null], ['sensor.b', 'binary_sensor.b', 'all', 2, null]]);
+});
+
+test('Screen time: an app\'s limit without a sensor shows no row, but counts for the Apps used today', () => {
+  const E = media => buildModel({ panels: { media } }, { states: {}, entities: {}, devices: {}, areas: {} }).E.media;
+  const m = E({ watch_timer: 'sensor.w', watch_app: 'Netflix', limit_select: 'select.w', screen_time: [{ app: 'YouTube', limit_select: 'select.y' }, { name: 'Kids', watch_timer: 'sensor.k', limit_select: 'select.k', tv: 'media_player.x' }, { name: 'x', watch_timer: 'sensor.z' }] });
+  assert.deepEqual(m.screens.map(x => x.name), ['Netflix', 'Kids', 'x']); assert.equal(m.screens[0].icon, 'mdi:netflix');
+  assert.deepEqual(m.limits.map(x => [x.app, x.name, x.timer, x.limit, x.tvs.join()]), [['Netflix', null, 'sensor.w', 'select.w', ''], ['YouTube', null, null, 'select.y', ''], [null, 'Kids', 'sensor.k', 'select.k', 'media_player.x']]);
+  assert.ok(m.apps && E({}).apps && !E({ apps: false }).apps);
+});
+
+test('door, cabinet and counter materials: the list, default colors, grain that repeats and keeps its size, and the model', () => {
+  assert.equal(doorColor({}), '#6b4423'); assert.equal(doorColor({ main: true }), '#5b3a1e'); assert.equal(doorColor({ material: 'Oak ', main: true }), '#c69c6d'); assert.equal(doorColor({ material: 'cheese', garage: true }), '#cbd5e1');
+  assert.equal(doorMaterial('marble'), null, 'stone is for cabinets and counters'); assert.equal(pieceMaterial({ type: 'block', material: 'Marble ' })[0], 'marble'); assert.equal(pieceMaterial({ type: 'sofa', material: 'oak' }), null); assert.deepEqual([{ type: 'box' }, { type: 'box', material: 'granite' }, { type: 'block', material: 'x' }].map(pieceColor), ['#8b6b45', '#a9a7a6', '#8b6b45']);
+  assert.deepEqual([{ type: 'block' }, { type: 'block', color: '#112233' }, { type: 'block', material: 'oak', top_material: 'marble' }, { type: 'block', material: 'oak' }, { type: 'table' }, { type: 'table', top_material: 'walnut', material: 'metal' }].map(topColor), ['#8b6b45', '#112233', '#efedea', '#c69c6d', '#d8ccb2', '#8a5a3a']); assert.deepEqual([{ type: 'table' }, { type: 'table', material: 'metal' }].map(pieceColor), ['#b7a684', '#b4bac2']);
+  for (const [k, , c] of PIECE_MATERIALS) {
+    assert.match(c, /^#[0-9a-f]{6}$/); const n = 128, g = grain(k, n); if (k === 'painted') { assert.equal(g, null); continue; }
+    assert.equal(g.length, n * n); const mean = g.reduce((a, b) => a + b, 0) / g.length; assert.ok(mean > (k === 'black_granite' ? 110 : 140) && mean < 250, k + ' ' + mean); assert.ok(new Set(g).size > 10, k + ' has a grain');
+    // no seam: the first and last rows differ no more than two rows next to each other (twice, for the pores)
+    const diff = (a, b) => { let s = 0; for (let i = 0; i < n; i++) s += Math.abs(g[a * n + i] - g[b * n + i]); return s / n; };
+    let mid = 0; for (let j = 0; j < n - 1; j++) mid = Math.max(mid, diff(j, j + 1)); assert.ok(diff(n - 1, 0) <= mid * 2 + 1, k + ' seam');
+  }
+  const box = Float32Array.from(Array.from({ length: 6 }, () => [0, 1, 1, 1, 0, 0, 1, 0]).flat()), face = (a, i) => [...a.slice(i * 8, i * 8 + 8)].map(v => Math.round(v * 100) / 100);
+  assert.deepEqual(face(grainUV(box, 0.9, 1.3, 0.06, 'y'), 4), [0, 1.3, 0.9, 1.3, 0, 0, 0.9, 0]); // upright: metres across and up
+  assert.deepEqual(face(grainUV(box, 3, 1.2, 0.05), 4), [1.2, 0, 1.2, 3, 0, 0, 0, 3]); // wide: the grain lies along it
+  const M = buildModel({ house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 4]] }], doors: [{ from: [1, 4], to: [2, 4], material: 'walnut', color: '#ff0000' }, { from: [2.5, 4], to: [3.5, 4], material: 'nope', color: 'nope' }] } }, { states: {} });
+  assert.deepEqual(M.doors.map(d => [d.material, d.color]), [['walnut', 0xff0000], [null, null]]);
+});
+
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');
 
-test('Charging card: the car from the side, drawn from its body style and colour', () => {
+test('Charging card: the car from the side, drawn from its body style and color', () => {
   const bodies = Object.keys(CAR_BODIES), d = b => /class="body" d="([^"]+)"/.exec(carSide({ body: b, color: '#dc2626' }))[1];
   assert.equal(new Set(bodies.map(d)).size, bodies.length, 'each body style has its own outline');
   const m3 = carSide(carModel('tesla_model_3'), true);
-  assert.ok(m3.includes('stop-color="#e8eaec"') && m3.includes('class="roofk"') && /class="cbarf"[^>]*width="64"/.test(m3), 'the colour, the glass roof, charging');
+  assert.ok(m3.includes('stop-color="#e8eaec"') && m3.includes('class="roofk"') && /class="cbarf"[^>]*width="64"/.test(m3), 'the color, the glass roof, charging');
   assert.ok(!/NaN|undefined/.test(bodies.map(b => carSide({ body: b }) + carSide({ body: b, roof: 'black' })).join('')), 'every number drawn');
   assert.ok(carSide({ body: 'suv' }).includes('class="rail"') && !carSide({ body: 'sedan' }).includes('class="rail"'));
 });

@@ -90,6 +90,16 @@ try {
     const secOf = id => { let n = card.shadowRoot.querySelector(`#drawer [data-id="${id}"]`); while (n && !n.classList?.contains('dsec')) n = n.previousElementSibling || n.parentElement; return n?.textContent; };
     return secOf('sensor.living_people') === 'Sensors' && secOf('script.movie_night') === 'Other';
   }));
+  { const r = await p.evaluate(async () => {
+    const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), put = (id, state) => { h.states[id] = { entity_id: id, state, attributes: { friendly_name: id } }; };
+    put('sensor.lounge_person_count', '2'); put('sensor.sam_area', 'Living Room'); put('binary_sensor.lounge_person', 'on'); h.entities['sensor.lounge_person_count'] = { entity_id: 'sensor.lounge_person_count', area_id: 'living_room' };
+    const read = async count => { const c = JSON.parse(JSON.stringify(cfg0)), rm = c.house.rooms.find(r => r.area === 'living_room'); if (count !== undefined) rm.count = count; else c.names = { ...c.names, 'sensor.lounge_person_count': 'Lounge' }; /* the same config again would keep the model made before the sensor was there */ card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; card.setConfig(c); await settle(); card._select('living_room'); await settle();
+      return [...card.shadowRoot.querySelectorAll('#drawer .mrow')].filter(x => /People Detected/.test(x.querySelector('span').textContent) && x.dataset.id !== 'sensor.living_people').map(x => x.dataset.id + '=' + x.querySelector('b').textContent).join(); };
+    const got = [await read(), await read('binary_sensor.lounge_person'), await read(['sensor.sam_area', 'binary_sensor.lounge_person']), await read(false)];
+    for (const id of ['sensor.lounge_person_count', 'sensor.sam_area', 'binary_sensor.lounge_person']) delete h.states[id]; delete h.entities['sensor.lounge_person_count'];
+    card.setConfig(cfg0); card.hass = { ...h, states: { ...h.states }, entities: { ...h.entities } }; await settle(); card._select('living_room'); await settle();
+    return JSON.stringify(got) === JSON.stringify(['sensor.lounge_person_count=2', 'binary_sensor.lounge_person=Detected', 'sensor.sam_area=1', '']) || JSON.stringify(got);
+  }); check('People Detected: found from a person count in the room\'s area; several sensors together; on / off ones say Detected', r === true, r); }
   check('rows get icons from their names: a fan switch, a water heater, a plug named after its device', await p.evaluate(() => {
     const h = window.hassObj, add = (id, n) => { h.states[id] = { entity_id: id, state: 'on', attributes: { friendly_name: n } }; };
     add('switch.bathroom_fan', 'Fan'); add('switch.boiler', 'Water Heater'); add('switch.kettle_plug', 'Kettle'); card.hass = { ...h, states: { ...h.states } };
@@ -218,7 +228,7 @@ try {
       return out;
     });
     const near = (a, b) => Math.abs(a - b) < 0.01;
-    check('light colours: rgb_color read as sRGB (128 → 0.216 linear), a ceiling lamp at 10 % brightness is dim, and two TV lights mix', near(r.colR, 0.2158) && near(r.colB, 1) && near(r.t, 0.15 + 0.85 * 26 / 255) && r.tvR > 0.3 && r.tvB > 0.3 && near(r.tintR, 0.2158), JSON.stringify(r));
+    check('light colors: rgb_color read as sRGB (128 → 0.216 linear), a ceiling lamp at 10 % brightness is dim, and two TV lights mix', near(r.colR, 0.2158) && near(r.colB, 1) && near(r.t, 0.15 + 0.85 * 26 / 255) && r.tvR > 0.3 && r.tvB > 0.3 && near(r.tintR, 0.2158), JSON.stringify(r));
   }
   { // a room with a strip per light (each on its own wall) settles once the strips have faded in: the 3D view stops
     // drawing at full speed (strips / spots drawn per light used to count as still changing for as long as they were on)
@@ -246,7 +256,7 @@ try {
       const out = { tint: row?.classList.contains('tint'), lc: row?.style.getPropertyValue('--lc'), offTint: off ? off.classList.contains('tint') : false };
       card._select(null); return out;
     });
-    check('a light\'s row takes the bulb\'s colour while it is on (rows of lights that are off stay plain)', r.tint && r.lc === 'rgb(255,170,90)' && !r.offTint, JSON.stringify(r));
+    check('a light\'s row takes the bulb\'s color while it is on (rows of lights that are off stay plain)', r.tint && r.lc === 'rgb(255,170,90)' && !r.offTint, JSON.stringify(r));
   }
   { // the same colour everywhere else a light shows: the Media tab's TV light (row, slider, pill), a light among the Media card's
     // buttons, a light in a room's furniture rows, the room label's bulb icon and the lamp's badge in the 3D view
@@ -270,7 +280,7 @@ try {
       return out;
     });
     const C = 'rgb(255,170,90)';
-    check('the Media tab\'s TV light, a light button, furniture rows, the room label\'s bulb and a lamp\'s badge take the bulb\'s colour (plain when off)', ['row', 'wrap', 'slider', 'button', 'badge'].every(k => r[k] === C) && r.pill?.includes(C) && !!r.label && r.ent && r.off, JSON.stringify(r));
+    check('the Media tab\'s TV light, a light button, furniture rows, the room label\'s bulb and a lamp\'s badge take the bulb\'s color (plain when off)', ['row', 'wrap', 'slider', 'button', 'badge'].every(k => r[k] === C) && r.pill?.includes(C) && !!r.label && r.ent && r.off, JSON.stringify(r));
   }
   { // the light look: a white light's row, slider and words, the "Light on" pill and a button stand out from the white card
     const r = await p.evaluate(async () => {
@@ -709,6 +719,36 @@ try {
     const got = JSON.stringify(out);
     return got === JSON.stringify({ tab: 'media', tv: 'media_player.v_two', shown: 'media_player.v_two', room: null }) || got;
   }); check('a TV piece linked to one of the Media card\'s TVs: a tap in 3D opens the Media tab on that TV', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Media, Apps used today: the button opens the shown TV's apps, read from its history (with attributes); each one's share is of
+    // its own limit when it has one, else of the TV's daily limit; `apps: false` takes the button away
+    const h = window.hassObj, cfg0 = JSON.parse(JSON.stringify(card._config)), TV = 'media_player.w_tv', now = Date.now(), mid = new Date().setHours(0, 0, 0, 0), span = now - mid;
+    const put = (id, state, a = {}, t = mid) => { h.states[id] = { entity_id: id, state, attributes: a, last_changed: new Date(t).toISOString(), last_updated: new Date(t).toISOString() }; };
+    const app = (n, i) => ({ friendly_name: 'Den TV', app_name: n, app_id: i || n });
+    put(TV, 'off', { friendly_name: 'Den TV' }, mid + span * .9); put('input_select.w_day', `${Math.max(1, Math.round(span / 60e3))} min`); put('input_select.w_yt', `${Math.max(1, Math.round(span / 60e3 / 2))} min`);
+    let hist2 = []; const asked = [], hist = [['off', {}, 0], ['on', app('Home', 'com.google.android.tvlauncher'), .1], ['playing', app('YouTube'), .2], ['playing', app('Netflix'), .6], ['off', {}, .9]].map(([s, a, f]) => ({ s, a, lu: (mid + f * span) / 1000 }));
+    const callWS = m => (m.type === 'history/history_during_period' && m.entity_ids?.includes(TV) ? (asked.push(m), Promise.resolve({ [TV]: hist, 'binary_sensor.w_trk': hist2 })) : h.callWS(m));
+    const media = { player: [TV], screen_time: [{ name: 'Den', watch_timer: 'sensor.w_none', limit_select: 'input_select.w_day' }, { app: 'YouTube', limit_select: 'input_select.w_yt' }] };
+    const go = async m => { card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), media: m } }); card.hass = { ...h, states: { ...h.states }, callWS }; await settle(); };
+    const tab0 = card._tab; card._setTab('media'); await go(media);
+    const btn = () => card.shadowRoot.querySelector('#media [data-kind^="apps:"]'); btn()?.click(); await new Promise(r => setTimeout(r, 150)); await settle();
+    const rows = [...card.shadowRoot.querySelectorAll('#sheet .apu')].map(x => [x.querySelector('b').textContent, parseInt(x.querySelector('.apct').textContent), /own limit/.test(x.textContent)]);
+    const near = (a, b) => Math.abs(a - b) <= 3, long = span > 3600e3; // just after midnight the shares are too coarse to compare
+    const ok = { rows: !long || (rows.length === 2 && rows[0][0] === 'YouTube' && near(rows[0][1], 80) && rows[0][2] && rows[1][0] === 'Netflix' && near(rows[1][1], 30) && !rows[1][2]),
+      asked: asked.length === 1 && asked[0].no_attributes === false && asked[0].minimal_response === false, label: card.shadowRoot.querySelector('#sheet .sheet').getAttribute('aria-label') === 'Apps used today' };
+    // with a tracker: its sensor's number is the total, an app left out is folded under Not counted (open until tapped again or the popup is closed); one made today says since when it counts
+    put('sensor.w_trk', '0.5', { unit_of_measurement: 'h', device_class: 'duration' }); hist2 = [{ s: 'on', a: {}, lu: (mid + span * .5) / 1000 }];
+    await go({ player: [TV], screen_time: [{ name: 'Den', tv: TV, watch_timer: 'sensor.w_trk', tracker: 'binary_sensor.w_trk', count: 'except', count_apps: ['Netflix'], limit_select: 'input_select.w_day' }] });
+    card._closeSheet(); btn()?.click(); await new Promise(r => setTimeout(r, 150)); await settle(); const sh = card.shadowRoot.querySelector('#sheet');
+    const more = () => sh.querySelector('[data-act=apumore]'), n = () => sh.querySelectorAll('.apu').length, st = () => [n(), more().textContent, more().getAttribute('aria-expanded')].join();
+    const f = [st()]; more().click(); f.push(st()); card._renderInfo(); f.push(st()); more().click(); f.push(st()); more().click(); card._closeSheet(); btn().click(); await settle(); f.push(st()); more().click();
+    ok.fold = !long || f.join(' ') === '1,Not counted (1),false 2,Show less,true 2,Show less,true 1,Not counted (1),false 1,Not counted (1),false'; if (!ok.fold) ok.foldGot = f.join(' ');
+    ok.trk = !long || (sh.querySelector('.ysum b').textContent === '30 min' && [...sh.querySelectorAll('.apu')].map(x => [x.querySelector('b').textContent, x.classList.contains('off'), /Not counted/.test(x.textContent), !!x.querySelector('.apct')].join()).join(' ') === 'YouTube,false,false,true Netflix,true,true,false' && /counted since/.test(sh.textContent) && asked[asked.length - 1].entity_ids.includes('binary_sensor.w_trk'));
+    card._closeSheet(); await go({ ...media, apps: false }); ok.off = !btn();
+    for (const id of [TV, 'input_select.w_day', 'input_select.w_yt', 'sensor.w_trk']) delete h.states[id];
+    card.setConfig(cfg0); card._setTab(tab0); card.hass = { ...h, states: { ...h.states } }; await settle();
+    return Object.values(ok).every(Boolean) || JSON.stringify({ ok, rows });
+  }); check('media: Apps used today lists the TV\'s apps from its history, with the share of their own or the daily limit; a tracker\'s number is the total; what doesn\'t count is folded; apps: false hides it', r === true, r); }
   check('no page errors (card, part 1)', !p.errors.length, p.errors.join(' | '));
   await p.close();
   }
@@ -1031,7 +1071,7 @@ try {
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('tabs: a swipe on the footer or the empty space under the cards changes tab, not one on the header', r === true, r); }
   await p.evaluate(() => card._setTab('car')); await p.waitForTimeout(150);
-  check('EV charging card on the Car tab: name, charging power, battery and range, colour', await p.evaluate(() => {
+  check('EV charging card on the Car tab: name, charging power, battery and range, color', await p.evaluate(() => {
     const c = card.shadowRoot.getElementById('car'), t = c?.textContent || '', v = card.shadowRoot.getElementById('vehicle')?.textContent || '';
     return c.style.display !== 'none' && v.includes('Model Y') && t.includes('7.20') && t.includes('64%') && t.includes('310') && !!c.querySelector('stop[stop-color="#dc2626"]');
   }));
@@ -1053,6 +1093,51 @@ try {
     card.setConfig(c0); await settle(); card._setTab('car'); await wait(150);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Car tab: the Charging card draws the picked model from the side; each card has its own switch (all off: no Car tab)', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Charging: energy and cost worked out from the charger's meter and the Energy settings' price; a tap on one opens the
+    // charging history (Charges / Months / Years), the month counted from its start day; own sensors stay when picked
+    const R = card.shadowRoot, out = {}, c0 = card._config, h0 = window.hassObj, H = 3600e3, q = s => R.querySelector(s), txt = s => (q(s)?.textContent || '').replace(/\s+/g, ' ');
+    const until = async f => { for (let i = 0; i < 60 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); };
+    // 4 kWh in two hours, 2, 40 and 400 days ago
+    const h = Math.floor(Date.now() / H) * H, at = [2, 40, 400].flatMap(d => [h - d * 24 * H, h - d * 24 * H + H]), asked = [];
+    const callWS = async m => {
+      if (m.type === 'energy/get_prefs') return { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.g', number_energy_price: 0.5 }], flow_to: [] }], device_consumption: [] };
+      if (m.type !== 'recorder/statistics_during_period') return h0.callWS(m);
+      asked.push(m); const a = Date.parse(m.start_time), e = Date.parse(m.end_time);
+      return { 'sensor.wb_total': m.period === '5minute' ? [] : at.filter(t => t >= a && t < e).map(t => ({ start: t, change: 2 })) };
+    };
+    const en = { ...h0.entities, 'switch.ev_charger': { entity_id: 'switch.ev_charger', device_id: 'wb' }, 'sensor.wb_total': { entity_id: 'sensor.wb_total', device_id: 'wb' } };
+    const hs = { ...h0, callWS, entities: en, devices: { ...h0.devices, wb: { id: 'wb', name: 'Wallbox' } }, states: { ...h0.states, 'switch.ev_charger': { ...h0.states['switch.ev_charger'], state: 'off' },
+      'sensor.wb_total': { entity_id: 'sensor.wb_total', state: '900', attributes: { friendly_name: 'Wallbox Total', device_class: 'energy', state_class: 'total_increasing', unit_of_measurement: 'kWh' } } } };
+    const { energy_per_charge, energy_month, ...own } = c0.panels.car;
+    const set = async o => { card._eprefs = undefined; card.hass = hs; card.setConfig({ ...c0, panels: { ...c0.panels, car: { ...own, ...o } } }); card.hass = hs; await settle(); card._setTab('car'); return until(() => q('#car [data-kind="carhist:charge"]')); };
+    out.shown = await set({ month_start_day: 16 });
+    out.last = /Last charge/.test(txt('#car [data-kind="carhist:charge"]')) && /4\.0kWh/.test(txt('#car [data-kind="carhist:charge"]')) && /2\.00/.test(txt('#car [data-kind="carhist:charge"]'));
+    out.from16 = /16/.test(txt('#car [data-kind="carhist:month"] .efrom'));
+    q('#car [data-kind="carhist:charge"]').click(); out.opens = await until(() => card._cc.deep === true) && /Charging history/.test(txt('.sheet .sh-h'));
+    const rows = () => [...R.querySelectorAll('.sheet .cchl .mrow')];
+    out.three = rows().length === 3 && R.querySelectorAll('.sheet .cchc .cchb').length === 3;
+    rows()[2].click(); await settle(); out.picked = rows()[2].classList.contains('on') && !rows()[0].classList.contains('on') && !!q('.sheet .cchc g.sel');
+    q('.sheet [data-act="cchv"][data-k="month"]').click(); await settle(); out.months = rows().length === 12 && /16/.test(rows()[0].textContent) && rows().filter(x => /1 charge/.test(x.textContent)).length === 2;
+    q('.sheet [data-act="cchv"][data-k="year"]').click(); await settle(); out.years = rows().length >= 2 && rows().reduce((a, x) => a + parseFloat(x.querySelector('.cchv').textContent), 0) === 12;
+    { // a long list: 10 at a time; a bar picked further down brings its row
+      const keepL = card._cc.items.charge, n = []; card._cc.items.charge = Array.from({ length: 35 }, (_, i) => ({ ...keepL[0], s: keepL[0].s - i * 864e5, e: keepL[0].e - i * 864e5 }));
+      const more = () => q('.sheet [data-act="ccmore"]'); q('.sheet [data-act="cchv"][data-k="charge"]').click(); await settle(); n.push(rows().length, more().textContent);
+      q(`.sheet .cchc .hit[data-s="${card._cc.items.charge[11].s}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); await settle(); n.push(rows().length); card._ccSel = {}; card._renderInfo();
+      for (let i = 0; i < 3; i++) { more().click(); await settle(); n.push(rows().length); if (i === 1) n.push(more().textContent); } n.push(!more());
+      out.more = JSON.stringify(n) === JSON.stringify([10, 'Show 10 more', 20, 20, 30, 'Show 5 more', 35, true]) || (out.moreGot = JSON.stringify(n), false);
+      card._cc.items.charge = keepL; card._renderInfo(); await settle(); }
+    out.source = [...R.querySelectorAll('.sheet .mrow[data-act="more"]')].some(x => x.dataset.id === 'sensor.wb_total');
+    out.noNull = asked.every(m => m.statistic_ids.length && m.statistic_ids.every(Boolean));
+    card._closeSheet();
+    // an energy sensor of the user's: its own number, at the average price; it stays in the popup
+    await set({ energy_month: 'sensor.ev_month_energy' }); out.own = /186kWh/.test(txt('#car [data-kind="carhist:month"]')) && !q('#car .efrom');
+    q('#car [data-kind="carhist:month"]').click(); await settle(); out.ownRow = !!q('.sheet .mrow[data-id="sensor.ev_month_energy"]'); card._closeSheet();
+    // no meter and no statistics: the sensors open as before
+    card._cc = null; card._eprefs = undefined; card.hass = h0; card.setConfig(c0); card.hass = h0; await settle(); card._setTab('car'); await settle();
+    out.plain = q('#car .kpis [data-act="more"]')?.dataset.id === 'sensor.ev_charge_energy';
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('Charging: energy and cost from the charger\'s meter and the Energy price; a tap opens the charging history (charges, months from the start day, years); own sensors stay', r === true, r); }
   { const r = await p.evaluate(async () => {
     // the Car tab: the car card (brand, picture, tyres, battery, actions), Climate & comfort (seat steps) and the device's entities found
     const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), C = card._model.E.car;
@@ -1138,6 +1223,35 @@ try {
     });
     check('glass doors: a glass door swings; a sliding glass door slides its pane open (no swing) with its sensor', r.styles?.[0] === 'sliding' && r.styles[1] === 'glass' && r.slideRoll && r.slideAng === 0 && r.glassAng !== 0 && r.shut > -0.05 && r.open < -0.3 && r.rot === 0, JSON.stringify(r));
   }
+  { // `color`: the leaf, a glass door's frame, a gate's bars, a garage door's curtain; without it each has its default
+    const r = await p.evaluate(async () => {
+      const keep = JSON.stringify(card._config), c = JSON.parse(keep), D = c.house.doors.slice(0, 5); if (D.length < 5) return { doors: D.length };
+      D.forEach((d, i) => { for (const k of ['gate', 'garage', 'style', 'main', 'color']) delete d[k]; Object.assign(d, [{ color: '#ff0000' }, { color: '#00ff00', style: 'glass' }, { color: '#0000ff', gate: true }, { color: '#ffffff', garage: true }, { color: 'nonsense' }][i]); });
+      card.setConfig(c); await settle({ still: true });
+      const out = card._three.doors.slice(0, 5).map(x => x.mat.color.getHexString()).join();
+      card.setConfig(JSON.parse(keep)); await settle({ still: true }); return out;
+    });
+    check('doors, gates and garage doors take their `color`; one that can\'t be read keeps the default', r === 'ff0000,00ff00,0000ff,ffffff,6b4423', JSON.stringify(r));
+  }
+  { // `material`: its grain on every kind of door, one picture a material; painted is smooth; `color` tints it
+    const r = await p.evaluate(async () => {
+      const keep = JSON.stringify(card._config), c = JSON.parse(keep), D = c.house.doors.slice(0, 6); if (D.length < 6) return { doors: D.length };
+      D.forEach((d, i) => { for (const k of ['gate', 'garage', 'style', 'main', 'color']) delete d[k]; Object.assign(d, [{ material: 'oak' }, { material: 'oak', gate: true, color: '#ff0000' }, { material: 'planks', garage: true }, { material: 'metal', style: 'sliding' }, { material: 'painted' }, {}][i]); });
+      card.setConfig(c); await settle({ still: true });
+      const m = card._three.doors.slice(0, 6).map(x => x.mat), out = [m.map(x => x.color.getHexString() + (x.map ? '+' : '')).join(), m[0].map === m[1].map, m[0].map !== m[2].map, m[3].metalness].join(' ');
+      card.setConfig(JSON.parse(keep)); await settle({ still: true }); return out;
+    });
+    check('doors, gates and garage doors take their `material`: its color and grain, tinted by `color`', r === 'c69c6d+,ff0000+,9a7048+,b4bac2+,f1f1ee,6b4423 true true 0.4', JSON.stringify(r));
+    const f = await p.evaluate(async () => {
+      const keep = JSON.stringify(card._config), c = JSON.parse(keep); const P = (type, x, o) => ({ type, x, z: 1, w: 0.5, d: 0.5, h: 0.9, ...o });
+      c.house.rooms[0].furniture = [P('block', 1, { material: 'marble' }), P('box', 2, { material: 'oak', color: '#ff0000' }), P('box', 3, { material: 'painted' }), P('block', 4, {}), P('sofa', 5, { material: 'oak' }), P('block', 6, { material: 'oak', top_material: 'marble' }), P('block', 7, { top: '#00ff00' }), P('table', 8, { top_material: 'granite', material: 'metal' }), P('table', 9, {}), ...['n', 'e', 's', 'w'].map((facing, i) => P('table', 11 + 2 * i, { style: 'wall', facing, w: 'ew'.includes(facing) ? 1.2 : 0.8, d: 'ew'.includes(facing) ? 0.8 : 1.2, top_material: 'black_granite', material: 'walnut' }))]; card.setConfig(c); await settle({ still: true });
+      const span = (i, o) => { const M = card._three.pick.filter(m => m.userData.fi === card._model.furniture[i].idx), f = card._model.furniture[i], [cx, cz] = card._three.w(f.x, f.z), g = M[0].geometry; g.computeBoundingBox(); const b = g.boundingBox, near = (a, b) => Math.abs(a - b) < 0.002, x = [b.min.x + M[0].position.x - cx, b.max.x + M[0].position.x - cx], z = [b.min.z + M[0].position.z - cz, b.max.z + M[0].position.z - cz];
+        const [ox, oz] = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }[o], leg = M[2].position, up = M[1].position; return M.length === 4 && near(x[0], -f.w / 2) && near(x[1], f.w / 2) && near(z[0], -f.d / 2) && near(z[1], f.d / 2) && near(M[0].position.y + b.max.y, 0.9) && (leg.x - cx) * ox + (leg.z - cz) * oz > 0.2 && (up.x - cx) * ox + (up.z - cz) * oz < -0.55; };
+      const at = i => card._three.pick.filter(m => m.userData.fi === card._model.furniture[i].idx).map(m => m.material), k = card._model.furniture.findIndex(x => x.type === 'block'), walls = ['n', 'e', 's', 'w'].map((o, i) => span(k + 9 + i, o)).join(), out = [0, 1, 2, 3].map(i => at(k + i)[0]).map(m => m.color.getHexString() + (m.map ? '+' : '')).join() + ' ' + at(k + 4).some(m => m.map) + ' ' + [5, 6, 7, 8].map(i => at(k + i).slice(0, 2).map(m => m.color.getHexString() + (m.map ? '+' : '')).join('/')).join() + ' ' + walls;
+      card.setConfig(JSON.parse(keep)); await settle({ still: true }); return out;
+    });
+    check('a cabinet and a counter take their `material` too, stone included, and a top of its own (a table: top and legs), a table on the wall comes out of it on its leg; other furniture does not', f === 'efedea+,ff0000+,f1f1ee,8b6b45 false c69c6d+/efedea+,8b6b45/00ff00,a9a7a6+/b4bac2+,d8ccb2/b7a684 true,true,true,true', JSON.stringify(f));
+  }
   { // door_flash: false: an open door is shown open without the red pulse (default: it pulses)
     const r = await p.evaluate(async () => {
       // the test before put the house back, which builds a new 3D view: wait for it (a slow machine takes longer)
@@ -1188,6 +1302,30 @@ try {
     const row = card.shadowRoot.querySelector('#security .dv [data-k="sensor.gate_cam_gate_state"]'); card._setTab('home');
     return !!row && row.classList.contains('open') && row.textContent.includes('Gate');
   }));
+  // Cameras: the last face recognised, from the sensors' history once they are back to None
+  { const r = await p.evaluate(async () => {
+    const c0 = card._config, H = window.hassObj, id = 'sensor.driveway_last_recognized_face', now = Date.now(), sec = m => (now - m * 60e3) / 1000, out = [];
+    const read = () => card.shadowRoot.querySelector('#cams .ch .pill')?.textContent || '', wait = ms => new Promise(r => setTimeout(r, ms));
+    card.setConfig({ ...c0, panels: { ...(c0.panels || {}), security: { cameras: ['camera.driveway'], face: id } } }); await settle();
+    const run = async (pts, state = 'None') => { card._sn = null; card._snLive = {};
+      card.hass = { ...H, states: { ...H.states, [id]: { ...H.states[id], state, last_changed: new Date(now - 10 * 60e3).toISOString() } }, callWS: async m => m.type === 'history/history_during_period' && m.entity_ids.includes(id) ? { [id]: pts } : H.callWS(m) };
+      card._setTab('security'); card._rerender('cams'); await wait(700); out.push(read()); };
+    await run([{ s: 'None', lu: sec(600) }, { s: 'Sam <b>', lu: sec(12) }, { s: 'None', lu: sec(10) }]);
+    await run([{ s: 'None', lu: sec(600) }]);
+    await run([], 'Noor');
+    card._sn = null; card._snLive = {}; card.setConfig(c0); card.hass = H; card._setTab('home'); await settle();
+    return out.join(' | ');
+  }); check('Cameras: the badge keeps the last face recognised and how long ago; “No face” only when there was none', r === 'Sam <b> · 12 min | No face | Noor · 10 min', r); }
+  // …and each camera's person, car and motion tags and its last number plate, from another brand's sensors on its device
+  { const r = await p.evaluate(async () => {
+    const c0 = card._config, H = window.hassObj, now = Date.now(), at = new Date(now - 5 * 60e3).toISOString(), D = 'dev_gatecam', E2 = {}, S2 = {};
+    for (const [id, state] of [['camera.gatecam_fluent', 'idle'], ['binary_sensor.rl_9_person', 'on'], ['binary_sensor.rl_9_vehicle', 'on'], ['binary_sensor.rl_9_motion', 'on'], ['sensor.rl_9_license_plate', 'None']]) {
+      S2[id] = { entity_id: id, state, attributes: { friendly_name: id }, last_changed: at }; E2[id] = { entity_id: id, device_id: D }; }
+    const h = { ...H, states: { ...H.states, ...S2 }, entities: { ...H.entities, ...E2 }, callWS: async m => m.type === 'history/history_during_period' && m.entity_ids.includes('sensor.rl_9_license_plate') ? { 'sensor.rl_9_license_plate': [{ s: '12-34567', lu: now / 1000 - 1200 }, { s: 'None', lu: now / 1000 - 300 }] } : H.callWS(m) };
+    card.hass = h; card.setConfig({ ...c0, panels: { ...(c0.panels || {}), security: { cameras: ['camera.gatecam_fluent'] } } }); card.hass = h; card._setTab('security'); await settle(); await new Promise(r => setTimeout(r, 700));
+    const c = card.shadowRoot.querySelector('#cams .cam'), out = [c.querySelector('.live').textContent, ...[...c.querySelectorAll('.tag')].map(x => x.textContent), c.querySelector('.cam-bot span')?.textContent, card.shadowRoot.querySelectorAll('#cams .ch .pill').length].join(' | ');
+    card._sn = null; card._snLive = {}; card.hass = H; card.setConfig(c0); card.hass = H; card._setTab('home'); await settle(); return out;
+  }); check('Cameras: another brand’s person, car and motion show, and the last number plate stays with how long ago', r === 'MOTION | Person | Car | 12-34567·20 min | 0', r); }
   // Doors: a 24-hour timeline from Home Assistant's history; Show details opens more in the same rows (doors_view: both /
   // timeline / list; doors_timeline: fill / aligned)
   {
@@ -1197,7 +1335,7 @@ try {
       el.setConfig(cfg); card.remove(); document.body.appendChild(el); window.card = el;
       const H = window.hassObj, now = Date.now(), sec = m => (now - m * 60e3) / 1000; window.histAsks = [];
       // every door: open 3 h ago for 4 min, and 20 min ago for 1 min
-      el.hass = { ...H, callWS: async m => { if (m.type !== 'history/history_during_period') return H.callWS(m); window.histAsks.push(m);
+      el.hass = { ...H, callWS: async m => { if (m.type !== 'history/history_during_period') return H.callWS(m); if (!m.entity_ids.some(x => /face/.test(x))) window.histAsks.push(m); // the doors' (the face badge asks too)
         return Object.fromEntries(m.entity_ids.map(id => [id, [{ s: 'off', lu: sec(1440) }, { s: 'on', lu: sec(180) }, { s: 'off', lu: sec(176) }, { s: 'on', lu: sec(20) }, { s: 'off', lu: sec(19) }]])); } };
       await new Promise(r => setTimeout(r, 200)); el._setTab('security'); await new Promise(r => setTimeout(r, 400));
     }, [view, bars]);
@@ -1432,7 +1570,7 @@ try {
     el.editMode = false; return quick && later || JSON.stringify({ quick, later });
   }) === true);
   check('nothing is loaded from outside (fonts are bundled)', !p.outside.length, p.outside.join(' '));
-  check('a °F home: 72 °F is the colour of 22 °C (comfortable), not of a heat wave', await p.evaluate(async () => {
+  check('a °F home: 72 °F is the color of 22 °C (comfortable), not of a heat wave', await p.evaluate(async () => {
     const h = window.hassObj, col = async (t, unit) => { card.hass = { ...h, config: { ...(h.config || {}), unit_system: { temperature: unit } }, states: { ...h.states, 'sensor.living_room_temperature': { ...h.states['sensor.living_room_temperature'], state: String(t) } } }; await new Promise(r => setTimeout(r, 200)); card._select('living_room'); await new Promise(r => setTimeout(r, 200)); return card.shadowRoot.querySelector('#drawer .dstats b')?.style.color; };
     const f = await col(71.6, '°F'), c = await col(22, '°C'), hot = await col(71.6, '°C'); card._select(null); card.hass = h;
     return f && f === c && f !== hot;
@@ -1609,6 +1747,37 @@ try {
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('kitchen appliances: doors open, windows glow, steam and drums run with their entities; a kettle sits on the counter; a tap opens the piece', r === true, r); }
   check('no page errors (appliances)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+
+  // fireplaces: the flames in 3D and on their own card follow the device's settings, whichever of its entities is linked
+  p = await open('?config=demo');
+  { const r = await p.evaluate(async () => {
+    const { brands } = await import('/test/brands.mjs'), B = brands(), base = window.hassObj, out = {}, calls = (window.calls = []);
+    const mk = (over = {}) => ({ ...base, states: { ...base.states, ...B.states, ...Object.fromEntries(Object.entries(over).map(([k, v]) => [k, { ...B.states[k], ...(typeof v === 'object' ? { ...v, attributes: { ...B.states[k].attributes, ...v.attributes } } : { state: String(v) }) }])) }, entities: { ...base.entities, ...B.entities }, devices: { ...base.devices, ...B.devices }, areas: { ...base.areas, den: { area_id: 'den', name: 'Den' } } });
+    const piece = (x, style, o) => ({ type: 'fireplace', x, z: 0.3, facing: 's', style, ...o });
+    card.setConfig({ ...card._config, house: { rooms: [{ name: 'Den', area: 'den', rects: [[0, 0, 10, 4]], furniture: [piece(1, 'mantel', { entity: 'light.intelli_lights' }), piece(3, 'linear', { entity: 'switch.electric_power' }), piece(5, 'stove', { entity: 'climate.pellet' }), piece(7, 'stove', { lit: true }), piece(9, 'mantel', {})] }] } });
+    card.hass = mk(); await settle();
+    const s = () => card._three, F = i => s().fires[i], R = card.shadowRoot, sheet = () => R.querySelector('#sheet .sheet'), q = x => sheet()?.querySelector(x), txt = () => sheet()?.textContent || '', last = () => JSON.stringify(calls[calls.length - 1] || null), flames = () => sheet().querySelectorAll('.firesvg .fl').length;
+    out.built = s().fires.length === 5 && F(3).S.on && card._model.furniture[4].entities.length === 1; // the one left over follows the only fireplace no piece has (Proflame)
+    out.burns = await until(() => F(0).now?.a > 0.95 && F(0).parts.flames[0].m.visible && F(0).rl.intensity > 0.5);
+    const c = i => F(i).now.c.map(x => x[1].getHexString()), warm = F(0).rl.color; out.warm = warm.r > warm.b * 2; out.two = F(1).now.two > 0.9 && c(1)[0] !== c(1)[1];
+    // higher, lower, another colour, the light, the front burner, out
+    const h0 = F(0).now.h; card.hass = mk({ 'number.intelli_flame_control': 5, 'select.electric_flammenfarbe': 'blue', 'switch.proflame_front_burner': 'on', 'light.electric_oberlicht': 'on' });
+    out.higher = await until(() => F(0).now.h > h0 + 0.2); out.blue = await until(() => F(1).rl.color.b > F(1).rl.color.r * 2); out.front = await until(() => F(4).parts.flames[1].m.visible); out.lamp = await until(() => F(1).parts.lampMat.emissiveIntensity > 1.5);
+    card.hass = mk({ 'binary_sensor.intelli_flame': 'off', 'switch.intelli_flame': 'off' }); out.out = await until(() => !F(0).parts.flames[0].m.visible && F(0).rl.intensity < 0.01 && F(0).parts.pilot.visible && F(0).parts.lampMat.emissiveIntensity > 1);
+    // its card: on asks twice, off does not; the settings
+    card._selectFurn(0); await settle(); out.off = /Hearth/.test(txt()) && /Pilot lit/.test(txt()) && flames() === 0 && /Fan error/i.test(txt()); let n = calls.length; q('[data-op="power"][data-id="switch.intelli_flame"]').click(); out.asks = calls.length === n; q('[data-op="power"][data-id="switch.intelli_flame"]').click(); out.on = /"homeassistant","turn_on".*switch.intelli_flame/.test(last());
+    card.hass = mk(); await settle(); out.card = /Burning/.test(txt()) && /Flame 3 of 5/.test(txt()) && /Goes out at/.test(txt()) && flames() > 0 && !!q('[data-pct="fan.intelli_fan"]') && !!q('[data-bright="light.intelli_lights"]') && /Thermostat/.test(txt());
+    const sl = q('[data-num="number.intelli_flame_control"]'); sl.value = 5; sl.dispatchEvent(new Event('change', { bubbles: true })); out.height = /"number","set_value".*"value":5/.test(last());
+    n = calls.length; q('[data-op="power"][data-id="switch.intelli_flame"]').click(); out.offOnce = calls.length === n + 1 && /turn_off/.test(last());
+    const th = () => q('[data-op="power"][data-id="climate.intelli"]'); n = calls.length; th().click(); out.heatAsks = calls.length === n; th().click(); out.heat = /"climate","turn_on"/.test(last());
+    card._closeSheet(); card._selectFurn(1); await settle(); const sw = [...sheet().querySelectorAll('.fsw .sw')]; out.colours = sw.length === 7 && sw[2].classList.contains('swcur'); sw[3].click(); out.pick = /"select","select_option".*"option":"blue"/.test(last());
+    card._openInfo('dev:pellet'); await settle(); out.stove = /Lighting up/.test(txt()) && /Low fuel/i.test(txt()) && /Temperature/.test(txt()); card._closeSheet();
+    // in the room's panel
+    card._select('den'); await settle(); const rows = [...R.querySelectorAll('#drawer .aprow')].map(x => x.textContent); out.rows = rows.length === 4 && rows.some(x => /Fan error/i.test(x)) && rows.some(x => /Burning/.test(x));
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('fireplaces: flames, their light, colors, embers and lamp follow the settings in 3D and on the card; lighting one asks twice', r === true, r); }
+  check('no page errors (fireplaces)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
   // device cards: each brand's appliances (brands.mjs) in the room panel and in 3D, their cards and what is tapped on them
@@ -1911,8 +2080,45 @@ try {
   check('a door\'s Type: Sliding glass door writes style: sliding (no swing side then), Door removes it', await p.evaluate(() => {
     const d = () => editor._config.house.doors.at(-1), set = v => { const i = editor.querySelector('ha-form select[name=style]'); if (!i) return false; i.value = v; i.dispatchEvent(new Event('change')); return true; };
     if (!set('sliding')) return 'no Type field'; const sl = d().style, side = !!editor.querySelector('ha-form select[name=side]'), head = editor.querySelector('.sh-ditem b')?.textContent;
-    set('glass'); const gl = d().style; set(''); return (sl === 'sliding' && !side && /Sliding glass door/.test(head) && gl === 'glass' && !('style' in d())) || JSON.stringify({ sl, side, head, gl });
+    set('glass'); const gl = d().style; set(editor.querySelector('ha-form select[name=style]').options[0].value); return (sl === 'sliding' && !side && /Sliding glass door/.test(head) && gl === 'glass' && !('style' in d())) || JSON.stringify({ sl, side, head, gl });
   }) === true);
+  { // a door's Colour: the picker shows the default one and saves only another; its code can be copied onto another door, and emptied
+    const r = await p.evaluate(async () => {
+      const D = editor._config.house.doors, d = () => editor._config.house.doors.at(-1), keep = JSON.stringify(D), it = editor._dsel, out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+      const pick = () => editor.querySelector('.sh-ditem ha-form input[name=color]'), code = () => editor.querySelector('.sh-ditem .sh-cols [data-ci]'), fire = (el, v) => { if (v !== undefined) el.value = v; el.dispatchEvent(new Event('change')); };
+      const at = i => { editor._dsel = { k: 'door', i }; editor._render(); };
+      out.def = pick()?.value; fire(editor.querySelector('.sh-ditem ha-form input[name=entity]')); out.none = 'color' in d();
+      const main = v => { const m = editor.querySelector('.sh-ditem ha-form input[name=main]'); m.checked = v; fire(m); }; main(true); out.main = [pick().value, 'color' in d()].join(); main(false);
+      fire(pick(), '#ff0000'); out.red = d().color; out.shown = code().value; fire(code(), '0af'); out.typed = d().color;
+      editor.querySelector('.sh-ditem [data-ccopy]').click(); at(0); editor.querySelector('.sh-ditem [data-cpaste]').click(); out.pasted = editor._config.house.doors[0].color;
+      at(D.length - 1); fire(code(), ''); out.empty = 'color' in d();
+      fire(pick(), '#112233'); fire(pick(), out.def); out.back = 'color' in d();
+      editor._config.house.doors = JSON.parse(keep); editor._dsel = it; editor._emit(); editor._render(); await wait(20);
+      const got = JSON.stringify(out), want = JSON.stringify({ def: '#6b4423', none: false, main: '#5b3a1e,false', red: '#ff0000', shown: '#ff0000', typed: '#00aaff', pasted: '#00aaff', empty: false, back: false });
+      return got === want || got;
+    }); check('a door\'s Color: picked, typed, copied onto another door, back to the default (which is not saved)', r === true, r); }
+  { // two forms one under the other: 24px between them, like the fields of one form; people in the room keeps clear of the box below it
+    const r = await p.evaluate(async () => {
+      const keep = [editor._step, editor._mode, editor._sel, editor._dsel], wait = ms => new Promise(r => setTimeout(r, ms)), bad = []; let n = 0;
+      const look = async (step, mode) => {
+        editor._step = step; if (mode) editor._mode = mode; editor._sel = 0; editor._render(); await wait(50);
+        for (let i = 0; i < 3; i++) { editor.querySelectorAll('details:not([open])').forEach(d => { d.open = true; }); await wait(80); }
+        for (const f of editor.querySelectorAll('ha-form')) {
+          const q = f.nextElementSibling, a = f.getBoundingClientRect(); if (!q || !a.height || !f.children.length) continue; const b = q.getBoundingClientRect(); if (!b.height || b.left >= a.right - 1) continue;
+          n++; const gap = b.top - a.bottom, min = q.tagName === 'HA-FORM' ? 20 : 8; if (gap < min) bad.push(`${step}/${mode || ''}: ${f.textContent.trim().slice(0, 24)} ${Math.round(gap)}`);
+        }
+      };
+      await look('panels'); await look('look'); await look('rooms', 'entities');
+      const any = editor.querySelector('.sh-anyslot'), under = any && editor.querySelector('[data-free]').getBoundingClientRect().top - any.lastElementChild.getBoundingClientRect().bottom;
+      [editor._step, editor._mode, editor._sel, editor._dsel] = keep; editor._panOpen?.clear(); editor._freeOpen = false; editor._render(); await wait(50);
+      return (n > 8 && !bad.length && under >= 12) || JSON.stringify({ n, bad, under });
+    }); check('the editor leaves space between its fields', r === true, r); }
+  { // a door's Material: saved, the picker follows its colour; a colour stays when the material changes; Default removes it
+    const r = await p.evaluate(() => {
+      const d = () => editor._config.house.doors.at(-1), q = n => editor.querySelector(`.sh-ditem ha-form [name=${n}]`), out = [], mat = v => { const s = q('material'); s.value = v; s.dispatchEvent(new Event('change')); out.push([d().material, d().color, q('color').value].join()); };
+      out.push(q('material').options.length); mat('walnut'); mat('metal'); const c = q('color'); c.value = '#ff0000'; c.dispatchEvent(new Event('change')); mat('oak'); editor.querySelector('.sh-ditem .sh-cols [data-cr]').click(); mat(q('material').options[0].value);
+      return out.join(' ') + ('material' in d() ? ' kept' : '');
+    }); check('a door\'s Material: saved with its own color shown, a color of yours stays, Default removes it', r === '8 walnut,,#8a5a3a metal,,#b4bac2 oak,#ff0000,#ff0000 ,,#6b4423', r); }
   { // a window's "Bottom of the glass": a slider (0.75 m by default) that writes the window's 6th item, and drops it at 0.75
     const had = await p.evaluate(() => Array.isArray(editor._config.house.windows) ? editor._config.house.windows.length : null);
     await p.evaluate(() => { editor._dtool = 'window'; editor._dsel = null; editor._render(); }); // nothing selected, so the drag draws
@@ -2025,6 +2231,14 @@ try {
     await p.evaluate(() => editor.querySelector('[data-rlsw]').click());
     check('…All-lights switch (only with the lights_switch option on): off writes lights_switch: false, on removes it', lswHidden && lswOff === false && !('lights_switch' in (await room0())));
     await p.evaluate(() => { delete editor._config.lights_switch; editor._render(); });
+  // a fireplace: its type's fields, the shelf's colour only on a mantelpiece, crystals or logs by type, Always burning only with nothing linked
+  { const r = await p.evaluate(async () => {
+    const keep = JSON.stringify(editor._config), was = [editor._sel, editor._mode], out = {}; editor._sel = 0; const room = editor._config.house.rooms[0]; room.furniture = [{ type: 'fireplace', x: 2, z: 2, w: 1.3, d: 0.42, facing: 's', style: 'mantel' }]; editor._fsel = 0; editor._mode = 'furniture'; editor._render();
+    const f = () => editor._config.house.rooms[0].furniture[0], field = n => editor.querySelector(`.sh-piece ha-form [name=${n}]`), pick = (n, v) => { const x = field(n); x.value = v; x.dispatchEvent(new Event('change')); };
+    out.mantel = !!field('c_top') && !field('y') && !!field('lit') && field('fuel').value === 'logs'; pick('style', 'linear'); out.linear = f().w === 1.5 && !field('c_top') && !!field('y') && field('fuel').value === 'crystals' && f().fuel === undefined;
+    pick('fuel', 'stones'); pick('style', 'stove'); out.kept = f().fuel === 'stones' && f().w === 0.58; f().entity = 'switch.fire'; editor._render(); out.linked = !field('lit');
+    editor._config = JSON.parse(keep); [editor._sel, editor._mode] = was; editor._fsel = null; editor._emit(); editor._render(); return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('a fireplace in the editor: its fields follow its type; what it burns is kept only when picked', r === true, r); }
   { const r = await p.evaluate(async () => {
     // device cards: the option, and what a room's Devices and Furniture say about the appliances found
     const { brands } = await import('/test/brands.mjs'), B = brands(), h = window.hassObj, keep = JSON.stringify(editor._config), out = {};
@@ -2079,6 +2293,13 @@ try {
     await p.evaluate(([k, dk]) => { editor._config.house.rooms = JSON.parse(k); editor._config.house.doors = JSON.parse(dk); editor._goLevel(0); editor._sel = 0; editor._emit(); editor._render(); }, [keep, keepDoors]);
   }
   await p.evaluate(() => { editor._goLevel(0); editor._sel = 0; editor._mode = 'entities'; editor._render(); });
+  check('editor: a room\'s people sensors: any count, on / off or phone sensor is added to People Detected, and removed', await p.evaluate(async () => {
+    const r0 = JSON.stringify(editor._config.house.rooms[0]), R = () => editor._config.house.rooms[0], add = v => { const i = editor.querySelector('.sh-anyslot input[name=people]'); i.value = v; i.dispatchEvent(new Event('change')); };
+    add('binary_sensor.x_person'); add('sensor.x_area'); const got = JSON.stringify(R().count), shown = editor.querySelectorAll('[data-role=count] .sh-ent').length;
+    editor.querySelector('[data-role=count] [data-rm="sensor.x_area"]').click(); const left = JSON.stringify(R().count);
+    editor._config.house.rooms[0] = JSON.parse(r0); editor._emit(); editor._render();
+    return got === '["binary_sensor.x_person","sensor.x_area"]' && shown === 2 && left === '["binary_sensor.x_person"]';
+  }));
   { // two spot lights in one room: each picks its place, a place the other has is greyed out, the other moves on its own
     const keep = await p.evaluate(() => { const r = editor._config.house.rooms[0], k = JSON.stringify(r); r.lights = ['light.living_room', 'light.kitchen', 'light.office']; r.light_fx = { 'light.living_room': 'spots', 'light.kitchen': 'spots' }; editor._render(); return k; });
     const opts = id => p.evaluate(id => { const s = editor.querySelector(`[data-lplace="${id}"]`); return s && [...s.options].map(o => o.value + (o.disabled ? '!' : '') + (o.selected ? '*' : '')).join(); }, id);
@@ -2299,6 +2520,24 @@ try {
     return editor._config.panels.media_server?.jellyfin_tv?.session === 'Living Room TV';
   }));
   { const r = await p.evaluate(async () => {
+    // Car → Charging: the meter, the price and the day a month starts (the Energy card's day unless changed)
+    const out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), P = (editor._config.panels ||= {}), car0 = P.car, en0 = P.energy;
+    const det = () => [...editor.querySelectorAll('details.sh-panel')].find(d => d.querySelector('summary b')?.textContent === 'Car'), inp = n => det().querySelector(`input[name=${n}]`);
+    P.energy = { month_start_day: 16 }; editor._render(); await wait(50); det().open = true; await wait(50);
+    out.fields = !!inp('energy_meter') && !!inp('price') && inp('month_start_day')?.value === '16';
+    const put = (n, v) => { inp(n).value = v; inp(n).dispatchEvent(new Event('change')); };
+    put('month_start_day', '1'); out.first = editor._config.panels.car?.month_start_day === 1;
+    put('month_start_day', '16'); out.same = editor._config.panels.car?.month_start_day === undefined;
+    put('price', 'sensor.my_price'); out.price = editor._config.panels.car?.price === 'sensor.my_price';
+    { // the charging power's name: its field shows once one is picked, and names the entity on this dashboard
+      const nf = () => det().querySelectorAll('.sh-carg')[1].querySelector('input[name=name]'), n0 = JSON.stringify(editor._config.names ?? null);
+      if (inp('power').value) put('power', ''); await wait(50); const none = !nf(); put('power', 'sensor.my_charger_w'); await wait(50); nf().value = 'Wallbox'; nf().dispatchEvent(new Event('change'));
+      out.pname = none && editor._config.names?.['sensor.my_charger_w'] === 'Wallbox' && editor._config.panels.car?.power === 'sensor.my_charger_w' && !('name' in editor._config.panels.car && editor._config.panels.car.name === 'Wallbox');
+      if (n0 === 'null') delete editor._config.names; else editor._config.names = JSON.parse(n0); }
+    const Q = editor._config.panels; if (car0) Q.car = car0; else delete Q.car; if (en0) Q.energy = en0; else delete Q.energy; editor._render(); await wait(50);
+    return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('editor: Car → Charging has the energy meter, the price and Month starts on day (the Energy card\'s unless changed)', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // Energy: one switch for the data source. On (a new dashboard): what Home Assistant's Energy settings hold, and only
     // Current / Meters to leave out / Battery level (and Stored, More rows) to pick. Off: the sensors grouped by kind;
     // More holds the Month / Year switch, which shows its sensors when off. "Show on the Energy tab": one switch each,
@@ -2366,10 +2605,22 @@ try {
     row('first').querySelector('[data-st-del]').click(); await wait(50); out.none = JSON.stringify(editor._config.panels.media ?? null);
     if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep); editor._emit(); editor._render(); await wait(50);
     const base = { watch_timer: 'sensor.tv_watched', watch_name: 'Living room TV' }, one = JSON.stringify({ ...base, limit_select: 'x.limit_select', unblock_switch: 'x.unblock_switch' });
-    const want = { folds: 'tvs,screen,buttons', first: JSON.stringify({ ...base, limit_select: 'x.limit_select', block_switch: 'x.block_switch', unblock_switch: 'x.unblock_switch' }), cleared: one, fresh: true,
+    const want = { folds: 'tvs,screen,apps,buttons', first: JSON.stringify({ ...base, limit_select: 'x.limit_select', block_switch: 'x.block_switch', unblock_switch: 'x.unblock_switch' }), cleared: one, fresh: true,
       list: JSON.stringify([{ name: 'Sara B', watch_timer: 'sensor.sara_watched', block_switch: 'switch.sara_block', limit_selects: ['select.sara_weekend'] }]), picker: 'Weekend', one, none: 'null' };
     return JSON.stringify(out) === JSON.stringify(want) || JSON.stringify(out);
-  }); check('editor, Media: three folds; screen times get a name, entities and more pickers, more are added and removed', r === true, r); }
+  }); check('editor, Media: four folds; screen times get a name, entities and more pickers, more are added and removed', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Media: the Apps used today switch (on: nothing saved), and a screen time for one app: no sensor to create, no block, its limit only
+    const wait = ms => new Promise(r => setTimeout(r, ms)), M = () => editor._config.panels?.media, keep = JSON.stringify(M() ?? null), out = {};
+    (editor._config.panels ||= {}).media = { screen_time: [{ watch_timer: 'sensor.a' }] }; editor._render(); await wait(50);
+    const sw = () => editor.querySelector('[data-media=apps] input[name=apps]'), flip = async v => { sw().checked = v; sw().dispatchEvent(new Event('change')); await wait(30); };
+    out.on = sw()?.checked; await flip(false); out.off = M().apps; await flip(true); out.back = 'apps' in M();
+    const row = () => editor.querySelector('[data-media=screen] [data-screen="0"]'), s = row().querySelector('select[name=app]'); out.first = s.options[1].value; if (![...s.options].some(o => o.value === 'YouTube')) return 'no common apps'; s.value = 'Netflix'; s.dispatchEvent(new Event('change')); await wait(50);
+    out.saved = JSON.stringify(M()); editor._config.panels.media = { screen_time: [{ app: 'Netflix' }] }; editor._render(); await wait(50);
+    out.title = row().querySelector('summary b').textContent; out.block = !!row().querySelector('[name=block_switch]'); out.hint = /TV’s history/.test(row().textContent);
+    if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep); editor._emit(); editor._render(); await wait(50);
+    return JSON.stringify(out) === JSON.stringify({ on: true, off: false, back: false, first: 'Netflix', saved: '{"screen_time":[{"watch_timer":"sensor.a","app":"Netflix"}]}', title: 'Netflix', block: false, hint: true }) || JSON.stringify(out);
+  }); check('editor, Media: Apps used today can be switched off; a screen time can be the limit of one app', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Media: buttons are picked in the editor, then each one gets its name and icon (kept when the list changes)
     const wait = ms => new Promise(r => setTimeout(r, ms)); // the Media panel's own field (the People panel has a "buttons" field too)
@@ -2411,7 +2662,7 @@ try {
     const saved = JSON.stringify({ b: M().buttons, s: M().screen_time });
     for (const k of ['buttons', 'screen_time', 'player']) delete editor._config.panels.media[k]; editor._emit(); editor._render(); await wait(50);
     const got = JSON.stringify({ none, two, saved });
-    const want = JSON.stringify({ none: { btn: null, st: null }, two: { btn: ',media_player.e_one,media_player.e_two', st: ',media_player.e_one,media_player.e_two' },
+    const want = JSON.stringify({ none: { btn: null, st: null }, two: { btn: '__default__,media_player.e_one,media_player.e_two', st: 'media_player.e_one,media_player.e_two' },
       saved: JSON.stringify({ b: [{ entity: 'script.movie', tv: 'media_player.e_two' }], s: [{ tv: 'media_player.e_one' }] }) });
     return got === want || got;
   }); check('editor, Media: the TV of a button or a screen time is picked from the card\'s own TVs only, and the lists follow the TVs picked', r === true, r); }
@@ -2419,12 +2670,12 @@ try {
     // Media → Screen time set-up: Create for this TV (History stats sensor + limit picker), Block / Force Unblock, the automation
     const wait = async (f, n = 100) => { for (let i = 0; i < n; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } return null; };
     const h0 = editor._hass, sent = [], TV = 'media_player.e_kids', step = (step_id, ...n) => ({ type: 'form', flow_id: 'f1', step_id, data_schema: n.map(name => ({ name })) });
-    const steps = [step('state', 'state'), step('options', 'start', 'end', 'duration'), { type: 'create_entry', result: { entry_id: 'en1' } }];
+    const steps = [step('binary_sensor', 'name', 'state', 'device_class'), { type: 'create_entry', result: { entry_id: 'en0' } }, step('state', 'state'), step('options', 'start', 'end', 'duration'), { type: 'create_entry', result: { entry_id: 'en1' } }];
     const mk = admin => ({ ...h0, user: { ...h0.user, is_admin: admin }, services: { ...h0.services, notify: { notify: {}, mobile_app_pixel: {} } },
       states: { ...h0.states, [TV]: { entity_id: TV, state: 'playing', attributes: { friendly_name: 'Kids TV', device_class: 'tv' } } }, entities: { ...h0.entities, [TV]: { entity_id: TV, platform: 'androidtv' } },
       callWS: async m => { if (/create$/.test(m.type)) { sent.push([m.type, m.name]); return { id: m.type.startsWith('input_select') ? 'kids_limit' : /force/.test(m.name) ? 'kids_force' : 'kids_block' }; }
-        return m.type === 'config/entity_registry/list' ? [{ entity_id: 'sensor.kids_today', config_entry_id: 'en1' }] : h0.callWS(m); },
-      callApi: async (m, path, b) => { sent.push([m, path, b]); if (/flow$/.test(path)) return step('user', 'name', 'entity_id', 'type'); if (/flow\/f1$/.test(path)) return steps.shift();
+        return m.type === 'config/entity_registry/list' ? [{ entity_id: 'sensor.kids_today', config_entry_id: 'en1' }, { entity_id: 'binary_sensor.kids_counting', config_entry_id: 'en0' }] : h0.callWS(m); },
+      callApi: async (m, path, b) => { sent.push([m, path, b]); if (/options\/flow$/.test(path)) return step('binary_sensor', 'state', 'device_id'); if (/flow$/.test(path)) return b.handler === 'template' ? { type: 'menu', flow_id: 'f1', step_id: 'user', menu_options: ['binary_sensor'] } : step('user', 'name', 'entity_id', 'type'); if (/flow\/f1$/.test(path)) return steps.shift();
         if (m === 'POST' && path.startsWith('config/automation/config/')) { const s = { ...editor._hass.states, 'automation.kids': { entity_id: 'automation.kids', state: 'on', attributes: { id: path.split('/').pop() } } }; editor.hass = { ...editor._hass, states: s }; } return { result: 'ok' }; } });
     const keep = JSON.stringify(editor._config.panels?.media ?? null), M = () => editor._config.panels.media, q = s => editor.querySelector(`[data-screen="0"] ${s}`);
     editor.hass = mk(false); (editor._config.panels ||= {}).media = { player: [TV], screen_time: [{ name: 'Kids' }] }; editor._render(); await wait(() => q('ha-form'));
@@ -2432,21 +2683,40 @@ try {
     editor.hass = mk(true); editor._render();
     const first = { create: !!await wait(() => q('[data-st-create]')), auto: !!q('[data-st-auto]') };
     q('[data-st-create]').click(); await wait(() => q('details[data-st-auto]'));
-    const made = JSON.stringify(M().screen_time), flow = sent.filter(x => /flow/.test(x[1])).map(x => Object.keys(x[2]).join());
+    const names = el => [...(el?.querySelectorAll('.sh-hae') || [])].map(x => `${x.querySelector('b').textContent}=${x.dataset.ent}`).join(), told = [names(q('.sh-made'))];
+    const made = JSON.stringify(M().screen_time), flow = sent.filter(x => /flow/.test(x[1])).map(x => Object.keys(x[2]).join()), counted = sent.find(x => x[2]?.entity_id)?.[2].entity_id;
+    // other apps: it says so until Update the tracker gives its helper the new template; a sensor of one's own can be replaced by a tracker
+    const mk1 = q('[data-st-setup=make]').textContent; q('select[name=count]').value = 'except'; q('select[name=count]').dispatchEvent(new Event('change')); await wait(() => q('select[name=count_apps]'));
+    q('[data-st-update]').click(); const asks = !!await wait(() => /Pick the apps first/.test(q('.sh-err')?.textContent || ''));
+    M().screen_time[0].count_apps = ['YouTube', 'Plex']; editor._emit(); editor._render(); const stale = /TVs or the apps changed/.test(q('[data-st-setup=make]').textContent);
+    steps.push({ type: 'create_entry' }); sent.length = 0; q('[data-st-update]').click(); await wait(() => /Tracker updated/.test(q('[data-st-setup=make]')?.textContent || ''));
+    const upd = { mk1: /Made by a tracker/.test(mk1), asks, stale, path: sent[0]?.[1], entry: sent[0]?.[2].handler, tpl: /k not in \['plex', 'youtube'\]/.test(sent[1]?.[2].state), said: /Tracker updated/.test(q('[data-st-setup=make]').textContent) };
+    const wt = v => { const i = q('input[name=watch_timer]'); i.value = v; i.dispatchEvent(new Event('change')); };
+    wt('sensor.mine'); await wait(() => q('[data-st-track]')); upd.mine = [!!q('[data-st-track]'), 'tracker' in M().screen_time[0]].join(); wt('sensor.kids_today'); await wait(() => q('[data-st-update]')); upd.back = M().screen_time[0].tracker;
     q('[data-st-toggles]').click(); await wait(() => !q('[data-st-toggles]') && q('details[data-st-auto]'));
     const toggles = [M().screen_time[0].block_switch, M().screen_time[0].unblock_switch].join();
     const opts = [...q('details[data-st-auto]').querySelectorAll('select[name=action] option')].map(o => o.value).join();
     q('button[data-st-auto]').click(); await wait(() => /Automation created/.test(q('details[data-st-auto]')?.textContent || ''));
     const a = sent.find(x => /^config\/automation/.test(x[1])), text = q('details[data-st-auto]').textContent;
     const auto = { path: a?.[1], act: a?.[2]?.actions[0].choose[0].sequence[0].action, update: /Update the automation/.test(text) };
+    // each one made is named, with its id; the list stays (a tap opens one in Home Assistant, a missing one of the user's own says so), and removing the screen time says what is left
+    told.push(names(q('.sh-made:has([data-ent="input_boolean.kids_block"])')), names(q('details[data-st-auto] .sh-made')));
+    let opened = ''; const on = e => { opened = e.detail.entityId; e.stopPropagation(); }; editor.addEventListener('hass-more-info', on); q('[data-st-ents] .sh-ento').click(); editor.removeEventListener('hass-more-info', on);
+    const all = [...q('[data-st-ents]').querySelectorAll('.sh-hae')].map(x => x.dataset.ent).join(); editor._made = new Map(); editor._render(); const gone = [q('.sh-made'), q('[data-ent="input_boolean.kids_block"] .sh-ento').disabled, /not found/.test(q('[data-st-ents]').textContent)];
+    editor.hass = { ...editor._hass, states: { ...editor._hass.states, 'input_select.kids_limit': { entity_id: 'input_select.kids_limit', state: 'No limit', attributes: { friendly_name: 'Kids daily limit' } } } };
+    q('[data-st-del]').click(); await wait(() => editor.querySelector('[data-st-left]')); const left = names(editor.querySelector('[data-st-left]')); editor.querySelector('[data-st-left] .hd .sh-x').click(); const closed = !editor.querySelector('[data-st-left]');
+    const ents = { told, opened, all, gone, left, closed };
     if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep);
     editor.hass = h0; editor._emit(); editor._render(); await new Promise(r => setTimeout(r, 50));
-    const got = JSON.stringify({ guest, first, made, flow, toggles, opts, auto });
-    const want = JSON.stringify({ guest: false, first: { create: true, auto: false }, made: JSON.stringify([{ name: 'Kids', watch_timer: 'sensor.kids_today', limit_select: 'input_select.kids_limit' }]),
-      flow: ['handler,show_advanced_options', 'name,entity_id,type', 'state', 'start,end'], toggles: 'input_boolean.kids_block,input_boolean.kids_force', opts: 'home,pause,off,none',
+    const got = JSON.stringify({ ents, guest, first, made, flow, counted, upd, toggles, opts, auto });
+    const IDS = ['sensor.kids_today', 'binary_sensor.kids_counting', 'input_select.kids_limit', 'input_boolean.kids_block', 'input_boolean.kids_force', 'automation.kids'];
+    const want = JSON.stringify({ ents: { told: ['Kids screen time today=sensor.kids_today,Kids screen time counting=binary_sensor.kids_counting,Kids daily limit=input_select.kids_limit', 'Kids block=input_boolean.kids_block,Kids force unblock=input_boolean.kids_force', 'Screen time: Kids=automation.kids'],
+      opened: 'sensor.kids_today', all: IDS.join(), gone: [null, true, true], left: 'Kids daily limit=input_select.kids_limit,automation.kids=automation.kids', closed: true }, guest: false, first: { create: true, auto: false }, made: JSON.stringify([{ name: 'Kids', tracker: 'binary_sensor.kids_counting', watch_timer: 'sensor.kids_today', limit_select: 'input_select.kids_limit' }]),
+      flow: ['handler,show_advanced_options', 'next_step_id', 'name,state', 'handler,show_advanced_options', 'name,entity_id,type', 'state', 'start,end'], counted: 'binary_sensor.kids_counting',
+      upd: { mk1: true, asks: true, stale: true, path: 'config/config_entries/options/flow', entry: 'en0', tpl: true, said: true, mine: 'true,false', back: 'binary_sensor.kids_counting' }, toggles: 'input_boolean.kids_block,input_boolean.kids_force', opts: 'home,pause,off,none',
       auto: { path: 'config/automation/config/sweet_home_screen_time_sensor_kids_today', act: 'androidtv.adb_command', update: true } });
     return got === want || got;
-  }); check('editor, Media: Create for this TV makes the sensor and limit picker, Block / Force Unblock and the time-limit automation follow (admins only)', r === true, r); }
+  }); check('editor, Media: Create for this TV makes the tracker and limit picker, Update gives it other apps, a sensor of one\'s own stays usable; Block / Force Unblock and the time-limit automation follow (admins only); each is named and stays listed', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Media → Screen time → When the time is up → Also block on the network: its fields, the text to paste, the test, and the Node-RED copy
     const wait = async (f, n = 100) => { for (let i = 0; i < n; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } return null; };
@@ -2912,6 +3182,26 @@ try {
   await p.evaluate(() => settle());
   check('…and the card follows', await p.evaluate(() => card.shadowRoot.querySelectorAll('#modes .tile').length === 2));
   await p.evaluate(() => { editor._step = 'rooms'; editor._render(); });
+  // face recognition sensors in the editor: several, suggested when the cameras don't use them already
+  await p.evaluate(() => { const S = editor._hass.states; S['sensor.street_last_recognized_face'] = { entity_id: 'sensor.street_last_recognized_face', state: 'None', attributes: { friendly_name: 'Street face' }, last_changed: new Date().toISOString() };
+    editor._config.panels = { ...editor._config.panels, security: {} }; editor._step = 'panels'; editor._render(); });
+  await openPanels();
+  check('a face sensor no camera uses is suggested, not the cameras’ own', await p.evaluate(() => { const x = [...editor.querySelectorAll('[data-face]')].map(b => b.dataset.face); return x.join() === 'sensor.street_last_recognized_face' || x.join(); }));
+  await p.evaluate(() => editor.querySelector('[data-face]').click());
+  check('…adding it keeps the cameras’ own', await p.evaluate(() => { const f = JSON.stringify(editor._config.panels.security); return f === '{"face":["sensor.driveway_last_recognized_face","sensor.street_last_recognized_face"]}' || f; }));
+  await openPanels();
+  await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=face]'); i.value = 'sensor.street_last_recognized_face'; i.dispatchEvent(new Event('change')); });
+  check('…one is stored as a plain entity', await p.evaluate(() => { const f = JSON.stringify(editor._config.panels.security); return f === '{"face":"sensor.street_last_recognized_face"}' || f; }));
+  await p.evaluate(() => { delete editor._hass.states['sensor.street_last_recognized_face']; });
+  // each camera's own sensors in the editor: what was found shows under the empty field, one picked is kept on the camera
+  await p.evaluate(() => { editor._config.panels = { ...editor._config.panels, security: { cameras: [{ entity: 'camera.driveway', relay: 'switch.gate_relay' }] } }; editor._step = 'panels'; editor._render(); });
+  await openPanels();
+  check('each camera picked gets person, car, motion and plate pickers', await p.evaluate(() => ['person', 'car', 'motion', 'plate'].every(n => editor.querySelectorAll(`ha-form input[name=${n}]`).length === 1) && editor.querySelector('ha-form input[name=cameras]').value === 'camera.driveway'));
+  await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=plate]'); i.value = 'sensor.gate_plate'; i.dispatchEvent(new Event('change')); });
+  check('…one is kept on the camera, with its other options', await p.evaluate(() => { const c = JSON.stringify(editor._config.panels.security.cameras); return c === '[{"entity":"camera.driveway","relay":"switch.gate_relay","plate":"sensor.gate_plate"}]' || c; }));
+  await openPanels();
+  await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=cameras]'); i.value = 'camera.driveway,camera.yard'; i.dispatchEvent(new Event('change')); });
+  check('…and stays when another camera is added', await p.evaluate(() => { const c = JSON.stringify(editor._config.panels.security.cameras); return c === '[{"entity":"camera.driveway","relay":"switch.gate_relay","plate":"sensor.gate_plate"},"camera.yard"]' || c; }));
   // gate sensors in the editor: a picker per gate, with the Frigate sensor suggested by name
   await p.evaluate(() => { editor._config.panels = { ...editor._config.panels, security: { entrances: ['switch.gate_relay'] } }; editor._step = 'panels'; editor._render(); });
   await openPanels();
@@ -2972,10 +3262,28 @@ try {
     const x = editor.querySelector('ha-form input[name=exclude]'); x.value = 'sensor.ev_power'; x.dispatchEvent(new Event('change')); });
   check('the Energy panel takes extra rows and meters to leave out', await p.evaluate(() => JSON.stringify(editor._config.panels.energy?.extra) === '["sensor.water_flow"]' && JSON.stringify(editor._config.panels.energy?.exclude) === '["sensor.ev_power"]'));
   await p.evaluate(() => { delete editor._config.panels.energy.extra; delete editor._config.panels.energy.exclude; if (!Object.keys(editor._config.panels.energy).length) delete editor._config.panels.energy; editor._emit(); editor._step = 'look'; editor._render(); });
-  await p.evaluate(() => editor.querySelector('[data-seg=language] [data-v=ar]').click());
+  await p.evaluate(() => { const i = editor.querySelector('ha-form select[name=language]'); i.value = 'ar'; i.dispatchEvent(new Event('change')); });
   check('Look → Language sets the card\'s language, and the editor follows', await p.evaluate(() => editor._config.language === 'ar' && editor.textContent.includes('داكن')));
-  await p.evaluate(() => editor.querySelector('[data-seg=language] [data-v=""]').click());
+  await p.evaluate(() => { const i = editor.querySelector('ha-form select[name=language]'); i.value = i.options[0].value; i.dispatchEvent(new Event('change')); });
   check('…and back to Home Assistant\'s language', await p.evaluate(() => !('language' in editor._config) && !editor.textContent.includes('داكن')));
+  // Home Assistant shows an empty box for a dropdown set to '' (the test form does too): every default has a value of its own in the form, and stays unsaved
+  { const r = await p.evaluate(async () => {
+    const was = JSON.stringify(editor._config), out = {}, seen = {};
+    editor._config.panels = { ...editor._config.panels, car: { ...editor._config.panels?.car, battery: 'sensor.ev_battery' } };
+    for (const st of ['look', 'panels']) {
+      editor._step = st; editor._render(); for (const d of editor.querySelectorAll('details')) d.open = true; await settle();
+      for (const x of editor.querySelectorAll('ha-form select')) {
+        const f = x.closest('ha-form').schema.flatMap(y => y.schema || [y]).find(y => y.name === x.name)?.selector?.select; if (!f || f.multiple || f.custom_value) continue; // lists of choices, and Card to add, may be empty
+        const o = x.selectedOptions[0]; (seen[x.name] ||= []).push(o?.textContent || ''); if (!o?.textContent) (out.empty ||= []).push(x.name);
+      }
+    }
+    if (seen.language?.[0] !== 'Same as Home Assistant') out.language = seen.language; for (const k of ['kind', 'model', 'drive', 'source']) if (!seen[k]?.some(x => /^Automatic|^Found/.test(x))) out[k] = seen[k] || 'not shown';
+    const car = [...editor.querySelectorAll('ha-form')].find(f => f.querySelector('select[name=drive]')), i = car?.querySelector('select[name=drive]');
+    if (i) { i.value = 'right'; i.dispatchEvent(new Event('change')); if (editor._config.panels.car?.drive !== 'right') out.picked = editor._config.panels.car; }
+    if (JSON.stringify(editor._config).includes('__default__')) out.saved = JSON.stringify(editor._config);
+    editor._config = JSON.parse(was); editor._emit(); editor._render();
+    return !Object.keys(out).length || JSON.stringify(out);
+  }); check('a dropdown left on its default says so: Same as Home Assistant, Automatic…, and saves nothing', r === true, r); }
   await p.evaluate(() => { editor._step = 'rooms'; editor._render(); });
   // turning furniture: the robot vacuum, a cabinet at its default size, stairs (they climb the other way); round pieces have no Turn
   check('Turn works for every piece that has a front or a long side', await p.evaluate(async () => {
@@ -3011,20 +3319,48 @@ try {
   await p.evaluate(() => { delete editor._config.house.rooms[0].furniture; editor._sel = 0; editor._render(); });
   // a sofa's parts each get a colour: frame and back, seat cushions, pillows
   await p.evaluate(() => { const r = editor._config.house.rooms[0]; r.furniture = [{ type: 'sofa', x: 3, z: 2.5, w: 2, d: 0.9, back: 'n' }]; editor._fsel = 0; editor._render(); });
-  check('a sofa has colours for its seat cushions and pillows, showing the 3D defaults', await p.evaluate(() => { const c = editor.querySelector('ha-form input[name=c_cushion]'), pl = editor.querySelector('ha-form input[name=c_pillow]'); return c?.value === '#64748b' && pl?.value === '#e2e8f0'; }));
+  check('a sofa has colors for its seat cushions and pillows, showing the 3D defaults', await p.evaluate(() => { const c = editor.querySelector('ha-form input[name=c_cushion]'), pl = editor.querySelector('ha-form input[name=c_pillow]'); return c?.value === '#64748b' && pl?.value === '#e2e8f0'; }));
   await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=c_cushion]'); i.value = '#7c3aed'; i.dispatchEvent(new Event('change')); });
   check('…changing the cushions writes only the cushions', await p.evaluate(() => { const f = editor._config.house.rooms[0].furniture[0]; return f.cushion === '#7c3aed' && f.pillow === undefined; }));
   await p.evaluate(() => settle());
   check('…and the 3D sofa uses it', await p.evaluate(() => card._model.furniture.find(f => f.type === 'sofa' && f.room === 'living_room')?.cushion === 0x7c3aed));
   // colour codes: typed in, copied from one piece and pasted onto another
-  check('the sofa\'s colour codes are listed, the cushions with the new code', await p.evaluate(() => [...editor.querySelectorAll('.sh-cols [data-ci]')].map(i => i.value).join() === ',#7c3aed,#e2e8f0'));
+  check('the sofa\'s color codes are listed, the cushions with the new code', await p.evaluate(() => [...editor.querySelectorAll('.sh-cols [data-ci]')].map(i => i.value).join() === ',#7c3aed,#e2e8f0'));
   await p.evaluate(() => { const i = editor.querySelector('.sh-cols [data-ci="0"]'); i.value = 'E2725B'; i.dispatchEvent(new Event('change')); });
-  check('…a typed code (no #, capitals) sets the main colour', await p.evaluate(() => editor._config.house.rooms[0].furniture[0].color === '#e2725b'));
+  check('…a typed code (no #, capitals) sets the main color', await p.evaluate(() => editor._config.house.rooms[0].furniture[0].color === '#e2725b'));
   await p.evaluate(() => { const i = editor.querySelector('.sh-cols [data-ci="0"]'); i.value = 'nope'; i.dispatchEvent(new Event('change')); });
   check('…a bad code is refused and the old one put back', await p.evaluate(() => editor._config.house.rooms[0].furniture[0].color === '#e2725b' && editor.querySelector('.sh-cols [data-ci="0"]').value === '#e2725b'));
   await p.evaluate(() => { const r = editor._config.house.rooms[0]; editor.querySelector('[data-ccopy]').click(); r.furniture.push({ type: 'sofa', x: 3, z: 4, w: 2, d: 0.9, back: 'n' }, { type: 'chair', x: 1, z: 4 }); editor._fsel = 1; editor._render(); editor.querySelector('[data-cpaste]').click(); editor._fsel = 2; editor._render(); editor.querySelector('[data-cpaste]').click(); });
-  check('…Copy colours / Paste colours gives another sofa the same colours, and a chair the main one', await p.evaluate(() => { const [, s, c] = editor._config.house.rooms[0].furniture; return s.color === '#e2725b' && s.cushion === '#7c3aed' && s.pillow === '#e2e8f0' && c.color === '#e2725b' && c.seat === undefined; }));
+  check('…Copy colors / Paste colors gives another sofa the same colors, and a chair the main one', await p.evaluate(() => { const [, s, c] = editor._config.house.rooms[0].furniture; return s.color === '#e2725b' && s.cushion === '#7c3aed' && s.pillow === '#e2e8f0' && c.color === '#e2725b' && c.seat === undefined; }));
   await p.evaluate(() => { editor._config.house.rooms[0].furniture.splice(1); editor._fsel = 0; editor._emit(); editor._render(); });
+  { // each copy reaches the clipboard and says so, over http too (no clipboard API: the older way); refused: the codes are shown; paste says so
+    const r = await p.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), was = Object.getOwnPropertyDescriptor(navigator, 'clipboard'), exec = document.execCommand, out = {}, q = s => editor.querySelector('.sh-cols ' + s);
+      const face = s => [q(s).dataset.said || '', q(s).textContent.trim(), q(s + ' ha-icon').getAttribute('icon')].join('|'), clip = v => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: v });
+      let got = ''; clip({ writeText: async x => { got = x; } });
+      q('[data-cc="1"]').click(); await wait(20); out.one = [got, face('[data-cc="1"]'), q('[data-cc="1"]').title, face('[data-ccopy]')];
+      got = ''; clip(undefined); let field = null; document.execCommand = c => { const a = document.activeElement; field = a.closest('.sh-cols') && a.value.slice(a.selectionStart, a.selectionEnd); return c === 'copy'; };
+      q('[data-ccopy]').click(); await wait(20); out.http = [field, face('[data-ccopy]'), face('[data-cc="1"]'), !!q('textarea')];
+      q('[data-cpaste]').click(); await wait(20); out.paste = face('[data-cpaste]');
+      document.execCommand = () => false; q('[data-cc="0"]').click(); await wait(20); out.no = [face('[data-cc="0"]'), q('.sh-chand')?.value, q('[data-cpaste]').disabled];
+      document.execCommand = () => true; q('[data-cc="0"]').click(); await wait(20); out.hand = !!q('.sh-chand'); await wait(2100); out.calm = [face('[data-cc="0"]'), q('[data-cc="0"]').title];
+      delete editor._config.house.rooms[0].furniture[0].pillow; editor._emit(); editor._render(); // pasted onto itself: its default pillow became its own
+      document.execCommand = exec; if (was) Object.defineProperty(navigator, 'clipboard', was); else delete navigator.clipboard;
+      const want = { one: ['#7c3aed', 'ok||mdi:check', 'Copied', '|Copy colors|mdi:content-copy'], http: ['#e2725b #7c3aed #e2e8f0', 'ok|Copied|mdi:check', '||mdi:content-copy', false], paste: 'ok|Pasted|mdi:check', no: ['no||mdi:alert-circle-outline', '#e2725b', false], hand: false, calm: ['||mdi:content-copy', 'Copy code'] };
+      return JSON.stringify(out) === JSON.stringify(want) || JSON.stringify(out);
+    }); check('…each copy reaches the clipboard, over http too, and the buttons say Copied / Pasted; refused, the codes are shown', r === true, r); }
+  // back to the default color with a tap, for the main color and a part; a counter's material brings its own color, which is not saved
+  { const r = await p.evaluate(() => {
+    const f = () => editor._config.house.rooms[0].furniture[0], keep = JSON.stringify(f()), reset = i => editor.querySelector(`.sh-cols [data-cr="${i}"]`), out = {}, q = n => editor.querySelector(`.sh-piece ha-form [name=${n}]`), pick = (n, v) => { const x = q(n); x.value = v; x.dispatchEvent(new Event('change')); };
+    out.can = !reset(0).disabled && !reset(1).disabled && reset(2).disabled; reset(0).click(); reset(1).click(); out.reset = !('color' in f()) && !('cushion' in f()) && reset(0).disabled && reset(1).disabled;
+    editor._config.house.rooms[0].furniture[0] = { type: 'block', x: 3, z: 3, w: 2, d: 0.6 }; editor._render(); out.plain = q('color').value === '#8b6b45' && !f().color; pick('material', 'marble'); out.marble = f().material === 'marble' && !f().color && q('color').value === '#efedea' && /239, 237, 234/.test(editor.querySelector('.sh-cols .sw').style.background);
+    pick('color', '#102030'); pick('material', 'oak'); out.kept = f().color === '#102030'; reset(0).click(); out.own = !f().color && q('color').value === '#c69c6d'; pick('top_material', 'granite'); out.top = f().top_material === 'granite' && !f().top && q('c_top').value === '#a9a7a6' && q('color').value === '#c69c6d'; pick('top_material', ''); out.same = !('top_material' in f()) && q('c_top').value === '#c69c6d'; pick('material', ''); out.none = !('material' in f()) && !f().color;
+    // a table put on the wall: turned to come out of the nearest one, flat against it; back on four legs
+    const [wx, wz] = (() => { const s = editor._wallSegsHere().filter(s => Math.abs(s[0] - s[2]) < 1e-6).sort((a, b) => Math.abs(b[3] - b[1]) - Math.abs(a[3] - a[1]))[0]; return [s[0], (s[1] + s[3]) / 2]; })();
+    editor._config.house.rooms[0].furniture[0] = { type: 'table', x: wx + 0.55, z: wz, w: 0.8, d: 1.2 }; editor._render(); out.four = !q('facing') && q('style').options.length === 2; pick('style', 'wall'); out.wall = f().style === 'wall' && f().facing === 'e' && f().w === 1.2 && f().d === 0.8 && Math.abs(f().x - 0.6 - wx - 0.06) < 0.011 && q('facing').value === 'e';
+    editor.querySelector('[data-turn]').click(); out.turn = f().facing === 's' && f().w === 0.8; pick('style', '__default__'); out.back = !('style' in f()) && !('facing' in f());
+    editor._config.house.rooms[0].furniture[0] = JSON.parse(keep); editor._emit(); editor._render(); return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('Color codes: a tap brings back the default color; a counter\'s material sets its color until one is picked; a table on the wall', r === true, r); }
   // the same for a counter (written with corners, as the suggested kitchen set writes it) and a counter at its default size
   for (const piece of [{ type: 'block', from: [1, 1], to: [3.5, 1.6], h: 0.9 }, { type: 'block', x: 3, z: 3, w: 2, d: 0.6 }]) {
     await p.evaluate(pc => { const r = editor._config.house.rooms[0]; r.furniture = [pc]; editor._fsel = 0; editor._render(); editor.querySelector('[data-turn]').click(); }, piece);
@@ -3057,10 +3393,10 @@ try {
   await drag([1, 1.5], [3, 3.5]);
   await p.evaluate(() => { const s = editor.querySelector('[data-wt]'); s.value = 'half'; s.dispatchEvent(new Event('change')); });
   check('drawing a separate wall at an angle and making it a half wall', await p.evaluate(n => { const w = editor._config.house.extra_walls; return w.length === n + 1 && JSON.stringify(w.at(-1)) === '{"from":[1,1.5],"to":[3,3.5],"type":"half"}'; }, nw));
-  check('separate walls: listed as buttons (kind and length) to pick a thin fence; a trellis fence has a colour', await p.evaluate(async () => {
+  check('separate walls: listed as buttons (kind and length) to pick a thin fence; a trellis fence has a color', await p.evaluate(async () => {
     const n = editor._config.house.extra_walls.length, btn = editor.querySelector(`[data-wpick="${n - 1}"]`); if (!btn) return 'no list';
     const s = editor.querySelector('[data-wt]'); s.value = 'trellis'; s.dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 30));
-    const c = editor.querySelector('[data-wc]'); if (!c) return 'no colour'; c.value = '#336699'; c.dispatchEvent(new Event('change'));
+    const c = editor.querySelector('[data-wc]'); if (!c) return 'no color'; c.value = '#336699'; c.dispatchEvent(new Event('change'));
     const w = editor._config.house.extra_walls.at(-1), ok = w.type === 'trellis' && w.color === '#336699' && /Trellis/.test(editor.querySelector(`[data-wpick="${n - 1}"]`)?.textContent || '');
     const s2 = editor.querySelector('[data-wt]'); s2.value = 'half'; s2.dispatchEvent(new Event('change')); delete editor._config.house.extra_walls.at(-1).color; editor._emit(); editor._render();
     return ok || JSON.stringify(w);
@@ -3237,7 +3573,7 @@ try {
     for (const k of [...root]) if (k.startsWith('--')) root.removeProperty(k);
     card.hass = h; editor._step = 'rooms'; editor._render();
     return Object.values(out).every(Boolean) || JSON.stringify(out);
-  }); check('editor, Look: Theme Home Assistant: the colours, shadow, font and card-mod card rules of the Home Assistant theme in use (a spooky one, then a light one), no Appearance row', r === true, r); }
+  }); check('editor, Look: Theme Home Assistant: the colors, shadow, font and card-mod card rules of the Home Assistant theme in use (a spooky one, then a light one), no Appearance row', r === true, r); }
   { const r = await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
     const row = () => editor.querySelector('[data-seg=christmas]'), out = {}, pick = v => row().querySelector(`[data-v="${v}"]`).click();
@@ -3277,12 +3613,12 @@ try {
     const S = card._three, vp = S.vp, w = vp.clientWidth, hh = vp.clientHeight, pr = S.renderer.getPixelRatio();
     return first >= 1 && all <= 3 && (!blur || blur === 'none') && w * hh * pr * pr <= 2.4e6 * 1.01 + (pr === 1 ? Infinity : 0) || JSON.stringify({ first, all, blur, w, hh, pr });
   }) === true);
-  check('editor, Look: French is one of the languages', await p.evaluate(async () => {
+  check('editor, Look: every translated language can be picked', await p.evaluate(async () => {
     editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 30));
-    const s = editor.querySelector('[data-seg=language]'), ok = !!s && [...s.querySelectorAll('[data-v]')].map(b => b.dataset.v).includes('fr');
+    const s = editor.querySelector('ha-form select[name=language]'), ls = [...(s?.options || [])].map(b => b.value).slice(1).join(), ok = ls === 'en,de,es,fr,it,nl,pt,tr,ar' || ls;
     editor._step = 'rooms'; editor._render();
     return ok;
-  }));
+  }) === true);
   check('no page errors (editor)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
@@ -3361,9 +3697,9 @@ try {
     card.setConfig(cfg0); await settle(); out.cleared = card._focus === null;
     editor._step = 'look'; editor._render(); await wait(30);
     const sel = editor.querySelector('ha-form select[name=room]'), opts = sel ? [...sel.options].map(o => o.value) : [];
-    out.picker = opts[0] === '' && opts.includes('kitchen') && opts.includes('Landing');
+    out.picker = sel.selectedOptions[0]?.textContent === 'Whole house' && opts.includes('kitchen') && opts.includes('Landing');
     sel.value = 'kitchen'; sel.dispatchEvent(new Event('change')); out.saved = editor._config.room === 'kitchen';
-    const sel2 = editor.querySelector('ha-form select[name=room]'); sel2.value = ''; sel2.dispatchEvent(new Event('change')); out.removed = editor._config.room === undefined;
+    const sel2 = editor.querySelector('ha-form select[name=room]'); sel2.value = sel2.options[0].value; sel2.dispatchEvent(new Event('change')); out.removed = editor._config.room === undefined;
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Sweet Home 3D room zoom: by name or area, on its floor without floor buttons; closing a room, 3D / floor plan come back to it', r === true, r); }
   { const r = await cardModSurvives(p); check('Sweet Home 3D: card-mod styles stay after the card is redrawn', r === true, r); }
@@ -4050,7 +4386,7 @@ try {
       out.warn = /Admins are hidden too/.test(editor.textContent) && /create a helper below/.test(editor.textContent) && !f('kiosk_tile');
       editor.querySelector('[data-kcreate]').click(); await wait(80);
       out.created = calls.some(m => m.type === 'input_boolean/create') && calls.some(c => Array.isArray(c) && c[1] === 'turn_on' && c[2].entity_id === 'input_boolean.kiosk_mode')
-        && JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode"}' && !editor.querySelector('[data-kcreate]') && !!f('kiosk_tile') && /or turning off/.test(editor.textContent);
+        && JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode"}' && !editor.querySelector('[data-kcreate]') && editor.querySelector('.sh-made [data-ent="input_boolean.kiosk_mode"] b')?.textContent === 'Kiosk mode' && !!f('kiosk_tile') && /or turning off/.test(editor.textContent);
       { const c = f('kiosk_tile'); c.checked = false; c.dispatchEvent(new Event('change')); } out.noTile = JSON.stringify(editor._config.kiosk) === '{"admins":"both","entity":"input_boolean.kiosk_mode","tile":false}';
       editor._config.kiosk = 'non_admins'; editor._render(); await wait(50); out.noWarn = !/Admins are hidden too/.test(editor.textContent);
       editor._hass = hass0; delete editor._config.kiosk; editor._render(); await wait(50);
