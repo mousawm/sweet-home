@@ -11,6 +11,38 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.92 — 2026-12-28
+
+### Fixed
+- Card editor: a dropdown left on its default showed an empty box. Language now says *Same as Home Assistant*, and the others say theirs too.
+- Card editor, Security: picking another camera keeps the sensors and options set for the others in YAML.
+- Card editor: fields no longer sit tight against the one above or below them.
+- Color codes: the copy button next to each code (and Copy colors) works when Home Assistant is opened over http too. The copy and paste buttons say Copied / Pasted for a moment.
+- Energy history in Arabic: the hours and days under the chart are in the same order as its bars.
+- Screen time for several TVs: when the time is up, only the TVs being watched are paused, turned off or sent to the home screen (press Update the automation, or copy the Node-RED flow again).
+
+### Changed
+- Cameras: the face badge keeps the last face recognised and how long ago (*Sam · 12 min*) instead of going back to *No face*. In the card editor (Tabs & panels → Security), pick the face sensors of Frigate or any other NVR directly, one or several: no template sensor needed.
+- A screen time can belong to several TVs, ticked in the card editor.
+- The card, its editor and the documentation say "color" everywhere (it was "colour" in many places).
+
+### Added
+- **Six new languages**: Spanish, German, Italian, Dutch, Portuguese and Turkish, for the card, its editor, room names and the furniture search. The card follows your Home Assistant language, or pick one in the card editor → Look & access → Language (now a dropdown). If a text reads oddly in your language, please open an issue with a better wording.
+- **Fireplace** for the 3D home (card editor → a room → Furniture): a mantelpiece, a wide modern one or a stove, with logs, crystals or stones. Its flames, embers, lamp and the light on the room follow the real one. A tap opens its own card with its controls: flame, colors, embers, light, thermostat, fan, timer and any problem. IntelliFire, Proflame 2, Escea, Flame Connect (Dimplex), Planika and pellet stoves are recognised; a smart plug or a color light works too.
+- **Apps used today** (Media card): the TV's apps, the time of each, and how much of the daily limit it is, or of the app's own limit when it has one (a screen time can now be for one app). Read from the TV's history, no sensor needed. The apps that don't count are folded under one **Not counted** button; system screens and broken names are left out. It can be switched off in the card editor (Tabs & panels → Media).
+- **Screen time tracker**: the card editor (Tabs & panels → Media → Screen time) makes *Watched today* in Home Assistant with one button, for every app, every app except some, only some, or one app, so it and Apps used today show the same number. Your own sensor can stay, or be replaced by a tracker and picked again at any time.
+- **Charging history**: energy and cost of the last charge, this month and this year are worked out by the card, from the charger's energy meter and the price in Home Assistant's Energy settings: no template or utility meter sensors needed. Tap one for every charge, month and year with its energy, cost and price per kWh. *Month starts on day* sets when the car's month begins (card editor: Tabs & panels → Car → Charging).
+- Car: the charging power can be given a name on this dashboard.
+- **Cameras of any brand**: person, car, motion and number plate work without Frigate too. Each camera's sensors are found on its device (Reolink, UniFi Protect…), and can be picked per camera in the card editor. The last number plate stays on the camera with how long ago.
+- Rooms: *People Detected* works without a template sensor. Person counts (Frigate, mmWave targets, people counters) are found in the room's area; or pick any in the card editor (the room → Devices → Add), also on / off person sensors and phones' room sensors (Bermuda, ESPresense).
+- **Colors and materials** for doors, gates and garage doors (card editor → Doors & windows) and for cabinets and counters (a room → Furniture): oak, pine, walnut, dark wood, wood planks, painted or metal, and marble, granite or black granite for cabinets and counters, drawn in 3D with their grain.
+- The top of a cabinet, a counter or a table can have a material and a color of its own (**Top material**), and a table's legs too. A button by each color puts it back to its default.
+- **Wall-mounted table** (Table → Type → On the wall): it comes out of the wall on one wide leg.
+- What the card editor makes in Home Assistant (the screen time tracker, limit picker, switches and automation, the Kiosk mode helper) is named right after, with its entity id. Each screen time keeps the list (**Its entities in Home Assistant**): tap one to open and edit it, or copy its id.
+
+### Thanks
+Thanks to [@daviorh](https://github.com/daviorh) for the Spanish translation (#304), and to [@sethraymond](https://github.com/sethraymond) for suggesting the fireplace (#306).
+
 ## v0.6.92-beta.11 — 2026-12-27
 
 ### Changed
