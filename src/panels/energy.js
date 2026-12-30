@@ -31,7 +31,7 @@ export class EnergyPanels {
         <div class="dsec">${tr("Today")}</div>
         <div class="spark pwspark" id="spark2">${this._sparkSVG()}</div>
         ${this._eCardKpis()}
-        ${cons.length ? `<div class="dsec">${tr("Using Power Now")}</div><div class="cons">${cons.map(([n, i, w, id]) => `<div class="crow" data-act="more" data-id="${id}">${ic(i)}<span>${esc(n)}</span><div class="bar"><i style="width:${(w / max * 100).toFixed(1)}%"></i></div><b>${fmtW(w)}</b></div>`).join('')}</div>` : ''}
+        ${cons.length ? `<div class="dsec">${tr("Using Power Now")}</div><div class="cons">${cons.map(([n, i, w, id]) => `<div class="crow" data-act="more" data-id="${id}"><span class="cn">${ic(i)}<span>${esc(n)}</span></span><div class="bar"><i style="width:${(w / max * 100).toFixed(1)}%"></i></div><b>${fmtW(w)}</b></div>`).join('')}</div>` : ''}
         <button class="pwgo" data-act="tab" data-tab="energy" data-to="energy">${ic('mdi:lightning-bolt')}${tr("Open Energy Tab")}${ic('mdi:chevron-right')}</button>`;
   }
   // the live flow: Solar on top, Grid left, Home right, the Battery under them, the devices using most under Home
@@ -84,8 +84,8 @@ export class EnergyPanels {
       ${SH.chart ? `<div class="spark" id="spark">${this._sparkSVG()}</div>` : ''}
       ${this._eCardKpis()}
       ${SH.forecast ? this._fcBox() : ''}
-      <div class="cons">${SH.devices ? cons.map(([n, i, w, id]) => `<div class="crow" data-act="more" data-id="${id}">${ic(i)}<span>${esc(n)}</span><div class="bar"><i style="width:${(w / max * 100).toFixed(1)}%"></i></div><b>${fmtW(w)}</b></div>`).join('') : ''}
-        ${E.energy.extra.filter(x => this.s(x.id)).map(x => `<div class="crow" data-act="more" data-id="${x.id}">${ic(x.icon)}<span>${esc(x.name)}</span><div class="bar"><i style="width:0"></i></div><b>${this.f(x.id, 2)}</b></div>`).join('')}
+      <div class="cons">${SH.devices ? cons.map(([n, i, w, id]) => `<div class="crow" data-act="more" data-id="${id}"><span class="cn">${ic(i)}<span>${esc(n)}</span></span><div class="bar"><i style="width:${(w / max * 100).toFixed(1)}%"></i></div><b>${fmtW(w)}</b></div>`).join('') : ''}
+        ${E.energy.extra.filter(x => this.s(x.id)).map(x => `<div class="crow" data-act="more" data-id="${x.id}"><span class="cn">${ic(x.icon)}<span>${esc(x.name)}</span></span><div class="bar"><i style="width:0"></i></div><b>${this.f(x.id, 2)}</b></div>`).join('')}
       </div>`;
   }
   _afterEnergy() {}
@@ -471,7 +471,7 @@ export class EnergyPanels {
         <div class="ehbal skel"><span class="skl" style="width:40%;height:16px"></span><span class="skl" style="width:100%;height:8px;margin-top:10px"></span></div>
         <div class="ehchart skel">${Array.from({ length: 16 }, (_, i) => `<i style="height:${25 + ((i * 37) % 60)}%"></i>`).join('')}</div>
         <div class="ehlg"><span class="skl" style="width:70%;height:22px"></span></div>
-        <div class="dsec">${tr("Devices")}</div><div class="cons">${'<div class="crow ehrow skrow"><span class="skl" style="width:16px;height:16px"></span><span class="skl"></span><span class="skl" style="height:6px"></span><span class="skl"></span><span class="skl"></span></div>'.repeat(7)}</div>`;
+        <div class="dsec">${tr("Devices")}</div><div class="cons eh">${'<div class="crow ehrow skrow"><span class="skl" style="min-width:110px"></span><span class="skl" style="height:6px"></span><span class="skl" style="min-width:52px"></span><span class="skl" style="min-width:24px"></span></div>'.repeat(7)}</div>`;
       return head() + `<div class="ehwrap ehbusy">${this._ehBody || sk}<div class="ehspin">${ic('mdi:loading', 'spin')}<span>${tr("Loading")} ${esc((p === 'day' || p === 'week') && off >= -1 ? R.label.toLowerCase() : R.label)}…</span></div></div>`;
     }
     if (d.error) return head() + `<div class="sk-empty eh-msg">${tr("Couldn't load energy history")}</div>`;
@@ -519,8 +519,8 @@ export class EnergyPanels {
     const mx = Math.max(0.01, ...list.map(at)), tracked = sum(list.filter(x => roots.has(x.id)).map(at)), den = Math.max(usedB, tracked, 0.01), un = usedB - tracked;
     // what each device cost: its share of the period's grid cost (solar used at home cost nothing), so they add up to the bill
     const gC = SH.cost && b == null && d.cost?.in > 0 ? d.cost.in / Math.max(used, tracked, 0.01) : null, dC = v => (gC != null && v * gC >= 0.005 ? `<small class="ehdc">${this._money(v * gC)}</small>` : '');
-    const rows = list.map(x => { const on = sel.includes(x.id), v = at(x); return `<div class="crow ehrow ${on ? 'on' : ''}${v < 0.005 ? ' zero' : ''}${x.depth ? ' sub' : ''}" data-act="ehdev" data-id="${x.id}" style="--c:${x.c}${x.depth ? `;--d:${x.depth}` : ''}">${ic(x.i)}<span>${esc(x.n)}</span><div class="bar"><i style="width:${(v / mx * 100).toFixed(1)}%;background:${x.c}"></i></div><b>${kU(v)}${dC(v)}</b><em>${Math.round(v / den * 100)}%</em></div>`; }).join('')
-      + (un > (b == null ? 0.05 : 0.005) ? `<div class="crow ehrow untr">${ic('mdi:home-outline')}<span>${tr("Untracked")}</span><div class="bar"><i style="width:${(un / Math.max(mx, un) * 100).toFixed(1)}%;background:#475569"></i></div><b>${kU(un)}${dC(un)}</b><em>${Math.round(un / den * 100)}%</em></div>` : '');
+    const rows = list.map(x => { const on = sel.includes(x.id), v = at(x); return `<div class="crow ehrow ${on ? 'on' : ''}${v < 0.005 ? ' zero' : ''}${x.depth ? ' sub' : ''}" data-act="ehdev" data-id="${x.id}" style="--c:${x.c}${x.depth ? `;--d:${x.depth}` : ''}"><span class="cn">${ic(x.i)}<span>${esc(x.n)}</span></span><div class="bar"><i style="width:${(v / mx * 100).toFixed(1)}%;background:${x.c}"></i></div><b>${kU(v)}${dC(v)}</b><em>${Math.round(v / den * 100)}%</em></div>`; }).join('')
+      + (un > (b == null ? 0.05 : 0.005) ? `<div class="crow ehrow untr"><span class="cn">${ic('mdi:home-outline')}<span>${tr("Untracked")}</span></span><div class="bar"><i style="width:${(un / Math.max(mx, un) * 100).toFixed(1)}%;background:#475569"></i></div><b>${kU(un)}${dC(un)}</b><em>${Math.round(un / den * 100)}%</em></div>` : '');
     const net = b == null ? 0 : d.gi[b] - d.go[b];
     const dhead = b == null
       ? `<div class="ehdh"><div class="dsec">${tr("Devices · tap to show in chart")}</div><span class="mu">${tr("Tap a bar to see its use")}</span></div>`
@@ -590,7 +590,7 @@ export class EnergyPanels {
       <div class="ehlg">${legend}</div>
       ${gw ? `<div class="gws">${gw}</div>` : ''}
       ${SH.devices ? `${dhead}
-      <div class="cons">${rows || `<div class="sk-empty">${tr("No device data for this period")}</div>`}</div>` : ''}`;
+      <div class="cons eh">${rows || `<div class="sk-empty">${tr("No device data for this period")}</div>`}</div>` : ''}`;
     return head() + `<div class="ehwrap">${this._ehBody}</div>`;
   }
   // Power chart under the live flow (Energy tab): today from midnight in 5-minute steps.

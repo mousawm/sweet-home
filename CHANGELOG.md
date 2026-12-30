@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Energy: the device lists no longer leave empty space beside the bars: long names get more room and the bars fill the rest.
 
 ### Changed
 
