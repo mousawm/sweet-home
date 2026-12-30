@@ -11,6 +11,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.93-beta.6 — 2026-12-30
+
+### Fixed
+- Graphics, Battery saver: the air from an AC, fans and other looping effects move smoothly and at their normal speed (they were slow and choppy).
+
+Includes everything in betas 1 to 5.
+
 ## v0.6.93-beta.5 — 2026-12-30
 
 ### Fixed

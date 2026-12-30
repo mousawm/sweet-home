@@ -2,7 +2,7 @@
 import { SAFETY_KINDS } from './safety.js';
 import { batch, unbatch, seeAll, glowList, skipClear } from './batch.js';
 import { vacSources, vacWhere } from './vacmap.js';
-import { gfxOf, gfxStart, gfxDown, pxOf, GfxMeter, STEPS } from './gfx.js';
+import { gfxOf, gfxStart, gfxDown, pxOf, frameDt, GfxMeter, STEPS } from './gfx.js';
 import { devType, devGet, devSet } from './myview.js';
 import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor, wallTable } from './doormat.js';
 import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
@@ -98,7 +98,7 @@ export class HouseScene {
       acc += dt;
       const act = isActive(), need = act ? 1 / this._st.fps : idleDt(); // at most ~60 fps (a 120 / 144 Hz monitor draws every other frame)
       if (this._gfxSet === 'auto' && this._meter.add(this.clock.elapsedTime, dt, act && wasAct)) this._gfxSlow(); wasAct = act;
-      if (acc >= need - (act ? 0.004 : 0.012)) { this.__dirty = false; this._frame(Math.min(acc, 0.1)); acc = 0; } // up to 12 ms early is fine
+      if (acc >= need - (act ? 0.004 : 0.012)) { this.__dirty = false; this._frame(frameDt(acc, act)); acc = 0; } // up to 12 ms early is fine
       schedule(isActive() ? 0 : Math.max(0, (idleDt() - acc) * 1000 - 17)); // wake one display frame early: the rAF after the timer adds ~16 ms
     };
     this.__dirty = true; this._wake();

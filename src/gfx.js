@@ -13,12 +13,15 @@ export const STEPS = [
   { px: 2, shadows: true, fx: null, fps: 60 },
   { px: 1, shadows: true, fx: 1 / 12, fps: 60 },
   { px: 1, shadows: false, fx: 1 / 12, fps: 60 },
-  { px: 1, shadows: false, fx: 1 / 6, fps: 30 }, // Battery saver
+  { px: 1, shadows: false, fx: 1 / 12, fps: 30 }, // Battery saver
 ];
 export const SAVER = STEPS.length - 1;
 // the pixels of a step. A device drawn without edge smoothing (light graphics 2 in core.js, or a GPU with none) keeps them all: they are what
 // makes its edges soft; there a step saves only on shadows, effects and frames
 export const pxOf = (step, smooth) => (smooth ? step.px : STEPS[0].px);
+// how far the scene moves on in a frame drawn `acc` seconds after the last: a pause must not make a moving door jump, but a
+// looping effect (an AC's air) drawn alone, less often, must not run slower for it
+export const frameDt = (acc, moving) => Math.min(acc, moving ? 0.1 : 0.25);
 const AUTO_MAX = 2, KEEP = 14 * 864e5;
 
 // what Auto remembered on this device: { q, at } as text → the step to start on

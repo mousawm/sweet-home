@@ -26,7 +26,7 @@ import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUn
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
-import { gfxOf, gfxStart, gfxDown, pxOf, GfxMeter, STEPS, SAVER } from '../src/gfx.js';
+import { gfxOf, gfxStart, gfxDown, pxOf, frameDt, GfxMeter, STEPS, SAVER } from '../src/gfx.js';
 import { movingParts } from '../src/batch.js';
 import { SAFETY_KINDS, safetyConfig, safetySensors, safetyNow } from '../src/safety.js';
 import { t, setLang, loadLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
@@ -2172,6 +2172,8 @@ test('graphics: the setting for each kind of device, and the step to start on', 
   assert.deepEqual([gfxStart('high', k(2, 0), now), gfxStart('saver', null, now), gfxStart('auto', null, now), gfxStart('auto', k(2, 1), now), gfxStart('auto', k(2, 15), now), gfxStart('auto', k(9, 1), now), gfxStart('auto', '{', now)], [0, 3, 0, 2, 0, 0, 0]);
   assert.deepEqual([gfxDown(0, 1.5, true), gfxDown(0, 1, true), gfxDown(1, 1, true), gfxDown(0, 1, false), gfxDown(2, 1, true)], [1, 2, 2, 0, 2], 'only a step that changes something');
   assert.deepEqual([pxOf(STEPS[SAVER], true), pxOf(STEPS[SAVER], false), pxOf(STEPS[1], false)], [1, 2, 2], 'no edge smoothing: the pixels stay, or the edges turn jagged');
+  for (const s of STEPS.slice(1)) assert.ok(s.fx <= 1 / 12 && frameDt(s.fx * 2, false) === s.fx * 2, 'looping effects: often enough to look smooth, and at their own speed even when a frame comes late');
+  assert.equal(frameDt(0.5, true), 0.1, 'a moving part does not jump after a pause');
 });
 test('graphics: Auto steps down for a view that is slow while it moves, not for a pause, one hitch or the first seconds', () => {
   const run = (dts, t0 = 10, r = true) => { const m = new GfxMeter(0); let t = t0, n = 0; for (const d of dts) { t += d; if (m.add(t, d, r)) n++; } return n; }, rep = (n, d) => Array(n).fill(d);
