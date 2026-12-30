@@ -64,12 +64,16 @@ export class ReplayPanels {
   // the time in the bar: a sheet to pick a day or several, and the times (the calendar is Energy History's, energy.js _pickCal), or a quick pick
   _rpPickOpen() {
     const R = this._rp; if (!R?.trails) return; R.play = false; R.last = Date.now(); this._rpBtn();
-    const P = R.pick || { s: ymd(new Date()), e: null, from: '00:00', to: '00:00' };
-    this._ehPick = { s: P.s, e: P.e || P.s, from: P.from, to: P.to, m: pickMonth(P) }; this._openInfo('rprange');
+    this._ehPick = R.pick && !R.pick.last ? { ...R.pick, e: R.pick.e || R.pick.s, m: pickMonth(R.pick) } : this._rpPreset(R.pick ? 'last' : 'today'); this._openInfo('rprange');
+  }
+  // a quick pick as days and times: today, yesterday (whole), or yesterday at this time to today at this time (last: played up to the moment Play is tapped)
+  _rpPreset(k) {
+    const n = new Date(), y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1), hm = k === 'last' ? [n.getHours(), n.getMinutes()].map(x => String(x).padStart(2, '0')).join(':') : '00:00';
+    const P = { s: ymd(k === 'today' ? n : y), e: ymd(k === 'yesterday' ? y : n), from: hm, to: hm, last: k === 'last' }; return { ...P, m: pickMonth(P) };
   }
   _rpPickSheet(head) {
     const P = this._ehPick, n = new Date(), many = !!P.e && P.e !== P.s, r = dayRange(P.s, P.e, P.from, P.to), long = r && r.end - r.start > (MAX_DAYS + 0.1) * SPAN; // 0.1: a clock change
-    const all = (P.from || '00:00') === '00:00' && (P.to || '00:00') === '00:00', Q = !all || many ? null : P.s === ymd(n) ? 'today' : P.s === ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1)) ? 'yesterday' : null; // the quick pick this is
+    const all = (P.from || '00:00') === '00:00' && (P.to || '00:00') === '00:00', Q = P.last ? 'last' : !all || many ? null : P.s === ymd(n) ? 'today' : P.s === ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1)) ? 'yesterday' : null; // the quick pick this is
     const a = r && new Date(r.start), b = r && new Date(r.end), z = r && new Date(r.end - 1), fmt = (d, o) => d.toLocaleDateString(this._loc(), o), dm = { day: 'numeric', month: 'short' };
     const sub = !r ? tr('Choose a time before now') : long ? tr('{0} days at most', MAX_DAYS)
       : many ? (all ? `${fmt(a, dm)} – ${fmt(z, dm)}` : `${fmt(a, dm)} ${this._rpHour(a)} – ${fmt(b, dm)} ${this._rpHour(b)}`)
@@ -81,12 +85,12 @@ export class ReplayPanels {
       + `<div class="rphint">${tr('Tap the first day, then the last')}</div><div class="rptimes">${field('from', 'Starts')}${field('to', 'Ends')}</div>
       <div class="drpfoot"><button class="drpcancel" data-act="sheetclose">${tr('Cancel')}</button><button class="drpok" data-act="rpok"${r && !long ? '' : ' disabled'}>${ic('mdi:play')}${tr('Play')}</button></div>`;
   }
-  _rpPickTime(k, v) { const P = this._ehPick; if (!P || this._info !== 'rprange') return; P[k] = v; this._renderInfo(); }
-  _rpPickOk() { const { s, e, from, to } = this._ehPick || {}, r = dayRange(s, e, from, to); if (!r) return; this._closeSheet(); this._rpStart({ ...r, pick: { s, e, from, to } }); }
-  _rpQuick(k) {
-    const r = k === 'last' ? null : this._rpToday(k === 'yesterday' ? 1 : 0); if (k !== 'last' && !r) return;
-    const s = r && ymd(new Date(r.start)); this._closeSheet(); this._rpStart(r && { ...r, pick: { s, e: null, from: '00:00', to: '00:00' } });
+  _rpPickTime(k, v) { const P = this._ehPick; if (!P || this._info !== 'rprange') return; P[k] = v; P.last = false; this._renderInfo(); }
+  _rpPickOk() {
+    const { s, e, from, to, last } = this._ehPick || {}, r = last ? { pick: { last } } : dayRange(s, e, from, to); if (!r) return;
+    this._closeSheet(); this._rpStart(last ? r : { ...r, pick: { s, e, from, to } }, !last);
   }
+  _rpQuick(k) { this._ehPick = this._rpPreset(k); this._renderInfo(); }
   // the room the bar takes at the bottom of the 3D view: the house is drawn above it (scene.js _lens), the camera itself stays as the user set it
   _rpRoom(el) {
     const px = el.offsetHeight ? el.offsetHeight + 12 : 0; if (px === (this._rpPx || 0)) return;

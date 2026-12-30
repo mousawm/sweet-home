@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Replay the day: Today, Yesterday and Last 24 hours now fill in the days and times they stand for (Play starts them), and Last 24 hours stays marked.
 
 ### Changed
 

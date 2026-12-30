@@ -541,8 +541,9 @@ try {
       [B.cx, B.cz] = keep; await frame(); const after = [a, b].map(id => t.lbls[id].classList.contains('dim'));
       B.cx = A.cx; B.cz = A.cz; await frame(); card._config = c0; await frame(); const offAgain = [a, b].filter(id => t.lbls[id].classList.contains('dim')).length; [B.cx, B.cz] = keep; await frame();
       const c = JSON.parse(JSON.stringify(card._config)), rc = c.house.rooms.find(x => x.area === a) || c.house.rooms[0], hid = card._model.rooms.find(x => x.area === rc.area)?.id || a;
-      rc.label = false; card.setConfig(c); await wait(1500); await frame();
-      const hidden = card._three.lbls[hid]?.style.display === 'none';
+      rc.label = false; card.setConfig(c); await settle(); await frame();
+      const gone = () => card._three?.lbls?.[hid]?.style.display === 'none'; for (let i = 0; i < 80 && !gone(); i++) await wait(100); // the house is built again: longer on a busy machine
+      const hidden = gone();
       card._select(hid); await frame(); const whenSel = card._three.lbls[hid]?.style.display !== 'none';
       card._select(null); delete rc.label; card.setConfig(c); await wait(1500);
       return { offDims, offAgain, before, dims: dims.length, after, hidden, whenSel };
@@ -4795,7 +4796,15 @@ try {
       Object.assign(g, { theta: 0.7, phi: 0.6, radius: 15 }); const cam0 = camera(), box0 = box(); // a view the user turned to (not near the usual zoom, which a quality step may set again)
       q('#rpBtn').click(); out.starts = await until(() => q('#replay input')) && asked.includes('light.kitchen') && !asked.some(id => id.startsWith('camera.'));
       const t0 = new Date(); t0.setHours(0, 0, 0, 0); out.today = card._rp.start === +t0 && !card._rp.pick || Date.now() - t0 < 12e4; // today by default; the rest here is of the last 24 hours, a quick pick
-      q('#replay .rpt').click(); out.first = [...R.querySelectorAll('#sheet [data-act=rpq]')].map(b => b.dataset.k).join() === 'today,yesterday,last' && q('#sheet [data-act=rpq].on')?.dataset.k === 'today'; q('#sheet [data-k=last]').click(); await until(() => card._rp?.trails && q('#replay input')); out.last = card._rp.span === 864e5;
+      q('#replay .rpt').click(); out.first = [...R.querySelectorAll('#sheet [data-act=rpq]')].map(b => b.dataset.k).join() === 'today,yesterday,last' && q('#sheet [data-act=rpq].on')?.dataset.k === 'today'; const play = async () => { const x = card._rp; q('#sheet [data-act=rpok]').click(); await until(() => card._rp !== x && card._rp?.trails && q('#replay input')); };
+      // a quick pick fills in the days and the times; Play plays it
+      const shown = () => [[...R.querySelectorAll('#sheet .drpd:is(.start,.in,.end)')].map(b => b.dataset.d).join('/'), q('#sheet [data-rpt=from]').value, q('#sheet [data-rpt=to]').value], ymd = k => { const d = new Date(+t0); d.setDate(d.getDate() - k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+      const pk = k => q(`#sheet [data-k=${k}]`).click(); pk('yesterday'); out.yest = shown().join() === [ymd(1), '00:00', '00:00'].join() && card._ehPick.s === ymd(1);
+      pk('last'); const sh = shown(); out.fills = card._ehPick.s === ymd(1) && card._ehPick.e === ymd(0) && sh[0].endsWith(ymd(0)) && sh[1] === sh[2] && sh[1] !== '' && Math.abs(+sh[1].slice(0, 2) * 60 + +sh[1].slice(3) - (Date.now() - t0) / 6e4) < 3; if (!out.fills) out.fillsIs = sh;
+      await play(); out.last = card._rp.span === 864e5;
+      // opened again: Last 24 hours is still the one marked, with its days and times; Play plays it again; a day tapped takes over, whole
+      q('#replay .rpt').click(); const on = () => [...R.querySelectorAll('#sheet [data-act=rpq].on')].map(b => b.dataset.k).join(); out.lastOn = on() === 'last' && q('#sheet .drpd.end')?.dataset.d === ymd(0);
+      q('#sheet .drpd.today').click(); out.dayOn = on() === 'today' && shown().join() === [ymd(0), '00:00', '00:00'].join(); q('#sheet .drpcancel').click(); q('#replay .rpt').click(); await play(); out.lastAgain = card._rp.span === 864e5;
       const sl = q('#replay input'), to = m => { sl.value = String(m); sl.dispatchEvent(new Event('input', { bubbles: true, composed: true })); };
       // the bar is in the 3D view, and the same picture is drawn above it: what was at the bottom edge is now at the bar's top edge; the camera is as the user left it
       const V = () => q('#viewport').getBoundingClientRect(), low = () => { const v = V(), b = q('#replay').getBoundingClientRect(); return b.top - v.top; };
@@ -4817,7 +4826,7 @@ try {
         out.pOne = q('#sheet').querySelectorAll('.drpd.start, .drpd.in, .drpd.end').length === 1 && !act('rpok').disabled && !act('rpq', '.on'); asks.length = 0; act('rpok').click(); await playing();
         out.pAsk = !card._info && asks.length > 0 && asks.every(a => a[0] === at3(3, 20) && a[1] === at3(3, 23)); const s3 = q('#replay input'); out.pMax = s3.max === '180' && s3.step === '1';
         const go = m => { s3.value = String(m); s3.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }; go(30); const off = !lit('kitchen'); go(90); out.pPlays = off && !!lit('kitchen') && /9:30|21:30/.test(q('#replay .rpt').textContent); if (!out.pPlays) out.pIs = [off, lit('kitchen'), q('#replay .rpt').textContent];
-        q('#replay .rpt').click(); out.pKeeps = q('#sheet [data-rpt=from]').value === '20:00' && q('#sheet .drpd.start').dataset.d === key(day(3)); none = true; act('rpq', '[data-k=yesterday]').click(); await until(() => /No history for this time/.test(q('#toast').textContent));
+        q('#replay .rpt').click(); out.pKeeps = q('#sheet [data-rpt=from]').value === '20:00' && q('#sheet .drpd.start').dataset.d === key(day(3)); none = true; act('rpq', '[data-k=yesterday]').click(); act('rpok').click(); await until(() => /No history for this time/.test(q('#toast').textContent));
         out.pBack = card._rp?.start === at3(3, 20) && !!card._rp.trails && asks.at(-1)[0] === at3(1, 0) && asks.at(-1)[1] === at3(0, 0);
         // several days: the first, then the last, each at its time; the picker opens on them again; too many can't be played
         none = false; q('#replay .rpt').click(); tapDay(5); tapDay(3); time('from', '22:00'); time('to', '06:00'); const mid = q('#sheet').querySelectorAll('.drpd.start, .drpd.in, .drpd.end').length; asks.length = 0; act('rpok').click(); await playing();

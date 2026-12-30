@@ -1331,7 +1331,7 @@ export class SweetHomeCard extends HTMLElement {
       // Energy History → Custom: the range picker (daterange.js): open it on the range shown, a day tapped, a month, Select;
       // and ‹ › beside the range: the same length before / after it
       case 'ehrange': { const P = { s: this._eh?.cs || null, e: this._eh?.ce || null }; this._ehPick = { ...P, m: pickMonth(P) }; this._openInfo('ehrange'); break; }
-      case 'ehday': { const T = this._ymdToday(); this._ehPick = { ...this._ehPick, ...pickDay(this._ehPick, t.dataset.d, T) }; this._renderInfo(); break; }
+      case 'ehday': { const T = this._ymdToday(); const P = this._ehPick; this._ehPick = { ...P, ...(P.last ? { last: false, from: '00:00', to: '00:00' } : {}), ...pickDay(P, t.dataset.d, T) }; this._renderInfo(); break; }
       case 'ehmon': { // ‹ › by a month, a year or 12 years (what the picker shows); the calendar icon: this month's days
         const d = Number(t.dataset.d), P = this._ehPick, v = P.v || 'days';
         if (!d) { P.m = pickMonth({ s: this._ymdToday() }); P.v = 'days'; }
