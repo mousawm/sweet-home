@@ -1847,7 +1847,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const R of list) { const [a, b, c, d] = R.box; x0 = Math.min(x0, a, c); z0 = Math.min(z0, b, d); x1 = Math.max(x1, a, c); z1 = Math.max(z1, b, d); }
     if (!isFinite(x0)) return null;
     const pts = []; for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [0, WALL_H + 0.3]) pts.push(new T.Vector3(x, y, z));
-    const cam = this.cam.clone(), tgt = new T.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect;
+    const cam = this.cam.clone(); cam.clearViewOffset(); const tgt = new T.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), tv = Math.tan(this.cam.fov * Math.PI / 360), a = this.cam.aspect;
     // where the house may go, in screen units (-1 … 1): clear of the floor buttons on the right (only with several floors)
     // and of the room labels above the top rooms
     const many = (MODEL?.levels?.length || 0) > 1, box = { l: -0.92, r: many ? 0.74 : 0.92, b: -0.9, t: 0.8 };
@@ -2152,6 +2152,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     if (!this.sel) this._goFocus(first); // a card zoomed on one room keeps it framed when its size changes
   }
 
+  // Replay the day's bar takes the bottom of the view (the card's _rpPx): the same picture, drawn smaller above it, so all that showed
+  // before still shows. Only the lens: the camera (orbit, goal), so the user's view, is not touched, and is back as it was after
+  _lens(k) {
+    const px = this.card?._rpPx || 0; if (!px && !this._inset) return 0;
+    const W = this.vp.clientWidth, H = this.vp.clientHeight, want = Math.min(px, H * 0.6), at = this._inset || 0;
+    let v = CALM ? want : at + (want - at) * k; if (Math.abs(want - v) < 0.5) v = want;
+    if (v === at && (!v || this._lensFor === W + 'x' + H)) return 0;
+    this._inset = v; this._lensFor = W + 'x' + H;
+    if (!v || !H) this.cam.clearViewOffset(); else { const s = (H - v) / H; this.cam.setViewOffset(W, H, (W - W / s) / 2, 0, W / s, H / s); }
+    return v === want ? 0.01 : 0.05;
+  }
   _frame(dt) {
     const T = this.T; const now = performance.now(); const tt = now / 1000;
     const k = 1 - Math.exp(-dt * 6);
@@ -2163,7 +2174,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const sp = Math.sin(o.phi);
     this.cam.position.set(o.target.x + o.radius * sp * Math.sin(o.theta), o.target.y + o.radius * Math.cos(o.phi), o.target.z + o.radius * sp * Math.cos(o.theta));
     this.cam.lookAt(o.target);
-    mv += this._fadeWalls(k);
+    mv += this._fadeWalls(k) + this._lens(k);
 
     const day = this.day ?? 0.6;
     this.hemi.intensity = 1.05 + 0.5 * day;

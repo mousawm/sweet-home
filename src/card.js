@@ -435,6 +435,7 @@ export class SweetHomeCard extends HTMLElement {
     // the 3D view's mode buttons (Look → Modes on the 3D view; Zigbee only with Zigbee devices in rooms): it opens on the
     // first one, keeps the one picked while it is still offered; with one mode or none, no buttons
     const MI = { lights: ['mdi:lightbulb-group', 'Lights'], climate: ['mdi:thermometer', 'Climate'], presence: ['mdi:motion-sensor', 'Presence'], zigbee: ['mdi:zigbee', 'Zigbee'] };
+    const VB = b => MODEL.viewButtons.includes(b); // the buttons above the 3D view (`view_buttons`)
     const VM = MODEL.viewModes.filter(m => m !== 'zigbee' || this._zb3d?.());
     if (!VM.includes(this._mode)) this._mode = VM[0] || 'lights';
     this._noModes = !VM.length; // no mode picked: the view stays as Lights, with no legend
@@ -461,10 +462,10 @@ export class SweetHomeCard extends HTMLElement {
             ${modeBar}
             <div class="tools">
               <button class="ibtn edit-only svbtn" data-act="startview" title="${tr('Start view')}" aria-label="${tr('Start view')}">${ic('mdi:camera-outline')}</button>
-              <button class="ibtn" data-act="view" data-view="top" title="${tr('Top view')}">${ic('mdi:floor-plan')}</button>
-              <button class="ibtn" data-act="view" data-view="reset" title="${tr('3D view')}">${ic('mdi:rotate-3d-variant')}</button>
-              <button class="ibtn" data-act="spin" id="spinBtn" title="${tr('Auto-rotate')}">${ic('mdi:autorenew')}</button>
-              <button class="ibtn" data-act="replay" id="rpBtn" title="${tr('Replay the day')}" aria-label="${tr('Replay the day')}">${ic('mdi:history')}</button>
+              ${VB('top') ? `<button class="ibtn" data-act="view" data-view="top" title="${tr('Top view')}">${ic('mdi:floor-plan')}</button>` : ''}
+              ${VB('3d') ? `<button class="ibtn" data-act="view" data-view="reset" title="${tr('3D view')}">${ic('mdi:rotate-3d-variant')}</button>` : ''}
+              ${VB('rotate') ? `<button class="ibtn" data-act="spin" id="spinBtn" title="${tr('Auto-rotate')}">${ic('mdi:autorenew')}</button>` : ''}
+              ${VB('replay') ? `<button class="ibtn" data-act="replay" id="rpBtn" title="${tr('Replay the day')}" aria-label="${tr('Replay the day')}">${ic('mdi:history')}</button>` : ''}
               ${this._hass?.user?.is_admin && !MODEL.gltf ? `<button class="ibtn edit-only ${this._arrange ? 'on' : ''}" data-act="arrange" id="arrBtn" title="${tr('Move furniture')}" aria-label="${tr('Move furniture')}">${ic('mdi:cursor-move')}</button>` : ''}
             </div>
           </div>
@@ -514,6 +515,7 @@ export class SweetHomeCard extends HTMLElement {
     const $ = id => this.shadowRoot.getElementById(id);
     this.$ = $;
     this._applyLook(); // the new page: Christmas decorations' pictures again
+    if (this._rp) this._rpDraw(); // Replay the day goes on
     this._swipeClose($('drawer'));
     this._swipeTabs(this.shadowRoot.querySelector('.app'));
     this._lockBehindSheet();

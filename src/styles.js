@@ -743,11 +743,12 @@ main{scroll-margin-top:84px}
 .rback{display:none} /* only on phones (below) */
 .lvls{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:4px;padding:4px;border-radius:14px;background:rgba(var(--s1),.72);border:1px solid rgba(var(--ink),.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:1}
 /* Replay the day: play, the time, the slider, back to now */
+/* Replay the day: the picture of the house is drawn above its bar (scene.js _lens); --rp: the room the bar takes */
 .rpbar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:14px;background:rgba(var(--s1),.85);border:1px solid rgba(var(--ink),.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:2}
 .rpbar[hidden]{display:none}.rpbar b{font-size:12.5px;font-weight:600;white-space:nowrap;min-width:112px;font-variant-numeric:tabular-nums}.rpbar input{flex:1;min-width:0;accent-color:var(--teal)}.rpbar .rpw{flex:1;font-size:12.5px;color:var(--mu);padding-inline-start:6px}.rpbar .ibtn{flex:none}
-.viewport.replaying .legend{display:none}.viewport.replaying .lvls{bottom:70px}.viewport:has(.drawer.open) .rpbar{display:none}
 @media (pointer:coarse){.rpbar .ibtn{width:44px;height:44px}}
-@media (max-width:560px){.rpbar{flex-wrap:wrap;gap:4px 10px}.rpbar b{flex:1}.rpbar input{order:5;flex:1 1 100%;margin:4px 6px 8px}.viewport.replaying .lvls{bottom:112px}}
+.viewport.replaying .legend{display:none}.viewport.replaying .lvls{bottom:calc(var(--rp,60px) + 8px)}.viewport:has(.drawer.open) .rpbar{display:none}
+@media (max-width:560px){.rpbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px}.rpbar[hidden]{display:none}.rpbar b{grid-area:1/2;align-self:end}.rpbar input{grid-area:2/2;width:100%;margin:2px 0 4px;box-sizing:border-box}.rpbar .ibtn{grid-area:1/1/3/2;align-self:center}.rpbar .ibtn:last-child{grid-area:1/3/3/4}.rpbar .rpw{grid-area:1/1/3/3}}
 .lvls button{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;font-size:12px;font-weight:600;color:var(--mu);min-height:36px}
 .lvls button.on{background:rgba(45,212,191,.2);color:var(--teal)}.lvls ha-icon{--mdc-icon-size:16px}
 .viewport:has(.drawer.open) .lvls{display:none}
@@ -910,8 +911,8 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .ehx{display:grid;margin-top:4px;direction:ltr}.ehx i{font-style:normal;font-size:9.5px;color:var(--mu);text-align:center;white-space:nowrap;overflow:visible}
 .ehlg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}.ehlg .lg{display:flex;align-items:center;gap:5px;font-size:11px;padding:4px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
 .ehlg .lg i{width:9px;height:9px;border-radius:3px}.ehlg .rst{color:var(--teal)}.ehlg .rst ha-icon{--mdc-icon-size:13px}
-.crow.ehrow{grid-template-columns:20px minmax(70px,110px) 1fr 74px 34px;padding:5px 6px;border-radius:10px;border:1px solid transparent}
-.crow.ehrow em{font-style:normal;font-size:10.5px;color:var(--mu);text-align:right}
+.crow.ehrow{padding:5px 6px;border-radius:10px;border:1px solid transparent}
+.crow.ehrow em{font-style:normal;font-size:10.5px;color:var(--mu);text-align:end}
 .crow.ehrow.on{background:color-mix(in srgb,var(--c) 12%,transparent);border-color:color-mix(in srgb,var(--c) 45%,transparent)}.crow.ehrow.on ha-icon{color:var(--c)}
 .crow.untr{cursor:default}.eh-msg{padding:40px 0;text-align:center}
 .sk-lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:10px;color:var(--mu);margin:6px 0 0}.sk-lg span{display:flex;align-items:center;gap:4px}.sk-lg span:last-child{margin-left:auto}.sk-lg i{width:8px;height:8px;border-radius:2px}
@@ -963,9 +964,11 @@ ha-icon.spin{animation:spin 1.2s linear infinite}
 .gwb{display:flex;align-items:flex-end;gap:2px;height:28px;margin-top:8px}.gwb i{flex:1;min-width:1px;background:var(--c);opacity:.8;border-radius:2px 2px 0 0}
 .crow.ehrow.sub{margin-inline-start:calc(var(--d,1) * 16px);border-inline-start:2px solid rgba(var(--ink),.08);border-radius:0 10px 10px 0}
 .fc .fcsrc{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--blue);margin:3px 0 0;opacity:1}.fc .fcsrc ha-icon{--mdc-icon-size:12px}
-.cons{display:flex;flex-direction:column;gap:6px;margin-top:6px}
-.crow{display:grid;grid-template-columns:20px 84px 1fr 62px;align-items:center;gap:8px;font-size:12px;cursor:pointer}
-.crow ha-icon{--mdc-icon-size:16px;color:var(--mu)}.crow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crow b{text-align:right;font-size:12px}
+/* the rows share the columns: names and values take what they need, the bar gets all the rest */
+.cons{display:grid;grid-template-columns:fit-content(45%) minmax(30px,1fr) fit-content(38%);gap:6px 9px;margin-top:6px}.cons.eh{grid-template-columns:fit-content(45%) minmax(30px,1fr) max-content max-content}.cons>*{grid-column:1/-1}
+.crow{display:grid;grid-template-columns:subgrid;align-items:center;font-size:12px;cursor:pointer}.crow .cn{display:flex;align-items:center;gap:8px;min-width:0}.crow .cn ha-icon{flex:none;width:20px}.crow .cn span{min-width:0}
+@supports not (grid-template-columns:subgrid){.crow{grid-template-columns:112px 1fr 62px;column-gap:10px}.crow.ehrow{grid-template-columns:minmax(98px,138px) 1fr 74px 34px}}
+.crow ha-icon{--mdc-icon-size:16px;color:var(--mu)}.crow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crow b{text-align:end;font-size:12px}
 .bar{height:6px;border-radius:3px;background:rgba(var(--ink),.06);overflow:hidden}.bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#8b5cf6,#22d3ee);transition:width .6s}
 
 /* water */

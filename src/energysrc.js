@@ -20,7 +20,7 @@ export const energyMode = (o = {}) => {
 
 // what the Energy tab shows (`show`: one switch each, stored only when off); `solar_forecast: false` is the older way to hide
 // the forecast
-export const SHOW_KEYS = ['flow', 'chart', 'battery', 'cost', 'gauges', 'compare', 'gas_water', 'low_carbon', 'forecast', 'devices'];
+export const SHOW_KEYS = ['flow', 'chart', 'battery', 'cost', 'gauges', 'compare', 'gas_water', 'low_carbon', 'forecast', 'devices', 'device_cost'];
 export const energyShow = (o = {}) => {
   const s = o?.show && typeof o.show === 'object' ? o.show : {};
   const r = Object.fromEntries(SHOW_KEYS.map(k => [k, s[k] !== false]));

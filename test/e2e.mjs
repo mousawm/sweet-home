@@ -1014,6 +1014,10 @@ try {
     card._ehLoad = function (key, Rg) { keys.push([key, Rg.n, Rg.period]); const f = v => new Array(Rg.n).fill(v), a = f(0.1), b = f(0.2); a[3] = 0.9; b[3] = 0; this._ehCache[key] = { gi: f(0.4), go: f(0.1), so: f(0), home: f(0.35).map((v, i) => i === 3 ? 1 : v), dev: { 'sensor.a': a, 'sensor.b': b } }; this._rerender('ehist'); };
     card._ehCache = {}; card._eh = { p: 'day', off: 0, sel: null, bar: null }; card._setTab('energy'); card._rerender('ehist'); await new Promise(r => setTimeout(r, 50));
     const E = () => R.getElementById('ehist'), rows = () => [...E().querySelectorAll('.cons .ehrow:not(.untr)')].map(x => x.querySelector('span').textContent + '=' + x.querySelector('b bdi').firstChild.textContent).join();
+    { // the device rows share their columns: no empty space beside the bar (it ends a gap away from the longest name and the widest value)
+      const rs = [...E().querySelectorAll('.cons .ehrow')], bx = (r, q) => r.querySelector(q).getBoundingClientRect(), inner = r => { const g = document.createRange(); g.selectNodeContents(r.querySelector('.cn span')); return g.getBoundingClientRect(); };
+      const L = rs.map(r => bx(r, '.bar').left), W = rs.map(r => bx(r, '.bar').width), gap = Math.min(...rs.map(r => bx(r, '.bar').left - inner(r).right)), end = Math.min(...rs.map(r => bx(r, 'b bdi').left - bx(r, '.bar').right));
+      out.cols = rs.length > 1 && Math.max(...L) - Math.min(...L) < 1 && Math.max(...W) - Math.min(...W) < 1 && gap >= 0 && gap < 14 && end >= 0 && end < 14; if (!out.cols) out.colsAre = { L, W, gap, end }; }
     out.unit = [...E().querySelectorAll('.cons .ehrow b, .kpis.eh4 b')].every(b => b.querySelector('small')?.textContent === 'kWh');
     out.seg = [...E().querySelectorAll('.ehseg button[data-p]')].map(b => b.dataset.p).join() === 'day,week,month,year,custom' && !!E().querySelector('.ehseg button[data-act=ehcmp]');
     out.sub = !!E().querySelector('.ehlbl small') && !E().querySelector('.ehnow');
@@ -1719,6 +1723,10 @@ try {
     tb()[2].click(); await wait(100); out.tabSolar = on() === 'gauges' || on();
     card._ehTab = null;
     // the Energy tab's parts switch off one by one
+    { // show: {device_cost: false}: the period's cost stays, the devices' go
+      card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { show: { device_cost: false } } } }); await settle(); await card._loadEPrefs(); await wait(100); card._ehCache = {}; card._ehBody = null; card._eh = { p: 'day', off: 0, sel: null, bar: null };
+      const q = x => card.shadowRoot.querySelector('#ehist ' + x), sec = card._sections.find(x => x.el.id === 'ehist'); sec.off = false; sec.el.style.display = ''; card._setTab('energy'); card._rerender('ehist');
+      for (let i = 0; i < 40 && !q('.ehcost'); i++) await wait(100); out.noDevCost = !!q('.ehcost') && !!q('.ehrow') && !q('.ehdc'); }
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { show: { battery: false, cost: false, flow: false } } } }); await settle(); await card._loadEPrefs(); await card._loadETotals();
     const g = html(card._rEnergy()); out.hidden = !g.querySelector('.flow') && !g.querySelector('.ecost') && !card._batShown();
     h.callWS = ws0; h.states = keep; h.entities = ents0; card._hass = h; card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card._ehBody = null; card._efc = null; card._eh = { p: 'day', off: 0, sel: null, bar: null };
@@ -2682,9 +2690,15 @@ try {
     const cs = row('compare').querySelector('ha-switch'); cs.checked = false; cs.dispatchEvent(new Event('change'));
     out.showOff = editor._config.panels?.energy?.show?.compare === false;
     editor._render(); await wait(50); const cs2 = row('compare').querySelector('ha-switch'); out.shownOff = cs2.checked === false; cs2.checked = true; cs2.dispatchEvent(new Event('change'));
-    out.showBack = editor._config.panels?.energy?.show === undefined;
+    out.showBack = editor._config.panels?.energy?.show === undefined; out.devCostRow = row('device_cost').classList.contains('na') && row('device_cost').previousElementSibling === row('devices');
     src().checked = false; src().dispatchEvent(new Event('change')); await wait(50);
     out.own = editor._config.panels?.energy?.energy_settings === false && !src().checked && !!det().querySelector('.sh-eg[data-eg=grid]') && has('grid_power') && has('grid_import') && has('price');
+    { // Cost per device: needs a price and devices, goes with Devices list and Costs, and keeps its own setting
+      const e0 = editor._config.panels.energy, dc = () => { const x = row('device_cost'), w = x.querySelector('ha-switch'); return [w.checked, w.disabled, x.querySelector('small')?.textContent || ''].join(); }, tog = (k, v) => { const w = row(k).querySelector('ha-switch'); w.checked = v; w.dispatchEvent(new Event('change')); };
+      const use = async x => { editor._config.panels.energy = x; editor._render(); await wait(50); det().open = true; await wait(50); };
+      await use({ energy_settings: false, price: 'sensor.p' }); const none = dc(); await use({ energy_settings: false, price: 'sensor.p', devices: ['sensor.fridge_kwh'] }); const got = [none, dc()];
+      tog('devices', false); got.push(dc()); tog('devices', true); got.push(dc()); tog('device_cost', false); tog('cost', false); got.push(dc()); tog('cost', true); got.push(dc()); tog('device_cost', true);
+      out.devCost = got.join(' / ') === 'false,true,No devices / true,false, / false,true,Turn on Devices list first / true,false, / false,true,Turn on Costs first / false,false,'; if (!out.devCost) out.devCostGot = got; await use(e0); }
     const more = det().querySelector('.sh-eg[data-eg=more]'); more.open = true; await wait(50);
     const sw = () => det().querySelector('input[name=energy_dashboard_totals]'), fields = () => has('month_sensor') + has('year_sensor');
     out.totalsOn = sw()?.checked && fields() === 0;
@@ -4392,6 +4406,8 @@ try {
       editor._step = 'look'; editor._render(); await new Promise(r => setTimeout(r, 50));
       for (const x of ['lights', 'climate', 'presence']) editor.querySelector(`[data-chips=view_modes] [data-v="${x}"]`).click();
       out.modes = JSON.stringify(editor._config.view_modes) === '["zigbee"]';
+      editor.querySelector('[data-chips=view_buttons] [data-v=replay]').click(); out.btnOff = JSON.stringify(editor._config.view_buttons) === '["top","3d","rotate"]';
+      editor.querySelector('[data-chips=view_buttons] [data-v=replay]').click(); out.btnAll = !('view_buttons' in editor._config);
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('card editor: Tabs & panels → System → Card order moves cards and resets; Look → Modes on the 3D view', r === true, r); }
   { const r = await p.evaluate(async () => {
@@ -4774,17 +4790,28 @@ try {
       const callWS = async m => { if (m.type !== 'history/history_during_period') return h0.callWS(m); asked.push(...m.entity_ids); return empty ? {} : Object.fromEntries(Object.entries({ 'light.kitchen': [{ s: 'on', lu: at(23.9) }, { s: 'off', lu: at(12) }], 'light.living_room': [{ s: 'off', lu: at(23.9) }, { s: 'on', lu: at(1) }], 'sensor.living_room_temperature': [{ s: '15.5', lu: at(23.9) }, { s: '23.4', lu: at(1) }] }).filter(([id]) => m.entity_ids.includes(id))); };
       card.setConfig(c0); card.hass = { ...h0, callWS }; await settle(); card._setTab('home'); card._select(null); await settle();
       const S = card._three, lit = id => S.rooms[id].anyLit, live = [lit('kitchen'), lit('living_room')];
+      const g = S.goal, box = () => { const v = q('#viewport').getBoundingClientRect(); return [v.width, v.height].map(Math.round).join(); }, camera = () => JSON.stringify([g.theta, g.phi, g.radius, g.target.x, g.target.y, g.target.z].map(x => +x.toFixed(4)));
+      Object.assign(g, { theta: 0.7, phi: 0.6, radius: 15 }); const cam0 = camera(), box0 = box(); // a view the user turned to (not near the usual zoom, which a quality step may set again)
       q('#rpBtn').click(); out.starts = await until(() => q('#replay input')) && asked.includes('light.kitchen') && !asked.some(id => id.startsWith('camera.'));
       const sl = q('#replay input'), to = m => { sl.value = String(m); sl.dispatchEvent(new Event('input', { bubbles: true, composed: true })); };
+      // the bar is in the 3D view, and the same picture is drawn above it: what was at the bottom edge is now at the bar's top edge; the camera is as the user left it
+      const V = () => q('#viewport').getBoundingClientRect(), low = () => { const v = V(), b = q('#replay').getBoundingClientRect(); return b.top - v.top; };
+      const span = () => { const m = S.cam.projectionMatrix.elements, H = V().height, f = Math.tan(S.cam.fov * Math.PI / 360); return [(1 + m[9]) / 2 * H - H / 2 * f * m[5], (1 + m[9]) / 2 * H + H / 2 * f * m[5]]; }; // the first picture's top and bottom edge, in pixels
+      await until(() => span()[1] <= low() + 1); const sp = span(); out.clear = sp[0] > -1 && sp[1] <= low() + 1 && sp[1] > low() - 6 && q('#replay').offsetHeight > 30 && box() === box0 && camera() === cam0; if (!out.clear) out.clearIs = [sp, low(), box(), camera()];
       to(300); await wait(50); out.past = lit('kitchen') && !lit('living_room') && S.rooms.living_room.temp === 15.5 && !card._rp.play;
       out.live = card.v('light.kitchen') === 'off' && card.v('sensor.living_room_temperature') === '23.4';
       card.hass = { ...h0, callWS, states: { ...h0.states } }; await settle(); out.stays = !!lit('kitchen'); // a state change now doesn't end it
       to(1440); await wait(50); out.end = !lit('kitchen') && lit('living_room'); q('[data-act=rpplay]').click(); await wait(500); out.plays = card._rp.play && card._rp.at > 0 && card._rp.at < 36e5 * 2 && !!lit('kitchen');
       q('#replay [data-act=replay]').click(); await wait(50); out.back = !card._rp && q('#replay').hidden && lit('kitchen') === live[0] && lit('living_room') === live[1];
+      out.camBack = await until(() => !S.cam.view?.enabled) && camera() === cam0 && box() === box0; if (!out.camBack) out.camBackIs = [S.cam.view, S._inset, card._rpPx, camera(), cam0, box(), box0, card._rpEl === q('#replay'), S === card._three];
       empty = true; q('#rpBtn').click(); out.none = await until(() => /No history to replay/.test(q('#toast').textContent)) && !card._rp;
+      // view_buttons: the buttons above the 3D view that show
+      const btns = () => [...R.querySelectorAll('.stage-top .tools .ibtn:not(.edit-only)')].map(b => b.dataset.view || b.dataset.act).join(); out.all = btns() === 'top,reset,spin,replay';
+      card.setConfig({ ...c0, view_buttons: ['top', '3d'] }); card.hass = h0; await settle(); out.some = btns() === 'top,reset';
+      card.setConfig({ ...c0, view_buttons: [] }); card.hass = h0; await settle(); out.noBtns = btns() === '';
       card.setConfig(c0); card.hass = h0; await settle();
       return Object.values(out).every(Boolean) || JSON.stringify(out);
-    }); check('Replay the day: past states in the 3D view only, slider, play, back to now, no history', r === true, r); }
+    }); check('Replay the day (the house drawn above its bar, the camera kept) and view_buttons: past states in the 3D view only, slider, play, back to now, no history', r === true, r); }
   { const r = await p.evaluate(async () => {
       // the 3D view: still pieces drawn joined (apart again while furniture is moved), the graphics steps, a vacuum at its real spot
       const out = {}, c0 = card._config, h0 = window.hassObj, S = () => card._three, wait = ms => new Promise(r => setTimeout(r, ms));
@@ -4814,7 +4841,7 @@ try {
       const later = () => { S().lastInput = S()._touchT = performance.now() - 11e3; }, set = st => { card.hass = { ...h0, states: { ...h0.states, ...st } }; };
       card.setConfig({ ...c0, graphics: 'saver', christmas: false }); card.hass = h0; await settle(); card._setTab('home'); card.shadowRoot.getElementById('viewport').scrollIntoView();
       out.attr = card.hasAttribute('saver') && getComputedStyle(card.shadowRoot.querySelector('.card')).backdropFilter === 'none';
-      card._svTouch(); await wait(300); out.awake = S()._anim && await drawn(1000) > 5; // an AC runs: its air moves while the card is used
+      card._svTouch(); out.awake = await until(() => S()._anim, 5000) && await drawn(1000) > 5; // an AC runs: its air moves while the card is used
       later(); out.rests = await until(() => S()._rest, 12000); const n = await drawn(1500); out.none = n === 0 || n;
       const L = Object.values(S().rooms).find(R => R.r.lights?.includes('light.kitchen')), was = h0.states['light.kitchen'].state, t0 = L.litT;
       set({ 'light.kitchen': { ...h0.states['light.kitchen'], state: was === 'on' ? 'off' : 'on' } }); out.change = await until(() => L.litT !== t0 && Math.abs(L.lit - L.litT) < 0.02, 3000) && !S()._rest;
