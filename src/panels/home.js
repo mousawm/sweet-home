@@ -18,7 +18,7 @@ export class HomePanels {
   }
   _weatherHTML(head) {
     const w = this.s(E.weather); if (!w) return head('mdi:weather-partly-cloudy', tr("Weather"), 'Not available');
-    const a = w.attributes, lang = this._hass?.locale?.language || 'en';
+    const a = w.attributes, lang = this._loc();
     const daily = this._wx?.daily || [], hourly = (this._wx?.hourly || []).slice(0, 24);
     const icon = c => WEATHER_ICON[c] || 'mdi:weather-partly-cloudy';
     const deg = t => t == null || isNaN(t) ? '—' : `${Math.round(t)}°`;
@@ -241,7 +241,7 @@ export class HomePanels {
     });
     const motion = (r.motion || []).filter(m => this.s(m)).map(m => {
       const on = this.v(m) === 'on';
-      return [m, `<div class="mrow ${on ? 'on' : ''}" data-act="more" data-id="${m}">${ic(on ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off')}<span>${esc(r.motionNames?.[m] || tc((this.s(m).attributes.friendly_name || m).replace(/\s*occupancy\s*$/i, '')))}</span><b data-ago="${this.s(m).last_changed}" data-pre="${on ? tr('Detected') : tr('Clear')}" data-short="1" title="${esc(ago(this.s(m).last_changed, this._hass?.locale?.language))}">${on ? tr('Detected') : tr('Clear')} · ${agoShort(this.s(m).last_changed, this._hass?.locale?.language)}</b></div>`];
+      return [m, `<div class="mrow ${on ? 'on' : ''}" data-act="more" data-id="${m}">${ic(on ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off')}<span>${esc(r.motionNames?.[m] || tc((this.s(m).attributes.friendly_name || m).replace(/\s*occupancy\s*$/i, '')))}</span><b data-ago="${this.s(m).last_changed}" data-pre="${on ? tr('Detected') : tr('Clear')}" data-short="1" title="${esc(ago(this.s(m).last_changed, this._loc()))}">${on ? tr('Detected') : tr('Clear')} · ${agoShort(this.s(m).last_changed, this._loc())}</b></div>`];
     });
     const ac = r.climate && this.s(r.climate) ? (() => {
       const st = this.s(r.climate); const on = this.climOn(r.climate);

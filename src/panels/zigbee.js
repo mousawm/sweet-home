@@ -95,7 +95,7 @@ export class ZigbeePanels {
   /* ---------- rows ---------- */
   // one device: icon by how it is doing, name, kind · area · battery, link quality and when it was last heard from
   _zbRowHTML(d, act, open) {
-    const Z = E.zigbee, st = zbStatus(d, Z.lqiMin), lang = this._hass?.locale?.language || 'en';
+    const Z = E.zigbee, st = zbStatus(d, Z.lqiMin), lang = this._loc();
     const icon = st === 'off' ? 'mdi:lan-disconnect' : st === 'weak' ? 'mdi:signal-cellular-1' : st === 'orphan' ? 'mdi:link-variant-off' : ROLE_ICON[d.role];
     const sub = [tr(ROLE_NAME[d.role]), d.area ? tc(d.area) : '', d.battery != null ? `${Math.round(d.battery)}%` : ''].filter(Boolean).join(' · ');
     const pre = st === 'off' ? tr('Offline') : st === 'orphan' ? tr('Router offline') : d.lqi != null ? `LQI ${Math.round(d.lqi)}` : '';
@@ -104,7 +104,7 @@ export class ZigbeePanels {
     return `<button class="mrow zbrow ${st === 'off' ? 'open' : st === 'ok' ? '' : 'zbw'}" data-act="${act}" data-dev="${esc(d.id)}"${open != null ? ` aria-expanded="${open}"` : ''}>${ic(icon)}<span class="m2">${esc(d.name)}<small>${esc(sub)}</small></span><span class="zbr">${when}${bar}</span></button>`;
   }
   _zbDetHTML(d) {
-    const Z = E.zigbee, lang = this._hass?.locale?.language || 'en', st = zbStatus(d, Z.lqiMin);
+    const Z = E.zigbee, lang = this._loc(), st = zbStatus(d, Z.lqiMin);
     const cell = (k, v) => `<div><small>${tr(k)}</small><b>${v}</b></div>`;
     const role = tr(ROLE_NAME[d.role]) + (d.roleKnown ? '' : ` <i>${tr('(from its power source)')}</i>`);
     const seen = d.lastSeen ? `${esc(ago(iso(d.lastSeen), lang))}` : '—';
@@ -125,7 +125,7 @@ export class ZigbeePanels {
   /* ---------- System tab: Summary ---------- */
   _rZigbee() {
     const m = this._zb(); if (!m?.source) return '';
-    const Z = E.zigbee, S = zbSummary(m, Z.lqiMin), B = m.bridge, lang = this._hass?.locale?.language || 'en';
+    const Z = E.zigbee, S = zbSummary(m, Z.lqiMin), B = m.bridge, lang = this._loc();
     const C = 2 * Math.PI * 26;
     const ring = (v, max, col, label, k) => `<div class="ring" data-act="zbopen" data-f="${k}" role="button" tabindex="0"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" class="rb"/><circle cx="32" cy="32" r="26" class="rf" style="stroke:${col};stroke-dasharray:${C};stroke-dashoffset:${max ? C * (1 - v / max) : C}"/></svg><b>${v}<small>/${max}</small></b><span>${tr(label)}</span></div>`;
     const okCol = (v, max, good = 'var(--zb-ok,#34d399)') => (v === max ? good : v / Math.max(1, max) >= 0.75 ? 'var(--zb-warn,#fbbf24)' : 'var(--zb-bad,#f43f5e)'); // a theme can recolour them (Winter)
@@ -191,7 +191,7 @@ export class ZigbeePanels {
   // [offline rows, weak rows, the device ids they cover (left out of the plain Unavailable list)]
   _zbAlerts(hide) {
     const m = this._zb(), Z = E.zigbee; if (!m?.source) return [[], [], new Set()];
-    const lang = this._hass?.locale?.language || 'en', B = m.bridge, covered = new Set();
+    const lang = this._loc(), B = m.bridge, covered = new Set();
     const offOn = Z.alerts.includes('offline'), weakOn = Z.alerts.includes('weak');
     if (offOn) for (const d of m.devices) covered.add(d.id);
     const off = [], weak = [];
@@ -272,7 +272,7 @@ export class ZigbeePanels {
     return { P, boxes: [], W, H };
   }
   _zbMapHTML(m) {
-    const Z = E.zigbee, mode = this._zbMode || 'mesh', { P, boxes, W, H } = this._zbLayout(m, mode), lang = this._hass?.locale?.language || 'en';
+    const Z = E.zigbee, mode = this._zbMode || 'mesh', { P, boxes, W, H } = this._zbLayout(m, mode), lang = this._loc();
     const byId = new Map(m.devices.map(d => [d.id, d])), st = d => zbStatus(d, Z.lqiMin);
     const sel = this._zbSel && (this._zbSel === 'coord' || byId.has(this._zbSel)) ? this._zbSel : null;
     const route = sel ? zbRoute(m, sel) : [], onRoute = new Set(route), rk = (a, b) => [a, b].sort().join('|');

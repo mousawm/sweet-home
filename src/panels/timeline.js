@@ -147,7 +147,7 @@ export class TimelinePanels {
   // once the recorder has it)
   _tlSig(groups) { const h = this._hass; return groups.filter(g => g.ents.every(id => tlIsOff(g, h.states[id]?.state))).map(g => g.key).join(','); }
   _rTimeline() {
-    const T = E.timeline, groups = this._tlGroups(), now = Date.now(), lang = this._hass?.locale?.language || 'en';
+    const T = E.timeline, groups = this._tlGroups(), now = Date.now(), lang = this._loc();
     const stale = !this._tl || now - this._tl.at > 5 * 60e3 || this._tl.hours !== T.hours || this._tl.min !== T.minOffline || this._tl.keys !== groups.map(g => g.key).join() || this._tl.win !== String(T.ignore);
     if (stale && !this._tlBusy) setTimeout(() => this._tlLoad(groups));
     else if (this._tl && this._tlSig(groups) !== this._tl.sig && !this._tlT) this._tlT = setTimeout(() => { this._tlT = null; this._tlLoad(this._tlGroups()); }, 4000);

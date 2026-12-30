@@ -117,7 +117,7 @@ export class SecurityPanels {
   _rDoors() {
     const items = this._doorItems(); if (!items.length) return '';
     // the timeline's window: the last 6, 12, 18 or 24 hours (`doors_hours`); history is always read for 24 h
-    const H = E.doorsHours || 24, span = H * 36e5, now = Date.now(), from = now - span, lang = this._hass?.locale?.language, mode = E.doorsView || 'both';
+    const H = E.doorsHours || 24, span = H * 36e5, now = Date.now(), from = now - span, lang = this._loc(), mode = E.doorsView || 'both';
     if (!this._dh || now - this._dh.at > 5 * 60e3) setTimeout(() => this._loadDoorHist(items));
     const day0 = new Date(); day0.setHours(0, 0, 0, 0);
     const hm = t => new Date(t).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
@@ -163,13 +163,13 @@ export class SecurityPanels {
   // what a door's opening says: "14:32 · 4 min", "14:32 · open now", "until 06:10" (open since before the 24 hours)
   _dmDur(ms) { const m = Math.round(ms / 60e3); return m < 1 ? tr('{0} min', '<1') : m < 60 ? tr('{0} min', m) : `${tr('{0} h', Math.floor(m / 60))}${m % 60 ? ` ${tr('{0} min', m % 60)}` : ''}`; }
   _dmText(s, e, cut) {
-    const lang = this._hass?.locale?.language, hm = t => new Date(t).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+    const lang = this._loc(), hm = t => new Date(t).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
     if (cut) return e ? tr('until {0}', hm(e)) : tr('open now');
     return `${hm(s)} · ${e ? this._dmDur(e - s) : tr('open now')}`;
   }
   // the list of openings in the last 24 hours (newest first, by day): every door's, one door's, or the ones at night
   _doorLog(f, door) {
-    const D = this._dD || [], lang = this._hass?.locale?.language, now = Date.now();
+    const D = this._dD || [], lang = this._loc(), now = Date.now();
     const hm = t => new Date(t).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
     let list = D.flatMap(d => d.evs.filter(e => !e.cut).map(e => ({ d, e })));
     if (f === 'night') list = list.filter(x => new Date(x.e.t).getHours() < 5);
@@ -275,7 +275,7 @@ export class SecurityPanels {
     if (ids.length && (!H || changed || now - H.at > 5 * 60e3)) setTimeout(() => this._loadSeen(ids));
     return { ready: !!H, last: (list, read) => lastFace(Object.fromEntries(list.map(id => [id, pts[id] || []])), read) };
   }
-  _seenAgo(at, tag) { const iso = new Date(at).toISOString(); return `<${tag} data-ago="${iso}" data-pre="" data-short="1">${agoShort(iso, this._hass?.locale?.language)}</${tag}>`; }
+  _seenAgo(at, tag) { const iso = new Date(at).toISOString(); return `<${tag} data-ago="${iso}" data-pre="" data-short="1">${agoShort(iso, this._loc())}</${tag}>`; }
   // the badge on the Cameras card: the last face recognised and how long ago, "No face" when there was none in 7 days.
   // No badge when nothing does face recognition.
   _faceBadge(ids, S) {

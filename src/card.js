@@ -7,7 +7,7 @@ import { loadFile } from './files.js'; // the card's other files: a language, a 
 import INTER from './fonts/inter-latin-wght-normal.woff2'; // Inter (SIL Open Font License 1.1, see src/fonts/OFL-Inter.txt)
 import INTER_TR from './fonts/inter-turkish-wght-normal.woff2'; // …and its Turkish letters (Ğ ğ İ Ş ş), cut out of Inter's latin-ext file
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
-import { t as tr, setLang, loadLang, isRTL, uiLang } from './i18n.js';
+import { t as tr, setLang, loadLang, lang, isRTL, uiLang } from './i18n.js';
 import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
@@ -224,7 +224,7 @@ export class SweetHomeCard extends HTMLElement {
     this._syncEditing();
     this._kiosk(); // kiosk mode (an entity can turn it on or off; another user can sign in on this tablet)
     this._syncUserViews(h); // My view's copy in Home Assistant (this person's), read once
-    setLang(this._lang());
+    setLang(this._lang()); this._lng = lang();
     if (this._waitFiles()) return;
     if (!this._model) this._model = buildModel(this._config || {}, h);
     useModel(this._model);
@@ -242,6 +242,12 @@ export class SweetHomeCard extends HTMLElement {
   }
   get hass() { return this._hass; }
   _lang() { const h = this._hass; return this._config?.language || h?.locale?.language || h?.language; }
+  // the language dates, times and numbers are written in: the card's own (`language`), else Home Assistant's. With both the same
+  // language, Home Assistant's, which can say the region too (en-GB: 24-hour times, day before month)
+  _loc() {
+    const own = this._config?.language, ha = this._hass?.locale?.language || 'en', base = x => String(x).toLowerCase().split('-')[0];
+    return own && base(own) !== base(ha) ? own : ha;
+  }
   // The language and the theme's pictures come before the first drawing, so the card never shows in English, or plain, for a
   // moment first. They are on Home Assistant's own server (a few milliseconds); after 4 s the card is drawn without them, and
   // again when they arrive. Home Assistant switched to another language later: drawn again in it. true: nothing to draw yet
@@ -1069,7 +1075,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._tab === 'water') this.shadowRoot?.querySelectorAll('.ptime[data-since]').forEach(el => { const t = pumpTime(Date.now() - Number(el.dataset.since)); if (el.textContent !== t) el.textContent = t; });
     if (!this.$) return;
     const d = new Date();
-    const lang = this._hass?.locale?.language || 'en';
+    const lang = this._loc();
     const put = (id, txt) => { const el = this.$(id); if (el && el.textContent !== txt) el.textContent = txt; };
     put('time', d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
     put('date', d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' }));
@@ -1594,13 +1600,19 @@ export class SweetHomeCard extends HTMLElement {
 for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
-// every method of the card and the scene works on its own instance's model (several cards / the editor preview)
-for (const [cls, own] of [[SweetHomeCard, o => o._model], [HouseScene, o => o.card?._model]]) {
+// every method of the card and the scene works on its own instance's model, and in its language (several cards / the editor preview:
+// the one being edited can be in another language than the saved one behind it)
+for (const [cls, own] of [[SweetHomeCard, o => o], [HouseScene, o => o.card]]) {
   for (const k of Object.getOwnPropertyNames(cls.prototype)) {
     const d = Object.getOwnPropertyDescriptor(cls.prototype, k);
     if (k === 'constructor' || typeof d.value !== 'function') continue;
     const f = d.value;
-    cls.prototype[k] = function (...a) { const m = own(this); if (m && MODEL !== m) useModel(m); return f.apply(this, a); };
+    cls.prototype[k] = function (...a) {
+      const c = own(this), m = c?._model;
+      if (m && MODEL !== m) useModel(m);
+      if (c?._lng && c._lng !== lang()) setLang(c._lng);
+      return f.apply(this, a);
+    };
   }
 }
 // Sweet Home 3D: the same card with only its 3D view (no tabs or panels), to sit among other cards on a dashboard.

@@ -11,6 +11,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.93-beta.2 — 2026-12-30
+
+### Fixed
+- Card editor: with another language picked, the preview showed its tabs and greeting in the saved dashboard's language until you saved. Each card on a page now keeps its own language.
+- Language: the date, the clock and the other dates and times on the card now follow the language picked for the card, not only Home Assistant's.
+
+Includes everything in beta 1 (faster loading, lighter in a big home).
+
 ## v0.6.93-beta.1 — 2026-12-30
 
 ### Changed

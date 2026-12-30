@@ -55,7 +55,7 @@ export class SystemPanels {
     // repairs are part of the count, so the System tab's counter needs them too, not only the Needs Attention card:
     // loaded from here (whichever renders first) so the counter is right on load, without opening the System tab
     if (!this._repAt || Date.now() - this._repAt > 30e3) setTimeout(() => this._loadRepairs(), 0);
-    const A = E.alerts, lang = h.locale?.language || 'en';
+    const A = E.alerts, lang = this._loc();
     const devName = id => { const d = h.devices?.[h.entities?.[id]?.device_id]; return d ? (d.name_by_user || d.name || '') : ''; };
     // excluded devices: by device ID (what the card editor writes) or by name
     const exDev = (id, extra = []) => { const l = [...A.excludeDevices, ...extra]; return l.includes(devName(id)) || l.includes(h.entities?.[id]?.device_id); };

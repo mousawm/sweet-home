@@ -370,7 +370,7 @@ export class MediaPanels {
     return { cur, bar, ks };
   }
   _wantedHTML(head) {
-    const W = this._wanted, lang = this._hass?.locale?.language || 'en', pick = this._info.split(':')[1];
+    const W = this._wanted, lang = this._loc(), pick = this._info.split(':')[1];
     const H = sub => head('mdi:magnify', tr("Wanted"), sub);
     const wait = `<div class="wtg"><div class="wth"><div class="muppo jfimg skl"></div><div class="mupt">${skl('70%', 16)}${skl('45%', 11, 'margin-top:6px')}</div></div>${Array.from({ length: 2 }, () => `<div class="wte">${skl('60%', 12)}${skl('100%', 10, 'margin-top:8px')}${skl('85%', 10, 'margin-top:5px')}</div>`).join('')}</div>`;
     if (!W?.eps || !W?.mv) return H(tr('Loading…')) + wait;
@@ -491,7 +491,7 @@ export class MediaPanels {
     if (this._info?.startsWith('torrents')) this._renderInfo();
   }
   _torrentsHTML(head) {
-    const T = this._qt, Q = E.mserver.qbt, lang = this._hass?.locale?.language || 'en';
+    const T = this._qt, Q = E.mserver.qbt, lang = this._loc();
     if (!T || Date.now() - T.at > 10e3) setTimeout(() => this._loadTorrents());
     const each = k => [Q[k], ...(Q.more || []).map(m => m[k])].filter(Boolean).map(id => this.n(id)).filter(x => x != null);
     const mbs = k => { const v = each(k); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
@@ -861,7 +861,7 @@ export class MediaPanels {
   _mupHTML(head) {
     const i = Number(this._info.slice(4)), x = this._mcal?.items?.[i];
     if (!x) return head('mdi:calendar', tr("Coming Up"), '') + '<div class="wxwait">Not found</div>';
-    const lang = this._hass?.locale?.language || 'en', m = this._mupMeta(x) || {};
+    const lang = this._loc(), m = this._mupMeta(x) || {};
     const REL = { inCinemas: 'In cinemas', digitalRelease: 'Digital release', physicalRelease: 'Blu-ray release' };
     const when = x.t.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' }) + (x.k === 'tv' ? ' · ' + x.t.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' }) : '');
     const chips = [x.k === 'mv' ? REL[x.rel] || 'Movie' : x.ep, m.network, m.year, m.runtime ? tr('{0} min', m.runtime) : '', m.has ? `✓ ${tr('Downloaded')}` : x.k === 'tv' || m.status ? tr("Not downloaded yet") : ''].filter(Boolean);
@@ -874,7 +874,7 @@ export class MediaPanels {
       ${m.overview ? `<p class="mupov">${esc(m.overview)}</p>` : (this._mmeta ? `<p class="mupov mu">${tr("No description yet.")}</p>` : `<p class="mupov">${skl('100%', 10)}${skl('92%', 10, 'margin-top:6px')}${skl('60%', 10, 'margin-top:6px')}</p>`)}`;
   }
   _rMServer() {
-    const S = E.mserver, J = S.jellyfin, PX = S.plex, Q = S.qbt, SO = S.sonarr, RA = S.radarr, lang = this._hass?.locale?.language || 'en';
+    const S = E.mserver, J = S.jellyfin, PX = S.plex, Q = S.qbt, SO = S.sonarr, RA = S.radarr, lang = this._loc();
     if (!this._mcal || Date.now() - this._mcal.at > 30 * 60e3) setTimeout(() => this._loadMCal(), 0);
     if (this._radarrWantedDue()) setTimeout(() => this._loadRadarrWanted(), 0);
     // --- now watching: jellyfin players that are playing / paused

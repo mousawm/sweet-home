@@ -1774,6 +1774,23 @@ try {
       out.there = await until(() => el._three); await new Promise(r => setTimeout(r, 200)); out.one = made === 1;
       return Object.values(out).every(Boolean) || JSON.stringify({ ...out, made });
     }).then(r => r === true || (console.log(r), false))); await q.close();
+    // two cards on the page in two languages (the editor's preview, before Save, over the saved card): each keeps its own,
+    // whichever Home Assistant updates last, and while the preview is switched to another one
+    q = await browser.newPage(); await q.goto(base + '?config=demo'); await q.waitForFunction(() => window.ready); await q.waitForFunction(() => window.card._three);
+    { const r = await q.evaluate(async () => {
+      const wait = ms => new Promise(x => setTimeout(x, ms)), saved = card, el = document.createElement('t-card'), cfg = JSON.parse(JSON.stringify(saved._config)), out = {};
+      const page = c => c.shadowRoot.querySelector('.app').textContent, tabs = c => c.shadowRoot.querySelector('#tabs').textContent;
+      const push = async order => { for (let i = 0; i < 4; i++) { const states = { ...hassObj.states }; for (const [k, v] of Object.entries(states)) if (k.startsWith('light.')) states[k] = { ...v, state: i % 2 ? 'on' : 'off' }; for (const c of order) c.hass = { ...hassObj, states }; await wait(300); } };
+      el.setConfig({ ...cfg, language: 'ar' }); document.body.appendChild(el); el.hass = hassObj;
+      out.drawn = await until(() => el._three);
+      const ar = () => /الأمان/.test(tabs(el)) && !/Security/.test(tabs(el)) && !/Good (morning|afternoon|evening|night)/.test(page(el)) && el.shadowRoot.querySelector('#date').textContent === new Date().toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long' }), en = () => /Security/.test(tabs(saved)) && !/[\u0600-\u06ff]/.test(tabs(saved));
+      await push([el, saved]); out.ar1 = ar(); out.en1 = en();
+      await push([saved, el]); out.ar2 = ar(); out.en2 = en();
+      el.setConfig({ ...cfg, language: 'fr' }); await until(() => /Sécurité/.test(tabs(el))); await push([el, saved]);
+      out.fr = /Sécurité/.test(tabs(el)) && !/Security|الأمان/.test(tabs(el)); out.en3 = en();
+      return Object.values(out).every(Boolean) || JSON.stringify({ ...out, el: tabs(el).slice(0, 90), saved: tabs(saved).slice(0, 90) });
+    }); check('two cards on a page in two languages (the editor preview over the saved card): each keeps its own', r === true, r); }
+    await q.close();
     // the 3D library can't be had: the page says so, the tabs work
     q = await browser.newPage(); q.errors = []; q.on('pageerror', e => q.errors.push(e.message)); await q.goto(base + '?config=demo'); await q.waitForFunction(() => window.ready); await q.waitForFunction(() => window.card._three);
     check('files: without the 3D library the page says so and the tabs work', await q.evaluate(async () => {
