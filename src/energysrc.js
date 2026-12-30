@@ -122,6 +122,11 @@ export const nestDevices = devs => {
   for (const r of roots) walk(r, 0);
   return { list: out, roots: roots.map(r => r.id), parentOf };
 };
+// the most a device can really have used in a row of `hrs` hours (kWh): more is its meter starting over, not use. Up to 5 kWh an
+// hour always counts; above that (a car charger, a big heater) only up to what the whole home used then (`home`, with a margin
+// as meters report at different moments), and never above 25 an hour. `own` = the limit set for the device, which wins.
+export const devLimit = (own, hrs, home) => own ? own * hrs : Math.max(5 * hrs, Math.min(25 * hrs, home > 0 ? home * 1.1 + 0.5 * hrs : Infinity));
+
 // a device's own part in a stack (chart): its use less what its picked sub-devices show on their own
 export const ownPart = (v, kidsShown) => Math.max(0, v - kidsShown.reduce((a, b) => a + b, 0));
 

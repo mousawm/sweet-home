@@ -1736,6 +1736,23 @@ try {
     card.setConfig(cfg0); await settle();
     return Object.values(out).every(v => v === true) || JSON.stringify(out);
   }); check('energy: battery (bubble, level, flow, chart), costs, gauges, low-carbon, Compare, gas, devices inside another, the forecast from Energy settings, and parts switched off', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Energy History: a car charger's full hours count (11 kW), a meter that starts over does not
+    const cfg0 = card._config, h = card._hass._raw || card._hass, out = {}, pr0 = card._eprefs, st0 = card._stats, ws0 = h.callWS, wait = ms => new Promise(r => setTimeout(r, ms));
+    const prefs = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.gi' }], flow_to: [] }], device_consumption: [{ stat_consumption: 'sensor.charger', name: 'Car charger' }, { stat_consumption: 'sensor.lamp', name: 'Lamp' }] };
+    const V = { 'sensor.gi': [12, 1, 12, 1], 'sensor.charger': [11, 0, 11, 1500], 'sensor.lamp': [0.5, 8, 0.5, 0.5] };
+    h.callWS = async m => m.type === 'energy/get_prefs' ? prefs : m.type === 'energy/info' ? { cost_sensors: {} } : ws0(m);
+    card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await settle();
+    card._stats = async m => Object.fromEntries(m.statistic_ids.map(id => [id, (V[id] || []).map((change, i) => ({ start: +new Date(m.start_time) + i * 3600e3, change }))]));
+    await card._loadEPrefs(); await wait(100);
+    const sec = card._sections.find(x => x.el.id === 'ehist'), off0 = sec.off, disp0 = sec.el.style.display; sec.off = false; sec.el.style.display = '';
+    card._ehCache = {}; card._ehBody = null; card._eh = { p: 'day', off: 0, sel: null, bar: null }; card._setTab('energy'); card._rerender('ehist');
+    const row = id => card.shadowRoot.querySelector(`#ehist .cons .ehrow[data-id="${id}"] b bdi`)?.textContent;
+    for (let i = 0; i < 40 && !row('sensor.charger'); i++) await wait(50);
+    out.charger = /^22(\.0+)?(\D|$)/.test(row('sensor.charger')) || String(row('sensor.charger')); out.lamp = /^1\.50?(\D|$)/.test(row('sensor.lamp')) || String(row('sensor.lamp'));
+    h.callWS = ws0; card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card._ehBody = null; sec.off = off0; sec.el.style.display = disp0; card.setConfig(cfg0); await settle();
+    return Object.values(out).every(v => v === true) || JSON.stringify(out);
+  }); check('energy history: an 11 kW car charger counts in full, a meter that starts over does not', r === true, r); }
   check('no page errors (card)', !p.errors.length, p.errors.join(' | '));
   await p.close();
   }

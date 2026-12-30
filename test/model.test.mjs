@@ -31,7 +31,7 @@ import { movingParts } from '../src/batch.js';
 import { SAFETY_KINDS, safetyConfig, safetySensors, safetyNow } from '../src/safety.js';
 import { t, setLang, loadLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
 import { HOUR, MIN5, chargeMeter, gridPrice, pricePicked, priceFactor, powerFactor, kwhBy, meanBy, ratioBy, joinRows, sumRows, findCharges, monthsBack, yearsBack } from '../src/carcost.js';
-import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
+import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, devLimit, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
@@ -1819,6 +1819,14 @@ test('Energy: batteries, prices, gas, water and the solar forecast from Home Ass
   // the newer form: the meters on the grid source itself
   const N = energySources({ energy_sources: [{ type: 'grid', stat_energy_from: 'sensor.a', stat_energy_to: 'sensor.b', stat_rate: 'sensor.w' }] });
   assert.deepEqual([N.gridIn, N.gridOut, N.gridRate, N.priced], ['sensor.a', 'sensor.b', 'sensor.w', false]);
+});
+
+test('energy: a device counts up to what the home used (an 11 kW car charger), its meter starting over does not', () => {
+  assert.ok(11 <= devLimit(undefined, 1, 11.6), 'an 11 kW charger, one hour'); assert.ok(22 <= devLimit(undefined, 1, 23), 'a 22 kW charger');
+  assert.ok(7.2 <= devLimit(undefined, 1, 7), 'meters that report a little apart');
+  assert.ok(8 > devLimit(undefined, 1, 1), 'more than the whole home used: its meter started over'); assert.ok(1500 > devLimit(undefined, 1, 2000), 'never above 25 kWh an hour');
+  assert.equal(devLimit(undefined, 1, 0.4), 5, 'up to 5 kWh an hour always counts'); assert.equal(devLimit(undefined, 1, 0), 25, 'no reading of the home'); assert.equal(devLimit(undefined, 1, undefined), 25);
+  assert.equal(devLimit(undefined, 24, 30), 120, 'a day'); assert.equal(devLimit(3, 1, 20), 3, 'its own limit wins'); assert.equal(devLimit(3, 24, 20), 72);
 });
 
 test('Energy: the power split (battery charges from spare solar first), nested devices, gauges, low-carbon, compare', () => {
