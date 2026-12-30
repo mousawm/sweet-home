@@ -2353,5 +2353,6 @@ export default {
   'Last 24 hours': 'Últimas 24 horas',
   'Choose day and time': 'Escolher dia e hora',
   'Choose a time before now': 'Escolha uma hora anterior a agora',
+  '{0} days at most': 'No máximo {0} dias',
   'No history for this time: Home Assistant’s recorder keeps 10 days unless set otherwise.': 'Sem histórico para esta altura: o gravador do Home Assistant guarda 10 dias, salvo definição em contrário.',
 };

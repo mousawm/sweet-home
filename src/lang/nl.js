@@ -2353,5 +2353,6 @@ export default {
   'Last 24 hours': 'Laatste 24 uur',
   'Choose day and time': 'Dag en tijd kiezen',
   'Choose a time before now': 'Kies een tijd vóór nu',
+  '{0} days at most': 'Hoogstens {0} dagen',
   'No history for this time: Home Assistant’s recorder keeps 10 days unless set otherwise.': 'Geen geschiedenis voor deze tijd: de recorder van Home Assistant bewaart 10 dagen, tenzij anders ingesteld.',
 };

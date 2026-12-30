@@ -1,14 +1,14 @@
-// Sweet Home — Replay the day: a bar at the bottom of the 3D view that plays its last 24 hours, or a day and time picked in its sheet (lights, doors, motion, temperatures,
+// Sweet Home — Replay the day: a bar at the bottom of the 3D view that plays its last 24 hours, or the days and times picked in its sheet (lights, doors, motion, temperatures,
 // ACs…) from Home Assistant's history. Only the 3D view goes back in time: while it is drawn (scene.js sync), the card's s()
 // gives the past states; the rest of the card, and every control, stays live. src/replay.js does the reading.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
 import { esc, ic } from '../core.js';
-import { SPAN, dayRange, trail, stateAt, pastState } from '../replay.js';
+import { SPAN, MAX_DAYS, dayRange, playTime, trail, stateAt, pastState } from '../replay.js';
 import { pickMonth } from '../daterange.js';
 import { ymd } from '../calendar.js';
 
-const PLAY_IN = 60, STEP = 200, IDLE = 180e3; // the whole range in 60 s (a short one in finer steps), a step every 200 ms; left alone for 3 minutes, back to now
+const STEP = 200, IDLE = 180e3; // a step every 200 ms; left alone for 3 minutes, back to now
 
 export class ReplayPanels {
   _rpToggle() { if (this._rp) this._rpStop(); else this._rpStart(); }
@@ -21,8 +21,8 @@ export class ReplayPanels {
     const seen = this._seen3d = new Set(); try { scene.sync(); } finally { this._seen3d = null; }
     const ids = [...seen].filter(id => h.states[id] && !/^(sun|camera|image|weather|update)\./.test(id));
     try {
-      const got = {}; // asked in parts, so a large home's answer stays small
-      for (let i = 0; i < ids.length; i += 60) Object.assign(got, await h.callWS({ type: 'history/history_during_period', start_time: new Date(R.start).toISOString(), end_time: new Date(R.end).toISOString(), entity_ids: ids.slice(i, i + 60), minimal_response: true, no_attributes: true, significant_changes_only: false }) || {});
+      const got = {}, n = Math.max(5, Math.floor(60 / Math.max(1, R.span / SPAN))); // asked in parts, so a large home's (or a long range's) answer stays small
+      for (let i = 0; i < ids.length && this._rp === R; i += n) { this._rpLoad(i / ids.length); Object.assign(got, await h.callWS({ type: 'history/history_during_period', start_time: new Date(R.start).toISOString(), end_time: new Date(R.end).toISOString(), entity_ids: ids.slice(i, i + n), minimal_response: true, no_attributes: true, significant_changes_only: false }) || {}); }
       if (this._rp !== R) return; // closed meanwhile
       R.trails = new Map(Object.entries(got).map(([id, rows]) => [id, trail(rows)]).filter(x => x[1].length));
     } catch (e) { /* no history: said below */ }
@@ -34,6 +34,7 @@ export class ReplayPanels {
     }
     R.play = true; run(R);
   }
+  _rpLoad(k) { const w = this.$?.('replay')?.querySelector('.rpw'); if (w && k) w.textContent = `${tr('Loading the history…')} ${Math.round(k * 100)}%`; }
   _rpStop() {
     const R = this._rp; if (!R) return; clearInterval(R.timer); this._rp = null; this._rpDraw();
     if (this._three) { this._three.sync(); this._three._dirty = true; }
@@ -42,7 +43,7 @@ export class ReplayPanels {
     const R = this._rp; if (!R) return;
     if (!this.isConnected || Date.now() - R.last > IDLE && !R.play) return this._rpStop();
     if (!R.play || document.hidden || this._tab !== 'home') return;
-    R.at = Math.min(R.span, R.at + R.span / PLAY_IN * STEP / 1000); if (R.at >= R.span) { R.play = false; R.last = Date.now(); this._rpDraw(); }
+    R.at = Math.min(R.span, R.at + R.span / playTime(R.span) * STEP / 1000); if (R.at >= R.span) { R.play = false; R.last = Date.now(); this._rpDraw(); }
     this._rpShow();
   }
   // the past, for the 3D view only (see s() in card.js)
@@ -59,28 +60,30 @@ export class ReplayPanels {
   _rpSlide(v) { const R = this._rp; if (!R?.trails) return; R.at = Math.min(R.span, Math.max(0, Number(v) * 6e4)); R.play = false; R.last = Date.now(); this._rpBtn(); this._rpShow(); }
   _rpPlay() { const R = this._rp; if (!R?.trails) return; if (!R.play && R.at >= R.span) R.at = 0; R.play = !R.play; R.last = Date.now(); this._rpBtn(); this._rpShow(); }
   _rpBtn() { const R = this._rp, b = this.$?.('replay')?.querySelector('[data-act=rpplay]'); if (!b) return; const n = tr(R.play ? 'Pause' : 'Play'); b.innerHTML = ic(R.play ? 'mdi:pause' : 'mdi:play'); b.title = n; b.setAttribute('aria-label', n); }
-  // the time in the bar: a sheet to pick a day and its times (the calendar is Energy History's, energy.js _pickCal), or a quick pick
+  // the time in the bar: a sheet to pick a day or several, and the times (the calendar is Energy History's, energy.js _pickCal), or a quick pick
   _rpPickOpen() {
     const R = this._rp; if (!R?.trails) return; R.play = false; R.last = Date.now(); this._rpBtn();
-    const P = R.pick || { s: ymd(new Date(R.start + R.at)), from: '00:00', to: '00:00' };
-    this._ehPick = { s: P.s, e: P.s, from: P.from, to: P.to, one: true, m: pickMonth({ s: P.s }) }; this._openInfo('rprange');
+    const P = R.pick || { s: ymd(new Date(R.start + R.at)), e: null, from: '00:00', to: '00:00' };
+    this._ehPick = { s: P.s, e: P.e || P.s, from: P.from, to: P.to, m: pickMonth(P) }; this._openInfo('rprange');
   }
   _rpPickSheet(head) {
-    const P = this._ehPick, r = dayRange(P.s, P.from, P.to), at = x => new Date(x), n = new Date();
-    const all = (P.from || '00:00') === '00:00' && (P.to || '00:00') === '00:00', Q = !all ? null : P.s === ymd(n) ? 'today' : P.s === ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1)) ? 'yesterday' : null; // the quick pick this is
-    const a = r && at(r.start), b = r && at(r.end), far = r && at(r.end - 1).toDateString() !== a.toDateString(); // the end is on the next day
-    const sub = !r ? tr('Choose a time before now') : `${this._rpDay(a)} · ${all ? tr('All day') : `${this._rpHour(a)} – ${far ? b.toLocaleDateString(this._loc(), { weekday: 'short' }) + ' ' : ''}${this._rpHour(b)}`}`;
+    const P = this._ehPick, n = new Date(), many = !!P.e && P.e !== P.s, r = dayRange(P.s, P.e, P.from, P.to), long = r && r.end - r.start > (MAX_DAYS + 0.1) * SPAN; // 0.1: a clock change
+    const all = (P.from || '00:00') === '00:00' && (P.to || '00:00') === '00:00', Q = !all || many ? null : P.s === ymd(n) ? 'today' : P.s === ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1)) ? 'yesterday' : null; // the quick pick this is
+    const a = r && new Date(r.start), b = r && new Date(r.end), z = r && new Date(r.end - 1), fmt = (d, o) => d.toLocaleDateString(this._loc(), o), dm = { day: 'numeric', month: 'short' };
+    const sub = !r ? tr('Choose a time before now') : long ? tr('{0} days at most', MAX_DAYS)
+      : many ? (all ? `${fmt(a, dm)} – ${fmt(z, dm)}` : `${fmt(a, dm)} ${this._rpHour(a)} – ${fmt(b, dm)} ${this._rpHour(b)}`)
+        : `${this._rpDay(a)} · ${all ? tr('All day') : `${this._rpHour(a)} – ${z.toDateString() !== a.toDateString() ? fmt(b, { weekday: 'short' }) + ' ' : ''}${this._rpHour(b)}`}`;
     const field = (k, n) => `<label class="cfl"><span>${tr(n)}</span><input type="time" data-rpt="${k}" value="${esc(P[k])}"></label>`;
     return head('mdi:calendar-clock', tr('Replay the day'), sub)
       + `<div class="seg rpq">${[['last', 'Last 24 hours'], ['today', 'Today'], ['yesterday', 'Yesterday']].map(([k, n]) => `<button class="${k === Q ? 'on' : ''}" aria-pressed="${k === Q}" data-act="rpq" data-k="${k}">${tr(n)}</button>`).join('')}</div>`
       + this._pickCal(P)
-      + `<div class="rptimes">${field('from', 'Starts')}${field('to', 'Ends')}</div>
-      <div class="drpfoot"><button class="drpcancel" data-act="sheetclose">${tr('Cancel')}</button><button class="drpok" data-act="rpok"${r ? '' : ' disabled'}>${ic('mdi:play')}${tr('Play')}</button></div>`;
+      + `<div class="rphint">${tr('Tap the first day, then the last')}</div><div class="rptimes">${field('from', 'Starts')}${field('to', 'Ends')}</div>
+      <div class="drpfoot"><button class="drpcancel" data-act="sheetclose">${tr('Cancel')}</button><button class="drpok" data-act="rpok"${r && !long ? '' : ' disabled'}>${ic('mdi:play')}${tr('Play')}</button></div>`;
   }
-  _rpPickTime(k, v) { const P = this._ehPick; if (!P?.one) return; P[k] = v; this._renderInfo(); }
-  _rpPickOk() { const { s, from, to } = this._ehPick || {}, r = dayRange(s, from, to); if (!r) return; this._closeSheet(); this._rpStart({ ...r, pick: { s, from, to } }); }
+  _rpPickTime(k, v) { const P = this._ehPick; if (!P || this._info !== 'rprange') return; P[k] = v; this._renderInfo(); }
+  _rpPickOk() { const { s, e, from, to } = this._ehPick || {}, r = dayRange(s, e, from, to); if (!r) return; this._closeSheet(); this._rpStart({ ...r, pick: { s, e, from, to } }); }
   _rpQuick(k) {
-    const n = new Date(), r = k === 'last' ? null : dayRange(ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() - (k === 'yesterday' ? 1 : 0))), '00:00', '00:00');
+    const n = new Date(), r = k === 'last' ? null : dayRange(ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() - (k === 'yesterday' ? 1 : 0))));
     if (k !== 'last' && !r) return; this._closeSheet(); this._rpStart(r);
   }
   // the room the bar takes at the bottom of the 3D view: the house is drawn above it (scene.js _lens), the camera itself stays as the user set it

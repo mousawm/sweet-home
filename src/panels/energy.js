@@ -118,7 +118,7 @@ export class EnergyPanels {
     return head('mdi:calendar-range', tr('Date range'), sub) + this._pickCal(P)
       + `<div class="drpfoot"><button class="drpcancel" data-act="sheetclose">${tr('Cancel')}</button><button class="drpok" data-act="ehok"${P.s ? '' : ' disabled'}>${tr('Select')}</button></div>`;
   }
-  // its calendar: ‹ month ›, the days (or a year's months, a page of years); also in Replay the day's sheet (P.one: a single day)
+  // its calendar: ‹ month ›, the days (or a year's months, a page of years); also in Replay the day's sheet
   _pickCal(P) {
     const loc = this._hass?.locale, lang = loc?.language || 'en', first = firstWeekday(loc);
     const d0 = new Date(), today = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;

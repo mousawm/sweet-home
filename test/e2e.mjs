@@ -4809,12 +4809,17 @@ try {
         let none = false; card.hass = { ...h0, callWS: async m => { if (m.type !== 'history/history_during_period') return h0.callWS(m); asks.push([+new Date(m.start_time), +new Date(m.end_time)]); return none ? {} : { 'light.kitchen': [{ s: 'off', lu: at3(3, 20) / 1000 }, { s: 'on', lu: at3(3, 21) / 1000 }] }; } }; await settle();
         const act = (a, x = '') => q(`#sheet [data-act=${a}]${x}`), time = (k, v) => { const i = q(`#sheet [data-rpt=${k}]`); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, playing = () => until(() => card._rp?.trails && q('#replay .rpt'));
         q('#rpBtn').click(); await playing(); q('#replay .rpt').click(); out.pOpen = card._info === 'rprange' && !card._rp.play && act('rpq', '.on')?.dataset.k === 'yesterday'; // the day shown at its start
-        if (key(day(3)).slice(0, 7) !== card._ehPick.m.slice(0, 7)) act('ehmon', '[data-d="-1"]').click(); act('ehday', `[data-d="${key(day(3))}"]`).click(); time('from', '20:00'); time('to', '23:00');
+        const tapDay = k => { const m = key(day(k)).slice(0, 7); for (let i = 0; i < 3 && card._ehPick.m.slice(0, 7) !== m; i++) act('ehmon', `[data-d="${card._ehPick.m.slice(0, 7) > m ? -1 : 1}"]`).click(); act('ehday', `[data-d="${key(day(k))}"]`).click(); };
+        tapDay(3); time('from', '20:00'); time('to', '23:00');
         out.pOne = q('#sheet').querySelectorAll('.drpd.start, .drpd.in, .drpd.end').length === 1 && !act('rpok').disabled && !act('rpq', '.on'); asks.length = 0; act('rpok').click(); await playing();
         out.pAsk = !card._info && asks.length > 0 && asks.every(a => a[0] === at3(3, 20) && a[1] === at3(3, 23)); const s3 = q('#replay input'); out.pMax = s3.max === '180' && s3.step === '1';
         const go = m => { s3.value = String(m); s3.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }; go(30); const off = !lit('kitchen'); go(90); out.pPlays = off && !!lit('kitchen') && /9:30|21:30/.test(q('#replay .rpt').textContent); if (!out.pPlays) out.pIs = [off, lit('kitchen'), q('#replay .rpt').textContent];
         q('#replay .rpt').click(); out.pKeeps = q('#sheet [data-rpt=from]').value === '20:00' && q('#sheet .drpd.start').dataset.d === key(day(3)); none = true; act('rpq', '[data-k=yesterday]').click(); await until(() => /No history for this time/.test(q('#toast').textContent));
         out.pBack = card._rp?.start === at3(3, 20) && !!card._rp.trails && asks.at(-1)[0] === at3(1, 0) && asks.at(-1)[1] === at3(0, 0);
+        // several days: the first, then the last, each at its time; the picker opens on them again; too many can't be played
+        none = false; q('#replay .rpt').click(); tapDay(5); tapDay(3); time('from', '22:00'); time('to', '06:00'); const mid = q('#sheet').querySelectorAll('.drpd.start, .drpd.in, .drpd.end').length; asks.length = 0; act('rpok').click(); await playing();
+        out.pDays = mid >= 2 && asks.length > 0 && asks.every(a => a[0] === at3(5, 22) && a[1] === at3(3, 6)) && Math.abs(card._rp.span - (at3(3, 6) - at3(5, 22))) < 1; if (!out.pDays) out.pDaysIs = [mid, asks, at3(5, 22), at3(3, 6)];
+        q('#replay .rpt').click(); out.pDaysKept = card._ehPick.s === key(day(5)) && card._ehPick.e === key(day(3)); tapDay(40); tapDay(1); out.pMaxDays = act('rpok').disabled && /31 days at most/.test(q('#sheet .sh-h').textContent); act('sheetclose', '.drpcancel').click();
         q('#replay .rpt').click(); time('from', '10:00'); if (key(day(0)).slice(0, 7) !== card._ehPick.m.slice(0, 7)) act('ehmon', '[data-d="1"]').click(); out.pFuture = !!act('ehday', `[data-d="${key(day(-1))}"]`)?.disabled || !act('ehday', `[data-d="${key(day(-1))}"]`); act('sheetclose', '.drpcancel').click(); q('#replay [data-act=replay]').click(); card.hass = { ...h0, callWS }; await settle(); }
       empty = true; q('#rpBtn').click(); out.none = await until(() => /No history to replay/.test(q('#toast').textContent)) && !card._rp;
       // view_buttons: the buttons above the 3D view that show
@@ -4823,7 +4828,7 @@ try {
       card.setConfig({ ...c0, view_buttons: [] }); card.hass = h0; await settle(); out.noBtns = btns() === '';
       card.setConfig(c0); card.hass = h0; await settle();
       return Object.values(out).every(Boolean) || JSON.stringify(out);
-    }); check('Replay the day (the house drawn above its bar, the camera kept) and view_buttons: past states in the 3D view only, slider, play, back to now, a day and time picked, no history', r === true, r); }
+    }); check('Replay the day (the house drawn above its bar, the camera kept) and view_buttons: past states in the 3D view only, slider, play, back to now, a day or several and their times picked, no history', r === true, r); }
   { const r = await p.evaluate(async () => {
       // the 3D view: still pieces drawn joined (apart again while furniture is moved), the graphics steps, a vacuum at its real spot
       const out = {}, c0 = card._config, h0 = window.hassObj, S = () => card._three, wait = ms => new Promise(r => setTimeout(r, ms));
