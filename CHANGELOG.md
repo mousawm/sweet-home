@@ -6,14 +6,20 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+
+### Changed
+
+### Added
+
+## v0.6.94 — 2026-12-30
+
+### Fixed
 - Phones: the "Tap a room" tip uses the full width of the 3D view instead of a tall, narrow box, and room labels no longer show on top of it.
 - Energy History: a car charger or a big heater above 5 kW now counts in full in the device list and its cost. Its busiest hours were left out and showed as "Untracked".
 
 ### Changed
 - Online demo: it now has smoke, gas, carbon monoxide and leak sensors with an alert you can set off, a robot vacuum that drives to the room you send it to, and the card editor to try.
 - Online demo: a bigger two-floor house with a garage, terrace and garden, and every tab filled in: calendars and to-do lists, cameras, car charging and its cost, water tank and watering, TV, screen time and media server, Zigbee. The Christmas decorations are gone, and the cards' icons look as they do in Home Assistant.
-
-### Added
 
 ## v0.6.93 — 2026-12-30
 
