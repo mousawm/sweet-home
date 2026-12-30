@@ -3811,7 +3811,7 @@ class SweetHomeCardEditor extends HTMLElement {
       { name: 'wall_fade', selector: { select: { mode: 'dropdown', options: [['off', 'Off: every wall as it is'], ['fade', 'See-through: the outer walls turned towards you fade'], ['cutaway', 'Cutaway: the walls in front of the rooms drop low, the back walls stay up']].map(([value, label]) => ({ value, label: t(label) })) } } },
       // small 24-hour graphs of the rooms' temperature and humidity (room panel, Climate tab)
       { name: 'room_graphs', selector: { boolean: {} } },
-      { name: 'graphics', seg: [['auto', 'Auto'], ['high', 'High'], ['saver', 'Battery saver']], help: 'Auto lowers the quality by itself on a device that draws slowly. Battery saver: no shadows, a coarser picture and calmer animations, for old or wall tablets.' },
+      { name: 'graphics', seg: [['auto', 'Auto'], ['high', 'High'], ['saver', 'Battery saver']], help: 'Auto lowers the quality by itself on a device that draws slowly. Battery saver, for wall tablets and old phones: a simpler picture, and animations stop 10 seconds after your last touch. Changes still show at once.' },
       ...(gfx !== 'auto' ? [{ name: 'graphics_devices', chips: [['phone', 'Phones'], ['tablet', 'Tablets'], ['pc', 'Computers']] }] : []),
       // an open door pulses red (off: open doors only show open)
       { name: 'door_flash', selector: { boolean: {} } },

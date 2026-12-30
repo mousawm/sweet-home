@@ -2313,7 +2313,7 @@ export default {
   'Battery saver': 'Pil tasarrufu',
   'Graphics': 'Grafik',
   'Graphics on': 'Grafik şunlarda',
-  'Auto lowers the quality by itself on a device that draws slowly. Battery saver: no shadows, a coarser picture and calmer animations, for old or wall tablets.': 'Otomatik, yavaş çizen bir cihazda kaliteyi kendiliğinden düşürür. Pil tasarrufu: gölge yok, daha kaba görüntü ve daha sakin animasyonlar; eski veya duvar tabletleri için.',
+  'Auto lowers the quality by itself on a device that draws slowly. Battery saver, for wall tablets and old phones: a simpler picture, and animations stop 10 seconds after your last touch. Changes still show at once.': 'Otomatik, yavaş çizen bir cihazda kaliteyi kendiliğinden düşürür. Pil tasarrufu, duvar tabletleri ve eski telefonlar için: daha sade bir görüntü; animasyonlar son dokunuştan 10 saniye sonra durur. Değişiklikler yine hemen görünür.',
   '24 h': '24 sa',
   'Lowest and highest of the last 24 hours': 'Son 24 saatin en düşüğü ve en yükseği',
   'Small 24-hour graphs in the rooms': 'Odalarda küçük 24 saatlik grafikler',

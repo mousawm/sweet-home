@@ -8,6 +8,7 @@ import INTER from './fonts/inter-latin-wght-normal.woff2'; // Inter (SIL Open Fo
 import INTER_TR from './fonts/inter-turkish-wght-normal.woff2'; // …and its Turkish letters (Ğ ğ İ Ş ş), cut out of Inter's latin-ext file
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
 import { t as tr, setLang, loadLang, lang, isRTL, uiLang } from './i18n.js';
+import { gfxOf, REST } from './gfx.js';
 import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
@@ -523,7 +524,7 @@ export class SweetHomeCard extends HTMLElement {
     this._longPress();
     this._spkInput();
     this.shadowRoot.addEventListener('click', e => this._onClick(e));
-    this.shadowRoot.addEventListener('pointerdown', e => { this._viewSrc(e.target); this._voTouch(); }, true); // view only: where the tap was; each tap keeps it unlocked
+    this.shadowRoot.addEventListener('pointerdown', e => { this._viewSrc(e.target); this._voTouch(); this._svTouch(); }, true); // view only: where the tap was; each tap keeps it unlocked
     this.shadowRoot.addEventListener('keydown', e => this._viewSrc(e.target), true);
     this.shadowRoot.addEventListener('error', e => { if (e.target?.tagName === 'IMG' && e.target.closest('.jfimg')) e.target.remove(); }, true);
     this.shadowRoot.addEventListener('input', e => { if (e.target.matches?.('input[type=range],input[type=color]')) this._dragging = e.target; this._onSlide(e, false); });
@@ -645,6 +646,12 @@ export class SweetHomeCard extends HTMLElement {
   // light or dark look: `appearance` dark (default) / light / auto (Home Assistant's light or dark theme), in the `theme`
   // picked (classic, terracotta, winter, frieren or carbon). Sweet Home 3D always follows the Home Assistant theme, like the cards around it.
   // `theme: home-assistant`: the colours of the Home Assistant theme in use (hatheme.js); light or dark as that theme is.
+  // Battery saver (`graphics: saver`): with nobody using the card, its decorative animations stop (the `rest` attribute, styles.js)
+  // and the 3D view draws only changes (scene.js)
+  _svTouch() {
+    clearTimeout(this._svT); this._three?.touch?.(); if (this.hasAttribute('rest')) this.removeAttribute('rest');
+    if (this.hasAttribute('saver')) this._svT = setTimeout(() => this.toggleAttribute('rest', this.hasAttribute('saver')), REST.touch * 1000);
+  }
   _applyLook() {
     const a = this._solo ? 'auto' : this._config?.appearance || 'dark';
     const th = this._theme();
@@ -660,6 +667,7 @@ export class SweetHomeCard extends HTMLElement {
     const tb = tabBadge(this._config?.tab_badge); if (this.getAttribute('tabbadge') !== tb) this.setAttribute('tabbadge', tb); // its counters: top or bottom corner
     // the theme's pictures (src/art/): put in once they are here, taken out with the theme
     { const el = this.shadowRoot?.getElementById('artcss'), css = ART[th] || ''; if (el && el.textContent !== css) el.textContent = css; loadArt(th)?.then(() => this._applyLook()); }
+    const sv = gfxOf(this._config?.graphics, devType()) === 'saver'; if (this.hasAttribute('saver') !== sv) { this.toggleAttribute('saver', sv); this._svTouch(); } // Battery saver
     const xm = xmasOn(this._config); if (this.hasAttribute('xmas') !== xm) this.toggleAttribute('xmas', xm); // Christmas decorations (christmas.js)
     const xs = xm && this.shadowRoot?.getElementById('xcss'); if (xs && !xs.textContent) xs.textContent = xmasCss(); // their pictures: only once they show
     if (xm && !this._xtipT) this._xtipT = setTimeout(() => this._xmasTip(), 2500);

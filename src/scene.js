@@ -2,7 +2,7 @@
 import { SAFETY_KINDS } from './safety.js';
 import { batch, unbatch, seeAll, glowList, skipClear } from './batch.js';
 import { vacSources, vacWhere } from './vacmap.js';
-import { gfxOf, gfxStart, gfxDown, pxOf, frameDt, GfxMeter, STEPS } from './gfx.js';
+import { gfxOf, gfxStart, gfxDown, pxOf, frameDt, resting, GfxMeter, STEPS } from './gfx.js';
 import { devType, devGet, devSet } from './myview.js';
 import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor, wallTable } from './doormat.js';
 import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
@@ -13,6 +13,7 @@ import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
 // a device set to show less movement: the flames stand still
+const REST_MS = 60e3; // at rest (Battery saver) the loop only looks once a minute
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // metres of floor one texture repeat covers, by surface
 const N0 = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
@@ -67,9 +68,9 @@ export class HouseScene {
     try { await this.renderer.compileAsync(this.scene, this.cam); } catch (e) { /* compiled on the first frame instead */ }
     await breathe();
     this.clock = new T.Clock(); this._meter = new GfxMeter(0); this._gfx();
-    this.io = new IntersectionObserver(es => { this.visible = es[0].isIntersecting; if (this.visible) this._wake?.(); }, { threshold: 0 }); this.io.observe(this.vp);
+    this.io = new IntersectionObserver(es => { this.visible = es[0].isIntersecting; if (this.visible) { this.__dirty = true; this._wake?.(); } }, { threshold: 0 }); this.io.observe(this.vp);
     this.visible = true;
-    this._visW = () => { if (!document.hidden) this._wake?.(); }; document.addEventListener('visibilitychange', this._visW);
+    this._visW = () => { if (!document.hidden) { this.__dirty = true; this._wake?.(); } }; document.addEventListener('visibilitychange', this._visW);
     // battery: full frame rate only while the camera / lights / doors are changing or the user is touching the view;
     // ~30 fps for small looping effects (AC airflow, motion rings, pulses); 12 fps for slow ones only (Christmas lights);
     // 2 fps when nothing at all moves
@@ -84,10 +85,12 @@ export class HouseScene {
     const slowDt = COARSE ? 1 / 10 : 1 / 12;
     const idleDt = () => (this._anim ? Math.max(animDt, this._st.fx || 0) : this._animSlow ? Math.max(slowDt, this._st.fx || 0) : 0.5);
     const isActive = () => this._dirty || this._busy || this.spin || performance.now() - this.lastInput < 1500;
+    // Battery saver: at rest no frame is drawn at all (gfx.js); a touch on the card or a change in the home wakes it
+    let changed = 0; const rests = () => { const now = performance.now() / 1000; if (this.__dirty) changed = now; return this._gfxSet === 'saver' && !this.spin && resting(now, Math.max(this.lastInput, this._touchT || 0) / 1000, changed, this._busy || (this.vacuums || []).some(V => V.goal && V.st !== 'cleaning')); };
     const schedule = ms => {
       if (this.raf) return;
       // PC: back to a frame request every display frame (it skips frames as before) — timer sleeps only on phones
-      if (ms <= 4 || !COARSE) { if (timer) { clearTimeout(timer); timer = null; } this.raf = requestAnimationFrame(loop); return; }
+      if (ms <= 4 || (!COARSE && ms < 1000)) { if (timer) { clearTimeout(timer); timer = null; } this.raf = requestAnimationFrame(loop); return; }
       if (!timer) timer = setTimeout(() => { timer = null; if (!this.raf) this.raf = requestAnimationFrame(loop); }, ms);
     };
     this._wake = () => { if (this.running) schedule(0); };
@@ -96,6 +99,7 @@ export class HouseScene {
       const dt = this.clock.getDelta();
       if (!this.running || this.held || !this.visible || document.hidden) { this.__dirty = true; return; } // asleep until woken
       acc += dt;
+      if ((this._rest = rests())) { acc = 0; wasAct = false; schedule(REST_MS); return; }
       const act = isActive(), need = act ? 1 / this._st.fps : idleDt(); // at most ~60 fps (a 120 / 144 Hz monitor draws every other frame)
       if (this._gfxSet === 'auto' && this._meter.add(this.clock.elapsedTime, dt, act && wasAct)) this._gfxSlow(); wasAct = act;
       if (acc >= need - (act ? 0.004 : 0.012)) { this.__dirty = false; this._frame(frameDt(acc, act)); acc = 0; } // up to 12 ms early is fine
@@ -107,6 +111,7 @@ export class HouseScene {
   set _dirty(v) { this.__dirty = v; if (v) this._wake?.(); }
   get lastInput() { return this.__lastInput || 0; }
   set lastInput(v) { this.__lastInput = v; this._wake?.(); }
+  touch() { this._touchT = performance.now(); if (this._rest) this._wake?.(); } // the card was touched, anywhere
   pause() { this.running = false; }
   resume() { this.running = true; this._wake?.(); }
   // held: a card on the dashboard behind Home Assistant's card editor popup stops drawing (the popup's preview draws)

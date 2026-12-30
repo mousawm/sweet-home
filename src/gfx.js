@@ -13,7 +13,7 @@ export const STEPS = [
   { px: 2, shadows: true, fx: null, fps: 60 },
   { px: 1, shadows: true, fx: 1 / 12, fps: 60 },
   { px: 1, shadows: false, fx: 1 / 12, fps: 60 },
-  { px: 1, shadows: false, fx: 1 / 12, fps: 30 }, // Battery saver
+  { px: 1, shadows: false, fx: 1 / 15, fps: 30 }, // Battery saver (and it rests: see `resting`)
 ];
 export const SAVER = STEPS.length - 1;
 // the pixels of a step. A device drawn without edge smoothing (light graphics 2 in core.js, or a GPU with none) keeps them all: they are what
@@ -22,6 +22,10 @@ export const pxOf = (step, smooth) => (smooth ? step.px : STEPS[0].px);
 // how far the scene moves on in a frame drawn `acc` seconds after the last: a pause must not make a moving door jump, but a
 // looping effect (an AC's air) drawn alone, less often, must not run slower for it
 export const frameDt = (acc, moving) => Math.min(acc, moving ? 0.1 : 0.25);
+// Battery saver draws nothing while nobody uses the card and nothing changes: an AC left on would else keep the whole house
+// drawing all day. All in seconds: now, the last touch, the last change in the home; `busy`: a piece still moves to its place
+export const REST = { touch: 10, change: 3, most: 10 };
+export const resting = (now, touch, change, busy) => now - touch > REST.touch && now - change > (busy ? REST.most : REST.change);
 const AUTO_MAX = 2, KEEP = 14 * 864e5;
 
 // what Auto remembered on this device: { q, at } as text → the step to start on

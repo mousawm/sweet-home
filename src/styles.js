@@ -81,6 +81,9 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 .sfrow .m2{flex:1;min-width:0}.sfrow b{display:block;font-size:14.5px;font-weight:700;color:var(--tx);overflow-wrap:anywhere}.sfrow small{display:block;font-size:12px;color:var(--tx);opacity:.8;margin:1px 0 0}
 .sfrow .ibtn{flex:none;color:var(--tx)}.sfrow:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
 @media (pointer:coarse){.sfrow .ibtn{width:44px;height:44px}}
+:host([saver]) *,:host([saver]) *::before,:host([saver]) *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+:host([saver]) .tabs,:host([saver][theme=winter][theme]) .tabs,:host([saver][theme=carbon][theme]) .tabs{background-color:rgb(var(--s3))}:host([saver][saver][saver]) :is(.drawer,.drawer .dh){background-color:rgb(var(--s2))}:host([saver]) :is(.lvls,.rpbar,.blbl){background-color:rgba(var(--s1),.92)}
+:host([rest]) :is(.spin-fan_only,.spin-cool) ha-icon,:host([rest]) :is(.fl,.wave,.cbarf,.drops,.cport),:host([rest]) :is(.opens,.vbat,.cabin,.apsvg,.firesvg,.eq,.xsnow) *,:host([rest]) .xsnow::before,:host([rest]) .xsnow::after,:host([rest]) .card::after{animation-play-state:paused!important}
 @keyframes sfpulse{to{opacity:.45}}@media (prefers-reduced-motion:reduce){.sfrow>ha-icon{animation:none}}
 main{scroll-margin-top:84px}
 .home-grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) 340px;align-items:start}

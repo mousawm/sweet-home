@@ -51,7 +51,9 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   through `setFahr` / `setShared` / `setSmart`.
 - `src/batch.js`: draws the still, solid pieces of each floor as a few meshes (`batch`; the originals stay on layer 1, for taps); a piece that
   moves or changes its look must be in the scene's list of moving things (`_batch` in scene.js), or it freezes. Undone while Move furniture is on.
-- `src/gfx.js`: the 3D graphics setting (`graphics`): Auto / High / Battery saver → a step (pixels, shadows, frames), and the meter that steps Auto down (pure, unit-tested).
+- `src/gfx.js`: the 3D graphics setting (`graphics`): Auto / High / Battery saver → a step (pixels, shadows, frames), the meter that steps Auto down, and when
+  Battery saver rests (`resting`; pure, unit-tested). At rest scene.js draws nothing and the card has the `rest` attribute, which pauses CSS animations: a new
+  decorative loop goes in that list in styles.js (`:host([rest])`).
 - `src/replay.js`: Replay the day: history → the state at a moment, the sun's height then (pure, unit-tested); `src/panels/replay.js`: its bar. Only
   the scene's `sync` sees the past (the card's `s()` while `_past` is set).
 - `src/minigraph.js`: the rooms' 24-hour graphs (`room_graphs`): readings → a line (pure, unit-tested); loaded and drawn by `_rg…` in `src/panels/home.js`.

@@ -990,7 +990,7 @@ try {
     await put('on'); out.on = tv.vis === 1 && tv.sp.visible && tv.scr.map === three._tvIdle;
     await put('playing', { entity_picture: '/api/media_player_proxy/' + id + '?token=x' }); out.art = tv.pic === '/api/media_player_proxy/' + id + '?token=x';
     await put('playing', { entity_picture: 'https://example.com/a.jpg' }); out.noOutside = tv.pic === null && tv.scr.map === three._tvIdle;
-    await put('off'); await new Promise(r => setTimeout(r, 1200)); out.off = tv.vis === 0 && !tv.sp.visible;
+    await put('off'); out.off = await until(() => tv.vis === 0 && !tv.sp.visible);
     if (was) h.states[id] = was; else delete h.states[id]; card.hass = { ...h, states: { ...h.states } }; await new Promise(r => setTimeout(r, 600)); card._setTab(tab0);
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('TV screen in 3D: faces the room, shows a picture while the TV is on (cover art from Home Assistant, else a lit screen), dark when off', r === true, r); }
@@ -1255,8 +1255,7 @@ try {
   }
   { // door_flash: false: an open door is shown open without the red pulse (default: it pulses)
     const r = await p.evaluate(async () => {
-      // the test before put the house back, which builds a new 3D view: wait for it (a slow machine takes longer)
-      for (let i = 0; i < 100 && !card._three?.doors; i++) await new Promise(res => setTimeout(res, 100));
+      await settle(); // the test before put the house back, which builds a new 3D view: not a door of the old one
       const D = card._three?.doors.find(x => x.d.id); if (!D) return { none: true, three: !!card._three };
       const h = window.hassObj, id = D.d.id, was = h.states[id]; h.states[id] = { ...(was || { entity_id: id, attributes: {} }), state: 'on' }; card.hass = { ...h, states: { ...h.states } };
       let mx = 0; for (let i = 0; i < 20; i++) { await new Promise(res => setTimeout(res, 100)); mx = Math.max(mx, D.mat.emissiveIntensity); }
@@ -4807,6 +4806,23 @@ try {
       card.setConfig(c0); card.hass = h0; await settle();
       return Object.values(out).every(x => x === true) || JSON.stringify(out);
     }); check('3D view: still pieces joined (not while moving furniture), graphics steps, the vacuum where it really is', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // Battery saver at rest: no frame drawn while nobody touches the card and nothing changes; a change shows, a touch wakes it
+      const out = {}, c0 = card._config, h0 = window.hassObj, S = () => card._three, wait = ms => new Promise(r => setTimeout(r, ms)), drawn = async ms => { const n = window.frames3d; await wait(ms); return window.frames3d - n; };
+      const later = () => { S().lastInput = S()._touchT = performance.now() - 11e3; }, set = st => { card.hass = { ...h0, states: { ...h0.states, ...st } }; };
+      card.setConfig({ ...c0, graphics: 'saver', christmas: false }); card.hass = h0; await settle(); card._setTab('home'); card.shadowRoot.getElementById('viewport').scrollIntoView();
+      out.attr = card.hasAttribute('saver') && getComputedStyle(card.shadowRoot.querySelector('.card')).backdropFilter === 'none';
+      card._svTouch(); await wait(300); out.awake = S()._anim && await drawn(1000) > 5; // an AC runs: its air moves while the card is used
+      later(); out.rests = await until(() => S()._rest, 12000); const n = await drawn(1500); out.none = n === 0 || n;
+      const L = Object.values(S().rooms).find(R => R.r.lights?.includes('light.kitchen')), was = h0.states['light.kitchen'].state, t0 = L.litT;
+      set({ 'light.kitchen': { ...h0.states['light.kitchen'], state: was === 'on' ? 'off' : 'on' } }); out.change = await until(() => L.litT !== t0 && Math.abs(L.lit - L.litT) < 0.02, 3000) && !S()._rest;
+      out.again = await until(() => S()._rest, 13000);
+      card.shadowRoot.getElementById('viewport').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true })); out.touch = await until(() => !S()._rest, 1000) && await drawn(1000) > 3 && !card.hasAttribute('rest');
+      card.toggleAttribute('rest', true); card._svTouch(); out.attrOff = !card.hasAttribute('rest');
+      card.setConfig({ ...c0, christmas: false }); card.hass = h0; await settle(); later(); await wait(4000); out.auto = !S()._rest && await drawn(1000) > 5 && !card.hasAttribute('saver');
+      card.setConfig(c0); card.hass = h0; await settle();
+      return Object.values(out).every(x => x === true) || JSON.stringify(out);
+    }); check('Battery saver: nothing drawn at rest, a change still shows, a touch wakes it; other modes never rest', r === true, r); }
   { const r = await p.evaluate(async () => {
       // View only: a locked tab or card stays open to look at, but its controls need the PIN; single devices locked or allowed
       const R = card.shadowRoot, wait = ms => new Promise(r => setTimeout(r, ms)), c0 = card._config, H = card._hass._raw || card._hass, out = {};

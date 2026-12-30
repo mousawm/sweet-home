@@ -2313,7 +2313,7 @@ export default {
   'Battery saver': 'Économie de batterie',
   'Graphics': 'Qualité graphique',
   'Graphics on': 'Qualité graphique sur',
-  'Auto lowers the quality by itself on a device that draws slowly. Battery saver: no shadows, a coarser picture and calmer animations, for old or wall tablets.': 'Auto baisse la qualité tout seul sur un appareil lent. Économie de batterie : pas d’ombres, une image moins fine et des animations plus calmes, pour les tablettes anciennes ou murales.',
+  'Auto lowers the quality by itself on a device that draws slowly. Battery saver, for wall tablets and old phones: a simpler picture, and animations stop 10 seconds after your last touch. Changes still show at once.': 'Auto baisse la qualité de lui-même sur un appareil lent. Économie de batterie, pour les tablettes murales et les anciens téléphones : une image plus simple, et les animations s’arrêtent 10 secondes après le dernier appui. Les changements s’affichent toujours aussitôt.',
   '24 h': '24 h',
   'Lowest and highest of the last 24 hours': 'Minimum et maximum des dernières 24 heures',
   'Small 24-hour graphs in the rooms': 'Petits graphiques sur 24 heures dans les pièces',
