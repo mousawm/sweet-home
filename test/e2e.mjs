@@ -3973,6 +3973,12 @@ try {
     card._setTab('home');
     return Object.values(out).every(Boolean) || JSON.stringify(out);
   }); check('Arabic: swipe right for the next tab, Arabic comma, values and option names keep their own direction, weekdays / lock states translated', r === true, r); }
+  { const vs = p.viewportSize(); await p.setViewportSize({ width: 390, height: 844 });
+    const r = await p.evaluate(async () => {
+      card._setTab('home'); await settle(); const h = card.shadowRoot.getElementById('hint'), was = [h.className, h.innerHTML]; localStorage.removeItem('sweet-home-hint'); card._hintShow();
+      const b = h.getBoundingClientRect(), w = h.offsetParent.getBoundingClientRect(), z = +getComputedStyle(h).zIndex; localStorage.setItem('sweet-home-hint', '1'); [h.className, h.innerHTML] = was;
+      return (b.width > w.width - 30 && b.left >= w.left && b.right <= w.right && z > 3) || JSON.stringify([b.width, b.left, w.width, w.left, z]);
+    }); await p.setViewportSize(vs); check('phone: the "Tap a room" tip uses the width of the 3D view, above the room labels', r === true, r); }
   { const vs = p.viewportSize(); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300);
     const r = await p.evaluate(async () => {
       const R = card.shadowRoot, main = R.querySelector('main'), out = {}, ids = card._tabList().map(x => x[0]);
