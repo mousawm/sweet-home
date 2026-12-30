@@ -2080,6 +2080,7 @@ export default {
   'Devices list': 'Cihaz listesi',
   'Cost per device': 'Cihaz başına maliyet',
   'Turn on Costs first': 'Önce Maliyetler’i açın',
+  'Turn on Devices list first': 'Önce Cihaz listesi’ni açın',
   'To change sources, prices or devices, go to Settings → Dashboards → Energy.': 'Kaynakları, fiyatları veya cihazları değiştirmek için Ayarlar → Panolar → Enerji bölümüne gidin.',
   'Your own sensors, used in place of Home Assistant’s': 'Home Assistant’ınkilerin yerine kullanılan kendi sensörleriniz',
   'Everything else comes from Home Assistant’s Energy settings. Switch off to use only your own sensors.': 'Diğer her şey Home Assistant Enerji ayarlarından gelir. Yalnızca kendi sensörlerinizi kullanmak için kapatın.',

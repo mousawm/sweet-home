@@ -2080,6 +2080,7 @@ export default {
   'Devices list': 'قائمة الأجهزة',
   'Cost per device': 'تكلفة كل جهاز',
   'Turn on Costs first': 'فعّل التكاليف أولًا',
+  'Turn on Devices list first': 'فعّل قائمة الأجهزة أولًا',
   'To change sources, prices or devices, go to Settings → Dashboards → Energy.': 'لتغيير المصادر أو الأسعار أو الأجهزة، انتقل إلى الإعدادات ← لوحات المعلومات ← الطاقة.',
   'Your own sensors, used in place of Home Assistant’s': 'حساساتك، تُستخدم بدلًا من حساسات Home Assistant',
   'Everything else comes from Home Assistant’s Energy settings. Switch off to use only your own sensors.': 'كل ما عدا ذلك يأتي من إعدادات الطاقة في Home Assistant. عطّل المفتاح لاستخدام حساساتك فقط.',

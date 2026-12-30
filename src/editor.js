@@ -2135,6 +2135,8 @@ class SweetHomeCardEditor extends HTMLElement {
     head('Show on the Energy tab');
     const SH = energyShow(cur), hasBat = !!(S.batIn.length || S.batOut.length || S.batRates.length);
     const why = (okk, haR, ownR) => (okk ? null : ha ? haR : ownR);
+    // the cost under each device: needs a price, devices, and both parts it shows in switched on
+    const dcWhy = x => why(S.priced || S.costIn.length > 0, 'No price set', 'No price picked') || why((S.devices || arr(cur.devices)).length, 'Not set in Energy settings', 'No devices') || (!x.devices ? 'Turn on Devices list first' : !x.cost ? 'Turn on Costs first' : null);
     const list = box('sh-eshow');
     for (const [k, name, reason] of [
       ['flow', 'Energy flow', null], ['chart', 'Today’s power chart', null],
@@ -2146,7 +2148,7 @@ class SweetHomeCardEditor extends HTMLElement {
       ['low_carbon', 'Low-carbon share', why(co2, 'Needs Electricity Maps', 'Needs Electricity Maps')],
       ['forecast', 'Solar forecast', why(S.forecasts.length || fsol, 'No solar forecast linked', 'Needs Forecast.Solar')],
       ['devices', 'Devices list', null],
-      ['device_cost', 'Cost per device', why(S.priced || S.costIn.length > 0, 'No price set', 'No price picked') || (SH.cost ? null : 'Turn on Costs first')]]) {
+      ['device_cost', 'Cost per device', dcWhy(SH)]]) {
       const r = document.createElement('div'); r.className = `sh-eshr${reason ? ' na' : ''}`; r.dataset.show = k;
       r.innerHTML = `<span><b>${esc(t(name))}</b>${reason ? `<small>${esc(t(reason))}</small>` : ''}</span>`;
       const s2 = document.createElement('ha-switch'); s2.checked = !reason && SH[k]; s2.disabled = !!reason; s2.setAttribute('aria-label', t(name));
@@ -2156,9 +2158,9 @@ class SweetHomeCardEditor extends HTMLElement {
         if (k === 'forecast') delete o.solar_forecast; // the older switch: this one replaces it
         if (Object.keys(show).length) o.show = show; else delete o.show;
         save(o);
-        if (k === 'cost') { // Cost per device goes with Costs
-          const d = list.querySelector('[data-show=device_cost]'), w = d.querySelector('ha-switch'), sm = d.querySelector('small'); d.classList.toggle('na', !s2.checked); w.disabled = !s2.checked; w.checked = s2.checked && show.device_cost !== false;
-          if (s2.checked) sm?.remove(); else d.querySelector('span').insertAdjacentHTML('beforeend', `<small>${esc(t('Turn on Costs first'))}</small>`);
+        if (k === 'cost' || k === 'devices') { // Cost per device goes with both
+          const d = list.querySelector('[data-show=device_cost]'), w = d.querySelector('ha-switch'), no = dcWhy(energyShow(o)); d.querySelector('small')?.remove(); d.classList.toggle('na', !!no); w.disabled = !!no; w.checked = !no && show.device_cost !== false;
+          if (no) d.querySelector('span').insertAdjacentHTML('beforeend', `<small>${esc(t(no))}</small>`);
         }
       });
       r.appendChild(s2); list.appendChild(r);

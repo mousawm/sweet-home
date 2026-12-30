@@ -2693,6 +2693,12 @@ try {
     out.showBack = editor._config.panels?.energy?.show === undefined; out.devCostRow = row('device_cost').classList.contains('na') && row('device_cost').previousElementSibling === row('devices');
     src().checked = false; src().dispatchEvent(new Event('change')); await wait(50);
     out.own = editor._config.panels?.energy?.energy_settings === false && !src().checked && !!det().querySelector('.sh-eg[data-eg=grid]') && has('grid_power') && has('grid_import') && has('price');
+    { // Cost per device: needs a price and devices, goes with Devices list and Costs, and keeps its own setting
+      const e0 = editor._config.panels.energy, dc = () => { const x = row('device_cost'), w = x.querySelector('ha-switch'); return [w.checked, w.disabled, x.querySelector('small')?.textContent || ''].join(); }, tog = (k, v) => { const w = row(k).querySelector('ha-switch'); w.checked = v; w.dispatchEvent(new Event('change')); };
+      const use = async x => { editor._config.panels.energy = x; editor._render(); await wait(50); det().open = true; await wait(50); };
+      await use({ energy_settings: false, price: 'sensor.p' }); const none = dc(); await use({ energy_settings: false, price: 'sensor.p', devices: ['sensor.fridge_kwh'] }); const got = [none, dc()];
+      tog('devices', false); got.push(dc()); tog('devices', true); got.push(dc()); tog('device_cost', false); tog('cost', false); got.push(dc()); tog('cost', true); got.push(dc()); tog('device_cost', true);
+      out.devCost = got.join(' / ') === 'false,true,No devices / true,false, / false,true,Turn on Devices list first / true,false, / false,true,Turn on Costs first / false,false,'; if (!out.devCost) out.devCostGot = got; await use(e0); }
     const more = det().querySelector('.sh-eg[data-eg=more]'); more.open = true; await wait(50);
     const sw = () => det().querySelector('input[name=energy_dashboard_totals]'), fields = () => has('month_sensor') + has('year_sensor');
     out.totalsOn = sw()?.checked && fields() === 0;
@@ -4785,7 +4791,7 @@ try {
       card.setConfig(c0); card.hass = { ...h0, callWS }; await settle(); card._setTab('home'); card._select(null); await settle();
       const S = card._three, lit = id => S.rooms[id].anyLit, live = [lit('kitchen'), lit('living_room')];
       const g = S.goal, box = () => { const v = q('#viewport').getBoundingClientRect(); return [v.width, v.height].map(Math.round).join(); }, camera = () => JSON.stringify([g.theta, g.phi, g.radius, g.target.x, g.target.y, g.target.z].map(x => +x.toFixed(4)));
-      Object.assign(g, { theta: 0.7, phi: 0.6, radius: 21 }); const cam0 = camera(), box0 = box(); // a view the user turned to
+      Object.assign(g, { theta: 0.7, phi: 0.6, radius: 15 }); const cam0 = camera(), box0 = box(); // a view the user turned to (not near the usual zoom, which a quality step may set again)
       q('#rpBtn').click(); out.starts = await until(() => q('#replay input')) && asked.includes('light.kitchen') && !asked.some(id => id.startsWith('camera.'));
       const sl = q('#replay input'), to = m => { sl.value = String(m); sl.dispatchEvent(new Event('input', { bubbles: true, composed: true })); };
       // the bar is in the 3D view, and the same picture is drawn above it: what was at the bottom edge is now at the bar's top edge; the camera is as the user left it
@@ -4797,7 +4803,7 @@ try {
       card.hass = { ...h0, callWS, states: { ...h0.states } }; await settle(); out.stays = !!lit('kitchen'); // a state change now doesn't end it
       to(1440); await wait(50); out.end = !lit('kitchen') && lit('living_room'); q('[data-act=rpplay]').click(); await wait(500); out.plays = card._rp.play && card._rp.at > 0 && card._rp.at < 36e5 * 2 && !!lit('kitchen');
       q('#replay [data-act=replay]').click(); await wait(50); out.back = !card._rp && q('#replay').hidden && lit('kitchen') === live[0] && lit('living_room') === live[1];
-      out.camBack = await until(() => !S.cam.view?.enabled) && camera() === cam0 && box() === box0;
+      out.camBack = await until(() => !S.cam.view?.enabled) && camera() === cam0 && box() === box0; if (!out.camBack) out.camBackIs = [S.cam.view, S._inset, card._rpPx, camera(), cam0, box(), box0, card._rpEl === q('#replay'), S === card._three];
       empty = true; q('#rpBtn').click(); out.none = await until(() => /No history to replay/.test(q('#toast').textContent)) && !card._rp;
       // view_buttons: the buttons above the 3D view that show
       const btns = () => [...R.querySelectorAll('.stage-top .tools .ibtn:not(.edit-only)')].map(b => b.dataset.view || b.dataset.act).join(); out.all = btns() === 'top,reset,spin,replay';

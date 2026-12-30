@@ -2080,6 +2080,7 @@ export default {
   'Devices list': 'Apparatenlijst',
   'Cost per device': 'Kosten per apparaat',
   'Turn on Costs first': 'Zet eerst Kosten aan',
+  'Turn on Devices list first': 'Zet eerst Apparatenlijst aan',
   'To change sources, prices or devices, go to Settings → Dashboards → Energy.': 'Ga naar Instellingen → Dashboards → Energie om bronnen, prijzen of apparaten te wijzigen.',
   'Your own sensors, used in place of Home Assistant’s': 'Je eigen sensoren, gebruikt in plaats van die van Home Assistant',
   'Everything else comes from Home Assistant’s Energy settings. Switch off to use only your own sensors.': 'Al het andere komt uit de energie-instellingen van Home Assistant. Zet uit om alleen je eigen sensoren te gebruiken.',

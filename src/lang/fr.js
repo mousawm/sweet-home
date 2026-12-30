@@ -2080,6 +2080,7 @@ export default {
   'Devices list': 'Liste des appareils',
   'Cost per device': 'Coût par appareil',
   'Turn on Costs first': 'Activez d’abord Coûts',
+  'Turn on Devices list first': 'Activez d’abord Liste des appareils',
   'To change sources, prices or devices, go to Settings → Dashboards → Energy.': 'Pour changer les sources, les prix ou les appareils, allez dans Paramètres → Tableaux de bord → Énergie.',
   'Your own sensors, used in place of Home Assistant’s': 'Vos capteurs, utilisés à la place de ceux de Home Assistant',
   'Everything else comes from Home Assistant’s Energy settings. Switch off to use only your own sensors.': 'Tout le reste vient des réglages Énergie de Home Assistant. Désactivez pour n’utiliser que vos capteurs.',
