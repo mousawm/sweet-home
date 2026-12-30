@@ -10,7 +10,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Changed
 
 ### Added
+
+## v0.6.93-beta.10 — 2026-12-30
+
+### Added
 - Replay the day: it now starts with today; tap the time in its bar to pick a day or several, and the hours to play, or Today / Yesterday / Last 24 hours, as far back as your recorder keeps history.
+
+Includes everything in betas 1 to 9.
 
 ## v0.6.93-beta.9 — 2026-12-30
 
