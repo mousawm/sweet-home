@@ -54,6 +54,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/panels/startview.js`: My view: the Start view sheet (edit mode → 📷 in the 3D view's header) and "Save what I see" (view, floor,
   3D angle) for this device (`devGet('myview')`) or its kind (`my_view`); the card's `_defView` / `_defFloor` and scene.js
   (`_startAngle`) read it. `src/myview.js`: its stored values, checked (pure; also used by the editor).
+- `src/safety.js`: safety alerts (`safety`): the smoke, gas, CO and water leak sensors, found by device class, and what warns now (pure,
+  unit-tested); `src/panels/safety.js`: the banner on every tab (`_safeSync` on each `_update`), also read by Needs Attention and the room labels in scene.js.
 - `src/names.js`: names given on this dashboard, one per entity (`names`, a room's `names`, or a panel row's `name`): read with `dashNames`,
   changed only with `setDashName` (the pencil sheets, the editor's `_nameForm` fields and its Names list); pure, unit-tested.
 - `src/kiosk.js`: kiosk mode (Home Assistant's header / sidebar hidden): `kioskDecide` (pure, unit-tested) and the styles put into

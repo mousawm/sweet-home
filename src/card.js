@@ -28,6 +28,7 @@ import { CarPanels } from './panels/car.js';
 import { StartViewPanels } from './panels/startview.js';
 import { DevicePanels } from './panels/device.js';
 import { FirePanels } from './panels/fireplace.js';
+import { SafetyPanels } from './panels/safety.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
 import { xmasOn, xmasCss } from './christmas.js';
@@ -444,6 +445,7 @@ export class SweetHomeCard extends HTMLElement {
       </header>
 
       <nav class="tabs" id="tabs"></nav>
+      <div class="safety" id="safety" role="alert"></div>
       <main>
       <section class="tab" data-tab="home">
        <div class="home-grid">
@@ -522,7 +524,7 @@ export class SweetHomeCard extends HTMLElement {
     // the Zigbee sheet's area and sort pickers
     this.shadowRoot.addEventListener('change', e => { const k = e.target.dataset?.zbsel; if (k && this._zbF) { this._zbF[k] = e.target.value; this._zbF.open = null; this._renderInfo(); } });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-rename]')) e.target.blur(); });
-    this.shadowRoot.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.aprow')) { e.preventDefault(); e.target.click(); } }); // an appliance's row opens its card
+    this.shadowRoot.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.aprow,.sfrow')) { e.preventDefault(); e.target.click(); } }); // an appliance's row opens its card, a safety alert its room
     // Calendar & To-do: the New event form and the Add a task field keep what is typed (Enter adds it)
     this.shadowRoot.addEventListener('input', e => { const f = e.target.dataset; if (f?.calf) this._cfInput(f.calf, e.target.value); else if (f?.todof) (this._tdNew ||= {})[f.todof] = e.target.value; });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.matches?.('[data-todof]')) { e.preventDefault(); this._tdAdd(); } else if (e.target.matches?.('[data-calf]')) { e.preventDefault(); this._cfSave(); } else if (e.target.matches?.('.cwev[role=button],.cwloc')) { e.preventDefault(); e.target.click(); } });
@@ -559,6 +561,7 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('energy'), deps: all(E.energy.grid, E.energy.solar, E.energy.current, E.energy.daily, E.energy.monthly, E.energy.yearly, E.energy.imported, E.energy.exported, E.energy.produced, E.energy.dad, E.energy.stored, E.energy.solars, E.energy.batteries, E.energy.batteryLevel, E.energy.consumers.map(c => c[0]), Object.values(E.forecast)), render: () => this._rEnergy(), after: el => this._afterEnergy(el) },
       { el: $('ehist'), deps: [], render: () => this._rEHist() },
       { el: $('alerts'), deps: [], render: () => this._rAlerts() },
+      { el: $('safety'), deps: [], render: () => this._rSafety() }, // smoke, gas and leak alerts, on every tab (its sensors: _safeSync)
       // Online / Offline timeline (panels/timeline.js): redrawn when a watched entity changes (a device going offline reloads its history)
       { el: $('devlog'), deps: all(this._tlEnts(), E.timeline.zigbee ? zbEnts : []), render: () => this._rTimeline() },
       { el: $('water'), deps: all(E.water.tank, E.water.quality, E.water.temp, E.water.pumps.map(p => [p.id, p.power, p.info]), E.water.entities.map(e => e.id)), render: () => this._rWater() },
@@ -580,7 +583,7 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('irrigation'), deps: all(E.irrigation.valves.map(v => v[0]), E.irrigation.every, E.irrigation.day, E.irrigation.tomorrow, E.irrigation.next, E.irrigation.notify, E.irrigation.time, E.irrigation.durations), render: () => this._rIrrigation() },
     ];
     const off = cardsOff(this._config, MODEL, { kioskTile: !!this._kioskTile(), energy: this._eOnSoon(), zigbee: !!this._zb()?.source });
-    if (this._solo) for (const sec of this._sections) if (sec.el.id !== 'drawer') off[sec.el.id] = true; // Sweet Home 3D: the room pop-up only
+    if (this._solo) for (const sec of this._sections) if (!['drawer', 'safety'].includes(sec.el.id)) off[sec.el.id] = true; // Sweet Home 3D: the room pop-up and safety alerts only
     for (const sec of this._sections) if (off[sec.el.id]) { sec.off = true; sec.el.style.display = 'none'; }
     // the cards' order on each tab (card_order): the named ones first, in that order, then the rest as they were
     // your own cards on another tab than Home: their boxes move into that tab's grid (the tab itself when it has none)
@@ -982,7 +985,7 @@ export class SweetHomeCard extends HTMLElement {
     // a change to an entity Needs Attention watches: redraw it (and the tab counter) on the next clock tick
     const ad = this._alDeps; if (ad) { const p = this._alPrev; let ch = !p || p.length !== ad.length; for (let i = 0; !ch && i < ad.length; i++) ch = h.states[ad[i]] !== p[i];
       if (ch) { this._alPrev = ad.map(id => h.states[id]); if (p) this._alDirty = true; } }
-    { const n = Object.keys(h.states).length; if (n !== this._alN) { if (this._alN != null) this._alDirty = true; this._alN = n; } } // an entity added or removed
+    { const n = Object.keys(h.states).length; if (n !== this._alN) { if (this._alN != null) this._alDirty = true; this._alN = n; } this._safeSync(n); } // an entity added or removed
     for (const sec of this._sections) {
       if (sec.off) continue;
       if (sec.tab === undefined) sec.tab = sec.el.closest('.tab')?.dataset.tab || null;
@@ -1170,6 +1173,9 @@ export class SweetHomeCard extends HTMLElement {
         if (performance.now() - (this._cvTap || 0) < 600) break;
         this._select(t.dataset.room === this._sel ? null : t.dataset.room); break;
       case 'close': this._select(null); break;
+      case 'safety': this._safeOpen(id); break; // an alert in the banner (panels/safety.js)
+      case 'safehide': this._safeHide(id); break;
+      case 'safeall': this._safeAll = !this._safeAll; this._rerender('safety'); break;
       case 'roomclose': if (e.target !== t) return; this._select(null); break; // a tap beside the room pop-up
       case 'furn': if (performance.now() - (this._cvTap || 0) < 600) break; this._selectFurn(Number(t.dataset.idx)); break;
       case 'run': this.call('homeassistant', 'turn_on', { entity_id: id }); this._toast(tr(id.startsWith('scene.') ? tr("Scene activated") : tr("Script started"))); break;
@@ -1597,7 +1603,7 @@ export class SweetHomeCard extends HTMLElement {
 }
 
 // the panels and tools, kept in src/panels/: their methods become the card's own
-for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels])
+for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, SafetyPanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
 // every method of the card and the scene works on its own instance's model, and in its language (several cards / the editor preview:

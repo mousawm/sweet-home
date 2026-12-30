@@ -1729,6 +1729,41 @@ try {
   }
   if (part('extras')) {
 
+  // safety alerts: the banner on every tab, what a tap and ✕ do, Needs Attention, the room's label, Sweet Home 3D (panels/safety.js)
+  p = await open('?config=demo');
+  { const r = await p.evaluate(async () => {
+    const out = {}, R = () => card.shadowRoot, rows = () => [...R().querySelectorAll('#safety .sfrow')], shown = () => rows().map(x => x.querySelector('b').textContent).join(' | '), S = {};
+    const push = async (o = {}) => { for (const [k, [state, dc, name, at = 0, area]] of Object.entries(o)) { S[k] = { entity_id: k, state, attributes: { device_class: dc, friendly_name: name }, last_changed: new Date(Date.now() - at * 6e4).toISOString() }; if (area) hassObj.entities[k] = { entity_id: k, area_id: area }; }
+      card.hass = { ...hassObj, states: { ...hassObj.states, ...S } }; await settle(); };
+    out.none = getComputedStyle(R().getElementById('safety')).display === 'none' && R().getElementById('safety').getAttribute('role') === 'alert';
+    await push({ 'binary_sensor.sm': ['off', 'smoke', 'Hob smoke', 0, 'kitchen'], 'binary_sensor.lk': ['off', 'moisture', 'Bath leak', 0, 'bedroom'], 'binary_sensor.rain': ['on', 'moisture', 'Rain'] }); out.calm = !rows().length;
+    await push({ 'binary_sensor.lk': ['on', 'moisture', 'Bath leak', 5, 'bedroom'], 'binary_sensor.sm': ['on', 'smoke', 'Hob smoke', 1, 'kitchen'] });
+    out.two = shown() === 'Smoke detected · Kitchen | Water leak detected · Bedroom' || shown();
+    out.red = [...R().querySelectorAll('.lbl.alarm')].map(e => e.dataset.room).sort().join() === 'bedroom,kitchen';
+    out.tabs = ['security', 'media', 'system'].every(t => { card._setTab(t); return rows().length === 2 && rows()[0].getBoundingClientRect().height > 40; });
+    card._alertCount = null; card._rerender('alerts', 'tabs'); out.attention = /Safety alerts2/.test(R().getElementById('alerts').textContent.replace(/\s+/g, '')) || /^\s*Needs Attention.*?Safety alerts\s*2/s.test(R().getElementById('alerts').textContent);
+    rows()[1].click(); await settle(); out.room = card._tab === 'home' && card._sel === 'bedroom'; card._select(null);
+    rows()[1].focus(); rows()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true })); out.key = card._sel === 'bedroom'; card._select(null);
+    rows()[0].querySelector('[data-act=safehide]').click(); out.hide = shown() === 'Water leak detected · Bedroom' && card._sel == null && !!R().querySelector('.lbl.alarm[data-room=kitchen]');
+    await push({ 'binary_sensor.sm': ['off', 'smoke', 'Hob smoke', 0, 'kitchen'] }); out.clear = !R().querySelector('.lbl.alarm[data-room=kitchen]');
+    await push({ 'binary_sensor.sm': ['on', 'smoke', 'Hob smoke', 0, 'kitchen'] }); out.again = rows().length === 2;
+    await push({ 'binary_sensor.sm': ['unavailable', 'smoke', 'Hob smoke', 0, 'kitchen'] }); out.offline = rows().length === 2 && /Sensor offline/.test(rows()[0].textContent);
+    await push({ 'binary_sensor.g1': ['on', 'gas', 'G1'], 'binary_sensor.g2': ['on', 'gas', 'G2'] }); out.more = rows().length === 3 && /\+1/.test(R().querySelector('#safety .almore').textContent);
+    R().querySelector('#safety .almore').click(); out.all = rows().length === 4;
+    const cfg = card._config; card.setConfig({ ...cfg, safety: false }); await settle(); out.off = !rows().length && !R().querySelector('.lbl.alarm'); card.setConfig(cfg); await settle();
+    // a detector that is offline (it never warned) is worth attention: listed with the unavailable ones
+    await push({ 'binary_sensor.sm2': ['unavailable', 'smoke', 'Attic smoke'] }); card._setTab('system'); card._rerender('alerts'); out.dead = /Attic Smoke/.test(R().getElementById('alerts').textContent) && !/Attic/.test(R().getElementById('safety').textContent);
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('safety alerts: a banner on every tab, the room opens on a tap and is red, ✕ until it clears, offline, Needs Attention, off', r === true, r); }
+  check('no page errors (safety alerts)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
+  p = await open('?config=demo&card=3d');
+  check('safety alerts on the Sweet Home 3D card: the banner shows, a tap opens the room pop-up', await p.evaluate(async () => {
+    const k = 'binary_sensor.sm', sm = { entity_id: k, state: 'on', attributes: { device_class: 'smoke', friendly_name: 'Hob smoke' }, last_changed: new Date().toISOString() }; hassObj.entities[k] = { entity_id: k, area_id: 'kitchen' };
+    card.hass = { ...hassObj, states: { ...hassObj.states, [k]: sm } }; await settle(); const row = card.shadowRoot.querySelector('#safety .sfrow'), ok = row?.getBoundingClientRect().height > 40; row?.click(); return ok && card._sel === 'kitchen';
+  }) && !p.errors.length, p.errors.join(' | '));
+  await p.close();
+
   // the files the card downloads only when it needs them (src/files.js): which ones, when, and what shows without them
   {
     // `lang`: the user's Home Assistant language; `block`: files that can't be had; `slow`: files that take a while
@@ -3326,6 +3361,20 @@ try {
   check('the card shows the added valve', await p.evaluate(() => { card._setTab('water'); return card.shadowRoot.querySelectorAll('#irrigation .valve').length === 3; }));
   await p.evaluate(() => { card._setTab('home'); editor._step = 'rooms'; editor._render(); });
   // options that used to be YAML only: a zone's name and watering time, a lock's kind, a gate's name and kind,
+  // Look → Safety alerts: the sensors it found, one left out, one added, off and on again
+  { const r = await p.evaluate(async () => {
+    const out = {}, k = 'binary_sensor.ed_smoke', st = (id, dc, n) => ({ entity_id: id, state: 'off', attributes: { device_class: dc, friendly_name: n } }), was = editor._hass, cfg = JSON.parse(JSON.stringify(editor._config));
+    editor.hass = { ...was, states: { ...was.states, [k]: st(k, 'smoke', 'Loft smoke'), 'binary_sensor.ed_leak': st('binary_sensor.ed_leak', 'moisture', 'Sink leak') } };
+    editor._step = 'look'; (editor._lookOpen ||= new Set()).add('safety'); editor._render();
+    const box = () => editor.querySelector('details[data-sec=safety]'), form = n => [...box().querySelectorAll('ha-form')].find(f => f._d && n in f._d), set = (n, v) => { const f = form(n); f.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...f._d, [n]: v } }, bubbles: true })); };
+    out.found = /Loft smoke · Sink leak/.test(box().textContent) && !('safety' in editor._config);
+    set('safety_exclude', [k]); out.left = JSON.stringify(editor._config.safety) === `{"exclude":["${k}"]}` && !/Loft smoke/.test(box().textContent);
+    set('safety_entities', ['input_boolean.x']); out.added = editor._config.safety.entities?.[0] === 'input_boolean.x';
+    const btn = v => [...box().querySelectorAll('button')].find(b => b.textContent.trim() === v);
+    btn('Off').click(); out.off = editor._config.safety === false && !form('safety_exclude'); btn('On').click(); out.on = !('safety' in editor._config) && !!form('safety_exclude');
+    editor.hass = was; editor._config = cfg; editor._render(); return Object.values(out).every(Boolean) || JSON.stringify(out);
+  }); check('Look → Safety alerts: the sensors found, one left out, one added, off and on', r === true, r); }
+
   // the Energy card's extra rows and left-out meters, and the card's language
   await p.evaluate(() => { editor._step = 'panels'; editor._render(); });
   await openPanels();
@@ -4404,7 +4453,7 @@ try {
       out.pSearch = [...editor.querySelectorAll('section.sh-tg')].filter(g => !g.hidden).map(g => g.dataset.tab).join() === 'system';
       sp.value = ''; sp.dispatchEvent(new Event('input'));
       editor._step = 'look'; editor._render(); await wait(50);
-      out.secs = [...editor.querySelectorAll('details.sh-sec')].map(d => d.dataset.sec).join() === 'general,tabs,house,access,names,advanced';
+      out.secs = [...editor.querySelectorAll('details.sh-sec')].map(d => d.dataset.sec).join() === 'general,tabs,house,safety,access,names,advanced';
       const f = n => editor.querySelector(`details.sh-sec ha-form [name=${n}]`);
       const ti = f('title'); ti.value = 'Section test'; ti.dispatchEvent(new Event('change'));
       const wh = f('wall_height'); wh.value = '2'; wh.dispatchEvent(new Event('change'));

@@ -103,7 +103,8 @@ The dashboard is generated for you until you take control of it:
       (under Home) adds one-tap buttons to the Home tab (guests, holiday, scenes, scripts). **Your own cards** adds any Home Assistant card to any tab, in this card's look. The search box finds a panel by name.
    3. **Look & access**: the settings in sections that fold, each showing what it is set to: **General** (title, weather,
       language, appearance, Christmas), **Header & tab bar** (start tab, tab labels and counters, header chips), **3D house**
-      (wall height, automatic furniture, view modes, start view and floor per device, or a 3D file), **Access** (View only,
+      (wall height, automatic furniture, view modes, start view and floor per device, or a 3D file), **Safety alerts** (smoke, gas
+      and water leak sensors), **Access** (View only,
       PIN, kiosk mode), **Names on this dashboard** and **Advanced** (automatic icons, **Hide the "tap a room" tip**,
       Home Assistant Repairs). The search box opens the section that holds a setting (try "PIN" or "wall").
       **Names on this dashboard** lists every entity renamed here (in a room or on a panel). Change or clear a name,
