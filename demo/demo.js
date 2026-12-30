@@ -3,7 +3,11 @@
 while (!window.card?._built) await new Promise(r => setTimeout(r, 50));
 const card = window.card, base = window.hassObj, HOUR = 36e5, states = { ...base.states };
 const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), wave = (t, k) => Math.sin(t / 864e5 * 2 * Math.PI - 2.1 + (k % 7) / 5);
-states['vacuum.robo'] = { ...states['vacuum.robo'], attributes: { ...states['vacuum.robo'].attributes, supported_features: 16384 | 8192 | 16 } };
+states['vacuum.robo'] = { ...states['vacuum.robo'], attributes: { ...states['vacuum.robo'].attributes, supported_features: 16384 | 8192 | 16, current_room: 'Living Room' } };
+// smoke, gas, carbon monoxide and water leak sensors, all quiet: the banner's button sets the leak off (Safety alerts)
+const SAFE = { 'binary_sensor.kitchen_smoke': ['Kitchen Smoke', 'smoke', 'kitchen'], 'binary_sensor.kitchen_gas': ['Kitchen Gas', 'gas', 'kitchen'], 'binary_sensor.kitchen_leak': ['Under the Sink', 'moisture', 'kitchen'], 'binary_sensor.bedroom_co': ['Bedroom CO', 'carbon_monoxide', 'bedroom'], 'binary_sensor.office_smoke': ['Office Smoke', 'smoke', 'office'] };
+const entities = { ...base.entities }, PEOPLE = [{ id: 'guest', name: 'Guest' }, { id: 'alex', name: 'Alex' }, { id: 'sam', name: 'Sam' }];
+for (const [id, [friendly_name, device_class, area_id]] of Object.entries(SAFE)) { entities[id] = { entity_id: id, area_id, platform: 'demo' }; states[id] = { entity_id: id, state: 'off', attributes: { friendly_name, device_class }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() }; }
 
 // energy: kWh used in the hour that starts at t
 const sun = t => Math.max(0, Math.sin((new Date(t).getHours() - 6) / 12 * Math.PI)), use = t => 0.5 + (hash(String(Math.floor(t / HOUR))) % 90) / 100 + (new Date(t).getHours() > 16 ? 0.8 : 0);
@@ -30,7 +34,7 @@ function history(m) {
     const st = states[id], d = id.split('.')[0]; if (!st) continue; const h = hash(id), rows = [];
     if (Number.isFinite(Number(st.state))) for (let t = a; t < b; t += 18e5) rows.push({ s: String(Math.round(meanOf(id, t) * 10) / 10), lu: t / 1000 });
     else {
-      const other = { on: 'off', off: 'on', open: 'closed', closed: 'open', locked: 'unlocked', unlocked: 'locked', home: 'not_home', playing: 'idle', cool: 'off', cleaning: 'docked' }[st.state], n = ['light', 'binary_sensor'].includes(d) ? 6 : 2;
+      const other = SAFE[id] ? null : { on: 'off', off: 'on', open: 'closed', closed: 'open', locked: 'unlocked', unlocked: 'locked', home: 'not_home', playing: 'idle', cool: 'off', cleaning: 'docked' }[st.state], n = ['light', 'binary_sensor'].includes(d) ? 6 : 2;
       let on = false; rows.push({ s: st.state, lu: a / 1000 });
       if (other) for (let k = 0; k < n * 2; k++) { const t = a + (b - a) * (k + 0.2 + ((h >> k) % 50) / 100) / (n * 2); on = !on; if (t < b - 6e5) rows.push({ s: on ? other : st.state, lu: t / 1000 }); }
       rows.push({ s: st.state, lu: (b - 6e5) / 1000 });
@@ -39,14 +43,15 @@ function history(m) {
   }
   return out;
 }
-const hassNow = () => ({ ...base, states: { ...states }, config: { ...base.config, latitude: 48.2, longitude: 16.4, currency: 'EUR' }, callWS: async m => {
+const hassNow = () => ({ ...base, entities, user: { ...base.user, id: 'guest' }, states: { ...states }, config: { ...base.config, latitude: 48.2, longitude: 16.4, currency: 'EUR' }, callWS: async m => {
   if (m.type === 'energy/get_prefs') return { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.demo_grid_in', stat_rate: 'sensor.grid_power', number_energy_price: 0.28 }], flow_to: [{ stat_energy_to: 'sensor.demo_grid_out' }] }, { type: 'solar', stat_energy_from: 'sensor.demo_solar', stat_rate: 'sensor.solar_power' }], device_consumption: Object.keys(NAMES).map(stat_consumption => ({ stat_consumption, name: NAMES[stat_consumption] })) };
   if (m.type === 'energy/info') return { cost_sensors: { 'sensor.demo_grid_in': 'sensor.demo_grid_cost' }, solar_forecast_domains: [] };
   if (m.type === 'recorder/statistics_during_period') return statistics(m);
   if (m.type === 'history/history_during_period') return history(m);
+  if (m.type === 'config/auth/list') return PEOPLE;
   return base.callWS(m); } });
-const push = () => { window.hassObj = hassNow(); card.hass = window.hassObj; };
-const put = (id, state, attrs = {}) => { const s = states[id]; if (s) states[id] = { ...s, state: state ?? s.state, attributes: { ...s.attributes, ...attrs }, last_changed: new Date().toISOString() }; };
+const push = () => { window.hassObj = hassNow(); card.hass = window.hassObj; if (window.editor) window.editor.hass = window.hassObj; };
+const put = (id, state, attrs = {}) => { const s = states[id]; if (s) states[id] = { ...s, state: state ?? s.state, attributes: { ...s.attributes, ...attrs }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() }; };
 
 // a control → what the device would do
 const ON = { cover: ['open', 'closed'], valve: ['open', 'closed'], lock: ['unlocked', 'locked'], media_player: ['playing', 'idle'], climate: ['cool', 'off'], vacuum: ['cleaning', 'docked'] };
@@ -56,7 +61,7 @@ function act(domain, service, data = {}) {
     if (service === 'toggle' || service === 'media_play_pause') put(id, is ? off : on);
     else if (service === 'turn_on') put(id, d === 'light' || !is ? on : null, data.brightness_pct != null ? { brightness: Math.round(data.brightness_pct * 2.55) } : data.rgb_color ? { rgb_color: data.rgb_color } : data.percentage != null ? { percentage: data.percentage } : {});
     else if (['turn_off', 'close_cover', 'close_valve', 'lock', 'return_to_base', 'media_stop', 'media_pause'].includes(service)) put(id, off, d === 'cover' ? { current_position: 0 } : {});
-    else if (['open_cover', 'open_valve', 'unlock', 'start', 'clean_area', 'media_play'].includes(service)) put(id, on, d === 'cover' ? { current_position: 100 } : {});
+    else if (['open_cover', 'open_valve', 'unlock', 'start', 'clean_area', 'media_play'].includes(service)) put(id, on, d === 'cover' ? { current_position: 100 } : service === 'clean_area' ? { current_room: base.areas[[].concat(data.cleaning_area_id)[0]]?.name } : {}); // the vacuum drives to that room
     else if (service === 'set_cover_position') put(id, data.position ? 'open' : 'closed', { current_position: data.position });
     else if (service === 'set_temperature') put(id, null, { temperature: data.temperature });
     else if (service === 'set_hvac_mode') put(id, data.hvac_mode);
@@ -68,4 +73,8 @@ function act(domain, service, data = {}) {
   }
 }
 card._callNow = async (...a) => { act(...a); setTimeout(push, 150); return true; };
+// the banner: set off a water leak, and stop it
+const leak = document.getElementById('leak'), LEAK = 'binary_sensor.kitchen_leak';
+leak.onclick = () => { const on = states[LEAK].state !== 'on'; put(LEAK, on ? 'on' : 'off'); push(); leak.textContent = on ? 'Stop the leak alert' : 'Try a leak alert'; };
+leak.disabled = false;
 push(); await card._loadEPrefs?.(); card._loadHistory?.();

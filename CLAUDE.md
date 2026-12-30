@@ -64,7 +64,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/usertabs.js`: tabs hidden from some people (`hide_tabs`; pure, unit-tested), asked by the card's `_tabHidden`.
 - `src/planphoto.js`: the floor plan photo traced in the editor (kept in the browser only); `_photo…` in `src/editor.js` draws it.
 - The editor's Simple view: `SIMPLE` in `src/editor.js` lists the settings it shows (the class `sh-adv` hides the others): a new main setting goes there.
-- `demo/`: the online demo (`npm run demo` → `site/`, not committed): the test page's home with a pretend Home Assistant (`demo/demo.js`).
+- `demo/`: the online demo (`npm run demo` → `site/`, not committed): the test page's home with a pretend Home Assistant (`demo/demo.js`)
+  and its card editor (`?editor=1`, form fields in `demo/forms.js`). A new feature that needs a device gets a made-up one in `demo/demo.js`, not in the test page.
 - `src/panels/access.js`: View only (`view_only`, `view_allow`, `view_pin`): every control goes through the card's `call()`,
   which asks it (`_mayAct` / `_gate`); `more()` shows read-only details to a locked user.
 - `src/panels/startview.js`: My view: the Start view sheet (edit mode → 📷 in the 3D view's header) and "Save what I see" (view, floor,

@@ -8,6 +8,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- Online demo: it now has smoke, gas, carbon monoxide and leak sensors with an alert you can set off, a robot vacuum that drives to the room you send it to, and the card editor to try.
 
 ### Added
 
