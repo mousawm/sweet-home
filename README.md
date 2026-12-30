@@ -465,7 +465,7 @@ npm test           # check + model tests + browser tests (npx playwright install
 python3 -m http.server 8799   # then open http://127.0.0.1:8799/test/?config=demo
 ```
 
-`npm run demo` builds the online demo (that home, with working controls) into `site/`. `.github/workflows/demo.yml` publishes it to
+`npm run demo` builds the online demo (a bigger made-up home, with working controls) into `site/`. `.github/workflows/demo.yml` publishes it to
 [mousawm.github.io/sweet-home](https://mousawm.github.io/sweet-home/) on each merge to `main` (needs Settings → Pages → Source: GitHub Actions).
 
 The test page uses a made-up home and records service calls instead of sending them. Add `&editor=1` to open the card editor next to

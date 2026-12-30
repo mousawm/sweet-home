@@ -8,7 +8,8 @@ await rm(out, { recursive: true, force: true }); await mkdir(out, { recursive: t
 for (const f of await readdir(at('dist'))) await cp(at(`dist/${f}`), new URL(f, out));
 let page = await readFile(at('test/index.html'), 'utf8');
 const swap = (a, b) => { if (!page.includes(a)) throw new Error(`demo: "${a}" is no longer in test/index.html`); page = page.replaceAll(a, b); };
-swap("import '../dist/sweet-home-card.js';", "import './sweet-home-card.js';");
+swap("import '../dist/sweet-home-card.js';", "import './sweet-home-card.js';\nimport { demoHome } from './house.js';\nimport { demoTabs } from './tabs.js';");
+swap("q === 'demo' ? demo : {}", "q === 'demo' ? demoTabs(demoHome(demo, hass, st), hass, st) : {}");
 swap("get('config');", "get('config') || 'demo';"); swap("get('gl') !== 'real'", "get('gl') === 'fake'");
 swap('Mousa’s iPad', 'Family iPad'); swap("name: 'Test', is_admin", "name: 'Guest', is_admin");
 page = page.replace(/<script type="importmap">.*?<\/script>\n?/, '');
@@ -30,13 +31,14 @@ page = page.replace(/<body[^>]*>/, b => `${b}
 <script>if (new URLSearchParams(location.search).get('editor')) { document.body.classList.add('ed'); const a = document.getElementById('edlink'); a.href = './'; a.textContent = 'Close the editor'; }</script>
 <script type="module" src="icons.js"></script><script type="module" src="forms.js"></script>`);
 await writeFile(new URL('index.html', out), page + '\n<script type="module" src="demo.js"></script>\n');
-for (const f of ['demo.js', 'forms.js']) await cp(at(`demo/${f}`), new URL(f, out));
+for (const f of ['demo.js', 'forms.js', 'house.js', 'tabs.js']) await cp(at(`demo/${f}`), new URL(f, out));
 // only the icons the card names, from Material Design Icons
 const names = new Set(), scan = async dir => { for (const e of await readdir(dir, { withFileTypes: true })) { const u = new URL(e.name + (e.isDirectory() ? '/' : ''), dir); if (e.isDirectory()) await scan(u); else if (/\.js$/.test(e.name)) for (const m of (await readFile(u, 'utf8')).matchAll(/mdi:([a-z0-9-]+)/g)) names.add(m[1]); } };
-await scan(at('src/')); for (const m of page.matchAll(/mdi:([a-z0-9-]+)/g)) names.add(m[1]);
+await scan(at('src/')); await scan(at('demo/')); for (const m of page.matchAll(/mdi:([a-z0-9-]+)/g)) names.add(m[1]);
 const key = n => 'mdi' + n.split('-').map(w => w[0]?.toUpperCase() + w.slice(1)).join(''), icons = Object.fromEntries([...names].filter(n => !n.endsWith('-') && mdi[key(n)]).map(n => [n, mdi[key(n)]]));
+// as Home Assistant's own ha-icon: the size is the picture's, and the card's padding comes on top of it
 await writeFile(new URL('icons.js', out), `const P=${JSON.stringify(icons)};
 customElements.define('ha-icon',class extends HTMLElement{static observedAttributes=['icon'];connectedCallback(){this._d()}attributeChangedCallback(){this._d()}set icon(v){this.setAttribute('icon',v)}get icon(){return this.getAttribute('icon')}
-_d(){const r=this.shadowRoot||this.attachShadow({mode:'open'}),d=P[(this.getAttribute('icon')||'').replace('mdi:','')]||'';r.innerHTML='<style>:host{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}svg{width:100%;height:100%;fill:currentColor}</style><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>'}});
+_d(){const r=this.shadowRoot||this.attachShadow({mode:'open'}),d=P[(this.getAttribute('icon')||'').replace('mdi:','')]||'';r.innerHTML='<style>:host{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}svg{flex:none;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);fill:currentColor}</style><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>'}});
 `);
 console.log(`site/: ${Object.keys(icons).length} icons`);
