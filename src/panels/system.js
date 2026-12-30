@@ -3,6 +3,7 @@
 import { t as tr } from '../i18n.js';
 import { configEntities, brokenEntities, repairsPlan, issueOf, similarEntity } from '../repairs.js';
 import { E, tc, ago, agoShort, esc, ic, clamp, BAD, guestInfo, pretty, bidi, viaParent, mainDevice } from '../core.js';
+import { SAFETY_KINDS } from '../safety.js';
 
 export class SystemPanels {
   // Swap sheet: double tap the Home Lab Swap ring → the 10 LXC containers using the most swap, each with
@@ -77,7 +78,11 @@ export class SystemPanels {
     // so the list and the System tab's counter follow within a second instead of on the 30 s refresh (_update / _tick)
     this._alDeps = all.filter(st => { const id = st.entity_id, d = id.split('.')[0], dc = st.attributes.device_class;
       return d === 'update' || /^sensor\..*tunnel/.test(id) || (d === 'sensor' && (dc === 'battery' || dc === 'signal_strength')) || A.batteryExtra[id]
-        || A.unavailDomains.includes(d) || A.unavailPlatforms.includes(h.entities?.[id]?.platform); }).map(st => st.entity_id).concat(this._zbEnts());
+        || A.unavailDomains.includes(d) || A.unavailPlatforms.includes(h.entities?.[id]?.platform); }).map(st => st.entity_id).concat(this._zbEnts(), (this._safe || []).map(x => x.id));
+    // smoke, gas and leak alerts first (panels/safety.js); one of these sensors that is offline is listed with the unavailable ones
+    const safe = (this._safeOn || []).map(x => { const [, short, icon] = SAFETY_KINDS[x.kind], pre = tr(x.gone ? 'Offline' : short);
+      return `<div class="mrow open" data-act="more" data-id="${x.id}">${ic(icon)}${lab(h.states[x.id])}<b data-ago="${x.since}" data-pre="${esc(pre)}" data-short="1">${esc(pre)} · ${agoShort(x.since, lang)}</b></div>`; });
+    const safeIds = new Set((this._safe || []).map(x => x.id)); for (const x of this._safeOn || []) safeIds.delete(x.id);
     // Zigbee: offline and weak devices in their own sections (panels/zigbee.js); with Zigbee Offline on, its devices
     // are left out of the plain Unavailable list below so they don't show twice
     const [zbOff, zbWeak, zbCov] = this._zbAlerts(hide);
@@ -94,7 +99,7 @@ export class SystemPanels {
     const ups = d => { const l = []; for (let p = viaParent(DV, d); p && !l.includes(p) && l.length < 5; p = viaParent(DV, p)) l.push(p); return l; };
     const unRaw = all.filter(st => st.state === 'unavailable' && !A.excludeEntities.includes(st.entity_id) && !exDev(st.entity_id) && !zbCov.has(h.entities?.[st.entity_id]?.device_id)
       && !ups(h.entities?.[st.entity_id]?.device_id).some(p => A.excludeDevices.includes(p) || A.excludeDevices.includes(dName(p))) // its main device is hidden
-      && (A.unavailDomains.includes(st.entity_id.split('.')[0]) || A.unavailPlatforms.includes(h.entities?.[st.entity_id]?.platform)))
+      && (safeIds.has(st.entity_id) || A.unavailDomains.includes(st.entity_id.split('.')[0]) || A.unavailPlatforms.includes(h.entities?.[st.entity_id]?.platform)))
       .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
     // one row per device: "Front Door Lock" with "Auto Lock, Lock Sound" under it, not a row per entity. A part of a
     // physical device (a Shelly's "Channel 1") goes into that device's row, and so does a device whose hub (same
@@ -153,7 +158,7 @@ export class SystemPanels {
       return `<div class="mrow ${i.severity === 'error' || i.severity === 'critical' ? 'open' : ''}" data-act="repairs">${ic(restart ? 'mdi:restart-alert' : 'mdi:wrench-outline')}<span class="m2">${esc(nm)}<small>${esc(what)}${i.domain && i.domain !== i.issue_domain ? ` · ${esc(tc(i.domain))}` : ''}</small></span></div>`;
     });
     if (needRestart && rep.length) rep[rep.length - 1] += (`<div class="mrow wrow"><span class="m2">${tr("Restart Home Assistant")}<small>${tr('to apply the changes above')}</small></span><button class="rbtn" data-act="harestart" data-id="homeassistant.restart">${ic('mdi:restart')}${tr("Restart")}</button></div>`); // attached to the last row so the count is the number of repairs
-    return [['tun', 'Tunnels', 'mdi:cloud-alert', tun], ['rep', 'Repairs', 'mdi:wrench', rep], ['un', 'Unavailable', 'mdi:lan-disconnect', un], ['zboff', 'Zigbee Offline', 'mdi:zigbee', zbOff], ['zbweak', 'Weak Zigbee', 'mdi:signal-cellular-1', zbWeak], ['upd', 'Updates', 'mdi:package-up', upd], ['bat', 'Low Batteries', 'mdi:battery-alert', bat], ['wifi', 'Weak WiFi', 'mdi:wifi-alert', weak]].filter(x => x[3].length);
+    return [['safe', 'Safety alerts', 'mdi:shield-alert', safe], ['tun', 'Tunnels', 'mdi:cloud-alert', tun], ['rep', 'Repairs', 'mdi:wrench', rep], ['un', 'Unavailable', 'mdi:lan-disconnect', un], ['zboff', 'Zigbee Offline', 'mdi:zigbee', zbOff], ['zbweak', 'Weak Zigbee', 'mdi:signal-cellular-1', zbWeak], ['upd', 'Updates', 'mdi:package-up', upd], ['bat', 'Low Batteries', 'mdi:battery-alert', bat], ['wifi', 'Weak WiFi', 'mdi:wifi-alert', weak]].filter(x => x[3].length);
   }
   // Update popup (a Needs Attention update row tapped): versions, the changelog (HA's update/release_notes, else the
   // release summary), a link to the full notes, and an Update button that turns into a progress bar once tapped

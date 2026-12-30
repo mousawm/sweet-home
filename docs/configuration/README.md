@@ -105,6 +105,30 @@ tablets, computers: `my_view`). **Back to automatic** in the same sheet forgets 
 
 More about this card in [Only the 3D view](../editor.md#only-the-3d-view-sweet-home-3d).
 
+## Safety alerts
+
+While a smoke, gas, carbon monoxide or water leak sensor warns, a banner shows on every tab. Tap it to open the room; ✕ hides it
+until the sensor clears. The room's label turns red in the 3D view, and Needs Attention lists the alert first.
+
+The sensors are found by their device class (`smoke`, `gas`, `carbon_monoxide`, `moisture`). Hidden and diagnostic entities, rain
+and plant sensors, and groups of sensors already listed are left out. Card editor: Look & access → Safety alerts, which names the
+sensors it watches.
+
+```yaml
+safety:
+  entities: [binary_sensor.boiler_room_float]   # sensors to add
+  exclude: [binary_sensor.humidifier_tank]      # sensors to leave out
+```
+
+| Option | Description |
+|---|---|
+| `safety` | `false` turns the alerts off (default: on) |
+| `safety.entities` | More sensors to watch: they warn while they are `on` |
+| `safety.exclude` | Sensors to leave out |
+
+The banner shows only while the dashboard is open: it doesn't replace your detectors or a Home Assistant automation that notifies
+your phone. To see what it looks like, set one of the sensors to `on` in Developer Tools → States.
+
 ## Access
 
 `view_only`, `view_pin`, `kiosk` and the rest have [their own page](access.md).

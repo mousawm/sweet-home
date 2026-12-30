@@ -1,4 +1,5 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
+import { SAFETY_KINDS } from './safety.js';
 import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor, wallTable } from './doormat.js';
 import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
 import { t as tr } from './i18n.js';
@@ -1971,11 +1972,12 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const pb = MODEL.phoneBadges || [];
       const keep = pb.includes('always') || [['lights', R.anyLit], ['motion', R.motion], ['climate', ac], ['doors', dOpen], ['unlocked', unl], ['charging', chg], ['plugs', pIcs], ['locked', lkd]].some(([k, on]) => on && pb.includes(k));
       const lc = R.anyLit ? lightsCss((r.lights || []).map(l => c.s(l))) : null; // the bulb icon: the colour of the room's lights that are on
-      const sig = [t, h, R.anyLit, lc, R.motion, acm, chg, pIcs, unl, lkd, dOpen, keep, this.mode, this.sel === id].join('|');
+      const al = c._safeIn(id); // smoke, gas or a water leak in this room: a red label that always shows
+      const sig = [al, t, h, R.anyLit, lc, R.motion, acm, chg, pIcs, unl, lkd, dOpen, keep, this.mode, this.sel === id].join('|');
       if (el._sig !== sig) {
         el._sig = sig;
-        el.className = `lbl ${R.anyLit ? 'lit' : ''} ${R.motion ? 'mo' : ''} ${this.sel === id ? 'sel' : ''} ${t == null ? 'nodata' : ''} ${keep ? 'keep' : ''}`;
-        el.innerHTML = `<b>${esc(r.name)}</b>${t != null ? `<span class="t" style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</span>` : ''}${h != null ? `<span class="h">${Math.round(h)}%</span>` : ''}
+        el.className = `lbl ${R.anyLit ? 'lit' : ''} ${R.motion ? 'mo' : ''} ${this.sel === id ? 'sel' : ''} ${t == null ? 'nodata' : ''} ${keep || al ? 'keep' : ''} ${al ? 'alarm' : ''}`;
+        el.innerHTML = `${al ? ic(SAFETY_KINDS[al][2]) : ''}<b>${esc(r.name)}</b>${t != null ? `<span class="t" style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</span>` : ''}${h != null ? `<span class="h">${Math.round(h)}%</span>` : ''}
           <span class="ics">${R.anyLit ? `<ha-icon${lc ? ` class="lit" style="--lc:${lc}"` : ''} icon="mdi:lightbulb-on"></ha-icon>` : ''}${ac ? acIcon(c.s(r.climate)) : ''}${R.motion ? '<ha-icon class="mo" icon="mdi:motion-sensor"></ha-icon>' : ''}${chg ? '<ha-icon class="chg" icon="mdi:battery-charging"></ha-icon>' : ''}${pIcs ? pIcs.split(',').map(i => `<ha-icon class="lplug" icon="${i}"></ha-icon>`).join('') : ''}${unl ? '<ha-icon class="unl" icon="mdi:lock-open-variant"></ha-icon>' : lkd ? '<ha-icon class="lkd" icon="mdi:lock"></ha-icon>' : ''}${dOpen ? '<ha-icon class="unl" icon="mdi:door-open"></ha-icon>' : ''}</span>`;
       }
     }
@@ -2366,7 +2368,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       // hovering it brings it up. Sizes are measured once per sync (reading them every frame would force layouts)
       this._lblDim = true;
       if (this._lblSz !== this._lblSync) { this._lblSz = this._lblSync; for (const id in this.lbls) { const el = this.lbls[id]; if (el.style.display !== 'none') { el._w = el.offsetWidth; el._h = el.offsetHeight; } } }
-      const rank = id => { const el = this.lbls[id], R = this.rooms[id]; return (this.sel === id ? 1e6 : 0) + (el.classList.contains('mo') ? 1e4 : 0) + (el.classList.contains('lit') ? 1e3 : 0) + (R.r.outdoor ? -500 : 0) + Math.abs((R.box[2] - R.box[0]) * (R.box[3] - R.box[1])); };
+      const rank = id => { const el = this.lbls[id], R = this.rooms[id]; return (el.classList.contains('alarm') ? 1e7 : 0) + (this.sel === id ? 1e6 : 0) + (el.classList.contains('mo') ? 1e4 : 0) + (el.classList.contains('lit') ? 1e3 : 0) + (R.r.outdoor ? -500 : 0) + Math.abs((R.box[2] - R.box[0]) * (R.box[3] - R.box[1])); };
       const shown = Object.keys(this.lbls).filter(id => this.rooms[id] && this.lbls[id].style.display !== 'none' && this.lbls[id]._w).sort((a, b) => rank(b) - rank(a)), kept = [];
       for (const id of shown) {
         const el = this.lbls[id], bx = [el._x - el._w / 2, el._y - el._h - 6, el._x + el._w / 2, el._y];

@@ -11,6 +11,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.93-beta.3 — 2026-12-30
+
+### Added
+- **Safety alerts**: when a smoke, gas, carbon monoxide or water leak sensor warns, a banner shows on every tab, with the room and how long ago. Tap it to open the room, whose label turns red in the 3D view; ✕ hides it until the sensor clears. The alerts also lead Needs Attention, which now lists one of these sensors when it goes offline too. Your sensors are found by themselves, also on the Sweet Home 3D card. Add or leave out some, or turn it off, in Look & access → Safety alerts.
+
+Includes everything in betas 1 and 2 (faster loading, lighter in a big home, each card keeps its own language).
+
 ## v0.6.93-beta.2 — 2026-12-30
 
 ### Fixed

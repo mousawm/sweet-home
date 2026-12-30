@@ -127,6 +127,7 @@ brightness, ACs blow air, the robot vacuum drives around, and the car leaves its
 <br><sub>Alarm, locks and gates next to your live cameras. An open gate stands out in red.</sub>
 </p>
 
+- **Smoke, gas, carbon monoxide and water leak alerts**: a banner on every tab, and the room turns red in the 3D view.
 - **Alarm** with its own PIN keypad.
 - **Locks, gates, garage doors, barriers and shutters**, with a second tap to confirm.
 - **Live cameras**, with person, car, motion, face and number plate detection where your cameras offer it.

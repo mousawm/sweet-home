@@ -20,6 +20,7 @@ import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUn
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
+import { SAFETY_KINDS, safetyConfig, safetySensors, safetyNow } from '../src/safety.js';
 import { t, setLang, loadLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
 import { HOUR, MIN5, chargeMeter, gridPrice, pricePicked, priceFactor, powerFactor, kwhBy, meanBy, ratioBy, joinRows, sumRows, findCharges, monthsBack, yearsBack } from '../src/carcost.js';
 import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
@@ -2157,6 +2158,34 @@ test('door, cabinet and counter materials: the list, default colors, grain that 
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
+console.log('safety alerts');
+{
+  const S = (dc, state = 'off', name, o = {}) => ({ state, last_changed: o.at || '2026-01-01T10:00:00Z', attributes: { device_class: dc, friendly_name: name, ...o.attr } });
+  const ids = (st, ents, c) => safetySensors(st, ents, c).map(x => `${x.id.split('.')[1]}:${x.kind}`).join();
+  test('safety: smoke, gas, CO and leak sensors are found by device class; hidden, diagnostic, rain and soil ones are not', () => {
+    const st = { 'binary_sensor.a': S('smoke'), 'binary_sensor.b': S('gas'), 'binary_sensor.c': S('carbon_monoxide'), 'binary_sensor.d': S('moisture', 'off', 'Sink'), 'binary_sensor.door': S('door'), 'sensor.m': S('moisture', '40'),
+      'binary_sensor.h': S('smoke'), 'binary_sensor.t': S('smoke'), 'binary_sensor.rain_outside': S('moisture'), 'binary_sensor.x1': S('moisture', 'on', 'Soil bed 2'), 'binary_sensor.drain': S('moisture', 'off', 'Drain'), 'binary_sensor.plant_room_leak': S('moisture', 'off', 'Plant room leak') };
+    assert.equal(ids(st, { 'binary_sensor.h': { hidden: true }, 'binary_sensor.t': { entity_category: 'diagnostic' } }), 'a:smoke,b:gas,c:co,d:leak,drain:leak,plant_room_leak:leak');
+    assert.equal(ids(st, {}, false), '', 'off');
+    assert.equal(ids(st, {}, { exclude: ['binary_sensor.a', 'binary_sensor.b', 'binary_sensor.h', 'binary_sensor.t', 'binary_sensor.drain'], entities: ['binary_sensor.rain_outside', 'binary_sensor.door', 'input_boolean.gas_test'] }), 'c:co,d:leak,plant_room_leak:leak,rain_outside:leak,door:other,gas_test:gas');
+  });
+  test('safety: a group of sensors watched already is left out, one with another sensor is kept', () => {
+    const st = { 'binary_sensor.a': S('smoke'), 'binary_sensor.b': S('smoke'), 'binary_sensor.all': S('smoke', 'off', 'All', { attr: { entity_id: ['binary_sensor.a', 'binary_sensor.b'] } }), 'binary_sensor.some': S('smoke', 'off', 'Some', { attr: { entity_id: ['binary_sensor.a', 'binary_sensor.old'] } }) };
+    assert.equal(ids(st, {}), 'a:smoke,b:smoke,some:smoke');
+  });
+  test('safety: the most dangerous first, one alert per device and kind, and a sensor that goes offline while it warns stays', () => {
+    const st = { 'binary_sensor.l1': S('moisture', 'on', 'L1', { at: '2026-01-01T09:00:00Z' }), 'binary_sensor.l2': S('moisture', 'on', 'L2'), 'binary_sensor.l3': S('moisture', 'on', 'L3', { at: '2026-01-01T08:00:00Z' }), 'binary_sensor.s': S('smoke', 'on'), 'binary_sensor.g': S('gas', 'unavailable') };
+    const ents = { 'binary_sensor.l1': { device_id: 'd' }, 'binary_sensor.l2': { device_id: 'd' } }, seen = new Set(), list = safetySensors(st, ents), now = () => safetyNow(list, st, ents, seen).map(x => x.id.split('.')[1] + (x.gone ? '!' : '')).join();
+    assert.equal(now(), 's,l2,l3', 'an offline sensor that never warned is not an alert');
+    st['binary_sensor.s'] = S('smoke', 'unavailable'); assert.equal(now(), 's!,l2,l3');
+    st['binary_sensor.s'] = S('smoke', 'off'); assert.equal(now(), 'l2,l3');
+    st['binary_sensor.s'] = S('smoke', 'unknown'); assert.equal(now(), 'l2,l3', 'all was well before it went offline');
+  });
+  test('safety: a broken setting is read as nothing added; every kind has its texts and icon', () => {
+    assert.deepEqual([safetyConfig(undefined), safetyConfig({ entities: 'binary_sensor.a', exclude: [null, 3, 'x'] }), safetyConfig(true)], [{ entities: [], exclude: [] }, { entities: ['binary_sensor.a'], exclude: [] }, { entities: [], exclude: [] }]);
+    for (const [a, b, i] of Object.values(SAFETY_KINDS)) { assert.ok(a in DICTS.ar && b in DICTS.ar, a); assert.match(i, /^mdi:/); }
+  });
+}
 console.log('\nall model tests passed');
 
 test('Charging card: the car from the side, drawn from its body style and color', () => {
