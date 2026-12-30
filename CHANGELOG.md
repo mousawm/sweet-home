@@ -6,12 +6,20 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
-- Replay the day: Today, Yesterday and Last 24 hours now fill in the days and times they stand for (Play starts them), and Last 24 hours stays marked.
 
 ### Changed
 
 ### Added
+
+## v0.6.93-beta.11 — 2026-12-30
+
+### Fixed
+- Replay the day: Today, Yesterday and Last 24 hours now fill in the days and times they stand for (Play starts them), and Last 24 hours stays marked.
+
+### Added
 - The online demo is live, linked at the top of the README: try Sweet Home in your browser with a made-up home.
+
+Includes everything in betas 1 to 10.
 
 ## v0.6.93-beta.10 — 2026-12-30
 
