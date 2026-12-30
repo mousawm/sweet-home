@@ -128,6 +128,8 @@ One switch decides where the data comes from (card editor: Tabs & panels → Ene
 - Energy History shows a tab row under the date (on every screen size), *Summary* (the totals and Net Imported) · *Cost* · *Solar* (the gauges), one panel at a time; the chart and devices stay below. A tab shows only when its part has data
 - **Compare** (Energy History): the period before drawn as faded bars behind, and the change in use over the same days (hours) as the period so far
 - **Gas & water**: tiles in Energy History with the period's total, cost, change vs the period before, litres a day (water) and small bars
+- With a cost, each device shows what it cost in the period: its share of the grid cost, by its use (solar used at home cost nothing). They add
+  up to the bill
 - A home with no solar shows the Energy card as Grid → Home only: no Solar bubble, legend item or history box
 - **Solar Forecast** box: the forecasts linked to the solar sources in Home Assistant's Energy settings (several added up), else the Forecast.Solar sensors found on their own
 

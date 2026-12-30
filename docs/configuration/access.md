@@ -3,6 +3,7 @@
 # Access and kiosk mode
 
 - [View only](#view-only): let people look without controlling
+- [Hidden tabs](#hidden-tabs): a simpler dashboard for some people
 - [Kiosk mode](#kiosk-mode): hide Home Assistant's own bars on a wall tablet
 
 ## View only
@@ -32,6 +33,20 @@ view_pin: "2468"
 
 **Which rule wins**, the most specific first: `view_allow_entities`, then `view_lock_entities`, then `view_lock_cards`, then
 `view_lock_tabs`. Anything no rule names can be controlled.
+
+## Hidden tabs
+
+`hide_tabs` leaves tabs out for everyone who is not an admin, or for named people (user name or id). Their own list replaces the
+one for everyone. Home always shows. Card editor: Look & access → Access → Hide tabs from.
+
+```yaml
+hide_tabs:
+  non_admins: [energy, system]
+  Kids: [energy, system, car, security]
+```
+
+A plain list (`hide_tabs: [energy, system]`) is for everyone who is not an admin. This tidies the dashboard; it locks nothing. To
+stop people from controlling devices here, use [View only](#view-only).
 
 ## Kiosk mode
 

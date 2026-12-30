@@ -1702,6 +1702,8 @@ try {
     for (let i = 0; i < 30 && !card.shadowRoot.querySelector('#ehist .gauges'); i++) await wait(100);
     const E2 = card.shadowRoot.getElementById('ehist');
     out.costRow = E2.querySelectorAll('.ehcost > div').length === 3 && /saved by solar/.test(E2.querySelector('.ehcost').textContent);
+    { const num = x => Number(x.replace(/[^\d.]/g, '')), dc = [...E2.querySelectorAll('.ehrow:not(.sub) .ehdc')].map(x => num(x.textContent)), bill = num(E2.querySelector('.ehcost b.red').textContent); // each device's share of the grid cost: they add up to it
+      out.devCost = dc.length > 1 && Math.abs(dc.reduce((a, b) => a + b, 0) - bill) < 0.02 * dc.length || JSON.stringify([dc, bill]); }
     out.gauges = [...E2.querySelectorAll('.gauge > span')].map(x => x.textContent).join() === 'Self-sufficiency,Solar used at home,Low-carbon' || [...E2.querySelectorAll('.gauge > span')].map(x => x.textContent).join();
     out.compare = !!E2.querySelector('.ehcmpl .sht') && getComputedStyle(E2.querySelector('.ehcmpl .sht')).display !== 'none' && /same time/.test(E2.querySelector('.ehcmpl').title) && !!E2.querySelector('.ehcmpl') && !!E2.querySelector('.ehprev') && E2.querySelector('[data-act=ehcmp]').classList.contains('on');
     out.gas = /Gas/.test(E2.querySelector('.gwt')?.textContent || '') && E2.querySelectorAll('.gwt .gwb i').length === 24;
@@ -4469,6 +4471,54 @@ try {
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('editor: panels grouped by tab (move a tab, badges, search); Look in sections (changes in two keep both, search, no match)', r === true, r); }
   { const r = await p.evaluate(async () => {
+      // Simple view (the main settings and the panels with something to show; the search finds the rest), Graphics, Hide tabs from
+      const out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), j0 = JSON.stringify(editor._config), q = s => editor.querySelector(s), seen = e => !!e && e.offsetParent !== null, C = () => editor._config;
+      const on = editor._simpleOn; editor._simpleOn = null; localStorage.removeItem('sweet-home-editor-simple'); out.mine = editor._simple === false; // a card set up already: every setting
+      (editor._lookOpen ||= new Set()).add('house').add('access').add('tabs'); editor._step = 'look'; editor._render(); await wait(50);
+      const f = n => q(`details.sh-sec ha-form [name=${n}]`), seg = (n, v) => [...editor.querySelectorAll(`[data-seg=${n}] button`)].find(b => b.textContent.trim() === v);
+      delete C().house.wall_height; q('[data-simple]').click(); await wait(50);
+      out.simple = localStorage.getItem('sweet-home-editor-simple') === '1' && !seen(f('wall_height')) && !seen(q('details[data-sec=advanced]')) && seen(q('[data-seg=graphics]')) && seen(q('[data-seg=view_only]'));
+      const s = q('.sh-search input'); s.value = 'wall height'; s.dispatchEvent(new Event('input')); await wait(20); out.found = seen(f('wall_height')); s.value = ''; s.dispatchEvent(new Event('input')); await wait(20); out.again = !seen(f('wall_height'));
+      C().house.wall_height = 2; editor._render(); await wait(20); out.set = seen(f('wall_height')); // set: it shows
+      editor._step = 'panels'; editor._render(); await wait(50);
+      const badge = d => d.querySelector('.sh-badge')?.textContent, ds = [...editor.querySelectorAll('.sh-tgb > details.sh-panel')];
+      out.panels = ds.some(d => badge(d) === 'Found' && seen(d)) && ds.filter(d => badge(d) === 'Nothing found' && !/Calendar|To-do/.test(d.textContent)).every(d => !seen(d) || C().panels) && !seen(q('details.sh-cobox'));
+      q('[data-simple]').click(); await wait(50); out.all = !q('.sh-ed').classList.contains('simple') && seen(q('details.sh-cobox'));
+      editor._step = 'look'; editor._render(); await wait(50);
+      seg('graphics', 'Battery saver').click(); await wait(50); out.saver = JSON.stringify(C().graphics) === '{"phone":"saver","tablet":"saver"}' && !!q('[data-seg=graphics_devices], [data-chips=graphics_devices]');
+      seg('graphics', 'Auto').click(); await wait(50); out.auto = C().graphics === undefined;
+      seg('hide_for', 'Everyone but admins').click(); await wait(50); out.hide = JSON.stringify(C().hide_tabs) === '{"non_admins":[]}';
+      const chip = [...editor.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Energy' && b.closest('[data-chips=hide_tabs],[data-seg=hide_tabs]'))[0]; chip?.click(); await wait(50); out.tab = JSON.stringify(C().hide_tabs) === '{"non_admins":["energy"]}';
+      seg('hide_for', 'Nobody').click(); await wait(50); out.nobody = C().hide_tabs === undefined;
+      const g = f('room_graphs'); g.checked = false; g.dispatchEvent(new Event('change')); out.graphs = C().room_graphs === false;
+      editor._config = JSON.parse(j0); editor._simpleOn = on; localStorage.removeItem('sweet-home-editor-simple'); editor._emit(); editor._render(); await wait(50);
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('editor: Simple view, Graphics, Hide tabs from, room graphs', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // a photo of the floor plan under the plan: added, sized by a wall of a known length, moved, faded, removed; never in the config
+      const out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), q = s => editor.querySelector(s), j0 = JSON.stringify(editor._config), K = 'sweet-home-plan-photo'; localStorage.removeItem(K);
+      const until = async f => { for (let i = 0; i < 60 && !f(); i++) await wait(50); return !!f(); };
+      editor._config = { house: { rooms: [{ name: 'A', rects: [[0, 0, 4, 3]] }] } }; const j1 = JSON.stringify(editor._config); editor._lvl = 0;
+      editor._photos = null; editor._step = 'rooms'; editor._mode = 'shape'; editor._sel = 0; editor._render(); await wait(50);
+      const cv = document.createElement('canvas'); cv.width = 200; cv.height = 100; cv.getContext('2d').fillRect(0, 0, 200, 100);
+      const file = new File([await new Promise(r => cv.toBlob(r, 'image/png'))], 'plan.png', { type: 'image/png' }), dt = new DataTransfer(); dt.items.add(file);
+      const inp = q('.sh-photo input[type=file]'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
+      out.added = await until(() => q('.sh-plan image.ph')) && Math.abs(editor._photo().ar - 0.5) < 0.01;
+      const tap = (x, z, x2 = x, z2 = z) => { const svg = q('.sh-plan'), b = svg.getBoundingClientRect(), B = editor._B, at = (u, v) => ({ clientX: b.left + (u - B.minX) / (B.maxX - B.minX) * b.width, clientY: b.top + (v - B.minZ) / (B.maxZ - B.minZ) * b.height, pointerId: 1, bubbles: true, button: 0 });
+        svg.setPointerCapture = () => {}; svg.dispatchEvent(new PointerEvent('pointerdown', at(x, z))); if (x2 !== x || z2 !== z) svg.dispatchEvent(new PointerEvent('pointermove', at(x2, z2))); svg.dispatchEvent(new PointerEvent('pointerup', at(x2, z2))); };
+      tap(2, 1); await wait(30); out.one = editor.querySelectorAll('.sh-plan circle').length > 0 && !q('[data-phlen]'); tap(5, 1); await wait(30);
+      q('[data-phlen]').value = '6'; q('[data-phok]').click(); await wait(30);
+      const ph = editor._photo(); out.sized = Math.abs(ph.w - 24) < 0.3 && Math.abs(ph.x + 2) < 0.2 && Math.abs(ph.z + 1) < 0.2;
+      q('[data-ph=move]').click(); await wait(30); tap(3, 3, 5, 4); await wait(50); const mv = editor._photo(); out.moved = Math.abs(mv.x - ph.x - 2) < 0.2 && Math.abs(mv.z - ph.z - 1) < 0.2;
+      out.kept = Math.abs(JSON.parse(localStorage.getItem(K))[editor._lvl].x - mv.x) < 1e-6; q('[data-ph=move]').click(); await wait(30);
+      const op = q('[data-phop]'); op.value = '80'; op.dispatchEvent(new Event('input')); op.dispatchEvent(new Event('change')); out.faded = q('.sh-plan image.ph').getAttribute('opacity') === '0.8';
+      out.config = JSON.stringify(editor._config) === j1;
+      editor._mode = 'doors'; editor._render(); await wait(30); out.only = !q('.sh-plan image.ph') && !q('.sh-photo button'); editor._mode = 'shape'; editor._render(); await wait(30);
+      q('[data-phdel]').click(); await wait(30); out.gone = !q('.sh-plan image.ph') && localStorage.getItem(K) === null && !!q('[data-phadd]');
+      editor._config = JSON.parse(j0); editor._emit(); editor._render(); await wait(50);
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('editor: a photo of the floor plan to trace (size, move, strength, remove; stays in the browser)', r === true, r); }
+  { const r = await p.evaluate(async () => {
       // Look → View only: who, the locks (the older allowed kinds removed on opening), the PIN (digits only) and its times; defaults not stored
       const f = n => editor.querySelector(`ha-form [name=${n}], [data-seg=${n}], [data-chips=${n}]`), put = (n, v) => { // a field, a row of buttons or of chips
         const s = f(n); if (s.dataset.seg) return s.querySelector(`[data-v="${v}"]`).click();
@@ -4686,6 +4736,77 @@ try {
       card.removeEventListener('hass-more-info', h); card.setConfig(c0); await wait(1300); card.hass = H;
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('view only: allowed kinds work, the rest asks for the PIN, unlocked until left alone, the PIN pad closes by itself, read-only details', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // the rooms' small 24-hour graphs (statistics, else history), Clean this room (a second tap sends it), tabs hidden from some people
+      const R = card.shadowRoot, out = {}, c0 = card._config, h0 = window.hassObj, now = Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)), asked = [];
+      const until = async f => { for (let i = 0; i < 80 && !f(); i++) await wait(50); return !!f(); };
+      const rows = (id, f) => Array.from({ length: 40 }, (_, i) => f(now - (39 - i) * 2e6, 20 + (i % 5)));
+      const callWS = async m => {
+        if (m.type === 'recorder/statistics_during_period' && m.types?.[0] === 'mean') { asked.push('s'); return Object.fromEntries(m.statistic_ids.filter(id => /living_room/.test(id)).map(id => [id, rows(id, (t, v) => ({ start: t, mean: v }))])); }
+        if (m.type === 'history/history_during_period' && m.entity_ids.includes('sensor.bedroom_temperature')) { asked.push('h' + m.entity_ids.some(id => /living_room/.test(id))); return Object.fromEntries(m.entity_ids.map(id => [id, rows(id, (t, v) => ({ s: String(v), lu: t / 1000 }))])); }
+        return h0.callWS(m); };
+      const as = async (user, o = {}) => { card.setConfig({ ...c0, ...o }); card.hass = { ...h0, callWS, user, states: { ...h0.states, 'vacuum.robo': { ...h0.states['vacuum.robo'], attributes: { friendly_name: 'Robo', supported_features: 16384 } } } }; await settle(); };
+      const admin = { id: 'a1', name: 'Me', is_admin: true }, kid = { id: 'k1', name: 'Kids', is_admin: false }, tabs = () => [...R.querySelectorAll('#tabs .tb')].map(b => b.dataset.tab).join();
+      card._rg = {}; await as(admin); card._setTab('climate');
+      out.climate = await until(() => R.querySelectorAll('#climate .rtemp svg.rgl').length >= 2);
+      out.sources = asked.includes('s') && asked.includes('hfalse') && !asked.includes('htrue'); // the history is asked only for what has no statistics
+      card._setTab('home'); card._select('living_room'); await settle();
+      out.room = !!R.querySelector('#drawer .dstats svg.rgl path.l') && /20\.0° – 24\.0°/.test(R.querySelector('#drawer .dstats em').textContent);
+      const n = asked.length; card._rerender('drawer'); card._rerender('climate'); await wait(50); out.once = asked.length === n;
+      // Clean this room
+      const btn = () => R.querySelector('#drawer [data-act="vacroom"]'), last = () => JSON.stringify((window.calls || []).at(-1)), k = (window.calls ||= []).length;
+      btn().click(); await settle(); out.asks = window.calls.length === k && /Tap again/.test(btn().textContent);
+      btn().click(); await settle(); out.sent = last() === JSON.stringify(['vacuum', 'clean_area', { entity_id: 'vacuum.robo', cleaning_area_id: ['living_room'] }]) && !/Tap again/.test(btn().textContent);
+      card._select('office'); await settle(); out.floor = !btn(); // the vacuum is on the ground floor
+      await as(admin, { room_graphs: false }); card._select('living_room'); await settle(); out.off = !R.querySelector('#drawer svg.rgl') && /Temperature/.test(R.querySelector('#drawer .dstats').textContent); card._select(null);
+      // hidden tabs
+      const all = tabs(); await as(admin, { hide_tabs: { non_admins: ['energy', 'climate'] } }); out.admin = tabs() === all;
+      await as(kid, { hide_tabs: { non_admins: ['climate', 'media'] }, start_tab: 'climate' });
+      out.kid = all.includes('climate') && tabs() === all.split(',').filter(x => !['climate', 'media'].includes(x)).join() && card._tab === 'home' && !R.querySelector('#glance [data-tab=climate]');
+      await as(kid, { hide_tabs: { non_admins: ['climate'], Kids: ['car'] } }); out.own = tabs() === all.split(',').filter(x => x !== 'car').join();
+      card.setConfig(c0); card.hass = h0; await settle(); out.back = tabs() === all;
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('rooms: 24-hour graphs, Clean this room, tabs hidden from some people', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // Replay the day: the 3D view goes through the last 24 hours, the rest of the card stays live
+      const R = card.shadowRoot, out = {}, c0 = card._config, h0 = window.hassObj, q = s => R.querySelector(s), wait = ms => new Promise(r => setTimeout(r, ms)), asked = [];
+      const until = async f => { for (let i = 0; i < 80 && !f(); i++) await wait(50); return !!f(); };
+      let empty = false; const now = Date.now(), at = h => (now - h * 36e5) / 1000;
+      const callWS = async m => { if (m.type !== 'history/history_during_period') return h0.callWS(m); asked.push(...m.entity_ids); return empty ? {} : Object.fromEntries(Object.entries({ 'light.kitchen': [{ s: 'on', lu: at(23.9) }, { s: 'off', lu: at(12) }], 'light.living_room': [{ s: 'off', lu: at(23.9) }, { s: 'on', lu: at(1) }], 'sensor.living_room_temperature': [{ s: '15.5', lu: at(23.9) }, { s: '23.4', lu: at(1) }] }).filter(([id]) => m.entity_ids.includes(id))); };
+      card.setConfig(c0); card.hass = { ...h0, callWS }; await settle(); card._setTab('home'); card._select(null); await settle();
+      const S = card._three, lit = id => S.rooms[id].anyLit, live = [lit('kitchen'), lit('living_room')];
+      q('#rpBtn').click(); out.starts = await until(() => q('#replay input')) && asked.includes('light.kitchen') && !asked.some(id => id.startsWith('camera.'));
+      const sl = q('#replay input'), to = m => { sl.value = String(m); sl.dispatchEvent(new Event('input', { bubbles: true, composed: true })); };
+      to(300); await wait(50); out.past = lit('kitchen') && !lit('living_room') && S.rooms.living_room.temp === 15.5 && !card._rp.play;
+      out.live = card.v('light.kitchen') === 'off' && card.v('sensor.living_room_temperature') === '23.4';
+      card.hass = { ...h0, callWS, states: { ...h0.states } }; await settle(); out.stays = !!lit('kitchen'); // a state change now doesn't end it
+      to(1440); await wait(50); out.end = !lit('kitchen') && lit('living_room'); q('[data-act=rpplay]').click(); await wait(500); out.plays = card._rp.play && card._rp.at > 0 && card._rp.at < 36e5 * 2 && !!lit('kitchen');
+      q('#replay [data-act=replay]').click(); await wait(50); out.back = !card._rp && q('#replay').hidden && lit('kitchen') === live[0] && lit('living_room') === live[1];
+      empty = true; q('#rpBtn').click(); out.none = await until(() => /No history to replay/.test(q('#toast').textContent)) && !card._rp;
+      card.setConfig(c0); card.hass = h0; await settle();
+      return Object.values(out).every(Boolean) || JSON.stringify(out);
+    }); check('Replay the day: past states in the 3D view only, slider, play, back to now, no history', r === true, r); }
+  { const r = await p.evaluate(async () => {
+      // the 3D view: still pieces drawn joined (apart again while furniture is moved), the graphics steps, a vacuum at its real spot
+      const out = {}, c0 = card._config, h0 = window.hassObj, S = () => card._three, wait = ms => new Promise(r => setTimeout(r, ms));
+      const drawn = () => { let n = 0, off = 0; S().scene.traverse(o => { if (o.isMesh) { if (o.layers.mask & 1) n++; else off++; } }); return [n, off]; };
+      card.setConfig(c0); card.hass = h0; await settle(); card._setTab('home'); await settle();
+      const [on, away] = drawn(); out.joined = away > on * 0.8 && away > 100 || [on, away].join();
+      S().arrange = true; const [o2, a2] = drawn(); out.apart = a2 < away * 0.2 && o2 > on * 1.5 || [o2, a2].join(); S().arrange = false; const [o3, a3] = drawn(); out.again = a3 === away && Math.abs(o3 - on) < 3 || [o3, a3].join();
+      card.setConfig({ ...c0, graphics: 'saver' }); card.hass = h0; await settle(); out.saver = S()._st.shadows === false && S()._st.px <= 1 && !S().sun?.castShadow;
+      card.setConfig(c0); card.hass = h0; await settle(); out.auto = S()._st.shadows === true && S()._gfxQ === 0;
+      const kept = localStorage.length; S()._gfxSlow(); out.down = S()._gfxQ > 0 && S()._st.px <= 1.5; Object.keys(localStorage).filter(k => /gfx/.test(k)).forEach(k => localStorage.removeItem(k)); S()._gfxUse(0);
+      // the vacuum: a current room sensor, then a map that lines up, then docked
+      card.setConfig({ ...c0, house: { rooms: [{ area: 'living_room', rects: [[0, 0, 6, 5]], furniture: [{ type: 'vacuum', x: 5.4, z: 4.6, entity: 'vacuum.robo' }] }, { area: 'kitchen', rects: [[6, 0, 10, 5]] }, { area: 'balcony', rects: [[6, 5, 10, 9]] }, { name: 'Driveway', rects: [[12, 0, 16, 6]] }] } }); card.hass = h0; await settle();
+      const V = () => S().vacuums[0], put = async (st, attrs, o = {}) => { card.hass = { ...h0, entities: { ...h0.entities, 'vacuum.robo': { ...h0.entities['vacuum.robo'], device_id: 'rb' }, 'sensor.robo_current_room': { entity_id: 'sensor.robo_current_room', device_id: 'rb' } }, states: { ...h0.states, 'vacuum.robo': { ...h0.states['vacuum.robo'], state: st, attributes: { friendly_name: 'Robo', ...attrs } }, 'sensor.robo_current_room': { entity_id: 'sensor.robo_current_room', state: 'Kitchen', attributes: {} }, ...o } }; S().sync(); };
+      await put('cleaning', {}); out.room = V().in === 'kitchen' && !V().at;
+      const mm = { 'Living Room': [0, 0, 6, 5], Kitchen: [6, 0, 10, 5], Balcony: [6, 5, 10, 9], Driveway: [12, 0, 16, 6] }, rooms = Object.fromEntries(Object.entries(mm).map(([name, [a, b, c, d]], i) => [i + 1, { name, x0: 20000 + a * 1000, y0: 30000 - b * 1000, x1: 20000 + c * 1000, y1: 30000 - d * 1000 }]));
+      await put('cleaning', { rooms, vacuum_position: { x: 28000, y: 28000 } }); const w = S().w(8, 2); out.at = !!V().at && Math.hypot(V().at[0] - w[0], V().at[1] - w[1]) < 0.6 || JSON.stringify([V().at, w]);
+      for (let i = 0; i < 200; i++) S()._frame(0.1); out.there = Math.hypot(V().g.position.x - V().at?.[0], V().g.position.z - V().at?.[1]) < 0.1;
+      await put('docked', { rooms, vacuum_position: { x: 28000, y: 28000 } }); out.dock = V().at === null && V().in === null;
+      card.setConfig(c0); card.hass = h0; await settle();
+      return Object.values(out).every(x => x === true) || JSON.stringify(out);
+    }); check('3D view: still pieces joined (not while moving furniture), graphics steps, the vacuum where it really is', r === true, r); }
   { const r = await p.evaluate(async () => {
       // View only: a locked tab or card stays open to look at, but its controls need the PIN; single devices locked or allowed
       const R = card.shadowRoot, wait = ms => new Promise(r => setTimeout(r, ms)), c0 = card._config, H = card._hass._raw || card._hass, out = {};

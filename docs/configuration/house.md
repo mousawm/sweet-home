@@ -148,7 +148,7 @@ furniture:
 | `marker` | `x z y color entity`: a device with no furniture (a sensor, a plug): a dot that lights up while it is on |
 | `blinds` | `from to y h color shade entity`: a blind along a window that rolls down with the cover's position |
 | `curtain` | `from to y h side inset color rod entity`: curtains on a rod over a window, whose pleated panels slide to the sides as the cover opens (they follow its position). `side`: `both` (two panels, default), `start` or `end` (one panel); `y`: the rod's height; `inset`: how far into the room it hangs (default 0.08 m). In the card editor, curtains (and blinds) placed near a window fit it by themselves |
-| `vacuum` | `x z color entity`: a dock and a robot that drives around the room while it cleans and goes back after |
+| `vacuum` | `x z color entity`: a dock and a robot that drives around the room while it cleans and goes back after. It follows the real robot when its integration tells where it is: see [Robot vacuums](#robot-vacuums) |
 | `car` | `x z facing (n/e/s/w: where its front points) color length width entity parked_state`: a car in a painted bay. With a sensor it is there only while it is parked, and drives in / off when that changes: a binary sensor that is on, a tracker or person at `home`, or a state like `parked` (`parked_state` sets the exact state; in the card editor once a sensor is linked). |
 | `ac` | `x z style (wall/cassette/floor) facing (n/e/s/w: where it blows) color y entity`: an AC unit that glows and blows air in its mode's color while its climate entity runs. With no entity it uses its room's. A room with an `ac` piece has no automatic unit; in the editor a wall unit turns to blow away from the wall it is put against. |
 | `toilet` | `x z w d facing color seat` |
@@ -268,6 +268,16 @@ dashboard. Pieces from the automatic set can be moved once their room has its ow
 Switches, fans, plugs, modes, scripts and phone buttons get an icon that suits their name (a fan, a water heater,
 a guest mode…), in English or Arabic; a fan's icon turns while it is on. `smart_icons: false` (Look & access → *Automatic icons*
 off) uses the icons set in Home Assistant instead. An icon you set in the card always wins.
+
+
+### Robot vacuums
+
+- **Where it is.** With a map entity that has `vacuum_position` and `rooms` (as the vacuum map integrations give), the robot moves to
+  its real spot. The map is lined up with your house by itself, from three or more rooms with the same name on both. With fewer, or with
+  only a *current room* sensor, it drives around the room it is in. With neither, it cleans the room it is placed in, as before. A map
+  or room entity on another device: add it to the piece's `entities`, after the vacuum.
+- **Clean this room.** A room's pop-up has this button when a vacuum on its floor supports Home Assistant's *Clean area* action
+  (`vacuum.clean_area`; match your areas to the vacuum's rooms in the vacuum's own settings in Home Assistant first). A second tap sends it.
 
 ## Parking and garden
 

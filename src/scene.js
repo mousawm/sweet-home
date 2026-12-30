@@ -1,5 +1,9 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
 import { SAFETY_KINDS } from './safety.js';
+import { batch, unbatch, seeAll, glowList, skipClear } from './batch.js';
+import { vacSources, vacWhere } from './vacmap.js';
+import { gfxOf, gfxStart, gfxDown, GfxMeter, STEPS } from './gfx.js';
+import { devType, devGet, devSet } from './myview.js';
 import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor, wallTable } from './doormat.js';
 import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
 import { t as tr } from './i18n.js';
@@ -25,6 +29,7 @@ export class HouseScene {
     // 2× so the edges stay soft (cheap at a phone's size)
     this._prMax = Math.min(window.devicePixelRatio || 1, lite === 2 ? 2 : matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
     r.setPixelRatio(this._prMax); // and at most ~2.4 million pixels drawn (a large view on a PC): see _resize
+    this._gfxQ = 0; this._gfxSet = null; this._st = STEPS[0]; // the graphics setting (gfx.js): applied by _gfx, on each sync
     r.shadowMap.enabled = !lite; r.shadowMap.type = T.PCFSoftShadowMap;
     // battery: the sun and the furniture never move, so shadows are drawn once and only redrawn while a door moves
     r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;
@@ -54,12 +59,13 @@ export class HouseScene {
     const breathe = () => new Promise(res => setTimeout(res, 0));
     const steps = MODEL.gltf ? ['_lights', '_ground', '_buildRooms', '_buildGltf', '_buildDoors', '_buildACs', '_labels', '_input'] : ['_lights', '_ground', '_buildRooms', '_buildWalls', '_buildFurniture', '_buildDoors', '_buildACs', '_labels', '_input'];
     for (const step of steps) { await this[step](); await breathe(); }
+    this._batch(); this._glows = glowList(this.scene, this.pick);
     this._rlInit();
     this.ro = new ResizeObserver(() => this._resize()); this.ro.observe(this.vp);
     this._resize();
     try { await this.renderer.compileAsync(this.scene, this.cam); } catch (e) { /* compiled on the first frame instead */ }
     await breathe();
-    this.clock = new T.Clock();
+    this.clock = new T.Clock(); this._meter = new GfxMeter(0); this._gfx();
     this.io = new IntersectionObserver(es => { this.visible = es[0].isIntersecting; if (this.visible) this._wake?.(); }, { threshold: 0 }); this.io.observe(this.vp);
     this.visible = true;
     this._visW = () => { if (!document.hidden) this._wake?.(); }; document.addEventListener('visibilitychange', this._visW);
@@ -70,12 +76,12 @@ export class HouseScene {
     // sleeps on a timer (66 ms for looping effects on phones, 500 ms when idle) and stops completely while the view is
     // off screen, on another tab or the app is in the background. Anything that needs a redraw wakes it: `_dirty = true`,
     // touch input (`lastInput`), coming back into view / to the foreground, resume().
-    let acc = 0, timer = null;
+    let acc = 0, timer = null, wasAct = false;
     const animDt = matchMedia('(pointer: coarse)').matches ? 1 / 15 : 1 / 30; // looping effects: 15 fps on phones / tablets
     // slow ambient effects alone (the Christmas lights' twinkle: a brightness wave of ~3 s): 12 fps (10 on phones / tablets)
     // look the same, and the whole house is not drawn again 30 times a second all season for them
     const slowDt = COARSE ? 1 / 10 : 1 / 12;
-    const idleDt = () => (this._anim ? animDt : this._animSlow ? slowDt : 0.5);
+    const idleDt = () => (this._anim ? Math.max(animDt, this._st.fx || 0) : this._animSlow ? Math.max(slowDt, this._st.fx || 0) : 0.5);
     const isActive = () => this._dirty || this._busy || this.spin || performance.now() - this.lastInput < 1500;
     const schedule = ms => {
       if (this.raf) return;
@@ -89,7 +95,8 @@ export class HouseScene {
       const dt = this.clock.getDelta();
       if (!this.running || this.held || !this.visible || document.hidden) { this.__dirty = true; return; } // asleep until woken
       acc += dt;
-      const act = isActive(), need = act ? 1 / 60 : idleDt(); // at most ~60 fps (a 120 / 144 Hz monitor draws every other frame)
+      const act = isActive(), need = act ? 1 / this._st.fps : idleDt(); // at most ~60 fps (a 120 / 144 Hz monitor draws every other frame)
+      if (this._gfxSet === 'auto' && this._meter.add(this.clock.elapsedTime, dt, act && wasAct)) this._gfxSlow(); wasAct = act;
       if (acc >= need - (act ? 0.004 : 0.012)) { this.__dirty = false; this._frame(Math.min(acc, 0.1)); acc = 0; } // up to 12 ms early is fine
       schedule(isActive() ? 0 : Math.max(0, (idleDt() - acc) * 1000 - 17)); // wake one display frame early: the rAF after the timer adds ~16 ms
     };
@@ -103,6 +110,32 @@ export class HouseScene {
   resume() { this.running = true; this._wake?.(); }
   // held: a card on the dashboard behind Home Assistant's card editor popup stops drawing (the popup's preview draws)
   hold(v) { v = !!v; if (v === !!this.held) return; this.held = v; if (!v) { this.__dirty = true; this._wake?.(); } }
+
+  // the graphics setting for this kind of device (Auto: the step this device was found to need), applied when it changes
+  _gfx() {
+    const m = gfxOf(this.card?._config?.graphics, devType()); if (m === this._gfxSet) return;
+    this._gfxSet = m; this._gfxUse(gfxStart(m, devGet('gfx'), Date.now()));
+  }
+  _gfxUse(q) {
+    const was = this._st; this._gfxQ = q; this._st = STEPS[q]; if (was === this._st) return;
+    if (this.sun) this.sun.castShadow = this._st.shadows; // (light graphics: no shadows at all, see core.js)
+    if (this.clock) this._resize();
+  }
+  // Auto, and the view can't keep up: one step down, remembered on this device
+  _gfxSlow() {
+    const q = gfxDown(this._gfxQ, this.renderer.getPixelRatio(), !this.lite); if (q === this._gfxQ) return;
+    devSet('gfx', JSON.stringify({ q, at: Date.now() })); this._gfxUse(q);
+  }
+
+  // Move furniture: the pieces are drawn one by one while it is on (they can be dragged), else joined (batch.js)
+  get arrange() { return !!this.__arr; }
+  set arrange(v) { v = !!v; if (v === this.arrange) return; this.__arr = v; if (this._batched) { this._batch(); this.renderer.shadowMap.needsUpdate = true; this._dirty = true; } }
+  _batch() {
+    if (this._batched) unbatch(this._batched);
+    this._batched = this.arrange ? [] : batch(this.T, Object.values(this.lv), [this.doors, this.acs, this.stairDots, this.badges, this.rooms, this.fadeWalls, this.cutWalls, this.tvs, this.chargers, this.lamps, this.fans, this.markers,
+      this.blinds, this.vacuums, this.cars, this.pools, this.sprinklers, this.washers, this.steams, this.appls, this.fires]);
+    if (this.rlU) this._rlPatch();
+  }
 
   w(x, z) { return [x - CX, z - CZ]; }
   // the group of the floor that is being built (`_cl`)
@@ -1230,7 +1263,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
             const body = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 0.08, 28), M(C(f.color, 0xe5e7eb), { r: 0.35 })); body.position.y = 0.05; body.castShadow = true;
             const led = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.02, 16), new T.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x2dd4bf, emissiveIntensity: 0.2 })); led.position.y = 0.1;
             body.userData.room = rm; led.userData.room = rm; g.add(body, led); this.pick.push(body); tag(body);
-            this.vacuums.push({ g, led, entity: f.entities[0] || null, dock: [gx, gz], room: rm, st: 'docked', goal: null });
+            this.vacuums.push({ g, led, entity: f.entities.find(id => id.startsWith('vacuum.')) || f.entities[0] || null, given: f.entities, dock: [gx, gz], room: rm, st: 'docked', goal: null });
             break;
           }
           case 'car': { // a parked car in its painted bay; with a sensor it is there only while the car is parked
@@ -1654,7 +1687,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
 
   _input() {
     const T = this.T; const el = this.cv; const ptrs = new Map(); let drag = null; let pinch = null;
-    const ray = new T.Raycaster(); const v2 = new T.Vector2();
+    const ray = seeAll(new T.Raycaster()); const v2 = new T.Vector2();
     const pickAt = (cx, cy) => {
       const b = el.getBoundingClientRect(); v2.set(((cx - b.left) / b.width) * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
       ray.setFromCamera(v2, this.cam); const hit = ray.intersectObjects(this.pick, false).find(h => this._shown(h.object)); return hit?.object.userData.room || null;
@@ -1919,13 +1952,16 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     else { this.goal.target.set(0, 0, 0.5); this.goal.radius = this.baseR || 27; }
   }
 
-  sync() {
+  // the card's states → the house; in Replay the day, those of the moment shown (panels/replay.js)
+  sync() { const c = this.card, was = c._past; c._past = !!c._rp?.trails; try { this._sync(); } finally { c._past = was; } }
+  _sync() {
     const c = this.card; const T = this.T; this._lblSync = (this._lblSync || 0) + 1; // labels' sizes are measured again after a sync
     // a light's rgb_color is sRGB (the colour you see); three.js works in linear light, so it is converted (read as linear, colours
     // came out washed out and too light)
     const srgb = rc => new T.Color().setRGB(rc[0] / 255, rc[1] / 255, rc[2] / 255, T.SRGBColorSpace);
     // a light's level, 0 (off) … 1 (full), from its brightness: 15 % at the lowest, so a light dimmed right down looks dim
     const lvlOf = id => { const st = c.s(id); if (st?.state !== 'on') return 0; const b = st.attributes.brightness; return b == null ? 1 : 0.15 + 0.85 * b / 255; };
+    if (this.clock) this._gfx();
     this.zbSet(this.mode === 'zigbee' ? c._zb3d?.() : null); // Zigbee mode: the devices and their links
     for (const id in this.rooms) {
       const R = this.rooms[id]; const r = R.r;
@@ -2022,7 +2058,13 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // blinds: how far down (0 open … 1 closed); robot vacuums: what they are doing
     // curtains: how far across (0.15 drawn back … 1 closed)
     for (const B of this.blinds || []) { const st = c.s(B.entity); if (!st) continue; const p = st.attributes.current_position, lo = B.curtain ? 0.15 : 0.04; B.t = Math.max(lo, p != null ? 1 - p / 100 : st.state === 'closed' ? 1 : st.state === 'closing' ? 0.6 : lo); }
-    for (const V of this.vacuums || []) V.st = c.v(V.entity) || 'docked';
+    for (const V of this.vacuums || []) {
+      V.st = c.v(V.entity) || 'docked';
+      const ents = c._hass?.entities, areas = c._hass?.areas; // where it really is, when its integration tells (vacmap.js)
+      if (!V.src || V.ents !== ents) { V.ents = ents; V.src = V.entity ? vacSources(V.entity, V.given, ents) : []; }
+      const lv = ROOM[V.room]?.level ?? 0, W = V.st === 'docked' || !V.src.length ? null : vacWhere(c._hass?.states || {}, ents, V.src, ROOMS.filter(r => (r.level ?? 0) === lv), areas);
+      V.at = W?.at ? this.w(...W.at).map(x => Math.round(x * 100) / 100) : null; if ((W?.room || null) !== V.in) { V.in = W?.room || null; V.goal = null; }
+    }
     for (const K of this.cars || []) { K.t = c.carParked(K.entity, K.state) ? 1 : 0; if (K.c == null) { K.c = K.t; K.g.visible = !!K.t; } }
     for (const S of this.sprinklers || []) S.onT = S.entity && ['on', 'open', 'opening'].includes(c.v(S.entity)) ? 1 : 0;
     for (const F of this.fans || []) { const st = c.s(F.entity); F.on = st?.state === 'on' ? 1 : 0; F.sp = F.on ? 0.5 + 1.5 * ((st.attributes.percentage ?? 60) / 100) : 0; }
@@ -2047,7 +2089,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const dv = day.toFixed(2); if (this._dayV !== dv) { this._dayV = dv; this.vp.style.setProperty('--day', dv); }
     // battery: HA pushes state changes all the time; redraw only when something the scene shows changed
     const sg = [Object.values(this.rooms).map(R => [R.litT, R.stripT || 0, R.spotT || 0, R.tvT || 0, R.stripCol ? R.stripCol.getHex() : 0, R.tvCol ? R.tvCol.getHex() : 0, R.motion, R.anyLit, R.temp]),
-      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => V.st), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
+      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => [V.st, V.in, V.at]), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
     if (sg !== this._syncSig) { this._syncSig = sg; this._dirty = true; }
   }
 
@@ -2055,7 +2097,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     this._dirty = true; if (this.renderer) this.renderer.shadowMap.needsUpdate = true;
     const w = this.vp.clientWidth, h = this.vp.clientHeight; if (!w || !h) return;
     // speed: a large view (a PC's big window, a high-resolution screen) draws at most ~2.4 million pixels per frame
-    const pr = Math.max(1, Math.min(this._prMax || 1, Math.sqrt(2.4e6 / (w * h))));
+    const pr = Math.max(1, Math.min(this._prMax || 1, this._st.px, Math.sqrt(2.4e6 / (w * h))));
     if (Math.abs(this.renderer.getPixelRatio() - pr) > 0.01) this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false); this.cam.aspect = w / h;
     const a = w / h;
@@ -2325,14 +2367,16 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const B of this.blinds || []) { const d = B.t - B.c; if (Math.abs(d) > 0.002) { B.c += d * Math.min(1, dt * 3); if (B.curtain) for (const m of B.parts) m.scale.x = B.each * B.c; else B.m.scale.y = B.c; mv += Math.abs(d); } }
     for (const V of this.vacuums || []) {
       const p = V.g.position, cleaning = V.st === 'cleaning';
-      if (cleaning) { // wander: a new random spot in the room each time it gets there
+      if (V.at) V.goal = Math.hypot(V.at[0] - p.x, V.at[1] - p.z) > 0.02 ? V.at : null; // its real spot
+      else if (cleaning) { // wander: a new random spot in the room each time it gets there
         if (!V.goal || Math.hypot(V.goal[0] - p.x, V.goal[1] - p.z) < 0.05) {
-          const rs = ROOM[V.room]?.rects || [[0, 0, 1, 1]], q = rs[Math.floor(Math.random() * rs.length)];
+          const rs = ROOM[V.in || V.room]?.rects || [[0, 0, 1, 1]], q = rs[Math.floor(Math.random() * rs.length)];
           V.goal = this.w(q[0] + 0.3 + Math.random() * Math.max(0, q[2] - q[0] - 0.6), q[1] + 0.3 + Math.random() * Math.max(0, q[3] - q[1] - 0.6));
         }
-      } else V.goal = V.st === 'returning' || Math.hypot(V.dock[0] - p.x, V.dock[1] - p.z) > 0.02 ? V.dock : null;
+      } else if (V.in && V.st !== 'returning') V.goal = null; // paused or stuck in a room it named: it waits there
+      else V.goal = V.st === 'returning' || Math.hypot(V.dock[0] - p.x, V.dock[1] - p.z) > 0.02 ? V.dock : null;
       if (V.goal) {
-        const dx = V.goal[0] - p.x, dz = V.goal[1] - p.z, d = Math.hypot(dx, dz), step = Math.min(d, dt * 0.45);
+        const dx = V.goal[0] - p.x, dz = V.goal[1] - p.z, d = Math.hypot(dx, dz), step = Math.min(d, dt * Math.max(0.45, d * 0.6)); // far from its goal (another room): faster
         if (d > 0.001) { p.x += dx / d * step; p.z += dz / d * step; V.g.rotation.y = Math.atan2(dx, dz); anim = true; } // a looping effect (30 fps), not full speed
       }
       V.led.material.emissive.setHex(cleaning ? 0x2dd4bf : V.st === 'error' ? 0xf43f5e : V.st === 'returning' ? 0xfbbf24 : 0x64748b);
@@ -2350,7 +2394,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
 
     const zbOn = this.mode === 'zigbee';
     for (const L of this.zbLines || []) L.line.visible = zbOn && L.lvl === this.level; // Zigbee mode: the arcs
-    this._rlUpdate();
+    this._rlUpdate(); skipClear(this._glows);
     this.renderer.render(this.scene, this.cam);
     // labels
     const W = this.vp.clientWidth, H = this.vp.clientHeight; const v = new T.Vector3();

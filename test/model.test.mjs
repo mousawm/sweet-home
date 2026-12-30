@@ -1,5 +1,11 @@
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
 import assert from 'node:assert/strict';
+import { trail, stateAt, pastState, sunHeight } from '../src/replay.js';
+import { photoOk, photoScale } from '../src/planphoto.js';
+import { DAY, fromStats, fromHistory, dayLine, sparkPath } from '../src/minigraph.js';
+import { hideTabs, tabsHiddenFor } from '../src/usertabs.js';
+import { roomVacuums } from '../src/vacroom.js';
+import { fitMap, mapRooms, roomNamed, vacSources, vacWhere } from '../src/vacmap.js';
 import { DOOR_MATERIALS, PIECE_MATERIALS, pieceColor, pieceMaterial, topColor, doorMaterial, doorColor, grain, grainUV } from '../src/doormat.js';
 import { zigbeeModel, zbStatus, zbSummary, zbSource, zbConfig, ieeeKey, z2mMap, zbRoute } from '../src/zigbee.js';
 import { VIEW_MODES, CARD_ORDER, tankRate } from '../src/model.js';
@@ -20,6 +26,8 @@ import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUn
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
+import { gfxOf, gfxStart, gfxDown, GfxMeter } from '../src/gfx.js';
+import { movingParts } from '../src/batch.js';
 import { SAFETY_KINDS, safetyConfig, safetySensors, safetyNow } from '../src/safety.js';
 import { t, setLang, loadLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
 import { HOUR, MIN5, chargeMeter, gridPrice, pricePicked, priceFactor, powerFactor, kwhBy, meanBy, ratioBy, joinRows, sumRows, findCharges, monthsBack, yearsBack } from '../src/carcost.js';
@@ -2157,7 +2165,23 @@ test('door, cabinet and counter materials: the list, default colors, grain that 
   assert.deepEqual(M.doors.map(d => [d.material, d.color]), [['walnut', 0xff0000], [null, null]]);
 });
 
-if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
+console.log('3D graphics');
+test('graphics: the setting for each kind of device, and the step to start on', () => {
+  assert.deepEqual([gfxOf(undefined, 'pc'), gfxOf('saver', 'pc'), gfxOf({ tablet: 'saver' }, 'tablet'), gfxOf({ tablet: 'saver' }, 'pc'), gfxOf('x', 'pc')], ['auto', 'saver', 'saver', 'auto', 'auto']);
+  const now = 1e12, k = (q, d) => JSON.stringify({ q, at: now - d * 864e5 });
+  assert.deepEqual([gfxStart('high', k(2, 0), now), gfxStart('saver', null, now), gfxStart('auto', null, now), gfxStart('auto', k(2, 1), now), gfxStart('auto', k(2, 15), now), gfxStart('auto', k(9, 1), now), gfxStart('auto', '{', now)], [0, 3, 0, 2, 0, 0, 0]);
+  assert.deepEqual([gfxDown(0, 1.5, true), gfxDown(0, 1, true), gfxDown(1, 1, true), gfxDown(0, 1, false), gfxDown(2, 1, true)], [1, 2, 2, 0, 2], 'only a step that changes something');
+});
+test('graphics: Auto steps down for a view that is slow while it moves, not for a pause, one hitch or the first seconds', () => {
+  const run = (dts, t0 = 10, r = true) => { const m = new GfxMeter(0); let t = t0, n = 0; for (const d of dts) { t += d; if (m.add(t, d, r)) n++; } return n; }, rep = (n, d) => Array(n).fill(d);
+  assert.deepEqual([run(rep(60, 0.06)), run(rep(200, 0.034)), run(rep(39, 0.06)), run([...rep(20, 0.016), 0.8, 0.5, ...rep(40, 0.016)]), run(rep(60, 0.06), 0), run(rep(60, 0.06), 10, false)], [1, 0, 0, 0, 0, 0]);
+  assert.equal(run([...rep(39, 0.06), 5, ...rep(39, 0.06)]), 0, 'a pause starts the count again');
+});
+test('lighter 3D drawing: still pieces are joined by look, moving, see-through and lit ones are left alone', () => {
+  const O = o => ({ isObject3D: true, traverse(f) { f(o); } }), mat = o => ({ isMaterial: true, ...o }), a = O('a'), b = O('b'), m = mat({});
+  const r = movingParts([[{ g: a, deep: { list: [[b, 2]] }, n: null }], { S: { mat: m } }, new Set([m])]);
+  assert.deepEqual([[...r.objs], r.mats.has(m)], [['a', 'b'], true]);
+});
 console.log('safety alerts');
 {
   const S = (dc, state = 'off', name, o = {}) => ({ state, last_changed: o.at || '2026-01-01T10:00:00Z', attributes: { device_class: dc, friendly_name: name, ...o.attr } });
@@ -2186,7 +2210,6 @@ console.log('safety alerts');
     for (const [a, b, i] of Object.values(SAFETY_KINDS)) { assert.ok(a in DICTS.ar && b in DICTS.ar, a); assert.match(i, /^mdi:/); }
   });
 }
-console.log('\nall model tests passed');
 
 test('Charging card: the car from the side, drawn from its body style and color', () => {
   const bodies = Object.keys(CAR_BODIES), d = b => /class="body" d="([^"]+)"/.exec(carSide({ body: b, color: '#dc2626' }))[1];
@@ -2196,3 +2219,67 @@ test('Charging card: the car from the side, drawn from its body style and color'
   assert.ok(!/NaN|undefined/.test(bodies.map(b => carSide({ body: b }) + carSide({ body: b, roof: 'black' })).join('')), 'every number drawn');
   assert.ok(carSide({ body: 'suv' }).includes('class="rail"') && !carSide({ body: 'sedan' }).includes('class="rail"'));
 });
+console.log('small graphs, hidden tabs, robot vacuums');
+test('24-hour graph: readings from statistics or history → a line, its lowest and highest; too few: no graph', () => {
+  const now = 1e12, at = h => now - h * 36e5;
+  assert.deepEqual(fromStats([{ start: 5, mean: 20 }, { start: '1970-01-01T00:00:01Z', mean: '21.5' }, { start: 7, mean: null }]), [[5, 20], [1000, 21.5]]);
+  assert.deepEqual(fromHistory([{ s: '20.5', lu: 2 }, { s: 'unavailable', lu: 3 }, { s: '21', lc: 4 }]), [[2000, 20.5], [4000, 21]]);
+  const L = dayLine([[at(30), 5], [at(20), 18], [at(19.9), 20], [at(10), 24], [at(2), 21]], now, 22);
+  assert.deepEqual([L.lo, L.hi, L.line.length, L.line.at(-1)], [18, 24, 4, [1, 22]], 'the reading from 30 h ago is left out, two in one half hour are one point');
+  assert.equal(dayLine([[at(3), 20]], now, 20), null); assert.equal(dayLine([], now, null), null);
+  const flat = sparkPath(dayLine([[at(20), 21], [at(10), 21], [at(5), 21]], now, 21), 100, 30);
+  assert.ok(!/NaN/.test(flat.path + flat.area) && flat.path.split('L').every(p => p.endsWith(' 15.0')), 'a steady value is a flat line in the middle');
+  assert.equal(DAY, 864e5);
+});
+test('hidden tabs: everyone but admins, or people by name or id; their own list wins; Home always shows', () => {
+  const kid = { id: 'k1', name: 'Kids' }, me = { id: 'a1', name: 'Me', is_admin: true }, h = (c, u) => tabsHiddenFor(c, u).join();
+  assert.deepEqual([h(['energy', 'home'], kid), h(['energy'], me), h(undefined, kid), h(['energy'], null)], ['energy', '', '', '']);
+  assert.deepEqual([h({ non_admins: ['energy'], kids: ['system', 'car'] }, kid), h({ K1: 'system' }, kid), h({ Me: ['media'] }, me), h({ non_admins: ['energy'], kids: [] }, kid)], ['system,car', 'system', 'media', '']);
+  assert.deepEqual([hideTabs('energy'), hideTabs(null), hideTabs(true)], [{ non_admins: ['energy'] }, {}, {}]);
+});
+test('clean this room: only vacuums that can clean by area, on the room’s floor', () => {
+  const st = { 'vacuum.a': { state: 'docked', attributes: { supported_features: 16384 | 8192 } }, 'vacuum.b': { state: 'docked', attributes: { supported_features: 8192 } }, 'vacuum.up': { state: 'docked', attributes: { supported_features: 16384 } }, 'vacuum.off': { state: 'unavailable', attributes: { supported_features: 16384 } }, 'vacuum.hid': { state: 'docked', attributes: { supported_features: 16384 } } };
+  const ents = { 'vacuum.a': { device_id: 'd' }, 'vacuum.up': { area_id: 'landing' }, 'vacuum.hid': { hidden: true } }, dev = { d: { area_id: 'kitchen' } }, lv = a => ({ kitchen: 0, landing: 1 })[a] ?? null, of = r => roomVacuums(st, ents, dev, r, lv).join();
+  assert.deepEqual([of({ area: 'kitchen', level: 0 }), of({ area: 'landing', level: 1 }), of({ name: 'no area' }), of({ area: 'garden', outdoor: true })], ['vacuum.a', 'vacuum.up', '', '']);
+});
+{
+  const rooms = [{ id: 'kitchen', name: 'Kitchen', rects: [[0, 0, 4, 3]] }, { id: 'hall', name: 'Hall', area: 'hall_1', rects: [[4, 0, 6, 8]] }, { id: 'bed', name: 'Main bedroom', rects: [[0, 3, 4, 8]] }];
+  // a robot's own map: millimetres, turned a quarter and mirrored
+  const M = (x, z) => [25000 + z * 1000, 30000 + x * 1000], box = r => { const [a, b, c, d] = r.rects[0], [x0, y0] = M(a, b), [x1, y1] = M(c, d); return { x0, y0, x1, y1, name: r.name }; };
+  const st = (p, o = {}) => ({ 'camera.map': { state: 'idle', attributes: { vacuum_position: p && { x: M(...p)[0], y: M(...p)[1] }, rooms: Object.fromEntries(rooms.map((r, i) => [i + 16, box(r)])), ...o } } });
+  test('robot vacuum: its own map is lined up with the house by the rooms’ names, turned and mirrored', () => {
+    const W = vacWhere(st([5, 6.5]), {}, ['camera.map'], rooms);
+    assert.equal(W.room, 'hall'); assert.ok(Math.hypot(W.at[0] - 5, W.at[1] - 6.5) < 0.05, JSON.stringify(W));
+    assert.equal(fitMap([[0, 0, 0, 0], [1, 0, 1, 0]]), null, 'two rooms are not enough to tell the turn');
+    assert.equal(fitMap([[0, 0, 0, 0], [1000, 0, 9, 0], [0, 1000, 1, 2]]), null, 'rooms that don’t line up');
+    assert.equal(fitMap([[0, 0, 0, 0], [1000, 0, 1, 0], [2000, 0, 2, 0]]), null, 'rooms in a row: mirrored or not can’t be told');
+  });
+  test('robot vacuum: only the room when the map can’t be lined up, from the map, an attribute or a current room sensor; else nothing', () => {
+    const two = st([1, 1]); delete two['camera.map'].attributes.rooms[18]; assert.deepEqual(vacWhere(two, {}, ['camera.map'], rooms), { room: 'kitchen' });
+    assert.deepEqual(vacWhere({ 'vacuum.r': { state: 'cleaning', attributes: { vacuum_room_name: 'main_bedroom' } } }, {}, ['vacuum.r'], rooms), { room: 'bed' });
+    const s = v => ({ 'sensor.r_current_room': { state: v, attributes: {} } });
+    assert.deepEqual([vacWhere(s('hall'), {}, ['sensor.r_current_room'], rooms), vacWhere(s('unknown'), {}, ['sensor.r_current_room'], rooms), vacWhere(s('Attic'), {}, ['sensor.r_current_room'], rooms), vacWhere({}, {}, ['x.y'], rooms)], [{ room: 'hall' }, null, null, null]);
+    assert.equal(roomNamed('Küche', [{ id: 'k', name: 'kuche' }]).id, 'k'); assert.deepEqual(mapRooms({ 1: { name: 'A', x0: 5, y0: 1, x1: 2, y1: 3 }, 2: { x0: 1 } }), [{ name: 'A', x0: 2, y0: 1, x1: 5, y1: 3 }]);
+    assert.deepEqual(vacSources('vacuum.r', ['vacuum.r', 'camera.m'], { 'vacuum.r': { device_id: 'd' }, 'sensor.r_current_room': { device_id: 'd' }, 'switch.r': { device_id: 'd' }, 'sensor.o': { device_id: 'e' } }), ['camera.m', 'vacuum.r', 'sensor.r_current_room']);
+  });
+}
+test('replay the day: the state at a moment, and what no longer holds then left out', () => {
+  const tr = trail([{ s: 'off', lu: 20 }, { s: 'on', lu: 10 }, { s: 'off', lc: 30 }, { s: 'on', lu: 40 }]);
+  assert.deepEqual(tr, [[10000, 'on'], [20000, 'off'], [40000, 'on']]);
+  assert.deepEqual([5e3, 1e4, 15e3, 2e4, 39e3, 9e9].map(t => stateAt(tr, t)), ['on', 'on', 'on', 'off', 'off', 'on']); assert.equal(stateAt([], 1), null); assert.equal(stateAt(undefined, 1), null);
+  const L = { entity_id: 'light.a', state: 'on', attributes: { brightness: 3, friendly_name: 'A' } };
+  assert.equal(pastState(L, 'on', 0), L); assert.equal(pastState(L, null, 0), L); assert.deepEqual(pastState(L, 'off', 0), { entity_id: 'light.a', state: 'off', attributes: { friendly_name: 'A' } });
+});
+test('replay the day: how high the sun stood (Riyadh at noon in June and December, night)', () => {
+  const at = (iso, lat, lon) => sunHeight(Date.parse(iso), lat, lon);
+  assert.ok(Math.abs(at('2026-06-21T08:55:00Z', 24.7, 46.7) - 88.7) < 1); assert.ok(Math.abs(at('2026-12-21T08:51:00Z', 24.7, 46.7) - 41.9) < 1); assert.ok(at('2026-06-21T21:00:00Z', 24.7, 46.7) < -30);
+  const S = pastState({ entity_id: 'sun.sun', state: 'above_horizon', attributes: { elevation: 40 } }, null, Date.parse('2026-06-21T21:00:00Z'), { latitude: 24.7, longitude: 46.7 }); assert.equal(S.state, 'below_horizon'); assert.ok(S.attributes.elevation < -30);
+});
+test('floor plan photo: its size from a wall of a known length, and only a picture is kept', () => {
+  const p = photoOk({ src: 'data:image/jpeg;base64,AA==', ar: 0.5, x: 0, z: 0, w: 12 });
+  assert.deepEqual([p.op, photoScale(p, [2, 1], [5, 1], 6)].map(x => (typeof x === 'object' ? [x.w, x.x, x.z] : x)), [0.5, [24, -2, -1]]);
+  assert.equal(photoScale(p, [2, 1], [2, 1], 6), p); assert.equal(photoScale(p, [2, 1], [5, 1], 0), p);
+  assert.deepEqual([photoOk(null), photoOk({ src: 'https://x/y.png' }), photoOk({ src: 'data:image/svg+xml;base64,AA==' }), photoOk({ src: 'data:image/png;base64,AA\"onload=' })], [null, null, null, null]);
+});
+if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
+console.log('\nall model tests passed');

@@ -8,8 +8,19 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+- Lighter 3D view: still parts of the house are drawn together, in less than half the draw calls. It looks the same and leaves more room on phones and wall tablets.
+- The robot vacuum in 3D follows the real one when its integration gives its position or the room it is in.
 
 ### Added
+- Graphics setting (Look & access → 3D house): Auto, High or Battery saver, for phones, tablets or computers. Auto lowers the quality by itself on a device that can't keep up.
+- Replay the day: a button in the 3D view plays the last 24 hours of lights, doors, motion and temperatures.
+- Small 24-hour graphs of temperature and humidity in each room and on the Climate tab.
+- Clean this room: a button in the room's pop-up for vacuums that support Home Assistant's Clean area action.
+- What each device cost, in Energy History: its share of the grid cost.
+- Hide tabs from some people (Look & access → Access): everyone but admins, or people you pick.
+- Card editor, Simple view: only the main settings; the search still finds every one. New cards start with it.
+- Card editor: trace a photo of your floor plan. The photo stays in your browser.
+- An online demo with a made-up home (`npm run demo`), published once GitHub Pages is on.
 
 ## v0.6.93-beta.3 — 2026-12-30
 

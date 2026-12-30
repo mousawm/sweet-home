@@ -2,6 +2,8 @@
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
 import { peopleIn } from '../people.js';
+import { roomVacuums } from '../vacroom.js';
+import { DAY, fromStats, fromHistory, dayLine, sparkPath } from '../minigraph.js';
 import { E, MODEL, ROOMS, ROOM, DOOR_INFO, FURN, tc, ago, agoShort, esc, ic, BAD, FAHR, tempRGB, rgb, skl, pretty, TOGGLE_DOMAINS, BIN_LABEL, DC_ICON, NAMED_DOMAINS, SMART, nameIcon, plugCharger, plugIcon, domIcon, furnName, furnIcon, fmtW, wxName, WEATHER_ICON, HVAC_ICON, HVAC_COLOR, ALARM, alarmInfo, bidi, lightCss } from '../core.js';
 
 export class HomePanels {
@@ -198,7 +200,7 @@ export class HomePanels {
     }).join('');
     const rooms = ROOMS.filter(r => r.temp && this.s(r.temp)).map(r => {
       const t = this.n(r.temp), h = r.hum ? this.n(r.hum) : null;
-      return `<button class="rtemp" data-act="more" data-id="${r.temp}"${r.hum ? ` data-id2="${r.hum}"` : ''} style="--c:${rgb(tempRGB(t))}">${ic(r.icon)}<span>${esc(r.name)}</span><b>${t != null ? t.toFixed(1) + '°' : '—'}</b>${h != null ? `<em>${Math.round(h)}%</em>` : ''}</button>`;
+      return `<button class="rtemp" data-act="more" data-id="${r.temp}"${r.hum ? ` data-id2="${r.hum}"` : ''} style="--c:${rgb(tempRGB(t))}">${ic(r.icon)}<span>${esc(r.name)}</span>${this._rgSVG(r.temp, t, 'var(--c)', 46, 20, FAHR ? 2 : 1)}<b>${t != null ? t.toFixed(1) + '°' : '—'}</b>${h != null ? `<em>${Math.round(h)}%</em>` : ''}</button>`;
     }).join('');
     return `<div class="ch">${ic('mdi:air-conditioner')}<h3>${tr("Climate")}</h3><span class="pill">${tr('{0} running', E.acs.filter(a => this.climOn(a.id)).length)}</span></div>
       <div class="rtemps">${rooms}</div>
@@ -219,6 +221,32 @@ export class HomePanels {
     return `<div class="ch">${ic('mdi:tune-variant')}<h3>${tr('Modes')}</h3></div><div class="tiles">${t}${kt}</div>`;
   }
 
+  // The last 24 hours of a room's temperature or humidity, as a small line (src/minigraph.js). Read from Home Assistant's
+  // statistics (5-minute means), or its history for a sensor that has none, when it is first drawn and every 10 minutes
+  _rgLine(id, cur) {
+    if (this._config?.room_graphs === false || !id) return null;
+    const G = this._rg ||= {}, g = G[id], now = Date.now();
+    if (!g || now - g.at > 6e5) { G[id] = { at: now, pts: g?.pts || [] }; (this._rgAsk ||= new Set()).add(id); this._rgT ||= setTimeout(() => this._rgLoad(), 0); }
+    return dayLine(G[id].pts, now, cur);
+  }
+  async _rgLoad() {
+    this._rgT = null; const ids = [...(this._rgAsk || [])], h = this._hass; this._rgAsk = null; if (!ids.length || !h?.callWS) return;
+    const span = { start_time: new Date(Date.now() - DAY).toISOString(), end_time: new Date().toISOString() }, got = {};
+    try { const r = await h.callWS({ type: 'recorder/statistics_during_period', ...span, statistic_ids: ids, period: '5minute', types: ['mean'] }); for (const id of ids) got[id] = fromStats(r?.[id]); } catch (e) { /* no statistics */ }
+    const rest = ids.filter(id => !got[id]?.length);
+    if (rest.length) try { const r = await h.callWS({ type: 'history/history_during_period', ...span, entity_ids: rest, minimal_response: true, no_attributes: true }); for (const id of rest) got[id] = fromHistory(r?.[id]); } catch (e) { /* no history: no graph */ }
+    for (const id of ids) if (got[id]?.length) this._rg[id].pts = got[id];
+    if (ids.some(id => got[id]?.length)) this._rerender('drawer', 'climate');
+  }
+  _rgSVG(id, cur, col, w, h, span) {
+    const L = this._rgLine(id, cur); if (!L) return ''; const p = sparkPath(L, w, h, span);
+    return `<svg class="rgl" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true" style="--g:${col}"><path class="a" d="${p.area}"/><path class="l" d="${p.path}"/></svg>`;
+  }
+  // under a room's reading: the line, and the day's lowest and highest
+  _rgTile(id, cur, col, fmt, span) {
+    const L = this._rgLine(id, cur); if (!L) return '';
+    return `${this._rgSVG(id, cur, col, 120, 30, span)}<em title="${esc(tr('Lowest and highest of the last 24 hours'))}"><bdi dir="ltr">${fmt(L.lo)} – ${fmt(L.hi)}</bdi> · <bdi>${esc(tr('24 h'))}</bdi></em>`;
+  }
   _rDrawer() {
     const r = ROOM[this._sel]; if (!r) return '';
     if (this._naming === r.id && this._editing) return this._rRename(r);
@@ -280,6 +308,9 @@ export class HomePanels {
     const devs = [];
     if (r.fan && this.s(r.fan)) devs.push([r.fan, `<button class="lrow ${this.on(r.fan) ? 'on cool' : ''}" data-act="toggle" data-id="${r.fan}">${ic('mdi:fan', this.on(r.fan) ? 'spin' : '')}<span>${esc(r.names?.[r.fan] || tc(this.s(r.fan).attributes.friendly_name || 'Fan'))}</span><b>${this.on(r.fan) ? tr('On') : tr('Off')}</b></button>`]);
     if (r.media && this.s(r.media)) devs.push([r.media, `<div class="mrow ${this.v(r.media) === 'playing' ? 'on' : ''}" data-act="more" data-id="${r.media}">${ic('mdi:television-play')}<span>${esc(tc(this.s(r.media).attributes.app_name || this.s(r.media).attributes.friendly_name || 'TV'))}</span><b>${esc(tr(pretty(this.v(r.media))))}</b></div>`]);
+    // Clean this room: a robot vacuum that can clean by area (vacroom.js), sent with a second tap
+    const vacs = roomVacuums(this._hass.states, this._hass.entities, this._hass.devices, r, a => ROOMS.find(x => a && x.area === a)?.level ?? null);
+    for (const id of vacs) { const key = `${r.id}|${id}`, sure = this._vacAsk === key; devs.push([`clean:${id}`, `<button class="lrow${sure ? ' on' : ''}" data-act="vacroom" data-id="${id}" data-room="${r.id}">${ic('mdi:robot-vacuum')}<span>${esc(vacs.length > 1 ? tr('Clean this room · {0}', tc(this.s(id).attributes.friendly_name || id)) : tr('Clean this room'))}</span><b>${esc(tr(sure ? 'Tap again' : pretty(this.v(id))))}</b></button>`]); }
     // furniture with entities: the piece tapped in 3D comes first, highlighted
     // (an entity that already has its own row above — a light, a door, the TV… — is not repeated under Furniture / Other)
     const shown = new Set([...(r.lights || []), ...(r.locks || []), ...(r.doors || []), ...(r.motion || []), ...(r.plugs || []).map(p => p.id), r.climate, r.fan, r.media, r.temp, r.hum, ...r.count].filter(Boolean));
@@ -322,8 +353,8 @@ export class HomePanels {
       ${ordering ? `<div class="ordhint">${ic("mdi:information-outline")}<span>${tr('Drag rows by their grip or use the arrows, then tap ✓ to save the order.')}</span></div>` : ''}
       ${focus && !ordering ? piece(focus, focus.entities, 'focus') : ''}
       ${!ordering && (t != null || h != null) ? `<div class="dstats">
-        ${t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</b><span>${tr('Temperature')}</span></div>` : ''}
-        ${h != null ? `<div data-act="more" data-id="${r.hum}"><b class="blue">${Math.round(h)}%</b><span>${tr('Humidity')}</span></div>` : ''}
+        ${t != null ? `<div data-act="more" data-id="${r.temp}"><b style="color:${rgb(tempRGB(t))}">${t.toFixed(1)}°</b><span>${tr('Temperature')}</span>${this._rgTile(r.temp, t, rgb(tempRGB(t)), v => `${v.toFixed(1)}°`, FAHR ? 2 : 1)}</div>` : ''}
+        ${h != null ? `<div data-act="more" data-id="${r.hum}"><b class="blue">${Math.round(h)}%</b><span>${tr('Humidity')}</span>${this._rgTile(r.hum, h, 'var(--blue)', v => `${Math.round(v)}%`, 5)}</div>` : ''}
       </div>` : ''}
       ${ordering ? '' : ac}
       ${!ordering && lights.length > 1 && this._allLightsOn(r) ? this._allLightsHead(r) + fold('l', sorted(lights).map(p => p[1])) : sec('Lights', 'l', lights)}
