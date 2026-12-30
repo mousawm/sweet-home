@@ -1400,6 +1400,7 @@ try {
       return (kept && wiped && redrawn) || JSON.stringify({ tip: !!tip, kept, wiped, redrawn });
     }); check('…the minute redraw of the strips waits while a bubble shows (it used to take a tapped bubble away)', r === true, r); }
     await p.evaluate(() => card.shadowRoot.querySelector('#security [data-act=doorsview]').click()); await p.waitForTimeout(700); r = await look();
+    for (let i = 0; i < 40 && (r.ext || r.grp.length); i++) { await p.waitForTimeout(100); r = await look(); } // until it has folded away (slower on a busy machine)
     check('…and Show less closes it again', !r.det && r.tl === r.items && !r.ext && !r.grp.length && r.btnTxt.startsWith('Show details'), JSON.stringify(r));
     await mk('both', 'aligned'); r = await look();
     check('doors_timeline: aligned puts every bar on one scale, with the hour labels', r.lefts === 1 && r.axis === 1 && r.tl === r.items, JSON.stringify(r));
@@ -4793,6 +4794,8 @@ try {
       const g = S.goal, box = () => { const v = q('#viewport').getBoundingClientRect(); return [v.width, v.height].map(Math.round).join(); }, camera = () => JSON.stringify([g.theta, g.phi, g.radius, g.target.x, g.target.y, g.target.z].map(x => +x.toFixed(4)));
       Object.assign(g, { theta: 0.7, phi: 0.6, radius: 15 }); const cam0 = camera(), box0 = box(); // a view the user turned to (not near the usual zoom, which a quality step may set again)
       q('#rpBtn').click(); out.starts = await until(() => q('#replay input')) && asked.includes('light.kitchen') && !asked.some(id => id.startsWith('camera.'));
+      const t0 = new Date(); t0.setHours(0, 0, 0, 0); out.today = card._rp.start === +t0 && !card._rp.pick || Date.now() - t0 < 12e4; // today by default; the rest here is of the last 24 hours, a quick pick
+      q('#replay .rpt').click(); out.first = [...R.querySelectorAll('#sheet [data-act=rpq]')].map(b => b.dataset.k).join() === 'today,yesterday,last' && q('#sheet [data-act=rpq].on')?.dataset.k === 'today'; q('#sheet [data-k=last]').click(); await until(() => card._rp?.trails && q('#replay input')); out.last = card._rp.span === 864e5;
       const sl = q('#replay input'), to = m => { sl.value = String(m); sl.dispatchEvent(new Event('input', { bubbles: true, composed: true })); };
       // the bar is in the 3D view, and the same picture is drawn above it: what was at the bottom edge is now at the bar's top edge; the camera is as the user left it
       const V = () => q('#viewport').getBoundingClientRect(), low = () => { const v = V(), b = q('#replay').getBoundingClientRect(); return b.top - v.top; };
@@ -4808,7 +4811,7 @@ try {
         const asks = [], d = new Date(); d.setHours(0, 0, 0, 0); const day = k => new Date(d.getFullYear(), d.getMonth(), d.getDate() - k), key = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`, at3 = (k, h) => +new Date(day(k).getFullYear(), day(k).getMonth(), day(k).getDate(), h);
         let none = false; card.hass = { ...h0, callWS: async m => { if (m.type !== 'history/history_during_period') return h0.callWS(m); asks.push([+new Date(m.start_time), +new Date(m.end_time)]); return none ? {} : { 'light.kitchen': [{ s: 'off', lu: at3(3, 20) / 1000 }, { s: 'on', lu: at3(3, 21) / 1000 }] }; } }; await settle();
         const act = (a, x = '') => q(`#sheet [data-act=${a}]${x}`), time = (k, v) => { const i = q(`#sheet [data-rpt=${k}]`); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, playing = () => until(() => card._rp?.trails && q('#replay .rpt'));
-        q('#rpBtn').click(); await playing(); q('#replay .rpt').click(); out.pOpen = card._info === 'rprange' && !card._rp.play && act('rpq', '.on')?.dataset.k === 'yesterday'; // the day shown at its start
+        q('#rpBtn').click(); await playing(); q('#replay .rpt').click(); out.pOpen = card._info === 'rprange' && !card._rp.play && act('rpq', '.on')?.dataset.k === 'today';
         const tapDay = k => { const m = key(day(k)).slice(0, 7); for (let i = 0; i < 3 && card._ehPick.m.slice(0, 7) !== m; i++) act('ehmon', `[data-d="${card._ehPick.m.slice(0, 7) > m ? -1 : 1}"]`).click(); act('ehday', `[data-d="${key(day(k))}"]`).click(); };
         tapDay(3); time('from', '20:00'); time('to', '23:00');
         out.pOne = q('#sheet').querySelectorAll('.drpd.start, .drpd.in, .drpd.end').length === 1 && !act('rpok').disabled && !act('rpq', '.on'); asks.length = 0; act('rpok').click(); await playing();

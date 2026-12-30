@@ -1,4 +1,4 @@
-// Sweet Home — Replay the day: a bar at the bottom of the 3D view that plays its last 24 hours, or the days and times picked in its sheet (lights, doors, motion, temperatures,
+// Sweet Home — Replay the day: a bar at the bottom of the 3D view that plays today so far, or the days and times picked in its sheet (lights, doors, motion, temperatures,
 // ACs…) from Home Assistant's history. Only the 3D view goes back in time: while it is drawn (scene.js sync), the card's s()
 // gives the past states; the rest of the card, and every control, stays live. src/replay.js does the reading.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
@@ -11,9 +11,10 @@ import { ymd } from '../calendar.js';
 const STEP = 200, IDLE = 180e3; // a step every 200 ms; left alone for 3 minutes, back to now
 
 export class ReplayPanels {
-  _rpToggle() { if (this._rp) this._rpStop(); else this._rpStart(); }
-  // range: { start, end } picked in the sheet, else the last 24 hours
-  async _rpStart(range) {
+  _rpToggle() { if (this._rp) this._rpStop(); else this._rpStart(this._rpToday(0), false); }
+  _rpToday(back) { const n = new Date(); return dayRange(ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() - back))); } // null in the first minute of today
+  // range: { start, end }, else the last 24 hours; picked: it was chosen in the sheet
+  async _rpStart(range, picked = !!range) {
     const h = this._hass, scene = this._three; if (!h?.callWS || !scene?.clock) return;
     const old = this._rp, now = Date.now(); clearInterval(old?.timer);
     const R = this._rp = { start: now - SPAN, end: now, ...range, at: 0, trails: null, play: false, last: now }; R.span = R.end - R.start; this._rpDraw();
@@ -30,7 +31,7 @@ export class ReplayPanels {
     const run = X => { X.timer = setInterval(() => this._rpStep(), STEP); this._rpDraw(); this._rpShow(); };
     if (!R.trails?.size) {
       if (old?.trails) { this._rp = old; old.last = Date.now(); run(old); } else this._rpStop(); // back to what was playing, else to now
-      this._toast(tr(range ? 'No history for this time: Home Assistant’s recorder keeps 10 days unless set otherwise.' : 'No history to replay: Home Assistant’s recorder has none for these devices.'), true, 5000); return;
+      this._toast(tr(picked ? 'No history for this time: Home Assistant’s recorder keeps 10 days unless set otherwise.' : 'No history to replay: Home Assistant’s recorder has none for these devices.'), true, 5000); return;
     }
     R.play = true; run(R);
   }
@@ -63,7 +64,7 @@ export class ReplayPanels {
   // the time in the bar: a sheet to pick a day or several, and the times (the calendar is Energy History's, energy.js _pickCal), or a quick pick
   _rpPickOpen() {
     const R = this._rp; if (!R?.trails) return; R.play = false; R.last = Date.now(); this._rpBtn();
-    const P = R.pick || { s: ymd(new Date(R.start + R.at)), e: null, from: '00:00', to: '00:00' };
+    const P = R.pick || { s: ymd(new Date()), e: null, from: '00:00', to: '00:00' };
     this._ehPick = { s: P.s, e: P.e || P.s, from: P.from, to: P.to, m: pickMonth(P) }; this._openInfo('rprange');
   }
   _rpPickSheet(head) {
@@ -75,7 +76,7 @@ export class ReplayPanels {
         : `${this._rpDay(a)} · ${all ? tr('All day') : `${this._rpHour(a)} – ${z.toDateString() !== a.toDateString() ? fmt(b, { weekday: 'short' }) + ' ' : ''}${this._rpHour(b)}`}`;
     const field = (k, n) => `<label class="cfl"><span>${tr(n)}</span><input type="time" data-rpt="${k}" value="${esc(P[k])}"></label>`;
     return head('mdi:calendar-clock', tr('Replay the day'), sub)
-      + `<div class="seg rpq">${[['last', 'Last 24 hours'], ['today', 'Today'], ['yesterday', 'Yesterday']].map(([k, n]) => `<button class="${k === Q ? 'on' : ''}" aria-pressed="${k === Q}" data-act="rpq" data-k="${k}">${tr(n)}</button>`).join('')}</div>`
+      + `<div class="seg rpq">${[['today', 'Today'], ['yesterday', 'Yesterday'], ['last', 'Last 24 hours']].map(([k, n]) => `<button class="${k === Q ? 'on' : ''}" aria-pressed="${k === Q}" data-act="rpq" data-k="${k}">${tr(n)}</button>`).join('')}</div>`
       + this._pickCal(P)
       + `<div class="rphint">${tr('Tap the first day, then the last')}</div><div class="rptimes">${field('from', 'Starts')}${field('to', 'Ends')}</div>
       <div class="drpfoot"><button class="drpcancel" data-act="sheetclose">${tr('Cancel')}</button><button class="drpok" data-act="rpok"${r && !long ? '' : ' disabled'}>${ic('mdi:play')}${tr('Play')}</button></div>`;
@@ -83,8 +84,8 @@ export class ReplayPanels {
   _rpPickTime(k, v) { const P = this._ehPick; if (!P || this._info !== 'rprange') return; P[k] = v; this._renderInfo(); }
   _rpPickOk() { const { s, e, from, to } = this._ehPick || {}, r = dayRange(s, e, from, to); if (!r) return; this._closeSheet(); this._rpStart({ ...r, pick: { s, e, from, to } }); }
   _rpQuick(k) {
-    const n = new Date(), r = k === 'last' ? null : dayRange(ymd(new Date(n.getFullYear(), n.getMonth(), n.getDate() - (k === 'yesterday' ? 1 : 0))));
-    if (k !== 'last' && !r) return; this._closeSheet(); this._rpStart(r);
+    const r = k === 'last' ? null : this._rpToday(k === 'yesterday' ? 1 : 0); if (k !== 'last' && !r) return;
+    const s = r && ymd(new Date(r.start)); this._closeSheet(); this._rpStart(r && { ...r, pick: { s, e: null, from: '00:00', to: '00:00' } });
   }
   // the room the bar takes at the bottom of the 3D view: the house is drawn above it (scene.js _lens), the camera itself stays as the user set it
   _rpRoom(el) {
