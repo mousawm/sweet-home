@@ -4,7 +4,7 @@ import { t as tr } from '../i18n.js';
 import { E, tc, esc, ic, clamp, skl, skPill, pretty, fmtW, bidi } from '../core.js';
 import { pickGrid, stepMonth, pickMonths, pickYears } from '../daterange.js';
 import { firstWeekday } from '../calendar.js';
-import { energySources, sumSeries, spkHideRead, spkHideWrite, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../energysrc.js';
+import { energySources, sumSeries, spkHideRead, spkHideWrite, powerSplit, nestDevices, devLimit, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../energysrc.js';
 import { devGet, devSet } from '../myview.js';
 
 const BAT_C = '#2dd4bf'; // the battery's colour (flow, chart, gauges)
@@ -382,10 +382,12 @@ export class EnergyPanels {
       // year view reads daily rows (summed into months) so meter-reset spikes can be dropped per day
       const fp = R.period === 'month' ? 'day' : R.period, hrs = fp === 'hour' ? 1 : 24;
       const ask = (Rg, list) => this._stats({ type: 'recorder/statistics_during_period', start_time: Rg.s.toISOString(), end_time: Rg.e.toISOString(), statistic_ids: uniqIds(list), period: Rg.period === 'month' ? 'day' : Rg.period, types: ['change'], units: { energy: 'kWh' } });
-      // kWh-per-hour ceiling: anything above it is a counter reset, not real use (none for money, gas and water)
+      // kWh-per-hour ceiling: anything above it is a counter reset, not real use (none for money, gas and water); a device's also
+      // looks at the home's use in the same bar (`use`, known once the meters are read)
       const free = new Set([...cIds, ...gwIds].filter(Boolean));
-      const cap = id => free.has(id) ? Infinity : (H.gridIns.includes(id) || H.gridOuts.includes(id) ? 25 : H.solar.includes(id) || H.batIn.includes(id) || H.batOut.includes(id) ? 15 : DV.find(d => d.stat === id)?.cap || 5) * hrs;
-      const series = (r, Rg) => id => { const a = new Array(Rg.n).fill(0), c = cap(id); for (const row of r[id] || []) { const v = row.change || 0; if (v <= 0 || v > c) continue; const t = new Date(typeof row.start === 'number' ? row.start : Date.parse(row.start)); if (t < Rg.s || t >= Rg.e) continue; /* HA also returns the row that starts at end_time (next day / month) */ const i = Rg.idx(t); if (i >= 0 && i < Rg.n) a[i] += v; } return a; };
+      let use = [];
+      const cap = (id, i) => free.has(id) ? Infinity : (H.gridIns.includes(id) || H.gridOuts.includes(id) ? 25 : H.solar.includes(id) || H.batIn.includes(id) || H.batOut.includes(id) ? 15 : 0) * hrs || devLimit(DV.find(d => d.stat === id)?.cap, hrs, use[i]);
+      const series = (r, Rg) => id => { const a = new Array(Rg.n).fill(0); for (const row of r[id] || []) { const v = row.change || 0; if (v <= 0) continue; const t = new Date(typeof row.start === 'number' ? row.start : Date.parse(row.start)); if (t < Rg.s || t >= Rg.e) continue; /* HA also returns the row that starts at end_time (next day / month) */ const i = Rg.idx(t); if (i >= 0 && i < Rg.n && v <= cap(id, i)) a[i] += v; } return a; };
       const sumOf = (ser, list, n) => list.length ? sumSeries(list.map(ser)) : new Array(n).fill(0);
       const PR = cmp && this._eh ? this._ehPrev(this._eh.p, this._eh.off) : null;
       // the low-carbon share and a price picked in the card need each hour: one more call, by the hour
@@ -396,8 +398,9 @@ export class EnergyPanels {
       const gi = sumOf(ser, H.gridIns, R.n), go = sumOf(ser, H.gridOuts, R.n), sos = H.solar.map(ser), so = sos.length ? sumSeries(sos) : new Array(R.n).fill(0);
       const bo = sumOf(ser, H.batOut, R.n), bi = sumOf(ser, H.batIn, R.n);
       const tot = a => a.reduce((x, y) => x + y, 0), soTop = H.solar[sos.reduce((b, a, i) => tot(a) > tot(sos[b]) ? i : b, 0)] || null; // Solar opens the meter that made most
-      const dev = {}; for (const d of DV) dev[d.stat] = ser(d.stat);
       const home = gi.map((v, i) => Math.max(0, v + so[i] - go[i] + bo[i] - bi[i]));
+      use = home;
+      const dev = {}; for (const d of DV) dev[d.stat] = ser(d.stat);
       // the period's cost: HA's cost statistics, or the hours' import × the picked price
       let cost = null;
       if (cIds.length) cost = { in: tot(sumOf(series(r, R), H.costIn, R.n)), out: H.costOut.length ? tot(sumOf(series(r, R), H.costOut, R.n)) : null };

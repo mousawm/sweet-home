@@ -7,6 +7,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 - Phones: the "Tap a room" tip uses the full width of the 3D view instead of a tall, narrow box, and room labels no longer show on top of it.
+- Energy History: a car charger or a big heater above 5 kW now counts in full in the device list and its cost. Its busiest hours were left out and showed as "Untracked".
 
 ### Changed
 - Online demo: it now has smoke, gas, carbon monoxide and leak sensors with an alert you can set off, a robot vacuum that drives to the room you send it to, and the card editor to try.
