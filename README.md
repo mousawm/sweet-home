@@ -396,9 +396,10 @@ The [card editor guide](docs/editor.md) takes it from there.
 <summary><b>Manual install</b></summary>
 <br>
 
-Download `sweet-home-card.js` and `sweet-home-editor.js` from the [latest release](https://github.com/mousawm/sweet-home/releases/latest)
-and put both in `/config/www/`. Then add `/local/sweet-home-card.js` as a **JavaScript module** under Settings → Dashboards → ⋮ →
-Resources. The card loads the editor file by itself, and only when you edit the card.
+Download every `sweet-home-….js` file from the [latest release](https://github.com/mousawm/sweet-home/releases/latest) and put them
+all in `/config/www/`. Then add only `/local/sweet-home-card.js` as a **JavaScript module** under Settings → Dashboards → ⋮ →
+Resources. The card loads the others by itself, each only when it is needed: `three` (the 3D view), `editor`, `lang-…` (your
+language) and `theme-…` (a theme's pictures).
 
 </details>
 
@@ -454,7 +455,7 @@ help a lot.
 
 ```bash
 npm install
-npm run build      # → dist/sweet-home-card.js (three.js is bundled) and dist/sweet-home-editor.js (the card editor)
+npm run build      # → dist/: sweet-home-card.js, and the files it loads when needed (three.js, the editor, languages, themes)
 npm run check      # build + module evaluation test
 npm test           # check + model tests + browser tests (npx playwright install chromium once)
 python3 -m http.server 8799   # then open http://127.0.0.1:8799/test/?config=demo

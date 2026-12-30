@@ -42,6 +42,10 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/card.js`: the card element (config, hass, build, tabs, clicks, room selection, sheets) and `SweetHome3DCard`.
 - `src/panels/*.js`: one file per area (home, security, energy, car, water, media, system, zigbee, access, rename, device). Each exports a class
   whose methods are installed on `SweetHomeCard.prototype` in `card.js`, so `this` is the card.
+- `src/files.js`: `loadFile`: the files the card downloads only when needed, each built into its own `dist/sweet-home-<name>.js` (listed in
+  `build.mjs`; the release attaches all of `dist/`): `editor`, `three` (`src/three.js`), `lang-<code>` (`src/lang/`), `theme-<name>` (`src/art/`: a theme's
+  pictures, `none` in styles.js). Such a file must not import what the card changes while it runs (`core.js`): it would get its own copy. The card's
+  `_waitFiles` waits for the language and the pictures before the first drawing.
 - `src/scene.js`: the Three.js scene (`HouseScene`). `src/styles.js`: the stylesheet. `src/core.js`: shared helpers
   and the current model (`MODEL`, `E`, `ROOMS`…, switched with `useModel`); change `FAHR` / `SHARED` / `SMART` only
   through `setFahr` / `setShared` / `setSmart`.
@@ -106,7 +110,7 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/doormat.js`: what a door, a cabinet or a counter is made of (`material`; stone only for the last two): the list, default colors, and the grain as grey pixels that `color` tints (pure,
   unit-tested); `_doorMat` / `_doorBox` in `src/scene.js` put it on the door, `slab` / `topped` on a cabinet, counter or table (`top_material`: the top's own), `tableOnWall` a table of `style: wall`.
 - `src/model.js`: config + Home Assistant → model (pure, unit-tested). `src/editor.js`: the card editor. `src/i18n.js`:
-  translations (`t()`): Arabic, French and Spanish in the file, the other languages in `src/lang/*.js`. A new text needs a line in
+  translations (`t()`), one file per language in `src/lang/*.js`, downloaded with `loadLang`. A new text needs a line in
   every language (the model tests check it); a new language also needs its room names (`ROOM_WORDS` in `src/model.js`) and furniture words (`src/palette.js`).
 - Tests: `test/model.test.mjs` (model), `test/e2e.mjs` (card and editor in a browser, fake WebGL; in parts: `E2E_PARTS=card1,editor` runs only
   those, and it waits with the test page's `settle()` rather than fixed pauses), `test/visual.mjs`

@@ -9,6 +9,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- Faster loading: the dashboard's first download is about 65% smaller (1.1 MB → 380 KB compressed). Your language, the Winter and Frieren themes' pictures and the 3D library are now files of their own, downloaded only when they are used, and the tabs and cards show while the 3D view is still loading. Pages without Sweet Home load less too. **Manual install:** copy every `sweet-home-….js` file of the release, not only two.
+- Lighter in a big home: with devices renamed on the dashboard, the card no longer copies every Home Assistant entity at each change, only when it redraws.
+
 ### Added
 
 ## v0.6.92 — 2026-12-28

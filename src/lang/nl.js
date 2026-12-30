@@ -2235,7 +2235,6 @@ export default {
   'Legs material': 'Materiaal van de poten',
   'Same as the rest': 'Zelfde als de rest',
   'Fireplace light': 'Haardlicht',
-  'Marble': 'Marmer',
   'Granite': 'Graniet',
   'Reset to the default color': 'Standaardkleur herstellen',
   'Fireplace': 'Open haard',
@@ -2292,4 +2291,5 @@ export default {
   'This app’s time is read from the TV’s history: no sensor needed. Its limit shows in the Apps used today popup; a row on the card and a block need a Watched today sensor.': 'De tijd van deze app komt uit de geschiedenis van de tv: geen sensor nodig. De limiet staat in het venster Vandaag gebruikte apps; een rij op de kaart en een blokkering hebben een sensor ‘Vandaag gekeken’ nodig.',
   'Show the Apps used today button': 'Knop Vandaag gebruikte apps tonen',
   'Each app’s time today on the TV and how much of the daily limit it is, read from Home Assistant’s history: no sensor needed. For an app with a limit of its own, add a screen time and pick the app in it.': 'De tijd van elke app vandaag op de tv en welk deel van de daglimiet dat is, uit de geschiedenis van Home Assistant: geen sensor nodig. Voor een app met een eigen limiet: voeg een schermtijd toe en kies daar de app.',
+  'The 3D view could not be downloaded: check the connection and reload the page. The other tabs work as usual.': 'De 3D-weergave kon niet worden gedownload: controleer de verbinding en laad de pagina opnieuw. De andere tabbladen werken zoals gewoonlijk.',
 };
