@@ -2350,4 +2350,8 @@ export default {
   'Back to now': 'Terug naar nu',
   'Time of day': 'Tijdstip',
   'No history to replay: Home Assistant’s recorder has none for these devices.': 'Geen geschiedenis om af te spelen: de recorder van Home Assistant heeft er geen voor deze apparaten.',
+  'Last 24 hours': 'Laatste 24 uur',
+  'Choose day and time': 'Dag en tijd kiezen',
+  'Choose a time before now': 'Kies een tijd vóór nu',
+  'No history for this time: Home Assistant’s recorder keeps 10 days unless set otherwise.': 'Geen geschiedenis voor deze tijd: de recorder van Home Assistant bewaart 10 dagen, tenzij anders ingesteld.',
 };

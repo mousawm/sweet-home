@@ -91,7 +91,7 @@ brightness, ACs blow air, the robot vacuum drives around, and the car leaves its
 - **Doors and windows**: hinged, sliding and glass doors, gates, and garage doors that roll up.
 - **Garage and parking**: a garage building or an open driveway with its bay, kerb and your car.
 - **Garden**: grass, trees, hedges, a pool, paths, planters, a shed, a barbecue, and sprinklers that spray while they run.
-- **Replay the day**: play the last 24 hours in a minute, or drag to a moment.
+- **Replay the day**: play the last 24 hours, or a day and time you pick, in a minute; or drag to a moment.
 - **Your own view**: open on the angle, floor and zoom you like, different on each device.
 - **Your own model**: load a `.glb` file instead of the drawn house.
 

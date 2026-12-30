@@ -107,7 +107,9 @@ turn off when nobody is near (Fully Kiosk Browser's motion detection, or the Hom
 ### Replay the day
 
 The 🕘 button in the 3D view's header plays the last 24 hours in a minute: lights, doors, motion, temperatures and ACs, from
-Home Assistant's history. Drag the slider to a moment. Only the 3D view goes back in time: the rest of the card, and every
+Home Assistant's history. Drag the slider to a moment. Tap the time in the bar to play another day, or part of one: pick the
+day, when it starts and ends (an end before the start is on the next day), then Play; or tap Last 24 hours, Today or Yesterday. A
+shorter time plays in more detail. It goes back as far as your recorder keeps history: 10 days, unless you set `purge_keep_days`. Only the 3D view goes back in time: the rest of the card, and every
 control, stays live. The house moves up and shrinks to stay clear of the bar, at
 the angle and zoom you chose, and goes back when you close it. ✕ (or 3 minutes untouched) returns to now. To hide
 the button, leave `replay` out of `view_buttons`. Devices your recorder leaves out show as they are now.

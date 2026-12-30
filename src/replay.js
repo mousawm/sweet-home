@@ -1,6 +1,13 @@
-// Replay the day: the last 24 hours from Home Assistant's history → what each entity was at a moment. Pure, unit-tested;
+// Replay the day: the last 24 hours, or a chosen day and time, from Home Assistant's history → what each entity was at a moment. Pure, unit-tested;
 // src/panels/replay.js loads the history and moves the 3D view through it.
 export const SPAN = 864e5;
+// a day (YYYY-MM-DD) and its times (HH:MM) → { start, end } in ms: an end that isn't after the start is the next day's (00:00 to 00:00: the whole day);
+// never past now; null when nothing of it has happened yet
+export function dayRange(day, from, to, now = Date.now()) {
+  const [y, m, d] = String(day || '').split('-').map(Number), hm = v => (/^\d{2}:\d{2}/.test(v || '') ? v.split(':').map(Number) : [0, 0]); if (!y || !m || !d) return null;
+  const [a, b] = hm(from), [c, e] = hm(to), start = +new Date(y, m - 1, d, a, b), end = Math.min(now, +new Date(y, m - 1, d + (c * 60 + e <= a * 60 + b ? 1 : 0), c, e));
+  return end - start >= 6e4 ? { start, end } : null;
+}
 // history rows ({ s, lu, lc }, seconds) → [[time ms, state]], oldest first; the same state again is left out
 export function trail(rows) {
   const out = [];

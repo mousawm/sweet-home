@@ -1,6 +1,6 @@
 // Model tests: run with `node test/model.test.mjs` (part of `npm test`). No browser needed.
 import assert from 'node:assert/strict';
-import { trail, stateAt, pastState, sunHeight } from '../src/replay.js';
+import { trail, stateAt, pastState, sunHeight, dayRange } from '../src/replay.js';
 import { photoOk, photoScale } from '../src/planphoto.js';
 import { DAY, fromStats, fromHistory, dayLine, sparkPath } from '../src/minigraph.js';
 import { hideTabs, tabsHiddenFor } from '../src/usertabs.js';
@@ -2274,6 +2274,12 @@ test('replay the day: the state at a moment, and what no longer holds then left 
   assert.deepEqual([5e3, 1e4, 15e3, 2e4, 39e3, 9e9].map(t => stateAt(tr, t)), ['on', 'on', 'on', 'off', 'off', 'on']); assert.equal(stateAt([], 1), null); assert.equal(stateAt(undefined, 1), null);
   const L = { entity_id: 'light.a', state: 'on', attributes: { brightness: 3, friendly_name: 'A' } };
   assert.equal(pastState(L, 'on', 0), L); assert.equal(pastState(L, null, 0), L); assert.deepEqual(pastState(L, 'off', 0), { entity_id: 'light.a', state: 'off', attributes: { friendly_name: 'A' } });
+});
+test('replay the day: a day and its times → what to play', () => {
+  const now = +new Date(2026, 5, 10, 21, 30), T = (d, h, m = 0) => +new Date(2026, 5, d, h, m), R = (...a) => dayRange(...a, now);
+  assert.deepEqual(R('2026-06-08', '20:00', '23:00'), { start: T(8, 20), end: T(8, 23) }); assert.deepEqual(R('2026-06-08', '00:00', '00:00'), { start: T(8, 0), end: T(9, 0) });
+  assert.deepEqual(R('2026-06-08', '22:00', '06:15'), { start: T(8, 22), end: T(9, 6, 15) }); assert.deepEqual(R('2026-06-10', '20:00', '23:00'), { start: T(10, 20), end: now }); // past midnight; not past now
+  assert.equal(R('2026-06-10', '22:00', '23:00'), null); assert.equal(R('2026-06-11', '00:00', '00:00'), null); assert.equal(R('', '1', '2'), null); assert.deepEqual(R('2026-06-08', '', null), { start: T(8, 0), end: T(9, 0) });
 });
 test('replay the day: how high the sun stood (Riyadh at noon in June and December, night)', () => {
   const at = (iso, lat, lon) => sunHeight(Date.parse(iso), lat, lon);

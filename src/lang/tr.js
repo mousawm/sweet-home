@@ -2350,4 +2350,8 @@ export default {
   'Back to now': 'Şimdiye dön',
   'Time of day': 'Günün saati',
   'No history to replay: Home Assistant’s recorder has none for these devices.': 'Oynatılacak geçmiş yok: Home Assistant kaydedicisinde bu cihazlar için kayıt bulunmuyor.',
+  'Last 24 hours': 'Son 24 saat',
+  'Choose day and time': 'Gün ve saat seç',
+  'Choose a time before now': 'Şu andan önceki bir saati seç',
+  'No history for this time: Home Assistant’s recorder keeps 10 days unless set otherwise.': 'Bu zaman için geçmiş yok: Home Assistant kaydedicisi, aksi ayarlanmadıkça 10 gün saklar.',
 };

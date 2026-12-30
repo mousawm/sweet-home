@@ -536,10 +536,10 @@ export class SweetHomeCard extends HTMLElement {
     this.shadowRoot.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-rename]')) e.target.blur(); });
     this.shadowRoot.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.aprow,.sfrow')) { e.preventDefault(); e.target.click(); } }); // an appliance's row opens its card, a safety alert its room
     // Calendar & To-do: the New event form and the Add a task field keep what is typed (Enter adds it)
-    this.shadowRoot.addEventListener('input', e => { const f = e.target.dataset; if (f?.calf) this._cfInput(f.calf, e.target.value); else if (f?.todof) (this._tdNew ||= {})[f.todof] = e.target.value; });
+    this.shadowRoot.addEventListener('input', e => { const f = e.target.dataset; if (f?.calf) this._cfInput(f.calf, e.target.value); else if (f?.rpt) this._rpPickTime(f.rpt, e.target.value); else if (f?.todof) (this._tdNew ||= {})[f.todof] = e.target.value; });
     this.shadowRoot.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.matches?.('[data-todof]')) { e.preventDefault(); this._tdAdd(); } else if (e.target.matches?.('[data-calf]')) { e.preventDefault(); this._cfSave(); } else if (e.target.matches?.('.cwev[role=button],.cwloc')) { e.preventDefault(); e.target.click(); } });
     // a field being typed in (a name, an event, a task) is left alone when its card or pop-up redraws
-    const typing = '[data-rename],[data-calf],[data-todof]';
+    const typing = '[data-rename],[data-calf],[data-todof],[data-rpt]';
     this.shadowRoot.addEventListener('focusin', e => { if (e.target.matches?.(typing)) this._dragging = e.target; this._tdGuard?.(e.target); });
     this.shadowRoot.addEventListener('focusout', e => { if (e.target.matches?.(typing) && this._dragging === e.target) this._dragging = null; });
     this.shadowRoot.addEventListener('change', e => { if (e.target.matches?.('[data-rename]')) return; if (e.target.matches?.('input[type=range]')) this.haptic('light'); this._onSlide(e, true); this._dragging = null; });
@@ -832,7 +832,7 @@ export class SweetHomeCard extends HTMLElement {
   _openInfo(kind) {
     this._closeSheet();
     this._info = kind;
-    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind.startsWith('mlib:') ? tr('Library') : kind === 'carclim' ? tr('Climate & comfort') : kind.startsWith('carhist') ? tr('Charging history') : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind === 'startview' ? tr('Start view') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : kind.startsWith('st:') ? tr('Screen time') : kind.startsWith('apps:') ? tr('Apps used today') : /^(ap|dev):/.test(kind) ? esc(this._apGet(kind)?.name || tr('Device')) : tr("Phone")}"></div>`;
+    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'rprange' ? tr('Replay the day') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind.startsWith('mlib:') ? tr('Library') : kind === 'carclim' ? tr('Climate & comfort') : kind.startsWith('carhist') ? tr('Charging history') : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind === 'startview' ? tr('Start view') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : kind.startsWith('st:') ? tr('Screen time') : kind.startsWith('apps:') ? tr('Apps used today') : /^(ap|dev):/.test(kind) ? esc(this._apGet(kind)?.name || tr('Device')) : tr("Phone")}"></div>`;
     sh.classList.add('open');
     if (kind === 'weather') this._wxSub();
     if (kind.startsWith('apps:')) this._apuMore = false;
@@ -860,6 +860,7 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._info === 'startview') html = this._svSheet(head);
     else if (this._info === 'calev') html = this._calEvSheet(head);
     else if (this._info === 'caladd') html = this._calAddSheet(head);
+    else if (this._info === 'rprange') html = this._rpPickSheet(head); // Replay the day's day and time (panels/replay.js)
     else if (this._info === 'ehrange') html = this._ehPickSheet(head); // Energy History's date range picker (panels/energy.js)
     else if (this._info === 'lights') {
       const rooms = ROOMS.filter(r => (r.lights || []).some(l => this.s(l)));
@@ -928,7 +929,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._ha) html = haInline(html); // the Home Assistant theme: inline colours in its colours
     if (box._html === html) return; box._html = html;
     const tpl = document.createElement('template'); tpl.innerHTML = html;
-    if (!box.firstChild) box.replaceChildren(tpl.content); else morph(box, tpl.content, /^(rename|rnbadge):/.test(this._info) ? this._dragging : null); // keeps the name being typed
+    if (!box.firstChild) box.replaceChildren(tpl.content); else morph(box, tpl.content, /^(rename:|rnbadge:|rprange)/.test(this._info) ? this._dragging : null); // keeps the name being typed
   }
   // While a popup sheet is open the page behind it must not scroll: a drag / wheel on the
   // dimmed backdrop does nothing, and one inside the sheet only scrolls the sheet (overscroll-behavior:contain
@@ -1187,6 +1188,9 @@ export class SweetHomeCard extends HTMLElement {
       case 'sv': this._svAct(t); break; // …its choices
       case 'replay': this._rpToggle(); break;
       case 'rpplay': this._rpPlay(); break;
+      case 'rprange': this._rpPickOpen(); break; // the day and time to play: its sheet, a quick pick, Play
+      case 'rpq': this._rpQuick(t.dataset.k); break;
+      case 'rpok': this._rpPickOk(); break;
       case 'spin': { const on = this._three?.toggleSpin(); t.classList.toggle('on', !!on); break; }
       case 'room':
         // the click that follows a tap on the 3D canvas can land on the bubble that tap just made visible: ignore it
@@ -1327,7 +1331,7 @@ export class SweetHomeCard extends HTMLElement {
       // Energy History → Custom: the range picker (daterange.js): open it on the range shown, a day tapped, a month, Select;
       // and ‹ › beside the range: the same length before / after it
       case 'ehrange': { const P = { s: this._eh?.cs || null, e: this._eh?.ce || null }; this._ehPick = { ...P, m: pickMonth(P) }; this._openInfo('ehrange'); break; }
-      case 'ehday': { const T = this._ymdToday(); this._ehPick = { ...pickDay(this._ehPick, t.dataset.d, T), m: this._ehPick.m }; this._renderInfo(); break; }
+      case 'ehday': { const T = this._ymdToday(); const P = this._ehPick, d = t.dataset.d; this._ehPick = { ...P, ...(P.one ? (d > T ? {} : { s: d, e: d }) : pickDay(P, d, T)) }; this._renderInfo(); break; }
       case 'ehmon': { // ‹ › by a month, a year or 12 years (what the picker shows); the calendar icon: this month's days
         const d = Number(t.dataset.d), P = this._ehPick, v = P.v || 'days';
         if (!d) { P.m = pickMonth({ s: this._ymdToday() }); P.v = 'days'; }

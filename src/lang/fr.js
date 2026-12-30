@@ -2350,4 +2350,8 @@ export default {
   'Back to now': 'Revenir à maintenant',
   'Time of day': 'Heure de la journée',
   'No history to replay: Home Assistant’s recorder has none for these devices.': 'Aucun historique à revoir : l’enregistreur de Home Assistant n’en a pas pour ces appareils.',
+  'Last 24 hours': 'Dernières 24 heures',
+  'Choose day and time': 'Choisir le jour et l’heure',
+  'Choose a time before now': 'Choisissez une heure déjà passée',
+  'No history for this time: Home Assistant’s recorder keeps 10 days unless set otherwise.': 'Aucun historique pour ce moment : l’enregistreur de Home Assistant garde 10 jours, sauf réglage contraire.',
 };
