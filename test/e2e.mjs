@@ -187,7 +187,7 @@ try {
   await p.evaluate(() => card._setTab('home'));
   check('a parked car is shown, a sprinkler sprays while its valve is open', await p.evaluate(() => card._three.cars[0].g.visible && card._three.sprinklers[0].onT === 1));
   check('an AC placed in the bedroom replaces its automatic unit, with the room\'s climate entity', await p.evaluate(() => { const A = card._three.acs.filter(a => a.ent === 'climate.bedroom_ac'); return A.length === 1 && A[0].dx === 1 && !card._model.rooms.find(r => r.id === 'bedroom').ac; }));
-  check('an AC has a badge it can hide', await p.evaluate(async () => { const fi = card._model.furniture.find(f => f.type === 'ac').idx, on = !!card._three.fpieces.find(P => P.idx === fi)?.el; const c = JSON.parse(JSON.stringify(card._config)); c.house.rooms.find(r => r.area === 'bedroom').furniture.find(f => f.type === 'ac').badge = false; card.setConfig(c); await new Promise(r => setTimeout(r, 1500)); const P = card._three.fpieces.find(P => P.f.type === 'ac'); return on && P && !P.el; }));
+  check('an AC has a badge it can hide', await p.evaluate(async () => { const fi = card._model.furniture.find(f => f.type === 'ac').idx, on = !!card._three.fpieces.find(P => P.idx === fi)?.el; const c = JSON.parse(JSON.stringify(card._config)); c.house.rooms.find(r => r.area === 'bedroom').furniture.find(f => f.type === 'ac').badge = false; card.setConfig(c); await settle(); const P = card._three.fpieces.find(P => P.f.type === 'ac'); return on && P && !P.el; }));
   { const r = await p.evaluate(() => {
     const t = card._three, id = Object.keys(t.rooms)[0], r = t.rooms[id].r, keep = r.plugs, h = window.hassObj;
     h.states['switch.badge_fan'] = { entity_id: 'switch.badge_fan', state: 'on', attributes: { friendly_name: 'Fan' } };
@@ -4695,7 +4695,7 @@ try {
       // View only: a non-admin looks but only controls what is allowed; the PIN unlocks the rest until the card is left
       // alone for view_pin_seconds; the PIN pad closes by itself after view_pin_close_seconds without a key
       const R = card.shadowRoot, wait = ms => new Promise(r => setTimeout(r, ms)), c0 = card._config, H = card._hass._raw || card._hass, out = {};
-      const as = async (user, extra) => { card.setConfig({ ...c0, view_only: 'non_admins', view_allow: ['lights'], view_pin: '1234', view_pin_seconds: 2, view_pin_close_seconds: 1, ...extra }); await wait(1300); card.hass = { ...H, user }; await wait(200); };
+      const as = async (user, extra) => { card.setConfig({ ...c0, view_only: 'non_admins', view_allow: ['lights'], view_pin: '1234', view_pin_seconds: 2, view_pin_close_seconds: 1, ...extra }); await settle(); card.hass = { ...H, user }; await wait(200); await settle(); };
       const n = () => (window.calls || []).length, last = () => JSON.stringify((window.calls || []).at(-1));
       const pad = () => R.querySelector('#sheet .keypad #voDots'), key = k => R.querySelector(`#sheet [data-act=vopin][data-k="${k}"]`).click();
       await as({ id: 'u1', name: 'Kids', is_admin: false }); card._setTab('home'); await wait(200);
