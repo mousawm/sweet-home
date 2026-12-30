@@ -20,7 +20,7 @@ import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUn
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
-import { t, setLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
+import { t, setLang, loadLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
 import { HOUR, MIN5, chargeMeter, gridPrice, pricePicked, priceFactor, powerFactor, kwhBy, meanBy, ratioBy, joinRows, sumRows, findCharges, monthsBack, yearsBack } from '../src/carcost.js';
 import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
@@ -1053,6 +1053,7 @@ test('tank trend: only the latest fill or drain counts', () => {
 });
 
 console.log('translations');
+for (const [code] of LANGS) await loadLang(code); // each is a file of its own
 test('French: fr and fr-* languages show the card in French, left to right', () => {
   setLang('fr');
   assert.equal(uiLang(), 'fr');

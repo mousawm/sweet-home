@@ -206,7 +206,7 @@ export class DevicePanels {
   // an entity's value in words: a problem or a door by its class, a time as "in 5 min", else as Home Assistant writes it
   _apVal(id) {
     const st = this.s(id), dc = st.attributes.device_class; if (BAD.includes(st.state)) return tr(pretty(st.state));
-    if (dc === 'timestamp') { const m = (Date.parse(st.state) - Date.now()) / 6e4; return m > 0 && m < 48 * 60 ? tr('in {0}', this._apDur(m)) : ago(st.state, this._hass?.locale?.language); }
+    if (dc === 'timestamp') { const m = (Date.parse(st.state) - Date.now()) / 6e4; return m > 0 && m < 48 * 60 ? tr('in {0}', this._apDur(m)) : ago(st.state, this._loc()); }
     if (dom(id) === 'binary_sensor') { const s = this._hass.formatEntityState?.(st); return s && s !== st.state ? s : tr(BIN_LABEL[dc]?.[st.state === 'on' ? 0 : 1] || (st.state === 'on' ? 'On' : 'Off')); }
     return this._apTxt(id);
   }

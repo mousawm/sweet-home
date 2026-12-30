@@ -1,5 +1,4 @@
 // Sweet Home — the Three.js scene: the house in 3D (walls, rooms, furniture, lights, doors, labels, camera)
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor, wallTable } from './doormat.js';
 import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
 import { t as tr } from './i18n.js';
@@ -1457,7 +1456,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   async _buildGltf() {
     const T = this.T, G = MODEL.gltf;
     try {
-      const gltf = await new GLTFLoader().loadAsync(G.url);
+      const gltf = await new this.T.GLTFLoader().loadAsync(G.url);
       const root = gltf.scene; root.scale.setScalar(G.scale || 1); root.rotation.y = (G.rotation || 0) * Math.PI / 180;
       const off = G.offset || [0, 0, 0]; root.position.set((off[0] || 0) - CX, off[1] || 0, (off[2] || 0) - CZ);
       root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const rid = G.rooms[o.name] || G.rooms[o.parent?.name] || (ROOM[o.name] ? o.name : ROOM[o.parent?.name] ? o.parent.name : null); if (rid) { o.userData.room = rid; this.pick.push(o); } } });

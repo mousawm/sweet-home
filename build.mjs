@@ -1,7 +1,7 @@
-// Bundles src/card.js (+ three.js and the GLTF loader) into dist/sweet-home-card.js, and the card editor into
-// dist/sweet-home-editor.js (downloaded by the card only when the card is edited).
+// Bundles src/card.js into dist/sweet-home-card.js, and each file the card downloads only when it is needed into its own
+// dist/sweet-home-<name>.js.
 import { build, transform } from 'esbuild';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync } from 'node:fs';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url)));
 
@@ -19,34 +19,25 @@ const minifyCss = {
   },
 };
 
-// src/lang/*.js keep each text next to its English original; in the bundle the English texts are stored once for all of
-// them, and each language is the list of its texts in that order (a smaller card to download)
-const langFile = f => import(new URL(`./src/lang/${f}`, import.meta.url).href).then(m => m.default);
-const sharedLangKeys = {
-  name: 'shared-lang-keys',
-  setup(b) {
-    const all = Promise.all(readdirSync(new URL('./src/lang/', import.meta.url)).sort().map(langFile)).then(ds => [...new Set(ds.flatMap(d => Object.keys(d)))]);
-    b.onResolve({ filter: /^lang-keys$/ }, () => ({ path: 'lang-keys', namespace: 'lang-keys' }));
-    b.onLoad({ filter: /.*/, namespace: 'lang-keys' }, async () => ({ contents: `const K = ${JSON.stringify(await all)};\nexport default L => Object.fromEntries(K.map((k, i) => [k, L[i]]).filter(x => x[1]));\n`, loader: 'js' }));
-    b.onLoad({ filter: /src[\\/]lang[\\/][a-z]+\.js$/ }, async args => {
-      const d = await langFile(args.path.split(/[\\/]/).pop());
-      return { contents: `import dict from 'lang-keys';\nexport default dict(${JSON.stringify((await all).map(k => d[k] ?? 0))});\n`, loader: 'js' };
-    });
-  },
-};
-
 const common = {
   bundle: true,
   format: 'esm',
   target: 'es2021',
   minify: true,
   legalComments: 'eof',
+  charset: 'utf8', // a module is always read as UTF-8: letters as they are, not as \u codes (the Arabic file is half the size)
   define: { __SH_VERSION__: JSON.stringify(version) },
   loader: { '.woff2': 'dataurl' }, // the Inter font is bundled (no request to an outside font server)
-  plugins: [minifyCss, sharedLangKeys],
+  plugins: [minifyCss],
   logLevel: 'info',
 };
-// the card: everything a dashboard needs to show it
-await build({ ...common, entryPoints: ['src/card.js'], outfile: 'dist/sweet-home-card.js' });
-// the card editor: loaded by the card only when it is edited (Home Assistant asks for the editor)
-await build({ ...common, entryPoints: ['src/editor.js'], outfile: 'dist/sweet-home-editor.js' });
+// The card, and the files it downloads only when they are needed (src/files.js): the card editor (when Home Assistant asks for
+// it), the 3D library, the pictures of the themes that have some, and each language. dist/ holds these files and nothing else.
+const files = [
+  ['card', 'src/card.js'], ['editor', 'src/editor.js'], ['three', 'src/three.js'],
+  ...readdirSync(new URL('./src/art/', import.meta.url)).sort().map(f => [`theme-${f.slice(0, -3)}`, `src/art/${f}`]),
+  ...readdirSync(new URL('./src/lang/', import.meta.url)).sort().map(f => [`lang-${f.slice(0, -3)}`, `src/lang/${f}`]),
+];
+const dist = new URL('./dist/', import.meta.url), names = files.map(([n]) => `sweet-home-${n}.js`);
+for (const f of readdirSync(dist)) if (/^sweet-home-.*\.js$/.test(f) && !names.includes(f)) rmSync(new URL(f, dist)); // a file no longer built
+await Promise.all(files.map(([n, src]) => build({ ...common, entryPoints: [src], outfile: `dist/sweet-home-${n}.js` })));

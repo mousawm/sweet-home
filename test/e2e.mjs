@@ -159,7 +159,8 @@ try {
   { // strip_runs: the strip glows along its own stretch only (one wash, one floor glow), not round the walls
     const r = await p.evaluate(async () => {
       const c = JSON.parse(JSON.stringify(card._config)), keep = JSON.stringify(card._config), rc = c.house.rooms.find(x => x.area === 'living_room');
-      rc.strip_runs = { 'light.living_room': { from: [1, 4.6], to: [4, 4.6], height: 0.5 } }; card.setConfig(c); await new Promise(res => setTimeout(res, 2000));
+      rc.strip_runs = { 'light.living_room': { from: [1, 4.6], to: [4, 4.6], height: 0.5 } }; card.setConfig(c);
+      await until(() => { const l = card._three?.rooms.living_room?.strips?.[0]?.lineMat.opacity; return l !== undefined && (card.v('light.living_room') === 'on' ? l > 0.3 : true); }); // the new 3D view is up and the strip has faded in
       const R = card._three.rooms.living_room, S = R.strips?.[0];
       const out = { strips: R.strips?.length, old: !!R.strip, washes: S?.washes.length, planes: S?.planes.length, on: card.v('light.living_room'), line: S?.lineMat.opacity, y: S?.washes[0]?.position.y };
       card.setConfig(JSON.parse(keep)); await new Promise(res => setTimeout(res, 800));
@@ -1728,6 +1729,90 @@ try {
   }
   if (part('extras')) {
 
+  // the files the card downloads only when it needs them (src/files.js): which ones, when, and what shows without them
+  {
+    // `lang`: the user's Home Assistant language; `block`: files that can't be had; `slow`: files that take a while
+    const visit = async ({ lang, config = {}, block, slow } = {}) => {
+      const q = await browser.newPage({ viewport: { width: 1200, height: 900 } }); q.errors = []; q.files = []; q.on('pageerror', e => q.errors.push(e.message));
+      await q.route(/\/dist\//, async r => {
+        const n = r.request().url().match(/sweet-home-([a-z0-9-]+)\.js/)[1]; q.files.push(n);
+        if (block?.test(n)) return r.abort(); if (slow?.test(n)) await new Promise(x => setTimeout(x, 700)); return r.continue();
+      });
+      await q.goto(base + '?config=demo'); await q.waitForFunction(() => window.ready); await q.waitForFunction(() => window.card._three); // (the page itself, in English)
+      const before = [...q.files]; q.files.length = 0;
+      // a second card, as this user would get it: every text its page is first drawn with is kept
+      await q.evaluate(async ({ lang, config }) => {
+        const el = document.createElement('t-card'), b = el._build; el._build = function (...a) { b.apply(this, a); (window.drawn ||= []).push(this.shadowRoot.querySelector('#tabs').textContent); };
+        el.setConfig({ ...JSON.parse(JSON.stringify(card._config)), ...config }); card.remove(); document.body.appendChild(el); window.card = el; el.hass = { ...hassObj, ...(lang ? { language: lang, locale: { ...hassObj.locale, language: lang } } : {}) };
+      }, { lang, config });
+      await q.waitForFunction(() => card._three, null, { timeout: 15000 }); q.before = before; return q;
+    };
+    let q = await visit();
+    check('files: an English home downloads the card and the 3D library, no language, theme or editor', q.before.sort().join() === 'card,three' && !q.files.length, JSON.stringify([q.before, q.files])); await q.close();
+    q = await visit({ lang: 'fr-CA', slow: /lang/ });
+    check('files: a French home downloads French only, and its page is never drawn in English first', q.files.join() === 'lang-fr' && await q.evaluate(() => drawn.length === 1 && /Sécurité/.test(drawn[0]) && !/Security/.test(drawn[0])), JSON.stringify([q.files, await q.evaluate(() => window.drawn)]));
+    // Home Assistant switched to another language while the card is open: drawn again in it
+    await q.evaluate(() => { card.hass = { ...hassObj, language: 'de', locale: { ...hassObj.locale, language: 'de' } }; });
+    check('files: another language picked in Home Assistant: the open card follows', await q.evaluate(() => until(() => /Sicherheit/.test(card.shadowRoot.querySelector('#tabs').textContent) && card._three)));
+    check('files: no page errors', !q.errors.length, q.errors.join(' | ')); await q.close();
+    q = await visit({ lang: 'fr', block: /lang/ });
+    check('files: a language that can’t be downloaded: the card shows in English', await q.evaluate(() => /Security/.test(card.shadowRoot.querySelector('#tabs').textContent)) && !q.errors.length, q.errors.join(' | ')); await q.close();
+    q = await visit({ config: { theme: 'winter' }, slow: /theme/ });
+    check('files: the Winter theme downloads its pictures only, there from the first drawing', q.files.join() === 'theme-winter' && await q.evaluate(() => drawn.length === 1 && card.shadowRoot.getElementById('artcss').textContent.includes('image/webp') && getComputedStyle(card).getPropertyValue('--w-fb').includes('image/webp')), q.files.join());
+    check('files: …taken out with the theme', await q.evaluate(async () => { const c = { ...card._config }; delete c.theme; card.setConfig(c); await settle(); return card.shadowRoot.getElementById('artcss').textContent === ''; })); await q.close();
+    q = await visit({ config: { theme: 'winter' }, block: /theme/ });
+    check('files: a theme without its pictures still shows', await q.evaluate(() => card.getAttribute('theme') === 'winter' && card.shadowRoot.querySelectorAll('#tabs .tb').length > 3) && !q.errors.length, q.errors.join(' | ')); await q.close();
+    q = await browser.newPage(); q.errors = []; q.on('pageerror', e => q.errors.push(e.message)); await q.goto(base + '?config=demo'); await q.waitForFunction(() => window.ready); await q.waitForFunction(() => window.card._three);
+    check('files: the 3D view waits for its library while the tabs already work, and only one is started when the card is redrawn meanwhile', await q.evaluate(async () => {
+      let go; const lib = card._THREE, wait = new Promise(r => { go = r; }), out = {};
+      const el = document.createElement('t-card'); let made = 0; Object.defineProperty(el, '_THREE', { get: () => wait, set() {} });
+      el.setConfig(JSON.parse(JSON.stringify(card._config))); card.remove(); document.body.appendChild(el); window.card = el; el.hass = hassObj;
+      await new Promise(r => setTimeout(r, 100)); out.no3d = !el._three;
+      el._setTab('security'); out.tab = el.shadowRoot.querySelector('#security').textContent.length > 20; el._setTab('home');
+      el._rebuild(false); await new Promise(r => setTimeout(r, 100));
+      go({ ...lib, WebGLRenderer: class extends lib.WebGLRenderer { constructor(o) { super(o); made++; } } });
+      out.there = await until(() => el._three); await new Promise(r => setTimeout(r, 200)); out.one = made === 1;
+      return Object.values(out).every(Boolean) || JSON.stringify({ ...out, made });
+    }).then(r => r === true || (console.log(r), false))); await q.close();
+    // two cards on the page in two languages (the editor's preview, before Save, over the saved card): each keeps its own,
+    // whichever Home Assistant updates last, and while the preview is switched to another one
+    q = await browser.newPage(); await q.goto(base + '?config=demo'); await q.waitForFunction(() => window.ready); await q.waitForFunction(() => window.card._three);
+    { const r = await q.evaluate(async () => {
+      const wait = ms => new Promise(x => setTimeout(x, ms)), saved = card, el = document.createElement('t-card'), cfg = JSON.parse(JSON.stringify(saved._config)), out = {};
+      const page = c => c.shadowRoot.querySelector('.app').textContent, tabs = c => c.shadowRoot.querySelector('#tabs').textContent;
+      const push = async order => { for (let i = 0; i < 4; i++) { const states = { ...hassObj.states }; for (const [k, v] of Object.entries(states)) if (k.startsWith('light.')) states[k] = { ...v, state: i % 2 ? 'on' : 'off' }; for (const c of order) c.hass = { ...hassObj, states }; await wait(300); } };
+      el.setConfig({ ...cfg, language: 'ar' }); document.body.appendChild(el); el.hass = hassObj;
+      out.drawn = await until(() => el._three);
+      const ar = () => /الأمان/.test(tabs(el)) && !/Security/.test(tabs(el)) && !/Good (morning|afternoon|evening|night)/.test(page(el)) && el.shadowRoot.querySelector('#date').textContent === new Date().toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long' }), en = () => /Security/.test(tabs(saved)) && !/[\u0600-\u06ff]/.test(tabs(saved));
+      await push([el, saved]); out.ar1 = ar(); out.en1 = en();
+      await push([saved, el]); out.ar2 = ar(); out.en2 = en();
+      el.setConfig({ ...cfg, language: 'fr' }); await until(() => /Sécurité/.test(tabs(el))); await push([el, saved]);
+      out.fr = /Sécurité/.test(tabs(el)) && !/Security|الأمان/.test(tabs(el)); out.en3 = en();
+      return Object.values(out).every(Boolean) || JSON.stringify({ ...out, el: tabs(el).slice(0, 90), saved: tabs(saved).slice(0, 90) });
+    }); check('two cards on a page in two languages (the editor preview over the saved card): each keeps its own', r === true, r); }
+    await q.close();
+    // the 3D library can't be had: the page says so, the tabs work
+    q = await browser.newPage(); q.errors = []; q.on('pageerror', e => q.errors.push(e.message)); await q.goto(base + '?config=demo'); await q.waitForFunction(() => window.ready); await q.waitForFunction(() => window.card._three);
+    check('files: without the 3D library the page says so and the tabs work', await q.evaluate(async () => {
+      const el = document.createElement('t-card'); Object.defineProperty(el, '_THREE', { get: () => Promise.reject(new Error('offline')), set() {} });
+      el.setConfig(JSON.parse(JSON.stringify(card._config))); card.remove(); document.body.appendChild(el); window.card = el; el.hass = hassObj;
+      const said = await until(() => /could not be downloaded/.test(el.shadowRoot.querySelector('#loading')?.textContent || '')); el._setTab('security');
+      return said && el.shadowRoot.querySelector('#security').textContent.length > 20;
+    }) && !q.errors.length, q.errors.join(' | ')); await q.close();
+    // devices renamed on the dashboard: Home Assistant's states are copied when the card redraws, not at each change
+    q = await browser.newPage(); await q.goto(base + '?config=demo'); await q.waitForFunction(() => window.ready); await q.waitForFunction(() => window.card._three);
+    { const r = await q.evaluate(async () => {
+      const id = Object.keys(hassObj.states).find(i => i.startsWith('light.')), out = {}; let copies = 0;
+      card.setConfig({ ...card._config, names: { [id]: 'My lamp' } }); await settle();
+      const states = new Proxy({ ...hassObj.states }, { ownKeys: t => { copies++; return Reflect.ownKeys(t); } });
+      for (let i = 0; i < 50; i++) card.hass = { ...hassObj, states };
+      out.none = copies === 0; await settle(); out.few = copies <= 2;
+      out.name = card.s(id).attributes.friendly_name === 'My lamp' && hassObj.states[id].attributes.friendly_name !== 'My lamp' && Object.keys(card._hass.states).length === Object.keys(hassObj.states).length;
+      return Object.values(out).every(Boolean) || JSON.stringify({ ...out, copies });
+    }); check('a burst of changes with renamed devices: the states are copied once per redraw, with the names in', r === true, r); }
+    await q.close();
+  }
+
   // kitchen appliances in the 3D view: what each does while it runs (a plug, a status, a power sensor), a fridge's door, a tap on one
   p = await open('?config=demo');
   { const r = await p.evaluate(async () => {
@@ -3263,7 +3348,7 @@ try {
   check('the Energy panel takes extra rows and meters to leave out', await p.evaluate(() => JSON.stringify(editor._config.panels.energy?.extra) === '["sensor.water_flow"]' && JSON.stringify(editor._config.panels.energy?.exclude) === '["sensor.ev_power"]'));
   await p.evaluate(() => { delete editor._config.panels.energy.extra; delete editor._config.panels.energy.exclude; if (!Object.keys(editor._config.panels.energy).length) delete editor._config.panels.energy; editor._emit(); editor._step = 'look'; editor._render(); });
   await p.evaluate(() => { const i = editor.querySelector('ha-form select[name=language]'); i.value = 'ar'; i.dispatchEvent(new Event('change')); });
-  check('Look → Language sets the card\'s language, and the editor follows', await p.evaluate(() => editor._config.language === 'ar' && editor.textContent.includes('داكن')));
+  check('Look → Language sets the card\'s language, and the editor follows', await p.evaluate(() => until(() => editor._config.language === 'ar' && editor.textContent.includes('داكن')))); // once its file is here
   await p.evaluate(() => { const i = editor.querySelector('ha-form select[name=language]'); i.value = i.options[0].value; i.dispatchEvent(new Event('change')); });
   check('…and back to Home Assistant\'s language', await p.evaluate(() => !('language' in editor._config) && !editor.textContent.includes('داكن')));
   // Home Assistant shows an empty box for a dropdown set to '' (the test form does too): every default has a value of its own in the form, and stays unsaved
@@ -3732,7 +3817,7 @@ try {
   check('French text, left to right', await p.evaluate(() => card.shadowRoot.querySelector('.app').dir === 'ltr' && card.shadowRoot.querySelector('#tabs').textContent.includes('Accueil')));
   { const r = await p.evaluate(async () => {
     // every panel, rendered in French: no text the dictionary can translate is left in English
-    const { t, setLang } = await import('/src/i18n.js'); setLang('fr');
+    const { t, setLang, loadLang } = await import('/src/i18n.js'); await loadLang('fr'); setLang('fr');
     const left = new Set(), R = card.shadowRoot;
     for (const tab of ['home', 'security', 'climate', 'energy', 'car', 'water', 'media', 'system']) {
       if (!card._tabOn(tab)) continue;
@@ -3756,7 +3841,7 @@ try {
   check('right-to-left layout and Arabic text', await p.evaluate(() => card.shadowRoot.querySelector('.app').dir === 'rtl' && card.shadowRoot.querySelector('#tabs').textContent.includes('الرئيسية')));
   { const r = await p.evaluate(async () => {
     // every panel, rendered in Arabic: no text the dictionary can translate is left in English
-    const { t, setLang } = await import('/src/i18n.js'); setLang('ar');
+    const { t, setLang, loadLang } = await import('/src/i18n.js'); await loadLang('ar'); setLang('ar');
     const left = new Set(), R = card.shadowRoot;
     for (const tab of ['home', 'security', 'climate', 'energy', 'car', 'water', 'media', 'system']) {
       if (!card._tabOn(tab)) continue;
@@ -3808,7 +3893,7 @@ try {
     // values keep their own direction; option names with a duration or a weekday are in Arabic
     const { t } = await import('/src/i18n.js');
     out.bdi = card.f('sensor.living_room_temperature', 1).startsWith('<bdi>');
-    { const c = await import('/src/core.js'), i18n = await import('/src/i18n.js'); i18n.setLang('ar'); const ago15 = new Date(Date.now() - 900e3).toISOString();
+    { const c = await import('/src/core.js'), i18n = await import('/src/i18n.js'); await i18n.loadLang('ar'); i18n.setLang('ar'); const ago15 = new Date(Date.now() - 900e3).toISOString();
       out.times = c.agoShort(ago15) === '15 دقيقة' && c.ago(ago15).includes('15') && !/min|ago/.test(c.ago(ago15)); } // "15 min" in Arabic (Intl)
     { const cs = getComputedStyle(R.getElementById('time')); out.clockRoom = parseFloat(cs.paddingBottom) > 0 && parseFloat(cs.marginBottom) < 0; } // room under the line for "ص" (the gradient only paints inside the box)
     { const c = await import('/src/core.js'); out.when = /نوفمبر/.test(c.whenText('27 Nov at 4:00 AM') || '') && c.whenText('Friday') === null; } // sensor dates written again in Arabic

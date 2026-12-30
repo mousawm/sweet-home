@@ -24,7 +24,7 @@ import { durSec, textSec, fmtDur } from './screentime.js';
 import { LIMIT_OPTIONS, historyAnswers, homeAction, notifyTargets, autoId, autoEntity, screenTimeAutomation } from './stsetup.js';
 import { NET_KINDS, SERVICES, EVERYTHING, isAdguard, netConfig, netUrl, netYaml, netReady, findBlocker, findAddress } from './stblock.js';
 import { screenTimeFlow } from './nodered.js';
-import { t, setLang, isRTL, uiLang, LANGS } from './i18n.js';
+import { t, setLang, loadLang, isRTL, uiLang, LANGS } from './i18n.js';
 import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
@@ -335,7 +335,13 @@ class SweetHomeCardEditor extends HTMLElement {
     // (saved with the dashboard's Save, like any change here)
     if (this._config.view_allow !== undefined) { delete this._config.view_allow; setTimeout(() => { this._emit(); this._render(); }, 0); }
   }
-  set hass(h) { const first = !this._hass; this._hass = h; setLang(this._config?.language || h?.locale?.language || h?.language); this._R = null; if (first) this._render(); else this.querySelectorAll('ha-form').forEach(f => { f.hass = h; }); }
+  set hass(h) { const first = !this._hass; this._hass = h; this._setLang(); this._R = null; if (first) this._render(); else this.querySelectorAll('ha-form').forEach(f => { f.hass = h; }); }
+  // the editor's language: its file is here already when the card shows in it; else the editor is drawn (again) once it is
+  _setLang() {
+    const h = this._hass, l = this._config?.language || h?.locale?.language || h?.language; setLang(l);
+    const p = loadLang(l); if (!p || this._langWait) return;
+    this._langWait = p.then(() => { this._langWait = null; this._render(); });
+  }
   get _reg() { return (this._R ||= registry(this._hass, this._config?.device_cards !== false)); }
 
   /* ---------------- config changes, undo / redo ---------------- */
@@ -482,7 +488,7 @@ class SweetHomeCardEditor extends HTMLElement {
     };
   }
   _render() {
-    if (!this._config || !this._hass) return;
+    if (!this._config || !this._hass || this._langWait) return;
     const kept = this._keepScroll();
     try { this._render0(); } finally { kept(); }
     // the preview follows the step (it folds its 3D view on Tabs & panels: card.js _syncHold)
@@ -3773,7 +3779,7 @@ class SweetHomeCardEditor extends HTMLElement {
       for (const k of ['title', 'weather']) { if (v[k]) C[k] = v[k]; else delete C[k]; }
       { const m = xmasMode(v.christmas); if (m === 'on') C.christmas = true; else if (m) delete C.christmas; else C.christmas = false; } // Christmas decorations
       const langWas = C.language || ''; if (v.language) C.language = v.language; else delete C.language;
-      if ((C.language || '') !== langWas) { setLang(C.language || this._hass?.locale?.language || this._hass?.language); this._emit(); this._render(); return; } // the editor follows it at once
+      if ((C.language || '') !== langWas) { this._setLang(); this._emit(); this._render(); return; } // the editor follows it at once
       if (!this.solo) { if (v.start_tab && v.start_tab !== 'home') C.start_tab = v.start_tab; else delete C.start_tab; if (['light', 'auto'].includes(v.appearance)) C.appearance = v.appearance; else delete C.appearance; if (['terracotta', 'winter', 'frieren', 'carbon', 'home-assistant'].includes(v.theme)) C.theme = v.theme; else delete C.theme; if (tabLabels(v.tab_labels) !== 'auto') C.tab_labels = v.tab_labels; else delete C.tab_labels; if (tabBadge(v.tab_badge) === 'bottom') C.tab_badge = 'bottom'; else delete C.tab_badge; }
       if (this.solo) { if (Number(v.height) > 0) C.height = Number(v.height); else delete C.height; if (v.room) C.room = v.room; else delete C.room; }
       const was = H.type;

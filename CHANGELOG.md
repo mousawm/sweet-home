@@ -11,6 +11,20 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.93-beta.2 — 2026-12-30
+
+### Fixed
+- Card editor: with another language picked, the preview showed its tabs and greeting in the saved dashboard's language until you saved. Each card on a page now keeps its own language.
+- Language: the date, the clock and the other dates and times on the card now follow the language picked for the card, not only Home Assistant's.
+
+Includes everything in beta 1 (faster loading, lighter in a big home).
+
+## v0.6.93-beta.1 — 2026-12-30
+
+### Changed
+- Faster loading: the dashboard's first download is about 65% smaller (1.1 MB → 380 KB compressed). Your language, the Winter and Frieren themes' pictures and the 3D library are now files of their own, downloaded only when they are used, and the tabs and cards show while the 3D view is still loading. Pages without Sweet Home load less too. **Manual install:** copy every `sweet-home-….js` file of the release, not only two.
+- Lighter in a big home: with devices renamed on the dashboard, the card no longer copies every Home Assistant entity at each change, only when it redraws.
+
 ## v0.6.92 — 2026-12-28
 
 ### Fixed

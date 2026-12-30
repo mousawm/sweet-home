@@ -92,7 +92,7 @@ export class EnergyPanels {
   // the Solar Forecast box: the forecasts linked to the solar sources in HA's Energy settings (added up), else the
   // Forecast.Solar sensors found on their own
   _fcBox() {
-    const lang = this._hass?.locale?.language || 'en', hm = d => d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+    const lang = this._loc(), hm = d => d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
     const F = this._efc ? forecastSum(this._efc, this._eSrc().forecasts) : null;
     if (F) {
       const kwh = v => `${v.toFixed(1)} kWh`, names = (this._efcNames || []).filter(Boolean);
@@ -153,7 +153,7 @@ export class EnergyPanels {
   // custom: from `_eh.cs` to `_eh.ce` (YYYY-MM-DD, both days included); one day in hours, up to 92 days in days, else months
   _ehRange(p, off, cust = this._eh) {
     const now = new Date(), Y = now.getFullYear(), M = now.getMonth(), D = now.getDate();
-    const lang = this._hass?.locale?.language || 'en';
+    const lang = this._loc();
     const fd = (d, o) => d.toLocaleDateString(lang, o);
     const dm = { day: 'numeric', month: 'short' };
     let s, e, g, n, label, sub = '';
@@ -299,7 +299,7 @@ export class EnergyPanels {
   _money(v) {
     if (v == null || !isFinite(v)) return '—';
     const cur = this._hass?.config?.currency || 'EUR', dp = Math.abs(v) >= 100 ? 0 : 2;
-    try { return bidi(new Intl.NumberFormat(this._hass?.locale?.language || 'en', { style: 'currency', currency: cur, minimumFractionDigits: dp, maximumFractionDigits: dp }).format(v)); }
+    try { return bidi(new Intl.NumberFormat(this._loc(), { style: 'currency', currency: cur, minimumFractionDigits: dp, maximumFractionDigits: dp }).format(v)); }
     catch (e) { return bidi(`${v.toFixed(dp)} ${esc(cur)}`); }
   }
   // the price per kWh picked in the card ('own'): a sensor (its statistics' hourly mean, else its state) or a number
@@ -347,7 +347,7 @@ export class EnergyPanels {
     const tpl = (id, k, dp) => id ? `<b class="${g(this.n(id))}">${this.f(id, dp)}</b>` : `<b class="${g(T[k])}">${this._eKwh(k, dp)}</b>`;
     const cost = k => (E.energy.show.cost && T['c' + k] != null ? `<em class="ecost">${this._money(T['c' + k])}</em>` : '');
     // Month from a start day other than the 1st: the date it counts from, under it
-    const from = E.energy.monthStartDay > 1 && T.m0 && !E.energy.monthly ? `<small class="efrom">${esc(tr('from {0}', new Date(T.m0).toLocaleDateString(this._hass?.locale?.language || 'en', { day: 'numeric', month: 'short' })))}</small>` : '';
+    const from = E.energy.monthStartDay > 1 && T.m0 && !E.energy.monthly ? `<small class="efrom">${esc(tr('from {0}', new Date(T.m0).toLocaleDateString(this._loc(), { day: 'numeric', month: 'short' })))}</small>` : '';
     const st = this.s(E.energy.stored) ? E.energy.stored : null; // Stored: only with a stored-energy sensor that exists
     return `<div class="kpis ${st ? 'four e4' : ''}">
           <div data-act="more" data-id="${S.gridIn}" data-id2="${S.gridOut}"><span>${tr("Today")}</span><b class="${g(T.d)}">${this._eKwh('d', 2)}</b>${cost('d')}</div>
@@ -444,7 +444,7 @@ export class EnergyPanels {
     const d = this._ehCache[key];
     if (!d && this._hass) this._ehLoad(key, R);
     this._ehCur = d;
-    const lang = this._hass?.locale?.language || 'en', fd = (x, o) => x.toLocaleDateString(lang, o);
+    const lang = this._loc(), fd = (x, o) => x.toLocaleDateString(lang, o);
     const kwh = v => v == null ? '—' : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
     const kU = v => v == null ? '—' : bidi(`${kwh(v)}<small>kWh</small>`); // a number with its small grey unit
     const seg = ['day', 'week', 'month', 'year', 'custom'].map(k => `<button class="${p === k ? 'on' : ''}${k === 'custom' ? ' ehcust' : ''}" data-act="ehp" data-p="${k}"${k === 'custom' ? ` title="${tr(tc(k))}" aria-label="${tr(tc(k))}"` : ''}>${k === 'custom' ? ic('mdi:calendar-range') : ''}<span>${tr(tc(k))}</span></button>`).join('')

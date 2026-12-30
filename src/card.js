@@ -3,13 +3,11 @@
  * MIT licence. Use: `type: custom:sweet-home-card` (best in a panel view). Configure it in the card editor or YAML;
  * without any configuration the house is built from your Home Assistant areas.
  */
-import { THREE_LIB } from './three.js'; // the parts of three.js the scene uses
+import { loadFile } from './files.js'; // the card's other files: a language, a theme's pictures, the 3D library
 import INTER from './fonts/inter-latin-wght-normal.woff2'; // Inter (SIL Open Font License 1.1, see src/fonts/OFL-Inter.txt)
 import INTER_TR from './fonts/inter-turkish-wght-normal.woff2'; // …and its Turkish letters (Ğ ğ İ Ş ş), cut out of Inter's latin-ext file
-import MARCELLUS_EXT from './fonts/marcellus-latin-ext-400-normal.woff2';
-import MARCELLUS from './fonts/marcellus-latin-400-normal.woff2'; // Marcellus, the Frieren theme's titles and clock (SIL Open Font License 1.1, see src/fonts/OFL-Marcellus.txt)
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
-import { t as tr, setLang, isRTL, uiLang } from './i18n.js';
+import { t as tr, setLang, loadLang, lang, isRTL, uiLang } from './i18n.js';
 import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
@@ -39,20 +37,21 @@ import './strategy.js';
 
 // The card editor is its own file (sweet-home-editor.js, next to this one): only someone editing the card downloads it.
 // Its address carries the version, so a browser never keeps an editor from another version.
-let editorLoad = null;
-function loadEditor() {
-  if (customElements.get('sweet-home-card-editor')) return Promise.resolve();
-  return (editorLoad ||= import(new URL(`./sweet-home-editor.js?v=${VERSION}`, import.meta.url).href).catch(e => {
-    editorLoad = null;
-    throw new Error(`Sweet Home: could not load sweet-home-editor.js, which must sit next to sweet-home-card.js (${e.message})`);
-  }));
-}
+function loadEditor() { return customElements.get('sweet-home-card-editor') ? Promise.resolve() : loadFile('editor'); }
+// three.js, for the 3D view: downloaded while the tabs and cards are already on screen
+const loadThree = () => loadFile('three').then(m => m.THREE_LIB);
+// the pictures (and font) of the themes that have some; `ART[theme]` once they are here
+const ART_THEMES = ['winter', 'frieren'], ART = {};
+const loadArt = theme => (!ART_THEMES.includes(theme) || theme in ART ? null : loadFile(`theme-${theme}`).then(m => {
+  ART[theme] = m.css;
+  if (m.fonts && !document.getElementById(`h3d-font-${theme}`)) document.head.appendChild(Object.assign(document.createElement('style'), { id: `h3d-font-${theme}`, textContent: m.fonts }));
+}, e => { ART[theme] = ''; console.warn(e.message); })); // the theme without its pictures
 
 /* ------------------------------------------------------------------ */
 /* Card                                                                */
 /* ------------------------------------------------------------------ */
 export class SweetHomeCard extends HTMLElement {
-  static get THREE() { return THREE_LIB; }
+  static loadThree = loadThree; // the tests swap in a renderer stub
   static TYPE = 'sweet-home-card';
   constructor() {
     super();
@@ -77,6 +76,7 @@ export class SweetHomeCard extends HTMLElement {
     setSmart(this._config.smart_icons !== false);
     this._applyLook();
     this._kiosk(); // kiosk mode: Home Assistant's bars hidden or shown for the new settings
+    loadThree().catch(() => {}); loadLang(this._config.language || document.documentElement.lang); // asked for early: both are needed as soon as Home Assistant's states are here
     if (!this._built || prev === this._cfgJSON) return;
     this._softNext = (this._softNext ?? true) && prevHouse === this._houseJSON; // soft only if no change in the batch touched the house
     clearTimeout(this._rbT);
@@ -197,14 +197,20 @@ export class SweetHomeCard extends HTMLElement {
       this._nameMap = dashNames(this._config);
     }
     const map = this._nameMap, ids = Object.keys(map); if (!h || !ids.length) return h;
-    const states = { ...h.states };
-    for (const id of ids) {
-      const st = states[id]; if (!st || !map[id]) continue;
-      let c = this._nameCache.get(st);
-      if (!c) { c = { ...st, attributes: { ...st.attributes, friendly_name: map[id] } }; this._nameCache.set(st, c); }
-      states[id] = c;
-    }
-    const o = Object.create(h); o.states = states; o._raw = h; return o;
+    // the states with these names in: a copy of every state in Home Assistant (thousands in a big home), so it is made only when
+    // the card reads them. Home Assistant sends many changes between two redraws, and most of these are never read
+    const cache = this._nameCache; let states = null;
+    const named = () => {
+      const all = { ...h.states };
+      for (const id of ids) {
+        const st = all[id]; if (!st || !map[id]) continue;
+        let c = cache.get(st);
+        if (!c) { c = { ...st, attributes: { ...st.attributes, friendly_name: map[id] } }; cache.set(st, c); }
+        all[id] = c;
+      }
+      return all;
+    };
+    return Object.create(h, { _raw: { value: h, writable: true, enumerable: true, configurable: true }, states: { get: () => (states ||= named()), set: v => { states = v; }, enumerable: true, configurable: true } });
   }
   set hass(h) {
     h = this._withNames(h?._raw || h);
@@ -218,7 +224,8 @@ export class SweetHomeCard extends HTMLElement {
     this._syncEditing();
     this._kiosk(); // kiosk mode (an entity can turn it on or off; another user can sign in on this tablet)
     this._syncUserViews(h); // My view's copy in Home Assistant (this person's), read once
-    setLang(this._config?.language || h?.locale?.language || h?.language);
+    setLang(this._lang()); this._lng = lang();
+    if (this._waitFiles()) return;
     if (!this._model) this._model = buildModel(this._config || {}, h);
     useModel(this._model);
     if (!this._built) this._build();
@@ -234,6 +241,27 @@ export class SweetHomeCard extends HTMLElement {
     if (wait > 0) this._updT = setTimeout(run, wait); else run();
   }
   get hass() { return this._hass; }
+  _lang() { const h = this._hass; return this._config?.language || h?.locale?.language || h?.language; }
+  // the language dates, times and numbers are written in: the card's own (`language`), else Home Assistant's. With both the same
+  // language, Home Assistant's, which can say the region too (en-GB: 24-hour times, day before month)
+  _loc() {
+    const own = this._config?.language, ha = this._hass?.locale?.language || 'en', base = x => String(x).toLowerCase().split('-')[0];
+    return own && base(own) !== base(ha) ? own : ha;
+  }
+  // The language and the theme's pictures come before the first drawing, so the card never shows in English, or plain, for a
+  // moment first. They are on Home Assistant's own server (a few milliseconds); after 4 s the card is drawn without them, and
+  // again when they arrive. Home Assistant switched to another language later: drawn again in it. true: nothing to draw yet
+  _waitFiles() {
+    const need = [loadLang(this._lang()), !this._built && loadArt(this._theme())].filter(Boolean);
+    if (!need.length || this._filesOver) return false;
+    if (!this._files) {
+      let late = null;
+      const done = this._files = Promise.all(need).then(() => { clearTimeout(late); this._files = null; this._filesOver = false; if (this._built) this._rebuild(true); else if (this._hass) this.hass = this._hass; });
+      if (!this._built) late = setTimeout(() => { if (this._files !== done) return; this._filesOver = true; if (this._hass) this.hass = this._hass; }, 4000);
+    }
+    return !this._built;
+  }
+  _theme() { return !this._solo && ['terracotta', 'winter', 'frieren', 'carbon', HA_THEME].includes(this._config?.theme) ? this._config.theme : null; } // `theme`: terracotta, winter, frieren or carbon (each in its dark or light version, as `appearance`), home-assistant, or the classic look
 
   connectedCallback() {
     this._syncEditing(); setTimeout(() => this._syncEditing(), 300); // the edit-mode wrappers can arrive just after
@@ -390,8 +418,8 @@ export class SweetHomeCard extends HTMLElement {
     this._built = true;
     if (!document.getElementById('h3d-font')) { // Inter, bundled with the card: nothing is loaded from outside (works offline, no third party)
       const l = document.createElement('style'); l.id = 'h3d-font';
-      l.textContent = `@font-face{font-family:'Inter';font-style:normal;font-display:swap;font-weight:100 900;src:url(${INTER}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:'Marcellus';font-style:normal;font-display:swap;font-weight:400;src:url(${MARCELLUS}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}`
-        + `@font-face{font-family:'Inter';font-style:normal;font-display:swap;font-weight:100 900;src:url(${INTER_TR}) format('woff2');unicode-range:U+011E-011F,U+0130,U+015E-015F}@font-face{font-family:'Marcellus';font-style:normal;font-display:swap;font-weight:400;src:url(${MARCELLUS_EXT}) format('woff2');unicode-range:U+011E-011F,U+0130,U+015E-015F}`;
+      l.textContent = `@font-face{font-family:'Inter';font-style:normal;font-display:swap;font-weight:100 900;src:url(${INTER}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}`
+        + `@font-face{font-family:'Inter';font-style:normal;font-display:swap;font-weight:100 900;src:url(${INTER_TR}) format('woff2');unicode-range:U+011E-011F,U+0130,U+015E-015F}`;
       document.head.appendChild(l);
     }
     // Arabic uses the device's own Arabic font (SF Arabic on Apple, Noto on Android, Segoe UI on Windows): nothing loaded from outside
@@ -404,7 +432,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!VM.includes(this._mode)) this._mode = VM[0] || 'lights';
     this._noModes = !VM.length; // no mode picked: the view stays as Lights, with no legend
     const modeBar = `<div class="seg" id="modeSeg"${VM.length < 2 ? ' hidden' : ''}>${VM.map(m => `<button data-act="mode" data-mode="${m}"${m === this._mode ? ' class="on"' : ''}>${ic(MI[m][0])}<span>${tr(MI[m][1])}</span></button>`).join('')}</div>`;
-    this.shadowRoot.innerHTML = `<style id="hacss"></style><style>${CSS}</style><style id="hacm"></style><style id="xcss"></style><i id="haprobe" hidden></i>
+    this.shadowRoot.innerHTML = `<style id="hacss"></style><style>${CSS}</style><style id="artcss"></style><style id="hacm"></style><style id="xcss"></style><i id="haprobe" hidden></i>
     ${this._solo ? '<ha-card class="sh-card">' : ''}<div class="app${this._solo ? ' solo' : ''}" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}">
       <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div><div class="xsnow" aria-hidden="true"></div>
       <header class="top">
@@ -609,7 +637,7 @@ export class SweetHomeCard extends HTMLElement {
   // `theme: home-assistant`: the colours of the Home Assistant theme in use (hatheme.js); light or dark as that theme is.
   _applyLook() {
     const a = this._solo ? 'auto' : this._config?.appearance || 'dark';
-    const th = !this._solo && ['terracotta', 'winter', 'frieren', 'carbon', HA_THEME].includes(this._config?.theme) ? this._config.theme : null; // `theme`: terracotta, winter, frieren or carbon (each in its dark or light version, as above), home-assistant, or the classic look
+    const th = this._theme();
     if (this.getAttribute('theme') !== th) { if (th) this.setAttribute('theme', th); else this.removeAttribute('theme'); }
     const ha = th === HA_THEME && this._haTheme();
     if (!ha) this._haOff();
@@ -620,6 +648,8 @@ export class SweetHomeCard extends HTMLElement {
     if (this.hasAttribute('wtone') !== wl) this.toggleAttribute('wtone', wl);
     const tl = tabLabels(this._config?.tab_labels); if (this.getAttribute('tablabels') !== tl) this.setAttribute('tablabels', tl); // the tab bar's labels
     const tb = tabBadge(this._config?.tab_badge); if (this.getAttribute('tabbadge') !== tb) this.setAttribute('tabbadge', tb); // its counters: top or bottom corner
+    // the theme's pictures (src/art/): put in once they are here, taken out with the theme
+    { const el = this.shadowRoot?.getElementById('artcss'), css = ART[th] || ''; if (el && el.textContent !== css) el.textContent = css; loadArt(th)?.then(() => this._applyLook()); }
     const xm = xmasOn(this._config); if (this.hasAttribute('xmas') !== xm) this.toggleAttribute('xmas', xm); // Christmas decorations (christmas.js)
     const xs = xm && this.shadowRoot?.getElementById('xcss'); if (xs && !xs.textContent) xs.textContent = xmasCss(); // their pictures: only once they show
     if (xm && !this._xtipT) this._xtipT = setTimeout(() => this._xmasTip(), 2500);
@@ -1045,7 +1075,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._tab === 'water') this.shadowRoot?.querySelectorAll('.ptime[data-since]').forEach(el => { const t = pumpTime(Date.now() - Number(el.dataset.since)); if (el.textContent !== t) el.textContent = t; });
     if (!this.$) return;
     const d = new Date();
-    const lang = this._hass?.locale?.language || 'en';
+    const lang = this._loc();
     const put = (id, txt) => { const el = this.$(id); if (el && el.textContent !== txt) el.textContent = txt; };
     put('time', d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
     put('date', d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' }));
@@ -1536,11 +1566,19 @@ export class SweetHomeCard extends HTMLElement {
   async _init3d() {
     await new Promise(r => setTimeout(r, 0)); // the card this one replaces is removed just after: its 3D view may be handed over
     if (this._three || this._adoptShared()) return;
+    const turn = this._3dTurn = (this._3dTurn || 0) + 1; // the page redrawn meanwhile starts its own 3D view: this one stops
     let THREE;
-    THREE = this._THREE || THREE_LIB; // tests swap in a renderer stub
+    try { THREE = await (this._THREE || loadThree()); } // (`_THREE`: the tests' renderer stub)
+    catch (e) {
+      console.warn(e.message);
+      if (turn === this._3dTurn) this.$('loading').innerHTML = `<span>${tr('The 3D view could not be downloaded: check the connection and reload the page. The other tabs work as usual.')}</span>`;
+      return;
+    }
+    if (turn !== this._3dTurn || this._three || this._adoptShared()) return;
     let scene;
     try { scene = new HouseScene(THREE, this); scene.arrange = !!this._arrange; await scene.ready; }
-    catch (e) { console.warn('sweet-home: 3D view', e); setLiteGL(); /* the GPU may have crashed: light graphics next time */ this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")} ${tr('Close and reopen the app (or reload the page) to try again.')}</span>`; return; }
+    catch (e) { if (turn !== this._3dTurn) return; console.warn('sweet-home: 3D view', e); setLiteGL(); /* the GPU may have crashed: light graphics next time */ this.$('loading').innerHTML = `<span>${tr("The 3D view needs WebGL, which this browser could not start. The other tabs work as usual.")} ${tr('Close and reopen the app (or reload the page) to try again.')}</span>`; return; }
+    if (turn !== this._3dTurn || this._three) { try { scene.pause(); scene.renderer.dispose(); scene.ro?.disconnect(); scene.io?.disconnect(); } catch (e) { /* gone */ } return; }
     this._three = scene; scene._key = this._houseJSON; // the house it shows
     scene.setXmas(xmasOn(this._config)); // Christmas decorations
     scene.setAccent(this._ha?.accent); // the Home Assistant theme's accent (`theme: home-assistant`)
@@ -1562,13 +1600,19 @@ export class SweetHomeCard extends HTMLElement {
 for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
-// every method of the card and the scene works on its own instance's model (several cards / the editor preview)
-for (const [cls, own] of [[SweetHomeCard, o => o._model], [HouseScene, o => o.card?._model]]) {
+// every method of the card and the scene works on its own instance's model, and in its language (several cards / the editor preview:
+// the one being edited can be in another language than the saved one behind it)
+for (const [cls, own] of [[SweetHomeCard, o => o], [HouseScene, o => o.card]]) {
   for (const k of Object.getOwnPropertyNames(cls.prototype)) {
     const d = Object.getOwnPropertyDescriptor(cls.prototype, k);
     if (k === 'constructor' || typeof d.value !== 'function') continue;
     const f = d.value;
-    cls.prototype[k] = function (...a) { const m = own(this); if (m && MODEL !== m) useModel(m); return f.apply(this, a); };
+    cls.prototype[k] = function (...a) {
+      const c = own(this), m = c?._model;
+      if (m && MODEL !== m) useModel(m);
+      if (c?._lng && c._lng !== lang()) setLang(c._lng);
+      return f.apply(this, a);
+    };
   }
 }
 // Sweet Home 3D: the same card with only its 3D view (no tabs or panels), to sit among other cards on a dashboard.

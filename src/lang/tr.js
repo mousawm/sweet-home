@@ -2235,7 +2235,6 @@ export default {
   'Legs material': 'Ayak malzemesi',
   'Same as the rest': 'Diğer kısımlarla aynı',
   'Fireplace light': 'Şömine ışığı',
-  'Marble': 'Mermer',
   'Granite': 'Granit',
   'Reset to the default color': 'Varsayılan renge sıfırla',
   'Fireplace': 'Şömine',
@@ -2292,4 +2291,5 @@ export default {
   'This app’s time is read from the TV’s history: no sensor needed. Its limit shows in the Apps used today popup; a row on the card and a block need a Watched today sensor.': 'Bu uygulamanın süresi TV’nin geçmişinden okunur: sensör gerekmez. Sınırı Bugün kullanılan uygulamalar penceresinde görünür; kartta bir satır ve engelleme için “Bugün izlenen” sensörü gerekir.',
   'Show the Apps used today button': 'Bugün kullanılan uygulamalar düğmesini göster',
   'Each app’s time today on the TV and how much of the daily limit it is, read from Home Assistant’s history: no sensor needed. For an app with a limit of its own, add a screen time and pick the app in it.': 'Her uygulamanın bugün TV’deki süresi ve günlük sınırın ne kadarı olduğu, Home Assistant geçmişinden okunur: sensör gerekmez. Kendi sınırı olan bir uygulama için bir ekran süresi ekleyip içinden uygulamayı seçin.',
+  'The 3D view could not be downloaded: check the connection and reload the page. The other tabs work as usual.': '3D görünüm indirilemedi: bağlantıyı kontrol edip sayfayı yeniden yükleyin. Diğer sekmeler her zamanki gibi çalışır.',
 };

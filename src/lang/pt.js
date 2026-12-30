@@ -2235,7 +2235,6 @@ export default {
   'Legs material': 'Material das pernas',
   'Same as the rest': 'Igual ao restante',
   'Fireplace light': 'Luz da lareira',
-  'Marble': 'Mármore',
   'Granite': 'Granito',
   'Reset to the default color': 'Restaurar a cor padrão',
   'Fireplace': 'Lareira',
@@ -2292,4 +2291,5 @@ export default {
   'This app’s time is read from the TV’s history: no sensor needed. Its limit shows in the Apps used today popup; a row on the card and a block need a Watched today sensor.': 'O tempo deste app é lido do histórico da TV: nenhum sensor é necessário. O limite aparece na janela Apps usados hoje; uma linha no cartão e um bloqueio precisam de um sensor “Assistido hoje”.',
   'Show the Apps used today button': 'Mostrar o botão Apps usados hoje',
   'Each app’s time today on the TV and how much of the daily limit it is, read from Home Assistant’s history: no sensor needed. For an app with a limit of its own, add a screen time and pick the app in it.': 'O tempo de cada app hoje na TV e quanto do limite diário ele representa, lido do histórico do Home Assistant: nenhum sensor é necessário. Para um app com limite próprio, adicione um tempo de tela e escolha o app nele.',
+  'The 3D view could not be downloaded: check the connection and reload the page. The other tabs work as usual.': 'Não foi possível baixar a visão 3D: verifique a conexão e recarregue a página. As outras abas funcionam normalmente.',
 };

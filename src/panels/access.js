@@ -101,7 +101,7 @@ export class AccessPanels {
   }
   _roSheet(head, id) {
     const st = this._hass?.states?.[id]; if (!st) return head('mdi:eye-outline', id, '');
-    const lang = this._hass?.locale?.language || 'en', a = st.attributes || {};
+    const lang = this._loc(), a = st.attributes || {};
     const skip = /^(friendly_name|icon|entity_picture|supported_features|supported_color_modes|.*_list|.*_modes|min_.*|max_.*|.*_step|attribution|device_class|unit_of_measurement|state_class|restored|editable|id)$/;
     const rows = Object.entries(a).filter(([k, v]) => !skip.test(k) && v != null && v !== '' && typeof v !== 'object').slice(0, 10)
       .map(([k, v]) => `<div class="mrow"><span>${esc(tc(pretty(k)))}</span><b>${esc(String(v))}</b></div>`).join('');
