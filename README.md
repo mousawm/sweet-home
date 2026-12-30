@@ -11,6 +11,8 @@
 [![Listed in the Marketplace (HACS)](https://img.shields.io/badge/Marketplace-HACS%20default-8b5cf6)](https://hacs.xyz/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-64748b)](LICENSE)
 
+**[▶ Try the live demo](https://mousawm.github.io/sweet-home/)** in your browser: a made-up home, nothing to install.
+
 [What you get](#what-you-get) · [Install](#install) · [Gallery of themes](#themes-and-looks) · [Card editor](docs/editor.md) · [YAML configuration](docs/configuration/README.md) · [Changelog](CHANGELOG.md)
 
 [![Open your Home Assistant instance and open Sweet Home in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mousawm&repository=sweet-home&category=plugin)
@@ -91,7 +93,7 @@ brightness, ACs blow air, the robot vacuum drives around, and the car leaves its
 - **Doors and windows**: hinged, sliding and glass doors, gates, and garage doors that roll up.
 - **Garage and parking**: a garage building or an open driveway with its bay, kerb and your car.
 - **Garden**: grass, trees, hedges, a pool, paths, planters, a shed, a barbecue, and sprinklers that spray while they run.
-- **Replay the day**: play the last 24 hours in a minute, or drag to a moment.
+- **Replay the day**: play today, or the days and times you pick, or drag to a moment.
 - **Your own view**: open on the angle, floor and zoom you like, different on each device.
 - **Your own model**: load a `.glb` file instead of the drawn house.
 
@@ -463,8 +465,8 @@ npm test           # check + model tests + browser tests (npx playwright install
 python3 -m http.server 8799   # then open http://127.0.0.1:8799/test/?config=demo
 ```
 
-`npm run demo` builds the online demo (that home, with working controls) into `site/`. `.github/workflows/demo.yml` publishes it once
-GitHub Pages is turned on for the repository (Settings → Pages → Source: GitHub Actions).
+`npm run demo` builds the online demo (that home, with working controls) into `site/`. `.github/workflows/demo.yml` publishes it to
+[mousawm.github.io/sweet-home](https://mousawm.github.io/sweet-home/) on each merge to `main` (needs Settings → Pages → Source: GitHub Actions).
 
 The test page uses a made-up home and records service calls instead of sending them. Add `&editor=1` to open the card editor next to
 the card, with a simple stand-in for Home Assistant's form fields.

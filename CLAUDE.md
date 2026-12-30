@@ -54,7 +54,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/gfx.js`: the 3D graphics setting (`graphics`): Auto / High / Battery saver → a step (pixels, shadows, frames), the meter that steps Auto down, and when
   Battery saver rests (`resting`; pure, unit-tested). At rest scene.js draws nothing and the card has the `rest` attribute, which pauses CSS animations: a new
   decorative loop goes in that list in styles.js (`:host([rest])`).
-- `src/replay.js`: Replay the day: history → the state at a moment, the sun's height then (pure, unit-tested); `src/panels/replay.js`: its bar (the house is
+- `src/replay.js`: Replay the day: history → the state at a moment, the sun's height then, and the picked days and
+  times → the range (`dayRange`; pure, unit-tested); `src/panels/replay.js`: its bar and its day and time sheet (its calendar is `_pickCal` in energy.js) (the house is
   drawn above it by `_lens` in scene.js, which never touches the camera). Only
   the scene's `sync` sees the past (the card's `s()` while `_past` is set).
 - `src/minigraph.js`: the rooms' 24-hour graphs (`room_graphs`): readings → a line (pure, unit-tested); loaded and drawn by `_rg…` in `src/panels/home.js`.

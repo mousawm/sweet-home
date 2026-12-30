@@ -1,6 +1,17 @@
-// Replay the day: the last 24 hours from Home Assistant's history → what each entity was at a moment. Pure, unit-tested;
+// Replay the day: the last 24 hours, or chosen days and times, from Home Assistant's history → what each entity was at a moment. Pure, unit-tested;
 // src/panels/replay.js loads the history and moves the 3D view through it.
 export const SPAN = 864e5;
+export const MAX_DAYS = 31; // at most this long at a time: more is too much history to ask for at once
+// the days picked (first, last: YYYY-MM-DD) and the times it starts and ends (HH:MM) → { start, end } in ms. One day: an end that isn't after the start is
+// the next day's (00:00 to 00:00: the whole day); several: it ends on the last one (00:00: at its very end). Never past now; null when nothing of it has happened yet
+export function dayRange(first, last, from, to, now = Date.now()) {
+  const day = v => String(v || '').split('-').map(Number), hm = v => (/^\d{2}:\d{2}/.test(v || '') ? v.split(':').map(Number) : [0, 0]), one = !last || last <= first;
+  const [y, m, d] = day(first), [Y, M, D] = one ? [y, m, d] : day(last), [a, b] = hm(from), [c, e] = hm(to); if (!y || !m || !d) return null;
+  const start = +new Date(y, m - 1, d, a, b), end = Math.min(now, +new Date(Y, M - 1, D + ((one ? c * 60 + e <= a * 60 + b : !c && !e) ? 1 : 0), c, e));
+  return end - start >= 6e4 ? { start, end } : null;
+}
+// how long a range takes to play, in seconds: a minute up to a day, 20 more for each further day, 5 minutes at most
+export const playTime = span => Math.min(300, 60 + 20 * Math.max(0, span / SPAN - 1));
 // history rows ({ s, lu, lc }, seconds) → [[time ms, state]], oldest first; the same state again is left out
 export function trail(rows) {
   const out = [];
