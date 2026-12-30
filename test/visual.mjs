@@ -243,6 +243,9 @@ try {
     const pic = await pixels(q, await rectOf(q, '#viewport'));
     const want = step === '1' ? st.lite === 1 && st.aa === true && !st.shadows : st.lite === 2 && st.aa === false && !st.shadows;
     check(`light graphics step ${step}: ${step === '1' ? 'no shadows, edges still smoothed' : 'no shadows, no edge smoothing'}, and the house is drawn`, want && pic.colours > 150 && !q.errors.length, JSON.stringify({ st, pic, errors: q.errors }));
+    // Battery saver on a sharp screen: fewer pixels only where edges are smoothed, else they turn jagged
+    const px = await q.evaluate(async () => { const h = card._hass; card.setConfig({ ...card._config, graphics: 'saver' }); card.hass = h; await settle(); const T = card._three; T._prMax = 2; T._resize(); return [T._st.fps, T.renderer.getPixelRatio()]; });
+    check(`Battery saver, light graphics step ${step}: ${step === '1' ? 'fewer pixels' : 'the pixels stay'}`, px[0] === 30 && px[1] === (step === '1' ? 1 : 2), JSON.stringify(px));
     await q.close();
   }
   }

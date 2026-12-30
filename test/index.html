@@ -170,7 +170,7 @@ const demo = { title: 'Demo Home', modes: ['input_boolean.guests', { entity: 'in
   openings: [[8, 5, 9, 5]], lock_badges: [{ lock: 'lock.front_door', x: 8.3, z: 8.9 }] } };
 const C = customElements.get(new URLSearchParams(location.search).get('card') === '3d' ? 'sweet-home-3d-card' : 'sweet-home-card'); // ?card=3d: Sweet Home 3D
 // no WebGL in headless test browsers: a renderer stub lets the whole scene build run (nothing is drawn)
-class FakeRenderer { constructor(o) { this.domElement = o.canvas; this.shadowMap = {}; this.info = { render: {} }; this.capabilities = { isWebGL2: true }; }
+class FakeRenderer { constructor(o) { this.domElement = o.canvas; this.shadowMap = {}; this.info = { render: {} }; this.capabilities = { isWebGL2: true }; } getContext() { return { SAMPLES: 1, getParameter: () => 4 }; }
   setPixelRatio() {} setSize() {} render() { window.frames3d = (window.frames3d || 0) + 1; } compileAsync() { return Promise.resolve(); } compile() {} dispose() {} getPixelRatio() { return 1; } setClearColor() {} }
 const fake = new URLSearchParams(location.search).get('gl') !== 'real';
 const LIB = await C.loadThree(); // the 3D library is a file of its own

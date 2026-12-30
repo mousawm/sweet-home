@@ -8,6 +8,7 @@ import INTER from './fonts/inter-latin-wght-normal.woff2'; // Inter (SIL Open Fo
 import INTER_TR from './fonts/inter-turkish-wght-normal.woff2'; // …and its Turkish letters (Ğ ğ İ Ş ş), cut out of Inter's latin-ext file
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
 import { t as tr, setLang, loadLang, lang, isRTL, uiLang } from './i18n.js';
+import { gfxOf, REST } from './gfx.js';
 import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
@@ -28,7 +29,9 @@ import { CarPanels } from './panels/car.js';
 import { StartViewPanels } from './panels/startview.js';
 import { DevicePanels } from './panels/device.js';
 import { FirePanels } from './panels/fireplace.js';
+import { tabsHiddenFor } from './usertabs.js';
 import { SafetyPanels } from './panels/safety.js';
+import { ReplayPanels } from './panels/replay.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
 import { xmasOn, xmasCss } from './christmas.js';
@@ -174,8 +177,9 @@ export class SweetHomeCard extends HTMLElement {
     if (this._hass) this.hass = this._hass;
   }
   // which tabs have at least one card to show
-  _secOff(id) { const sec = this._sections?.find(x => x.el.id === id); return !sec || !!sec.off; }
-  _tabOn(k) { return k === 'home' || (TAB_SECS[k] || []).some(id => !this._secOff(id)) || (!this._solo && this._config?.panels?.cards !== false && ownCardIds(this._config, k).length > 0); } // a tab with only your own cards shows too
+  _secOff(id) { if (this._config?.hide_tabs && this._tabHidden(Object.keys(TAB_SECS).find(k => TAB_SECS[k].includes(id)))) return true; const sec = this._sections?.find(x => x.el.id === id); return !sec || !!sec.off; }
+  _tabHidden(k) { return k !== 'home' && !!this._config?.hide_tabs && tabsHiddenFor(this._config.hide_tabs, this._hass?.user).includes(k); } // for the person signed in
+  _tabOn(k) { return k === 'home' || (!this._tabHidden(k) && (TAB_SECS[k] || []).some(id => !this._secOff(id)) || (!this._solo && this._config?.panels?.cards !== false && ownCardIds(this._config, k).length > 0)); } // a tab with only your own cards shows too
   // in the order picked (`tab_order`: the tabs it names first, then the rest as usual). The Water tab is named after what
   // it holds: "Water & Garden" (both cards), "Water" (no irrigation) or "Garden" (irrigation only); the Calendar tab too:
   // "Calendar & To-do", "Calendar" or "To-do"
@@ -287,6 +291,7 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._gaveAway && this._built) { this._gaveAway = false; this._rebuild(false); } // its 3D view was handed over and is gone: build it again
   }
   disconnectedCallback() {
+    this._rpStop();
     this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
     if (this._edH) window.removeEventListener('sweet-home-editor', this._edH);
     this._three?.hold?.(false);
@@ -305,7 +310,7 @@ export class SweetHomeCard extends HTMLElement {
   }
 
   /* ---------- state helpers ---------- */
-  s(id) { return id ? this._hass?.states[id] : undefined; }
+  s(id) { if (!id) return undefined; this._seen3d?.add(id); return this._past ? this._rpState(id) : this._hass?.states[id]; } // _past: while the 3D view is drawn in Replay the day
   v(id) { return this.s(id)?.state; }
   n(id) { const x = parseFloat(this.v(id)); return isNaN(x) ? null : x; }
   f(id, d = 1, unit = true) {
@@ -416,6 +421,7 @@ export class SweetHomeCard extends HTMLElement {
     });
   }
   _build() {
+    this._rpStop();
     this._built = true;
     if (!document.getElementById('h3d-font')) { // Inter, bundled with the card: nothing is loaded from outside (works offline, no third party)
       const l = document.createElement('style'); l.id = 'h3d-font';
@@ -458,6 +464,7 @@ export class SweetHomeCard extends HTMLElement {
               <button class="ibtn" data-act="view" data-view="top" title="${tr('Top view')}">${ic('mdi:floor-plan')}</button>
               <button class="ibtn" data-act="view" data-view="reset" title="${tr('3D view')}">${ic('mdi:rotate-3d-variant')}</button>
               <button class="ibtn" data-act="spin" id="spinBtn" title="${tr('Auto-rotate')}">${ic('mdi:autorenew')}</button>
+              <button class="ibtn" data-act="replay" id="rpBtn" title="${tr('Replay the day')}" aria-label="${tr('Replay the day')}">${ic('mdi:history')}</button>
               ${this._hass?.user?.is_admin && !MODEL.gltf ? `<button class="ibtn edit-only ${this._arrange ? 'on' : ''}" data-act="arrange" id="arrBtn" title="${tr('Move furniture')}" aria-label="${tr('Move furniture')}">${ic('mdi:cursor-move')}</button>` : ''}
             </div>
           </div>
@@ -467,6 +474,7 @@ export class SweetHomeCard extends HTMLElement {
             <div class="labels" id="labels"></div>
             <div class="legend" id="legend"></div>
             <div class="hint" id="hint" role="note"></div>
+            <div class="rpbar" id="replay" hidden></div>
             <div class="lvls" id="lvls" role="tablist" aria-label="${tr('Floors')}"></div>
             <div class="loading" id="loading"><div class="spinner"></div><span>${tr('Building your home…')}</span></div>
             ${!this._solo && this._config?.room_backdrop !== false ? '<div class="rback" id="rback" data-act="roomclose"></div>' : ''}
@@ -516,7 +524,7 @@ export class SweetHomeCard extends HTMLElement {
     this._longPress();
     this._spkInput();
     this.shadowRoot.addEventListener('click', e => this._onClick(e));
-    this.shadowRoot.addEventListener('pointerdown', e => { this._viewSrc(e.target); this._voTouch(); }, true); // view only: where the tap was; each tap keeps it unlocked
+    this.shadowRoot.addEventListener('pointerdown', e => { this._viewSrc(e.target); this._voTouch(); this._svTouch(); }, true); // view only: where the tap was; each tap keeps it unlocked
     this.shadowRoot.addEventListener('keydown', e => this._viewSrc(e.target), true);
     this.shadowRoot.addEventListener('error', e => { if (e.target?.tagName === 'IMG' && e.target.closest('.jfimg')) e.target.remove(); }, true);
     this.shadowRoot.addEventListener('input', e => { if (e.target.matches?.('input[type=range],input[type=color]')) this._dragging = e.target; this._onSlide(e, false); });
@@ -638,6 +646,12 @@ export class SweetHomeCard extends HTMLElement {
   // light or dark look: `appearance` dark (default) / light / auto (Home Assistant's light or dark theme), in the `theme`
   // picked (classic, terracotta, winter, frieren or carbon). Sweet Home 3D always follows the Home Assistant theme, like the cards around it.
   // `theme: home-assistant`: the colours of the Home Assistant theme in use (hatheme.js); light or dark as that theme is.
+  // Battery saver (`graphics: saver`): with nobody using the card, its decorative animations stop (the `rest` attribute, styles.js)
+  // and the 3D view draws only changes (scene.js)
+  _svTouch() {
+    clearTimeout(this._svT); this._three?.touch?.(); if (this.hasAttribute('rest')) this.removeAttribute('rest');
+    if (this.hasAttribute('saver')) this._svT = setTimeout(() => this.toggleAttribute('rest', this.hasAttribute('saver')), REST.touch * 1000);
+  }
   _applyLook() {
     const a = this._solo ? 'auto' : this._config?.appearance || 'dark';
     const th = this._theme();
@@ -653,6 +667,7 @@ export class SweetHomeCard extends HTMLElement {
     const tb = tabBadge(this._config?.tab_badge); if (this.getAttribute('tabbadge') !== tb) this.setAttribute('tabbadge', tb); // its counters: top or bottom corner
     // the theme's pictures (src/art/): put in once they are here, taken out with the theme
     { const el = this.shadowRoot?.getElementById('artcss'), css = ART[th] || ''; if (el && el.textContent !== css) el.textContent = css; loadArt(th)?.then(() => this._applyLook()); }
+    const sv = gfxOf(this._config?.graphics, devType()) === 'saver'; if (this.hasAttribute('saver') !== sv) { this.toggleAttribute('saver', sv); this._svTouch(); } // Battery saver
     const xm = xmasOn(this._config); if (this.hasAttribute('xmas') !== xm) this.toggleAttribute('xmas', xm); // Christmas decorations (christmas.js)
     const xs = xm && this.shadowRoot?.getElementById('xcss'); if (xs && !xs.textContent) xs.textContent = xmasCss(); // their pictures: only once they show
     if (xm && !this._xtipT) this._xtipT = setTimeout(() => this._xmasTip(), 2500);
@@ -785,6 +800,7 @@ export class SweetHomeCard extends HTMLElement {
     const el = e.target;
     if (commit && el.dataset?.color) { const v = el.value; this.call('light', 'turn_on', { entity_id: el.dataset.color, rgb_color: [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)) }); return; }
     if (!el.matches?.('input[type=range]')) return;
+    if (el.dataset.replay != null) { this._rpSlide(el.value); return; }
     const v = Number(el.value); el.style.setProperty('--p', `${(v - el.min) / (el.max - el.min) * 100}%`);
     const lbl = el.dataset.lbl && this.shadowRoot.getElementById(el.dataset.lbl); if (lbl) lbl.textContent = `${v}${el.dataset.unit ?? '%'}`;
     if (!commit) return;
@@ -1167,12 +1183,19 @@ export class SweetHomeCard extends HTMLElement {
       case 'view': this._three?.view(t.dataset.view); break;
       case 'startview': this._openStartView(); break; // edit mode: 📷 → the Start view sheet (panels/startview.js)
       case 'sv': this._svAct(t); break; // …its choices
+      case 'replay': this._rpToggle(); break;
+      case 'rpplay': this._rpPlay(); break;
       case 'spin': { const on = this._three?.toggleSpin(); t.classList.toggle('on', !!on); break; }
       case 'room':
         // the click that follows a tap on the 3D canvas can land on the bubble that tap just made visible: ignore it
         if (performance.now() - (this._cvTap || 0) < 600) break;
         this._select(t.dataset.room === this._sel ? null : t.dataset.room); break;
       case 'close': this._select(null); break;
+      case 'vacroom': { // Clean this room: the first tap asks, the second within 4 s sends the vacuum
+        const key = `${t.dataset.room}|${id}`, room = ROOM[t.dataset.room]; clearTimeout(this._vacT);
+        if (this._vacAsk !== key) { this._vacAsk = key; this._vacT = setTimeout(() => { this._vacAsk = null; this._rerender('drawer'); }, 4000); this._rerender('drawer'); break; }
+        this._vacAsk = null; this._rerender('drawer');
+        this.call('vacuum', 'clean_area', { entity_id: id, cleaning_area_id: [room.area] }).then(ok => { if (ok) this._toast(tr('Cleaning {0}', room.name)); }); break; }
       case 'safety': this._safeOpen(id); break; // an alert in the banner (panels/safety.js)
       case 'safehide': this._safeHide(id); break;
       case 'safeall': this._safeAll = !this._safeAll; this._rerender('safety'); break;
@@ -1603,7 +1626,7 @@ export class SweetHomeCard extends HTMLElement {
 }
 
 // the panels and tools, kept in src/panels/: their methods become the card's own
-for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, SafetyPanels])
+for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, SafetyPanels, ReplayPanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
 // every method of the card and the scene works on its own instance's model, and in its language (several cards / the editor preview:

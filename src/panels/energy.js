@@ -517,8 +517,10 @@ export class EnergyPanels {
     const at = x => b == null ? x.t : x.a[b], usedB = b == null ? used : d.home[b];
     const list = b == null ? devs : nestDevices(devs.map(x => ({ ...x, t: at(x) }))).list;
     const mx = Math.max(0.01, ...list.map(at)), tracked = sum(list.filter(x => roots.has(x.id)).map(at)), den = Math.max(usedB, tracked, 0.01), un = usedB - tracked;
-    const rows = list.map(x => { const on = sel.includes(x.id), v = at(x); return `<div class="crow ehrow ${on ? 'on' : ''}${v < 0.005 ? ' zero' : ''}${x.depth ? ' sub' : ''}" data-act="ehdev" data-id="${x.id}" style="--c:${x.c}${x.depth ? `;--d:${x.depth}` : ''}">${ic(x.i)}<span>${esc(x.n)}</span><div class="bar"><i style="width:${(v / mx * 100).toFixed(1)}%;background:${x.c}"></i></div><b>${kU(v)}</b><em>${Math.round(v / den * 100)}%</em></div>`; }).join('')
-      + (un > (b == null ? 0.05 : 0.005) ? `<div class="crow ehrow untr">${ic('mdi:home-outline')}<span>${tr("Untracked")}</span><div class="bar"><i style="width:${(un / Math.max(mx, un) * 100).toFixed(1)}%;background:#475569"></i></div><b>${kU(un)}</b><em>${Math.round(un / den * 100)}%</em></div>` : '');
+    // what each device cost: its share of the period's grid cost (solar used at home cost nothing), so they add up to the bill
+    const gC = SH.cost && b == null && d.cost?.in > 0 ? d.cost.in / Math.max(used, tracked, 0.01) : null, dC = v => (gC != null && v * gC >= 0.005 ? `<small class="ehdc">${this._money(v * gC)}</small>` : '');
+    const rows = list.map(x => { const on = sel.includes(x.id), v = at(x); return `<div class="crow ehrow ${on ? 'on' : ''}${v < 0.005 ? ' zero' : ''}${x.depth ? ' sub' : ''}" data-act="ehdev" data-id="${x.id}" style="--c:${x.c}${x.depth ? `;--d:${x.depth}` : ''}">${ic(x.i)}<span>${esc(x.n)}</span><div class="bar"><i style="width:${(v / mx * 100).toFixed(1)}%;background:${x.c}"></i></div><b>${kU(v)}${dC(v)}</b><em>${Math.round(v / den * 100)}%</em></div>`; }).join('')
+      + (un > (b == null ? 0.05 : 0.005) ? `<div class="crow ehrow untr">${ic('mdi:home-outline')}<span>${tr("Untracked")}</span><div class="bar"><i style="width:${(un / Math.max(mx, un) * 100).toFixed(1)}%;background:#475569"></i></div><b>${kU(un)}${dC(un)}</b><em>${Math.round(un / den * 100)}%</em></div>` : '');
     const net = b == null ? 0 : d.gi[b] - d.go[b];
     const dhead = b == null
       ? `<div class="ehdh"><div class="dsec">${tr("Devices · tap to show in chart")}</div><span class="mu">${tr("Tap a bar to see its use")}</span></div>`

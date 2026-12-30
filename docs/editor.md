@@ -92,6 +92,9 @@ The dashboard is generated for you until you take control of it:
         open). Tap to add a lock badge. Drag any of them to move it; tap one to type its exact **width** in metres (a door
         or gate keeps its hinge end, a window or passage keeps its middle). On a slanted wall the door follows the wall; on a curved wall a door or passage runs from point to point of the curve. They work on every wall: inner and outer walls, outdoor railings, and separate walls.
 
+      **Trace a photo of your floor plan** (Shape, under the plan): pick a photo or scan, tap both ends of a wall you know, type its
+      length, and draw the rooms over it. One photo per floor. It stays in this browser: it is not uploaded, nor part of the dashboard.
+
       **Floors**: tabs above the plan switch floors, and **Add floor** adds one. Other floors show as dashed outlines
       so you can line them up. Areas on a Home Assistant floor are added to that floor.
 
@@ -103,12 +106,14 @@ The dashboard is generated for you until you take control of it:
       (under Home) adds one-tap buttons to the Home tab (guests, holiday, scenes, scripts). **Your own cards** adds any Home Assistant card to any tab, in this card's look. The search box finds a panel by name.
    3. **Look & access**: the settings in sections that fold, each showing what it is set to: **General** (title, weather,
       language, appearance, Christmas), **Header & tab bar** (start tab, tab labels and counters, header chips), **3D house**
-      (wall height, automatic furniture, view modes, start view and floor per device, or a 3D file), **Safety alerts** (smoke, gas
-      and water leak sensors), **Access** (View only,
+      (wall height, automatic furniture, view modes, graphics, start view and floor per device, or a 3D file), **Safety alerts** (smoke, gas
+      and water leak sensors), **Access** (hidden tabs, View only,
       PIN, kiosk mode), **Names on this dashboard** and **Advanced** (automatic icons, **Hide the "tap a room" tip**,
       Home Assistant Repairs). The search box opens the section that holds a setting (try "PIN" or "wall").
       **Names on this dashboard** lists every entity renamed here (in a room or on a panel). Change or clear a name,
       or rename any other entity.
+   **Simple view** (the button at the top of steps 2 and 3) shows only the main settings and the panels with something to show; a setting
+   you changed always shows, and the search finds the rest. A new card starts with it. **Show all settings** brings everything back.
 5. Click **Save**, then **Done**.
 
 Everything the editor doesn't cover can be added in YAML (**Show code editor**, or the dashboard's **⋮ → Raw

@@ -79,6 +79,7 @@ More in [Styling](styling.md).
 | `default_floor` | the floor shown first, per kind of device: `{phone: 0, tablet: 1, pc: 0}` (the floor's level; not set: the ground floor) |
 | `my_view` | **My view**, per kind of device: `{phone: {view: 3d, floor: 0, angle: {…}}, …}`. Saved from the card (see [My view](#my-view)), not typed; Look → Start on shows it as *My view*, and picking another choice there forgets it |
 | `fit_view` | `true`: the angled 3D view zooms so the floor shown fills the window, clear of its buttons, each floor framed on its own; the house is turned (and, in a tall window, seen more from above) so its long side runs along the window's long side, and the floor plan from above is turned the same way. Default off: the whole plan, north up, as before. Card editor: Look → 3D house |
+| `graphics` | How the 3D view is drawn. Not set (Auto): full quality, lowered step by step on a device that can't keep up (that device remembers it for two weeks). `saver`: Battery saver, for wall tablets and old phones (see [Battery saver](#battery-saver)). A device that draws without edge smoothing keeps its resolution, so edges stay clean. `high`: always full quality. For some kinds of device only: `{tablet: saver}` (`phone`, `tablet`, `pc`). Card editor: Look & access → 3D house → Graphics |
 | `wall_fade` | `cutaway`: cutaway walls. The walls in front of the rooms drop to a low stub (with their dark top) and the back walls stay up, like a dollhouse; they follow the camera as you turn the view (doors stay as they are). `true`: see-through walls. The outer walls whose outside faces the camera fade, so you look into the rooms from any side; they come back as you turn the view. Seen from above nothing fades. Default off. Card editor: Look → 3D house |
 | `label_fade` | `true`: on a crowded plan, a room label that overlaps a more important one (the selected room, motion, lights on, a bigger room; outdoor rooms rank lower) fades back; hovering it brings it up. Default off: every label as it is. Card editor: Look → 3D house |
 | `door_flash` | `false`: an open door (its sensor says open) is shown open without pulsing red. Default `true`. Card editor: Look → 3D house → Open doors flash red |
@@ -86,8 +87,27 @@ More in [Styling](styling.md).
 | `room_backdrop` | Phones: the 3D view behind an open room is dimmed and blurred, and a tap outside the room closes it (default). `false`: no blur, and a tap on another room switches to it. Card editor: Look |
 | `lights_switch` | `true`: an **All on / All off** button next to Lights in the room pop-up of each room with 2 or more lights (one call for all of the room's lights; View only still applies). Off by default. To hide it in one room: on the dashboard, tap Edit, open the room and tap the eye by the button (it writes the room's `lights_switch: false`, or `lights_switch_hide: [room id]` for a room found from an area). Card editor: Look. |
 | `device_cards` | `false`: a tap on an appliance opens its room, as before, instead of its own card (see [Device cards](house.md#device-cards)). On by default. Card editor: Look & access |
+| `room_graphs` | `false`: no small 24-hour graphs of the rooms' temperature and humidity (in a room's pop-up, and on the Climate tab). On by default. Card editor: Look & access → 3D house |
 | `hint` | `false` hides the "tap a room" tip shown on first use |
 | `smart_icons` | `false`: use the icons set in Home Assistant instead of the automatic ones (see [Icons](house.md#icons)). Card editor: Look & access → Automatic icons. |
+
+### Battery saver
+
+`graphics: saver` (or `{tablet: saver}`) saves power in two ways:
+
+- **It rests.** 10 seconds after your last touch on the card, the 3D view stops drawing and animations stand still, even with an AC or a
+  fan on. A change in the home (a light, a door, a blind) wakes it for a few seconds, so what you see stays right. A touch brings
+  everything back. Alarms and warnings keep blinking.
+- **A simpler picture.** No shadows and no blur, fewer pixels, at most 30 frames a second.
+
+*Auto-rotate* in the 3D view keeps it drawing: leave it off to save power. On a wall tablet the screen itself uses the most: also let it dim or
+turn off when nobody is near (Fully Kiosk Browser's motion detection, or the Home Assistant app's settings).
+
+### Replay the day
+
+The 🕘 button in the 3D view's header plays the last 24 hours in a minute: lights, doors, motion, temperatures and ACs, from
+Home Assistant's history. Drag the slider to a moment. Only the 3D view goes back in time: the rest of the card, and every
+control, stays live. ✕ (or 3 minutes untouched) returns to now. Devices your recorder leaves out show as they are now.
 
 ### My view
 

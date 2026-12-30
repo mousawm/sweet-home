@@ -49,6 +49,20 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/scene.js`: the Three.js scene (`HouseScene`). `src/styles.js`: the stylesheet. `src/core.js`: shared helpers
   and the current model (`MODEL`, `E`, `ROOMS`…, switched with `useModel`); change `FAHR` / `SHARED` / `SMART` only
   through `setFahr` / `setShared` / `setSmart`.
+- `src/batch.js`: draws the still, solid pieces of each floor as a few meshes (`batch`; the originals stay on layer 1, for taps); a piece that
+  moves or changes its look must be in the scene's list of moving things (`_batch` in scene.js), or it freezes. Undone while Move furniture is on.
+- `src/gfx.js`: the 3D graphics setting (`graphics`): Auto / High / Battery saver → a step (pixels, shadows, frames), the meter that steps Auto down, and when
+  Battery saver rests (`resting`; pure, unit-tested). At rest scene.js draws nothing and the card has the `rest` attribute, which pauses CSS animations: a new
+  decorative loop goes in that list in styles.js (`:host([rest])`).
+- `src/replay.js`: Replay the day: history → the state at a moment, the sun's height then (pure, unit-tested); `src/panels/replay.js`: its bar. Only
+  the scene's `sync` sees the past (the card's `s()` while `_past` is set).
+- `src/minigraph.js`: the rooms' 24-hour graphs (`room_graphs`): readings → a line (pure, unit-tested); loaded and drawn by `_rg…` in `src/panels/home.js`.
+- `src/vacmap.js`: where a robot vacuum is: its map lined up with the house by room names, or only its room; `src/vacroom.js`: which vacuums can
+  Clean this room (both pure, unit-tested).
+- `src/usertabs.js`: tabs hidden from some people (`hide_tabs`; pure, unit-tested), asked by the card's `_tabHidden`.
+- `src/planphoto.js`: the floor plan photo traced in the editor (kept in the browser only); `_photo…` in `src/editor.js` draws it.
+- The editor's Simple view: `SIMPLE` in `src/editor.js` lists the settings it shows (the class `sh-adv` hides the others): a new main setting goes there.
+- `demo/`: the online demo (`npm run demo` → `site/`, not committed): the test page's home with a pretend Home Assistant (`demo/demo.js`).
 - `src/panels/access.js`: View only (`view_only`, `view_allow`, `view_pin`): every control goes through the card's `call()`,
   which asks it (`_mayAct` / `_gate`); `more()` shows read-only details to a locked user.
 - `src/panels/startview.js`: My view: the Start view sheet (edit mode → 📷 in the 3D view's header) and "Save what I see" (view, floor,
