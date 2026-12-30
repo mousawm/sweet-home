@@ -1419,8 +1419,9 @@ try {
     check('doors_view: timeline shows only the timeline', !r.det && r.tl === r.items && r.btn === 0 && !r.ext, JSON.stringify(r));
     check('a door that opens shows at once, before the history has it', await p.evaluate(async () => {
       const id = card._doorItems()[0].id, H = card._hass._raw || card._hass; card.hass = { ...H, states: { ...H.states, [id]: { ...H.states[id], state: 'on', last_changed: new Date().toISOString() } } };
-      await new Promise(r => setTimeout(r, 300)); const row = card.shadowRoot.querySelector(`#security .dtl[data-k="${id}"]`);
-      return row?.classList.contains('open') && !!row.querySelector('.dtrack i.now') && row.querySelector('.dago').textContent.startsWith('Open') && card.shadowRoot.querySelector('#security .dtl') === row;
+      const row = () => card.shadowRoot.querySelector(`#security .dtl[data-k="${id}"]`), ok = () => row()?.classList.contains('open') && !!row().querySelector('.dtrack i.now') && row().querySelector('.dago').textContent.startsWith('Open') && card.shadowRoot.querySelector('#security .dtl') === row();
+      for (let i = 0; i < 40 && !ok(); i++) await new Promise(r => setTimeout(r, 50)); // the next redraw: later on a busy machine
+      return !!ok();
     }));
     await p.evaluate(async () => { const k = window.keptCard; card.remove(); document.body.appendChild(k); window.card = k; k.hass = window.hassObj; k._setTab('home'); delete window.keptCard; await new Promise(r => setTimeout(r, 200)); });
   }

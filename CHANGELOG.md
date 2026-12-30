@@ -11,6 +11,34 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.93 — 2026-12-30
+
+**Manual install:** copy every `sweet-home-….js` file of the release, not only two. HACS does this for you.
+
+### Fixed
+- Card editor: with another language picked, the preview showed its tabs and greeting in the saved dashboard's language until you saved. Each card on a page now keeps its own language.
+- Language: the date, the clock and the other dates and times on the card now follow the language picked for the card, not only Home Assistant's.
+- Energy: the device lists no longer leave empty space beside the bars: long names get more room and the bars fill the rest.
+
+### Changed
+- **Faster loading**: the dashboard's first download is about 65% smaller (1.1 MB → 380 KB compressed). Your language, the Winter and Frieren themes' pictures and the 3D library are downloaded only when they are used, and the tabs and cards show while the 3D view is still loading. Pages without Sweet Home load less too.
+- **Lighter 3D view**: still parts of the house are drawn together, in less than half the draw calls. It looks the same and leaves more room on phones and wall tablets.
+- Lighter in a big home: with devices renamed on the dashboard, the card no longer copies every Home Assistant entity at each change, only when it redraws.
+- The robot vacuum in 3D follows the real one when its integration gives its position or the room it is in.
+
+### Added
+- **Safety alerts**: when a smoke, gas, carbon monoxide or water leak sensor warns, a banner shows on every tab, with the room and how long ago. Tap it to open the room, whose label turns red in the 3D view; ✕ hides it until the sensor clears. The alerts also lead Needs Attention, which now lists one of these sensors when it goes offline too. Your sensors are found by themselves, also on the Sweet Home 3D card. Add or leave out some, or turn it off, in Look & access → Safety alerts.
+- **Replay the day**: a button in the 3D view plays today's lights, doors, motion and temperatures. Tap the time in its bar to pick a day or several (up to 31) and the hours to play, or Yesterday / Last 24 hours, as far back as your recorder keeps history. The house stays in view, at the angle and zoom you chose.
+- **Graphics** setting (Look & access → 3D house): Auto, High or Battery saver, for phones, tablets or computers. Auto lowers the quality by itself on a device that can't keep up. Battery saver rests: 10 seconds after your last touch the 3D view stops drawing and animations stand still, until you touch the card or something in the home changes.
+- **24-hour graphs** of temperature and humidity in each room and on the Climate tab.
+- **Clean this room**: a button in the room's pop-up for vacuums that support Home Assistant's Clean area action.
+- **What each device cost**, in Energy History: its share of the grid cost. Turn it off in Panels → Energy → Show on the Energy tab.
+- **Hide tabs** from some people (Look & access → Access): everyone but admins, or people you pick.
+- Choose which buttons show above the 3D view: top view, 3D view, auto-rotate, Replay the day (Look & access → 3D house).
+- Card editor, **Simple view**: only the main settings; the search still finds every one. New cards start with it.
+- Card editor: **trace a photo of your floor plan**. The photo stays in your browser.
+- **[Online demo](https://mousawm.github.io/sweet-home/)**: try Sweet Home in your browser with a made-up home.
+
 ## v0.6.93-beta.11 — 2026-12-30
 
 ### Fixed
