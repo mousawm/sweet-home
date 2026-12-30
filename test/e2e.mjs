@@ -4841,7 +4841,7 @@ try {
       const later = () => { S().lastInput = S()._touchT = performance.now() - 11e3; }, set = st => { card.hass = { ...h0, states: { ...h0.states, ...st } }; };
       card.setConfig({ ...c0, graphics: 'saver', christmas: false }); card.hass = h0; await settle(); card._setTab('home'); card.shadowRoot.getElementById('viewport').scrollIntoView();
       out.attr = card.hasAttribute('saver') && getComputedStyle(card.shadowRoot.querySelector('.card')).backdropFilter === 'none';
-      card._svTouch(); await wait(300); out.awake = S()._anim && await drawn(1000) > 5; // an AC runs: its air moves while the card is used
+      card._svTouch(); out.awake = await until(() => S()._anim, 5000) && await drawn(1000) > 5; // an AC runs: its air moves while the card is used
       later(); out.rests = await until(() => S()._rest, 12000); const n = await drawn(1500); out.none = n === 0 || n;
       const L = Object.values(S().rooms).find(R => R.r.lights?.includes('light.kitchen')), was = h0.states['light.kitchen'].state, t0 = L.litT;
       set({ 'light.kitchen': { ...h0.states['light.kitchen'], state: was === 'on' ? 'off' : 'on' } }); out.change = await until(() => L.litT !== t0 && Math.abs(L.lit - L.litT) < 0.02, 3000) && !S()._rest;
