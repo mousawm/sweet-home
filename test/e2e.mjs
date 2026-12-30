@@ -4793,7 +4793,9 @@ try {
       const [on, away] = drawn(); out.joined = away > on * 0.8 && away > 100 || [on, away].join();
       S().arrange = true; const [o2, a2] = drawn(); out.apart = a2 < away * 0.2 && o2 > on * 1.5 || [o2, a2].join(); S().arrange = false; const [o3, a3] = drawn(); out.again = a3 === away && Math.abs(o3 - on) < 3 || [o3, a3].join();
       card.setConfig({ ...c0, graphics: 'saver' }); card.hass = h0; await settle(); out.saver = S()._st.shadows === false && S()._st.px <= 1 && !S().sun?.castShadow;
-      card.setConfig(c0); card.hass = h0; await settle(); out.auto = S()._st.shadows === true && S()._gfxQ === 0;
+      card.setConfig(c0); card.hass = h0; await settle();
+      S()._meter.add = () => false; Object.keys(localStorage).filter(k => /gfx/.test(k)).forEach(k => localStorage.removeItem(k)); S()._gfxSet = null; S()._gfx(); // not what Auto measured on the machine running this
+      out.auto = S()._st.shadows === true && S()._gfxQ === 0;
       const kept = localStorage.length; S()._gfxSlow(); out.down = S()._gfxQ > 0 && S()._st.px <= 1.5; Object.keys(localStorage).filter(k => /gfx/.test(k)).forEach(k => localStorage.removeItem(k)); S()._gfxUse(0);
       // the vacuum: a current room sensor, then a map that lines up, then docked
       card.setConfig({ ...c0, house: { rooms: [{ area: 'living_room', rects: [[0, 0, 6, 5]], furniture: [{ type: 'vacuum', x: 5.4, z: 4.6, entity: 'vacuum.robo' }] }, { area: 'kitchen', rects: [[6, 0, 10, 5]] }, { area: 'balcony', rects: [[6, 5, 10, 9]] }, { name: 'Driveway', rects: [[12, 0, 16, 6]] }] } }); card.hass = h0; await settle();
