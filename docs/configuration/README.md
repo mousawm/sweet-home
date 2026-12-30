@@ -75,6 +75,7 @@ More in [Styling](styling.md).
 | Option | Description |
 |---|---|
 | `view_modes` | The 3D view's mode buttons, any of `lights`, `climate`, `presence`, `zigbee` (default: all; Zigbee shows only with Zigbee devices in rooms). It opens on the first one; with only one, no buttons. Card editor: Look & access → Modes on the 3D view |
+| `view_buttons` | The buttons above the 3D view, any of `top` (top view), `3d` (3D view), `rotate` (auto-rotate), `replay` ([Replay the day](#replay-the-day)); default: all, `[]`: none. Card editor: Look & access → 3D house → Buttons above the 3D view |
 | `default_view` | where the 3D view starts, per kind of device: `{phone: top, tablet: top, pc: 3d}` (`top` = floor plan from above, `3d` = angled view; not set: 3D on a computer, the floor plan on phones and tablets) |
 | `default_floor` | the floor shown first, per kind of device: `{phone: 0, tablet: 1, pc: 0}` (the floor's level; not set: the ground floor) |
 | `my_view` | **My view**, per kind of device: `{phone: {view: 3d, floor: 0, angle: {…}}, …}`. Saved from the card (see [My view](#my-view)), not typed; Look → Start on shows it as *My view*, and picking another choice there forgets it |
@@ -107,7 +108,9 @@ turn off when nobody is near (Fully Kiosk Browser's motion detection, or the Hom
 
 The 🕘 button in the 3D view's header plays the last 24 hours in a minute: lights, doors, motion, temperatures and ACs, from
 Home Assistant's history. Drag the slider to a moment. Only the 3D view goes back in time: the rest of the card, and every
-control, stays live. ✕ (or 3 minutes untouched) returns to now. Devices your recorder leaves out show as they are now.
+control, stays live. The house moves up and shrinks to stay clear of the bar, at
+the angle and zoom you chose, and goes back when you close it. ✕ (or 3 minutes untouched) returns to now. To hide
+the button, leave `replay` out of `view_buttons`. Devices your recorder leaves out show as they are now.
 
 ### My view
 

@@ -6,10 +6,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Replay the day: its bar no longer covers the house, which moves up and shrinks to stay in view, at the angle and zoom you chose.
 
 ### Changed
 
 ### Added
+- Choose which buttons show above the 3D view: top view, 3D view, auto-rotate, Replay the day (Look & access → 3D house).
+- Energy: a switch for the cost shown under each device (Panels → Energy → Show on the Energy tab).
 
 ## v0.6.93-beta.8 — 2026-12-30
 

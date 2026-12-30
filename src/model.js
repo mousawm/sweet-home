@@ -24,6 +24,8 @@ const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 export const VIEW_MODES = ['lights', 'climate', 'presence', 'zigbee'];
 // the chips at the top of the card (`header_chips` picks which show)
 export const HEADER_CHIPS = ['weather', 'alarm', 'doors', 'locks', 'lights', 'temperature', 'power', 'people'];
+// the buttons above the 3D view (`view_buttons` picks which show)
+export const VIEW_BUTTONS = ['top', '3d', 'rotate', 'replay'];
 // on phones, a room with no temperature shows its label only while one of these is on (`phone_badges`; `always`: every room).
 // The default is everything but `locked` (the calm state) and `always`
 export const PHONE_BADGES = ['lights', 'motion', 'climate', 'doors', 'unlocked', 'charging', 'plugs', 'locked', 'always'];
@@ -1594,6 +1596,7 @@ export function buildModel(cfg = {}, hass) {
     // the 3D view's mode buttons (`view_modes`; not set: all of them) and the order of the cards on each tab
     // (`card_order`: { tab: [card ids] }; cards it doesn't name keep their place after the named ones)
     headerChips: cfg.header_chips == null ? [...HEADER_CHIPS] : arr(cfg.header_chips).filter(c => HEADER_CHIPS.includes(c)),
+    viewButtons: cfg.view_buttons == null ? [...VIEW_BUTTONS] : arr(cfg.view_buttons).filter(b => VIEW_BUTTONS.includes(b)),
     tabLabels: tabLabels(cfg.tab_labels), tabBadge: tabBadge(cfg.tab_badge),
     phoneBadges: cfg.phone_badges == null ? [...PHONE_BADGES_DEFAULT] : arr(cfg.phone_badges).filter(b => PHONE_BADGES.includes(b)),
     viewModes: cfg.view_modes == null ? [...VIEW_MODES] : arr(cfg.view_modes).filter(m => VIEW_MODES.includes(m)),

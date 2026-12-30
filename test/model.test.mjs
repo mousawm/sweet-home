@@ -1041,6 +1041,7 @@ test('view_modes and card_order: the 3D view\'s modes (all by default, unknown o
   assert.deepEqual(M({ view_modes: ['zigbee', 'nope', 'climate'] }).viewModes, ['zigbee', 'climate']);
   assert.deepEqual(M({ view_modes: 'presence' }).viewModes, ['presence']);
   assert.deepEqual(M({ view_modes: [] }).viewModes, []);
+  assert.deepEqual([M({}).viewButtons, M({ view_buttons: ['3d', 'x', 'top'] }).viewButtons, M({ view_buttons: [] }).viewButtons], [['top', '3d', 'rotate', 'replay'], ['3d', 'top'], []]);
   assert.deepEqual(M({ card_order: { system: ['devices', 'alerts'] } }).cardOrder, { system: ['devices', 'alerts'] });
   assert.deepEqual([M({}).cardOrder, M({ card_order: ['x'] }).cardOrder], [{}, {}]);
   assert.deepEqual([M({}).headerChips.length, M({ header_chips: ['power', 'x', 'weather'] }).headerChips, M({ header_chips: [] }).headerChips], [8, ['power', 'weather'], []]);
@@ -1795,7 +1796,7 @@ test('Energy: the data source switch (energy_settings); a card that names its ow
   const O = energySources(prefs, { energy_settings: false, grid_import: 'sensor.mine', price: 0.3 });
   assert.deepEqual([O.mode, O.gridIn, O.solar, O.priced, O.price], ['own', 'sensor.mine', [], true, 0.3]);
   // what shows: every part by default; stored only when off; the older solar_forecast: false
-  assert.ok(Object.values(energyShow({})).every(Boolean));
+  assert.ok(Object.values(energyShow({})).every(Boolean) && energyShow({ show: { device_cost: false } }).device_cost === false);
   assert.deepEqual([energyShow({ show: { cost: false } }).cost, energyShow({ show: { cost: false } }).flow, energyShow({ solar_forecast: false }).forecast], [false, true, false]);
 });
 

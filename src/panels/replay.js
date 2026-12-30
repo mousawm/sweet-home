@@ -1,4 +1,4 @@
-// Sweet Home — Replay the day: a bar under the 3D view that plays its last 24 hours (lights, doors, motion, temperatures,
+// Sweet Home — Replay the day: a bar at the bottom of the 3D view that plays its last 24 hours (lights, doors, motion, temperatures,
 // ACs…) from Home Assistant's history. Only the 3D view goes back in time: while it is drawn (scene.js sync), the card's s()
 // gives the past states; the rest of the card, and every control, stays live. src/replay.js does the reading.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
@@ -49,8 +49,14 @@ export class ReplayPanels {
   _rpSlide(v) { const R = this._rp; if (!R?.trails) return; R.at = Math.min(SPAN, Math.max(0, Number(v) * 6e4)); R.play = false; R.last = Date.now(); this._rpBtn(); this._rpShow(); }
   _rpPlay() { const R = this._rp; if (!R?.trails) return; if (!R.play && R.at >= SPAN) R.at = 0; R.play = !R.play; R.last = Date.now(); this._rpBtn(); this._rpShow(); }
   _rpBtn() { const R = this._rp, b = this.$?.('replay')?.querySelector('[data-act=rpplay]'); if (!b) return; const n = tr(R.play ? 'Pause' : 'Play'); b.innerHTML = ic(R.play ? 'mdi:pause' : 'mdi:play'); b.title = n; b.setAttribute('aria-label', n); }
+  // the room the bar takes at the bottom of the 3D view: the house is drawn above it (scene.js _lens), the camera itself stays as the user set it
+  _rpRoom(el) {
+    const px = el.offsetHeight ? el.offsetHeight + 12 : 0; if (px === (this._rpPx || 0)) return;
+    this._rpPx = px; this.$('viewport')?.style.setProperty('--rp', px + 'px'); if (this._three) this._three._dirty = true;
+  }
   _rpDraw() {
     const el = this.$?.('replay'), R = this._rp; if (!el) return;
+    if (this._rpEl !== el) { this._rpRO?.disconnect(); this._rpEl = el; (this._rpRO = new ResizeObserver(() => this._rpRoom(el))).observe(el); } // hidden (a room is open): no room taken
     el.hidden = !R; this.$('rpBtn')?.classList.toggle('on', !!R); this.$('viewport')?.classList.toggle('replaying', !!R); if (!R) { el.innerHTML = ''; return; }
     const x = `<button class="ibtn" data-act="replay" title="${tr('Back to now')}" aria-label="${tr('Back to now')}">${ic('mdi:close')}</button>`;
     el.innerHTML = !R.trails ? `<span class="rpw">${esc(tr('Loading the history…'))}</span>${x}`

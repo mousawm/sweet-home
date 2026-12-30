@@ -743,11 +743,12 @@ main{scroll-margin-top:84px}
 .rback{display:none} /* only on phones (below) */
 .lvls{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:4px;padding:4px;border-radius:14px;background:rgba(var(--s1),.72);border:1px solid rgba(var(--ink),.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:1}
 /* Replay the day: play, the time, the slider, back to now */
+/* Replay the day: the picture of the house is drawn above its bar (scene.js _lens); --rp: the room the bar takes */
 .rpbar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:14px;background:rgba(var(--s1),.85);border:1px solid rgba(var(--ink),.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:2}
 .rpbar[hidden]{display:none}.rpbar b{font-size:12.5px;font-weight:600;white-space:nowrap;min-width:112px;font-variant-numeric:tabular-nums}.rpbar input{flex:1;min-width:0;accent-color:var(--teal)}.rpbar .rpw{flex:1;font-size:12.5px;color:var(--mu);padding-inline-start:6px}.rpbar .ibtn{flex:none}
-.viewport.replaying .legend{display:none}.viewport.replaying .lvls{bottom:70px}.viewport:has(.drawer.open) .rpbar{display:none}
 @media (pointer:coarse){.rpbar .ibtn{width:44px;height:44px}}
-@media (max-width:560px){.rpbar{flex-wrap:wrap;gap:4px 10px}.rpbar b{flex:1}.rpbar input{order:5;flex:1 1 100%;margin:4px 6px 8px}.viewport.replaying .lvls{bottom:112px}}
+.viewport.replaying .legend{display:none}.viewport.replaying .lvls{bottom:calc(var(--rp,60px) + 8px)}.viewport:has(.drawer.open) .rpbar{display:none}
+@media (max-width:560px){.rpbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px}.rpbar[hidden]{display:none}.rpbar b{grid-area:1/2;align-self:end}.rpbar input{grid-area:2/2;width:100%;margin:2px 0 4px;box-sizing:border-box}.rpbar .ibtn{grid-area:1/1/3/2;align-self:center}.rpbar .ibtn:last-child{grid-area:1/3/3/4}.rpbar .rpw{grid-area:1/1/3/3}}
 .lvls button{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;font-size:12px;font-weight:600;color:var(--mu);min-height:36px}
 .lvls button.on{background:rgba(45,212,191,.2);color:var(--teal)}.lvls ha-icon{--mdc-icon-size:16px}
 .viewport:has(.drawer.open) .lvls{display:none}
