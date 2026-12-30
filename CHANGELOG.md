@@ -8,9 +8,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
-- Battery saver now really rests: 10 seconds after your last touch the 3D view stops drawing and animations stand still, until you touch the card or something in the home changes. Blur is off too.
 
 ### Added
+
+## v0.6.93-beta.7 — 2026-12-30
+
+### Changed
+- Battery saver now really rests: 10 seconds after your last touch the 3D view stops drawing and animations stand still, until you touch the card or something in the home changes. Blur is off too.
+
+Includes everything in betas 1 to 6.
 
 ## v0.6.93-beta.6 — 2026-12-30
 
