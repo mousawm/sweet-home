@@ -16,6 +16,9 @@ export const STEPS = [
   { px: 1, shadows: false, fx: 1 / 6, fps: 30 }, // Battery saver
 ];
 export const SAVER = STEPS.length - 1;
+// the pixels of a step. A device drawn without edge smoothing (light graphics 2 in core.js, or a GPU with none) keeps them all: they are what
+// makes its edges soft; there a step saves only on shadows, effects and frames
+export const pxOf = (step, smooth) => (smooth ? step.px : STEPS[0].px);
 const AUTO_MAX = 2, KEEP = 14 * 864e5;
 
 // what Auto remembered on this device: { q, at } as text → the step to start on

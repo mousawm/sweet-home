@@ -11,6 +11,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.93-beta.5 — 2026-12-30
+
+### Fixed
+- Graphics, Battery saver and Auto: no more jagged edges in the 3D view on phones that draw it without edge smoothing.
+
+Includes everything in betas 1 to 4.
+
 ## v0.6.93-beta.4 — 2026-12-30
 
 ### Changed

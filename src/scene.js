@@ -2,7 +2,7 @@
 import { SAFETY_KINDS } from './safety.js';
 import { batch, unbatch, seeAll, glowList, skipClear } from './batch.js';
 import { vacSources, vacWhere } from './vacmap.js';
-import { gfxOf, gfxStart, gfxDown, GfxMeter, STEPS } from './gfx.js';
+import { gfxOf, gfxStart, gfxDown, pxOf, GfxMeter, STEPS } from './gfx.js';
 import { devType, devGet, devSet } from './myview.js';
 import { doorColor, doorMaterial, grain, grainUV, isStone, pieceColor, pieceMaterial, topColor, wallTable } from './doormat.js';
 import { toColor, lineOf, inPoly, polyArea, zoneWalls, zonePoint, spotLayout, lightRegions } from './model.js';
@@ -25,6 +25,7 @@ export class HouseScene {
     this.vp = card.$('viewport'); this.cv = card.$('cv'); this.lblLayer = card.$('labels');
     const lite = this.lite = liteGL(); // light graphics on GPUs that crash with the full view: 0 full, 1 or 2 (see core.js)
     const r = this.renderer = new T.WebGLRenderer({ canvas: this.cv, antialias: lite < 2, alpha: true, powerPreference: lite ? 'default' : 'high-performance', stencil: true }); // stencil: stairwells
+    const gl = r.getContext(); this._smooth = lite < 2 && gl.getParameter(gl.SAMPLES) !== 0; // edge smoothing: really there?
     // battery: 1.5× resolution on touch devices (phones / tablets), 2× on a PC; with no edge smoothing (light step 2),
     // 2× so the edges stay soft (cheap at a phone's size)
     this._prMax = Math.min(window.devicePixelRatio || 1, lite === 2 ? 2 : matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
@@ -123,7 +124,7 @@ export class HouseScene {
   }
   // Auto, and the view can't keep up: one step down, remembered on this device
   _gfxSlow() {
-    const q = gfxDown(this._gfxQ, this.renderer.getPixelRatio(), !this.lite); if (q === this._gfxQ) return;
+    const q = gfxDown(this._gfxQ, this._smooth ? this.renderer.getPixelRatio() : 1, !this.lite); if (q === this._gfxQ) return;
     devSet('gfx', JSON.stringify({ q, at: Date.now() })); this._gfxUse(q);
   }
 
@@ -2097,7 +2098,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     this._dirty = true; if (this.renderer) this.renderer.shadowMap.needsUpdate = true;
     const w = this.vp.clientWidth, h = this.vp.clientHeight; if (!w || !h) return;
     // speed: a large view (a PC's big window, a high-resolution screen) draws at most ~2.4 million pixels per frame
-    const pr = Math.max(1, Math.min(this._prMax || 1, this._st.px, Math.sqrt(2.4e6 / (w * h))));
+    const pr = Math.max(1, Math.min(this._prMax || 1, pxOf(this._st, this._smooth), Math.sqrt(2.4e6 / (w * h))));
     if (Math.abs(this.renderer.getPixelRatio() - pr) > 0.01) this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false); this.cam.aspect = w / h;
     const a = w / h;
