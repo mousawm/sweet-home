@@ -8,6 +8,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Fixed
 
 ### Changed
+
+### Added
+
+## v0.6.93-beta.4 — 2026-12-30
+
+### Changed
 - Lighter 3D view: still parts of the house are drawn together, in less than half the draw calls. It looks the same and leaves more room on phones and wall tablets.
 - The robot vacuum in 3D follows the real one when its integration gives its position or the room it is in.
 
@@ -21,6 +27,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - Card editor, Simple view: only the main settings; the search still finds every one. New cards start with it.
 - Card editor: trace a photo of your floor plan. The photo stays in your browser.
 - An online demo with a made-up home (`npm run demo`), published once GitHub Pages is on.
+
+Includes everything in betas 1 to 3 (faster loading, lighter in a big home, each card keeps its own language, safety alerts).
 
 ## v0.6.93-beta.3 — 2026-12-30
 
