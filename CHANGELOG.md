@@ -10,6 +10,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Changed
 
 ### Added
+- The online demo is live, linked at the top of the README: try Sweet Home in your browser with a made-up home.
 
 ## v0.6.93-beta.10 — 2026-12-30
 

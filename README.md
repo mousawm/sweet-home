@@ -11,6 +11,8 @@
 [![Listed in the Marketplace (HACS)](https://img.shields.io/badge/Marketplace-HACS%20default-8b5cf6)](https://hacs.xyz/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-64748b)](LICENSE)
 
+**[▶ Try the live demo](https://mousawm.github.io/sweet-home/)** in your browser: a made-up home, nothing to install.
+
 [What you get](#what-you-get) · [Install](#install) · [Gallery of themes](#themes-and-looks) · [Card editor](docs/editor.md) · [YAML configuration](docs/configuration/README.md) · [Changelog](CHANGELOG.md)
 
 [![Open your Home Assistant instance and open Sweet Home in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mousawm&repository=sweet-home&category=plugin)
@@ -463,8 +465,8 @@ npm test           # check + model tests + browser tests (npx playwright install
 python3 -m http.server 8799   # then open http://127.0.0.1:8799/test/?config=demo
 ```
 
-`npm run demo` builds the online demo (that home, with working controls) into `site/`. `.github/workflows/demo.yml` publishes it once
-GitHub Pages is turned on for the repository (Settings → Pages → Source: GitHub Actions).
+`npm run demo` builds the online demo (that home, with working controls) into `site/`. `.github/workflows/demo.yml` publishes it to
+[mousawm.github.io/sweet-home](https://mousawm.github.io/sweet-home/) on each merge to `main` (needs Settings → Pages → Source: GitHub Actions).
 
 The test page uses a made-up home and records service calls instead of sending them. Add `&editor=1` to open the card editor next to
 the card, with a simple stand-in for Home Assistant's form fields.
