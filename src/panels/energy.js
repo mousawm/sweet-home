@@ -4,7 +4,7 @@ import { t as tr } from '../i18n.js';
 import { E, tc, esc, ic, clamp, skl, skPill, pretty, fmtW, bidi } from '../core.js';
 import { pickGrid, stepMonth, pickMonths, pickYears } from '../daterange.js';
 import { firstWeekday } from '../calendar.js';
-import { energySources, sumSeries, spkHideRead, spkHideWrite, powerSplit, nestDevices, devLimit, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../energysrc.js';
+import { energySources, sumSeries, spkHideRead, spkHideWrite, powerSplit, nestDevices, meterMax, inMeter, devLimit, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../energysrc.js';
 import { devGet, devSet } from '../myview.js';
 
 const BAT_C = '#2dd4bf'; // the battery's colour (flow, chart, gauges)
@@ -322,19 +322,20 @@ export class EnergyPanels {
       const ts = row => typeof row.start === 'number' ? row.start : Date.parse(row.start);
       const lastH = Math.max(0, ...ids.flatMap(id => (r[id] || []).map(ts))) + 3600e3;
       const r5 = await q(new Date(Math.max(+d0, lastH)), '5minute', [...ids, ...cids]).catch(() => ({}));
-      const sumOf = (list, from, cap) => { let v = 0; for (const [id, sg] of list) {
-        for (const row of r[id] || []) { const c = row.change || 0; if ((cap ? c > 0 && c <= cap : c) && ts(row) >= +from) v += sg * c; }
-        for (const row of r5[id] || []) { const c = row.change || 0; if ((cap ? c > 0 && c <= cap / 5 : c) && ts(row) >= Math.max(+from, lastH)) v += sg * c; } } return v; };
+      // cap: leave out what a meter can't have counted (not for money)
+      const m5 = 5 / 60, sumOf = (list, from, cap) => { let v = 0; for (const [id, sg] of list) {
+        for (const row of r[id] || []) { const c = row.change || 0; if ((cap ? inMeter(c, 1) : c) && ts(row) >= +from) v += sg * c; }
+        for (const row of r5[id] || []) { const c = row.change || 0; if ((cap ? inMeter(c, m5) : c) && ts(row) >= Math.max(+from, lastH)) v += sg * c; } } return v; };
       const en = [...S.gridIns.map(id => [id, 1]), ...S.gridOuts.map(id => [id, -1])];
-      const tot = from => sumOf(en, from, 25);
+      const tot = from => sumOf(en, from, true);
       // cost: HA's cost statistics (what came in − what the export paid); 'own': each hour's import × that hour's price
       let cost = null;
-      if (cids.length) { const cl = [...S.costIn.map(id => [id, 1]), ...S.costOut.map(id => [id, -1])]; cost = from => sumOf(cl, from, 0); }
+      if (cids.length) { const cl = [...S.costIn.map(id => [id, 1]), ...S.costOut.map(id => [id, -1])]; cost = from => sumOf(cl, from, false); }
       else if (S.priced) {
         const pr = pid ? await q(from0, 'hour', [pid], ['mean']).catch(() => ({})) : {}, byH = {}; for (const row of pr[pid] || []) if (row.mean != null) byH[ts(row)] = row.mean;
         const pNow = this._priceNow();
-        cost = from => { const gi = {}; for (const id of S.gridIns) { for (const row of r[id] || []) { const c = row.change || 0; if (c > 0 && c <= 25 && ts(row) >= +from) gi[ts(row)] = (gi[ts(row)] || 0) + c; }
-          for (const row of r5[id] || []) { const c = row.change || 0; if (c > 0 && c <= 5 && ts(row) >= Math.max(+from, lastH)) { const h = Math.floor(ts(row) / 3600e3) * 3600e3; gi[h] = (gi[h] || 0) + c; } } }
+        cost = from => { const gi = {}; for (const id of S.gridIns) { for (const row of r[id] || []) { const c = row.change || 0; if (inMeter(c, 1) && ts(row) >= +from) gi[ts(row)] = (gi[ts(row)] || 0) + c; }
+          for (const row of r5[id] || []) { const c = row.change || 0; if (inMeter(c, m5) && ts(row) >= Math.max(+from, lastH)) { const h = Math.floor(ts(row) / 3600e3) * 3600e3; gi[h] = (gi[h] || 0) + c; } } }
           return costFromPrice(gi, byH, pNow); };
       }
       this._etot = { m0: +m0, d: tot(d0), m: tot(m0), y: tot(y0), cd: cost?.(d0), cm: cost?.(m0), cy: cost?.(y0), at: Date.now() };
@@ -385,8 +386,8 @@ export class EnergyPanels {
       // kWh-per-hour ceiling: anything above it is a counter reset, not real use (none for money, gas and water); a device's also
       // looks at the home's use in the same bar (`use`, known once the meters are read)
       const free = new Set([...cIds, ...gwIds].filter(Boolean));
-      let use = [];
-      const cap = (id, i) => free.has(id) ? Infinity : (H.gridIns.includes(id) || H.gridOuts.includes(id) ? 25 : H.solar.includes(id) || H.batIn.includes(id) || H.batOut.includes(id) ? 15 : 0) * hrs || devLimit(DV.find(d => d.stat === id)?.cap, hrs, use[i]);
+      let use = []; const main = new Set(eIds);
+      const cap = (id, i) => free.has(id) ? Infinity : main.has(id) ? meterMax(hrs) : devLimit(DV.find(d => d.stat === id)?.cap, hrs, use[i]);
       const series = (r, Rg) => id => { const a = new Array(Rg.n).fill(0); for (const row of r[id] || []) { const v = row.change || 0; if (v <= 0) continue; const t = new Date(typeof row.start === 'number' ? row.start : Date.parse(row.start)); if (t < Rg.s || t >= Rg.e) continue; /* HA also returns the row that starts at end_time (next day / month) */ const i = Rg.idx(t); if (i >= 0 && i < Rg.n && v <= cap(id, i)) a[i] += v; } return a; };
       const sumOf = (ser, list, n) => list.length ? sumSeries(list.map(ser)) : new Array(n).fill(0);
       const PR = cmp && this._eh ? this._ehPrev(this._eh.p, this._eh.off) : null;
@@ -406,7 +407,7 @@ export class EnergyPanels {
       if (cIds.length) cost = { in: tot(sumOf(series(r, R), H.costIn, R.n)), out: H.costOut.length ? tot(sumOf(series(r, R), H.costOut, R.n)) : null };
       else if (rh && SH.cost && H.priced) {
         const ts = row => typeof row.start === 'number' ? row.start : Date.parse(row.start), giH = {}, pH = {};
-        for (const id of H.gridIns) for (const row of rh[id] || []) { const c = row.change || 0; if (c > 0 && c <= 25 && ts(row) >= +R.s && ts(row) < +R.e) giH[ts(row)] = (giH[ts(row)] || 0) + c; }
+        for (const id of H.gridIns) for (const row of rh[id] || []) { const c = row.change || 0; if (inMeter(c, 1) && ts(row) >= +R.s && ts(row) < +R.e) giH[ts(row)] = (giH[ts(row)] || 0) + c; }
         for (const row of (pid && rh[pid]) || []) if (row.mean != null) pH[ts(row)] = row.mean;
         const c = costFromPrice(giH, pH, this._priceNow()); if (c != null) cost = { in: c, out: null };
       }
@@ -415,7 +416,7 @@ export class EnergyPanels {
       if (co2 && rh) {
         const ts = row => typeof row.start === 'number' ? row.start : Date.parse(row.start), hs = Math.round((R.e - R.s) / 3600e3);
         const giH = new Array(hs).fill(0), fH = new Array(hs).fill(null), at = row => Math.floor((ts(row) - R.s) / 3600e3);
-        for (const id of H.gridIns) for (const row of rh[id] || []) { const i = at(row), c = row.change || 0; if (i >= 0 && i < hs && c > 0 && c <= 25) giH[i] += c; }
+        for (const id of H.gridIns) for (const row of rh[id] || []) { const i = at(row), c = row.change || 0; if (i >= 0 && i < hs && inMeter(c, 1)) giH[i] += c; }
         for (const row of rh[co2] || []) { const i = at(row); if (i >= 0 && i < hs && row.mean != null) fH[i] = row.mean; }
         low = lowCarbon(giH, fH, tot(home));
       }
@@ -696,7 +697,7 @@ export class EnergyPanels {
         for (const row of r[id] || []) {
           const t = typeof row.start === 'number' ? row.start : Date.parse(row.start), i = Math.floor((t - day0) / 3e5);
           if (i < 0 || i >= B) continue; const c = row.change || 0;
-          a[i] = c < 0 || c > 3 ? 0 : c * 12000; last = Math.max(last, i); // W; >3 kWh in 5 min = meter reset
+          a[i] = inMeter(c, 5 / 60) ? c * 12000 : 0; last = Math.max(last, i); // W; more than a meter can count = it started over
         }
         for (let i = 0; i <= last; i++) if (a[i] == null) a[i] = 0;  // no row inside the day = nothing counted
         for (let i = last + 1; i <= nowI; i++) a[i] = last >= 0 ? a[last] : null; // steps not compiled yet: hold the last one

@@ -33,6 +33,7 @@ import { ZB_VIEWS, ZB_ALERTS, ZB_LQI_MIN } from './zigbee.js';
 import { kioskConfig, kioskStore, kioskPageEnv, kioskHidesAdmins, kioskTile, KIOSK_DEVICES, KIOSK_TOGGLE } from './kiosk.js';
 import { APPLIANCES, COUNTERTOP, DEFAULT_STYLE, applianceBox, applianceSize } from './appliances.js';
 import { FUELS, fuelOf } from './fireart.js';
+import { hangsOn, isDrape, drapeNow, drapeSet } from './drapes.js';
 import { DEV_KINDS, PIECE_KINDS, devName, rootOf } from './devcard.js';
 import { PIECE_GROUPS, groupPieces, groupsOnce, groupFor, findPieces } from './palette.js';
 import { DOOR_MATERIALS, PIECE_MATERIALS, doorColor, doorMaterial, pieceColor, pieceMaterial, topColor, TOPPED, wallTable } from './doormat.js';
@@ -200,7 +201,7 @@ const PIECE_FIELDS = {
   path: [['surface', sel(SURFACES.map(([v, l]) => [v, l]))], ['w', num()], ['d', num()]], planter: [['fill', sel(SURFACES.map(([v, l]) => [v, l]))], ['h', num()], ['edge', num(0, 0.01, 0.02, 0.4)], ['w', num()], ['d', num()]],
   bench: [['back', sel([...DIR_OPTS, ['none', 'No back']])], ['w', num()], ['d', num()], ['h', num()]], picnic: [['w', num()], ['d', num()]], shed: [['facing', sel(DIR_OPTS)], ['w', num()], ['d', num()], ['h', num()]],
   tv: [['w', num()], ['h', num()], ['y', num()], ['facing', sel(DIR_OPTS)]], lamp: [['h', num()], ['size', num(0, 0.1, 0.3, 3, '×')]],
-  fan: [['radius', num()], ['y', num()]], marker: [['y', num()]], blinds: [['y', num()], ['h', num()]], curtain: [['side', sel([['both', 'Both sides'], ['start', 'One panel, from the start'], ['end', 'One panel, from the end']])], ['y', num()], ['h', num()], ['inset', num(0, 0.01, 0, 0.5)]],
+  fan: [['radius', num()], ['y', num()]], marker: [['y', num()]], curtain: [['side', sel([['both', 'Both sides'], ['start', 'One panel, from the start'], ['end', 'One panel, from the end']])]], // their size: DRAPE_LABELS
   car: [['facing', sel(DIR_OPTS)], ['length', num()], ['width', num()]], vacuum: [['facing', sel(DIR_OPTS)]], tree: [['size', num(0, 0.1, 0.3, 4, '×')]], hedge: [['h', num()]], sprinkler: [['radius', num()]], cylinder: [['radius', num()], ['h', num()], ['y', num()]], ball: [['radius', num()], ['y', num()]],
   stairs: [['axis', sel([['x', 'Along x'], ['z', 'Along z']])], ['reverse', { boolean: {} }], ['mode', sel([['up', 'Up'], ['down', 'Down'], ['split', 'Split']])], ['steps', num(0, 1, 2, 30, '')]],
 };
@@ -217,7 +218,12 @@ const PIECE_LABELS = { material: 'Material', top_material: 'Top material', fuel:
 
 // garden pieces. Clearer labels for their fields and main colour; the palette of an outdoor room starts with them
 const ON_TOP = 'Height above the floor (empty: sits on the counter under it)';
-const GARDEN_LABELS = { table: { material: 'Legs material', style: 'Type', facing: 'Comes out towards' }, ...Object.fromEntries(COUNTERTOP.map(k => [k, { y: ON_TOP }])), dryer: { y: 'Height above the floor (empty: sits on the washing machine under it)' },
+// curtains and blinds: sliders up to the wall height (above it the 3D walls are cut away), showing the size they have now
+const DRAPE_LABELS = { curtain: { y: 'Rod above the floor (at the top of the window, as usual)', h: 'Length, from the rod down (to the floor, as usual)', inset: 'Distance from the wall' },
+  blinds: { y: 'Bottom edge above the floor (at the bottom of the glass, as usual)', h: 'Height (up to the top of the window, as usual)' } };
+const drapeFields = (ty, wallH) => { const m = (k, min, max) => [k, { number: { min, max: r2(max), step: 0.01, mode: 'slider', unit_of_measurement: 'm' } }];
+  return ty === 'curtain' ? [m('y', 0.35, wallH), m('h', 0.3, wallH), m('inset', 0, 0.5)] : [m('y', 0, wallH - 0.15), m('h', 0.1, wallH)]; };
+const GARDEN_LABELS = { ...DRAPE_LABELS, table: { material: 'Legs material', style: 'Type', facing: 'Comes out towards' }, ...Object.fromEntries(COUNTERTOP.map(k => [k, { y: ON_TOP }])), dryer: { y: 'Height above the floor (empty: sits on the washing machine under it)' },
   ...Object.fromEntries(['fridge', 'freezer', 'oven', 'hood', 'coffee', 'fireplace'].map(k => [k, { style: 'Type', ...(k === 'coffee' ? { y: ON_TOP } : {}) }])), planter: { h: 'Height', edge: 'Border thickness', fill: 'Filled with' }, bench: { h: 'Seat height', back: 'Back side' }, shed: { facing: 'Door faces', h: 'Wall height' },
   plant: { kind: 'Kind of plant', stems: 'Stems (more than 1: a clump, palms)', y: 'Raised by (empty: sits on a raised bed by itself)' }, path: { surface: 'Surface' } };
 const MAIN_LABEL = { sofa: 'Color (frame and back)', planter: 'Border color', bench: 'Timber color', picnic: 'Timber color', shed: 'Wall color', plant: 'Leaf color' };
@@ -2948,9 +2954,12 @@ class SweetHomeCardEditor extends HTMLElement {
     const data = { name: f.name || '', entities: ents, badge: f.badge !== false, color: hex2rgb(f[ck]) };
     for (const [k, , d] of parts) data['c_' + k] = hex2rgb(typeof f[k] === 'string' ? f[k] : d);
     for (const [k] of fields) if (f[k] !== undefined) data[k] = f[k];
+    const wallH = N(this._H.wall_height, 1.35), hang = isDrape(f) && f.from && f.to ? hangsOn(this._walls(), [...f.from, ...f.to], this._lvl, wallH) : null; // the window and the wall it hangs on
+    let drape = isDrape(f) ? drapeNow(f, hang, wallH) : null; Object.assign(data, drape);
     if (ty === 'nightstand') { data.lamp = f.lamp !== false; data.drawers ??= 2; }
     if (DEFAULT_STYLE[ty]) data.style ??= DEFAULT_STYLE[ty];
     if (ty === 'table') data.style ??= '';
+    if (ty === 'curtain') data.side ??= 'both';
     if (fields.some(([k]) => k === 'hob')) data.hob ??= 'induction';
     const made = () => `${f.material}|${f.top_material}`, made0 = made(), own = ty === 'table' ? topColor(f) : TOPPED.includes(ty) ? pieceColor(f) : null; // the color it has with none given: shown, not saved
     if (own) { for (const k of ['material', 'top_material']) data[k] = pieceMaterial(f, k)?.[0] || ''; data.color ||= hex2rgb(own); }
@@ -2963,6 +2972,7 @@ class SweetHomeCardEditor extends HTMLElement {
       ...(ty === 'car' && ents.length ? [{ name: 'parked_state', selector: { text: {} } }] : []),
       { name: 'name', selector: { text: {} } },
       ...(fields.length ? [{ type: 'grid', name: '', schema: fields.map(([name, selector]) => ({ name, selector })) }] : []),
+      ...(drape ? drapeFields(ty, wallH).map(([name, selector]) => ({ name, selector })) : []),
       ...(['path', 'stairs', 'vacuum'].includes(ty) ? [] : [{ name: 'color', selector: { color_rgb: {} } }]),
       ...(parts.length ? [{ type: 'grid', name: '', schema: parts.map(([k]) => ({ name: 'c_' + k, selector: { color_rgb: {} } })) }] : []),
       ...(ents.length || ty === 'ac' ? [{ name: 'badge', selector: { boolean: {} } }] : []), // an AC is linked to its room's climate entity even when none is picked
@@ -2974,17 +2984,17 @@ class SweetHomeCardEditor extends HTMLElement {
     head.querySelector('[data-turn]')?.addEventListener('click', () => { turnPiece(f); this._emit(); this._render(); });
     head.querySelector('[data-copy]').addEventListener('click', () => { const c = clone(f); movePiece(c, this._grid * 2, this._grid * 2); r.furniture.push(c); this._fsel = r.furniture.length - 1; this._emit(); this._render(); });
     head.querySelector('[data-delp]').addEventListener('click', () => { r.furniture.splice(this._fsel, 1); this._fsel = null; this._emit(); this._render(); });
-    slot.appendChild(this._form(schema, data, (v, typing) => {
+    const form = this._form(schema, data, (v, typing) => {
       const ids = arr(v.entities).filter(Boolean);
       delete f.entity; delete f.entities;
       if (ids.length === 1) f.entity = ids[0]; else if (ids.length > 1) f.entities = ids;
       if (v.name) f.name = v.name; else delete f.name;
       if (ty === 'car') { const ps = String(v.parked_state ?? '').trim(); if (ps && ids.length) f.parked_state = ps; else delete f.parked_state; } // empty: on, home, parked… count as parked
       const kind0 = f.kind, style0 = f.style || DEFAULT_STYLE[ty];
-      for (const [k] of fields) { if (v[k] !== undefined && v[k] !== '' && v[k] !== null) f[k] = v[k]; else if (['stems', 'material', 'top_material'].includes(k) || (ty === 'table' && k === 'style') || APPLIANCES.includes(ty)) delete f[k]; } // cleared: back to the default
+      for (const [k] of fields) { if (v[k] !== undefined && v[k] !== '' && v[k] !== null) f[k] = v[k]; else delete f[k]; } // cleared: back to the default
+      if (f.side === 'both') delete f.side; // the usual
+      if (drape) { drapeSet(f, drape, v, hang, wallH); drape = drapeNow(f, hang, wallH); if (Object.keys(drape).some(k => v[k] !== drape[k])) form.data = { ...v, ...drape }; } // moving the rod also moves the length's slider
       if (ty === 'fireplace') { if (!f.lit) delete f.lit; if (f.fuel === fuelOf({ style: style0 })) delete f.fuel; } // kept only when it is not the type's own
-      if (ty === 'plant' && (v.y === undefined || v.y === '' || v.y === null)) delete f.y; // cleared: back to sitting on the ground or a raised bed
-      for (const k of ['plug', 'power']) if (fields.some(([n]) => n === k) && !v[k]) delete f[k]; // a cleared entity is gone
       const hx = rgb2hex(v.color); if (hx && (hx !== own || (typeof f[ck] === 'string' && hex2rgb(f[ck])))) { if (hx === own) delete f[ck]; else f[ck] = hx; }
       for (const [k, , d] of parts) { const c = rgb2hex(v['c_' + k]); if (c && (c !== d || typeof f[k] === 'string')) f[k] = c; } // the other parts' colours
       if (v.badge === false && (ids.length || ty === 'ac')) f.badge = false; else delete f.badge;
@@ -2994,7 +3004,8 @@ class SweetHomeCardEditor extends HTMLElement {
       const relink = (ids.length > 0) !== (ents.length > 0) || (APPLIANCES.includes(ty) && f.style !== style0) || (ty === 'plant' && f.kind !== kind0) || made() !== made0 || other; // another material: its color; a new kind of plant redraws the form (Stems for a palm)
       this._emit(typing);
       if (relink) this._render(); else { const svg = this.querySelector('.sh-plan'); if (svg) this._drawPlan(svg); this._colourCodes(slot, f, mainLabel, own); } // a picked colour shows its code
-    }, { ...PIECE_LABELS, ...(GARDEN_LABELS[ty] || {}), parked_state: carState != null ? t('State that means parked (empty: on, home, parked…; the sensor reads “{0}” now)', carState) : 'State that means parked (empty: on, home, parked…)', entities: ty === 'car' ? 'Car sensor (shows the car while it is parked)' : ty === 'sprinkler' ? 'Valve or switch (sprays water while it is on)' : 'Linked entities (tap the piece in 3D to control them)', badge: 'Show a badge over it in 3D', ...(ty === 'nightstand' ? { facing: 'Drawers face', entities: 'Linked entities (a light makes its lamp glow)' } : {}), ...(ty === 'tv' ? { facing: 'Screen faces' } : {}), ...(ENT_LABEL[ty] ? { entities: ENT_LABEL[ty] } : {}), ...(ty === 'ac' ? { facing: 'Blows towards', style: 'Type', entities: 'Climate entity (empty: the room\'s own)' } : {}), ...(ty === 'charger' ? { entities: 'Linked entities (tap the phone in 3D to control them)' } : {}), ...(f.plug && !f.power ? { power: this._reg.powerOf(f.plug) ? t('Charger power sensor (empty: uses {0})', this._reg.name(this._reg.powerOf(f.plug))) : 'Charger power sensor (none found: the phone shows while the plug is on)' } : {}), color: mainLabel, ...Object.fromEntries(parts.map(([k, l]) => ['c_' + k, l])) }, true));
+    }, { ...PIECE_LABELS, ...(GARDEN_LABELS[ty] || {}), parked_state: carState != null ? t('State that means parked (empty: on, home, parked…; the sensor reads “{0}” now)', carState) : 'State that means parked (empty: on, home, parked…)', entities: ty === 'car' ? 'Car sensor (shows the car while it is parked)' : ty === 'sprinkler' ? 'Valve or switch (sprays water while it is on)' : 'Linked entities (tap the piece in 3D to control them)', badge: 'Show a badge over it in 3D', ...(ty === 'nightstand' ? { facing: 'Drawers face', entities: 'Linked entities (a light makes its lamp glow)' } : {}), ...(ty === 'tv' ? { facing: 'Screen faces' } : {}), ...(ENT_LABEL[ty] ? { entities: ENT_LABEL[ty] } : {}), ...(ty === 'ac' ? { facing: 'Blows towards', style: 'Type', entities: 'Climate entity (empty: the room\'s own)' } : {}), ...(ty === 'charger' ? { entities: 'Linked entities (tap the phone in 3D to control them)' } : {}), ...(f.plug && !f.power ? { power: this._reg.powerOf(f.plug) ? t('Charger power sensor (empty: uses {0})', this._reg.name(this._reg.powerOf(f.plug))) : 'Charger power sensor (none found: the phone shows while the plug is on)' } : {}), color: mainLabel, ...Object.fromEntries(parts.map(([k, l]) => ['c_' + k, l])) }, true);
+    slot.appendChild(form);
     this._colourCodes(slot, f, mainLabel, own);
   }
   // The piece's colours as hex codes: typed or pasted in, copied one by one, or all copied and pasted onto another piece

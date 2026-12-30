@@ -122,10 +122,16 @@ export const nestDevices = devs => {
   for (const r of roots) walk(r, 0);
   return { list: out, roots: roots.map(r => r.id), parentOf };
 };
+// the most a home's own meters (grid, solar, battery) can really count in a row of `hrs` hours (kWh): more is a meter starting
+// over, whose whole reading arrives at once. 100 kWh an hour is more than any home's connection carries (3 × 63 A: 43, 200 A in
+// the US: 48), so a car charger, a heat pump and an oven together still count.
+export const meterMax = hrs => 100 * hrs;
+export const inMeter = (v, hrs) => v > 0 && v <= meterMax(hrs);
 // the most a device can really have used in a row of `hrs` hours (kWh): more is its meter starting over, not use. Up to 5 kWh an
 // hour always counts; above that (a car charger, a big heater) only up to what the whole home used then (`home`, with a margin
-// as meters report at different moments), and never above 25 an hour. `own` = the limit set for the device, which wins.
-export const devLimit = (own, hrs, home) => own ? own * hrs : Math.max(5 * hrs, Math.min(25 * hrs, home > 0 ? home * 1.1 + 0.5 * hrs : Infinity));
+// as meters report at different moments), or 25 an hour when the home's use is not known. `own` = the limit set for the device,
+// which wins.
+export const devLimit = (own, hrs, home) => own ? own * hrs : Math.max(5 * hrs, home > 0 ? Math.min(meterMax(hrs), home * 1.1 + 0.5 * hrs) : 25 * hrs);
 
 // a device's own part in a stack (chart): its use less what its picked sub-devices show on their own
 export const ownPart = (v, kidsShown) => Math.max(0, v - kidsShown.reduce((a, b) => a + b, 0));

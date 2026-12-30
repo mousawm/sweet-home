@@ -122,8 +122,8 @@ export function buildAppliance(T, M, f, { wallH = 1.35, color }) {
     for (const s of [-1, 1]) { const o = s * (len / 2 - 0.03); bx(x + (up ? 0 : o), y + (up ? o : 0) - 0.007, z + 0.012, 0.014, 0.014, 0.026, chrome, to); }
   };
   // a hob on a surface at y: black glass with four zones, or burners under grates
-  const hob = (y, w, d, gas) => {
-    bx(0, y, 0, w, 0.014, d, gas ? M(0x2a2f37, { r: 0.35, m: 0.5 }) : black); const t = y + 0.014, zone = lit(gas ? 0x3a414c : 0x20252e, gas ? 0x3b82f6 : 0xff3b1f, gas ? 1.1 : 1.4, { r: 0.4 });
+  const hob = (y, w, d, gas, own) => { // own: the plate's own color (a cooktop's)
+    bx(0, y, 0, w, 0.014, d, own != null ? M(own, gas ? { r: 0.35, m: 0.5 } : { r: 0.12, m: 0.2 }) : gas ? M(0x2a2f37, { r: 0.35, m: 0.5 }) : black); const t = y + 0.014, zone = lit(gas ? 0x3a414c : 0x20252e, gas ? 0x3b82f6 : 0xff3b1f, gas ? 1.1 : 1.4, { r: 0.4 });
     for (const [sx, sz, r] of [[-1, -1, 0.17], [1, -1, 0.13], [-1, 1, 0.13], [1, 1, 0.17]]) {
       const x = sx * w * 0.235, z = sz * d * 0.23 - 0.01, R = r * Math.min(w, d + 0.08);
       if (gas) {
@@ -196,7 +196,7 @@ export function buildAppliance(T, M, f, { wallH = 1.35, color }) {
     if (!built) { bx(0, y0 + 0.055, fz + 0.002, W - 0.008, foot - 0.062, 0.028, body); hob(y0 + H, W, D, f.hob === 'gas'); }
     out.light = { x: 0, y: 0.012, z: fz + 0.28, r: 0.45, color: 0xff8a3d };
   } else if (f.type === 'cooktop') {
-    const t = hob(y0, W, D, f.hob === 'gas');
+    const t = hob(y0, W, D, f.hob === 'gas', steel ? null : color);
     if (f.hob === 'gas') for (let i = 0; i < 4; i++) cy(W * (-0.15 + i * 0.1), t, fz - 0.035, 0.013, 0.02, chrome); else bx(0, t, fz - 0.03, W * 0.22, 0.0015, 0.018, M(0x475569, { r: 0.4 }));
   } else if (f.type === 'hood') {
     const strip = lit(0xe5e7eb, 0xffdf9e, 1.5), top = Math.max(y0 + 0.16, wallH), slim = f.style === 'slim';

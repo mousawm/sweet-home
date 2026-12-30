@@ -17,6 +17,7 @@ import { cameraSensors } from './cameras.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
+import { hangsOn } from './drapes.js';
 import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './devcard.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
@@ -1152,6 +1153,8 @@ export function buildModel(cfg = {}, hass) {
   }
   placeAppliances(furniture); // a kettle on its counter, a range as high as the one it is in…
   furniture.forEach((f, i) => { f.idx = i; f.level = f.room ? lvOfRoom[f.room] ?? lvOf(f.level) : lvOf(f.level); if (!Array.isArray(f.entities)) f.entities = furnEntities(f); });
+  // curtains and blinds: the window (its glass) and the wall they hang on, for their place and size
+  for (const f of furniture) if (['curtain', 'blinds'].includes(f.type)) f.hang = hangsOn(walls, [num(f.x0, 0), num(f.z0, 0), num(f.x1, 1), num(f.z1, 0)], f.level, wallH);
   for (const r of rooms) r.furnEnts = furniture.filter(f => f.room === r.id).flatMap(f => f.entities);
   // where each light goes (exact points shifted like the rest of the plan); hanging lights go over the room's tables
   for (const r of rooms) {
