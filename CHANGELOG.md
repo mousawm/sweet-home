@@ -6,8 +6,10 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- 3D home: a thermostat or an extractor fan on an outside wall is no longer sunk into the wall.
 
 ### Changed
+- 3D home: an extractor fan also shows its other side. In an outside wall it has a vent outside, with its blades turning and the air blowing out; one in the ceiling blows up. In a wall to another room no air comes out there.
 
 ### Added
 

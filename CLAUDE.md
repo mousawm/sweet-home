@@ -98,7 +98,7 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   its list). `src/fireart.js` draws that state: the 3D piece (`buildFireplace`, moved each frame by `tendFire`: flames are a small shader) and the card's
   picture (`fireArt`, SVG; it moves with `.firesvg` in styles.js). `src/panels/fireplace.js`: its part of the device card (`_fireBits`) and `_fireOf`, a piece's state.
 - `src/gadgets.js`: the home's other devices with a piece of their own (`radiator`, `thermostat`, `speaker`, `purifier`… `aquarium`, `desk`) and who is in a bed:
-  their sizes and places (on a wall, on a table, on a desk that moves), what each of their entities is for (`gadgetRoles`), and how each looks now
+  their sizes and places (on a wall: `wallBehind`, which wall it is, how thick, and what is on its other side; on a table, on a desk that moves), what each of their entities is for (`gadgetRoles`), and how each looks now
   (`gadgetState`, `bedState`; pure, unit-tested). `src/gadgetart.js`: their 3D shapes, moved each frame by `step(state, t, dt)`, which says whether it still
   moves (an idle piece must not); scene.js places them (`gads`). `src/panels/gadget.js`: their part of the device card (`_gadBits`, the thermostat's dial `_gadDial`),
   their words (`_gadSay`) and their badge in 3D (`_gadTag`). Their pictures on the card are in `src/devart.js`.

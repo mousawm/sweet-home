@@ -2482,5 +2482,12 @@ test('stairs that turn: every step inside its box, higher one after the other, a
   const room = s => buildModel({ house: { rooms: [{ name: 'Stairs', rects: [[0, 0, 2, 3]], stairs: s }, { name: 'Stairs', id: 'up', level: 1, rects: [[0, 0, 2, 3]], stairs: s }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} }).furniture.filter(x => x.type === 'stairs');
   const [lo, up] = room({ shape: 'u', turn: 'left', rail: 'glass' }); assert.deepEqual([lo.shape, lo.turn, lo.rail, lo.mode, up.mode, lo.steps], ['u', 'left', 'glass', 'up', 'down', 12]); assert.equal(turns(room(true)[0]), false, 'a plain flight stays as it was');
 });
+// what hangs on a wall: its back on the wall's face (an outer wall is thicker), and an extractor's way out only where the other side is outside
+test('a thermostat and an extractor on their wall: how far they come out of it, and where an extractor blows', () => {
+  const M = buildModel({ house: { rooms: [{ name: 'Bath', rects: [[0, 0, 4, 3]], furniture: [{ type: 'extractor', x: 1, z: 0.1, facing: 's' }, { type: 'extractor', x: 1, z: 2.9, facing: 'n' }, { type: 'extractor', x: 3.9, z: 1.5, facing: 'w' }, { type: 'thermostat', x: 0.085, z: 1.5, facing: 'e' }, { type: 'thermostat', x: 2, z: 1.5, facing: 's' }, { type: 'extractor', x: 2, z: 1.5, style: 'ceiling' }] }, { name: 'Bedroom', rects: [[0, 3, 4, 6]] }, { name: 'Terrace', rects: [[4, 0, 7, 3]] }] } }, hass);
+  const at = v => (v == null ? v : Math.round(v * 100) / 100), [outer, inner, terrace, th, loose, ceiling] = M.furniture.filter(f => ['extractor', 'thermostat'].includes(f.type)).map(f => f.mount && [at(f.mount.push), at(f.mount.out)]);
+  assert.deepEqual(outer, [0.05, 0.26], 'an outer wall: on its face, its vent on the outside'); assert.deepEqual(inner, [0, null], 'a wall to another room: no way out');
+  assert.deepEqual(terrace, [0, 0.16], 'a wall to a terrace: it blows out there'); assert.equal(th[0], 0.05, 'a thermostat comes out of a thick wall'); assert.deepEqual([loose, ceiling], [undefined, undefined], 'on no wall, or in the ceiling: where it is');
+});
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');

@@ -174,7 +174,7 @@ furniture:
 | `speaker` | `x z w d h y facing style color entity`: `style` is `tower` (floor-standing, the default) or `smart` (a small one, for a table); its cones and sound rings move with the volume while it plays |
 | `purifier` | `x z w d h color entity`: its ring shows the air in green, amber or red, and air rises from it while it runs |
 | `humidifier`, `dehumidifier` | `x z w d h y color entity` (a dehumidifier has a `facing`): mist, or drops, while it runs, and the water in its tank |
-| `extractor` | `x z y facing style color entity`: an extractor fan in the `wall` (default) or the `ceiling`; draws the air (and the steam) in while it runs |
+| `extractor` | `x z y facing style color entity`: an extractor fan in the `wall` (default) or the `ceiling`; draws the air (and the steam) in while it runs, and blows it out on the other side: outside, for a fan in an outside wall (its vent shows there), or above, for one in the ceiling |
 | `ventilation` | `x z w d h y facing color entity`: a heat recovery unit; its two fans and the air through it move at its speed |
 | `pedestal`, `wallfan` | `x z h y facing color entity`: a fan on a stand or on the wall; its blades turn at its speed and its head swings while it oscillates |
 | `desk` | `x z w d h facing monitor color entity`: a standing desk whose top is at its real height (a height sensor, a number or a cover). What stands on it goes up and down with it; `monitor: false`: no screen. `h`: its height with nothing linked |

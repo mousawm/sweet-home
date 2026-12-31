@@ -59,6 +59,24 @@ export function onDesks(pieces) {
     if (d) f.onDesk = d.idx;
   }
 }
+// the wall a piece hangs on (behind its back), in walls [x1, z1, x2, z2, type, (level), (its own look)]; `room(x, z)`: the room there.
+// `push`: how far it comes forward, so its back is on the wall's face and not inside it (an outer wall is thicker); `out`: when the
+// other side of that wall is outside, how far that side is behind the piece (an extractor's vent goes there); null when it hangs on none
+export function wallBehind(f, walls, room) {
+  if (!ON_WALL.includes(f.type) || f.style === 'ceiling' || f.x == null || f.z == null) return null;
+  const [ox, oz] = { n: [0, 1], e: [-1, 0], w: [1, 0] }[f.facing] || [0, -1]; let W = null; // (ox, oz): towards its back
+  for (const [x1, z1, x2, z2, type, level, look] of walls || []) {
+    if (['fence', 'rail', 'kerb'].includes(type) || (f.level != null && typeof level === 'number' && level !== f.level)) continue;
+    const dx = x2 - x1, dz = z2 - z1, q = ox * dz - oz * dx; if (Math.abs(q) < 1e-6) continue; // it runs the way the piece faces
+    const t = ((x1 - f.x) * dz - (z1 - f.z) * dx) / q, u = ((x1 - f.x) * oz - (z1 - f.z) * ox) / q; // how far to the wall, and where along it
+    if (t < -0.12 || t > 0.5 || u < 0 || u > 1 || (W && W.t <= t)) continue;
+    const L = Math.hypot(dx, dz), nx = -dz / L * 0.3, nz = dx / L * 0.3, mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+    W = { t, half: type === 'glass' ? 0.035 : look && type !== 'win' ? 0.05 : room(mx + nx, mz + nz) && room(mx - nx, mz - nz) ? 0.06 : 0.11 }; // as thick as scene.js draws it
+  }
+  if (!W) return null;
+  const [w, d] = gadgetBox(f), deep = f.facing === 'e' || f.facing === 'w' ? w : d, push = Math.max(0, W.half - (W.t - deep / 2)), there = room(f.x + ox * (W.t + 0.3), f.z + oz * (W.t + 0.3));
+  return { push, out: there && !there.outdoor ? null : W.t + W.half + push };
+}
 export const deskH = f => num(f.h, SIZE.desk[2]);
 
 /* ---------------- what each entity is for ---------------- */

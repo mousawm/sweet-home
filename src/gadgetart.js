@@ -56,7 +56,7 @@ export function gadgetArt(T, { few = false, calm = false, say = x => x } = {}) {
     const m = new T.Mesh(new T.PlaneGeometry(w, d), new T.MeshBasicMaterial({ map: soft, color, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
     if (!wall) m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); g.add(m); return m;
   }
-  // moving air, mist or bubbles: soft dots that start at from() and go with vel(); step(dt, k, speed): k (0..1) is how much there is
+  // moving air, mist or bubbles: soft dots that start at from() and go with vel(where, how long it lasts); step(dt, k, speed): k (0..1) is how much there is
   function flow(g, count, { color = 0xffffff, size = 0.07, life = 1.6, from, vel, curl = 0, peak = 0.7 }) {
     dot ||= radial([[0, 1], [0.35, 0.75], [1, 0]]);
     const n = Math.max(4, Math.round(count * (few ? 0.55 : 1))), P = new Float32Array(n * 3), C = new Float32Array(n * 3), a = Array.from({ length: n }, (_, i) => ({ t: 1 + i / n, v: [0, 0, 0], l: life, s: Math.random() * 9 })), base = new T.Color(color), geo = new T.BufferGeometry();
@@ -67,7 +67,7 @@ export function gadgetArt(T, { few = false, calm = false, say = x => x } = {}) {
       const d = Math.min(dt, 0.12); let left = false;
       for (let i = 0; i < n; i++) {
         const p = a[i], j = i * 3; p.t += (d / p.l) * speed;
-        if (p.t >= 1 && i < n * k) { const f = from(); P[j] = f[0]; P[j + 1] = f[1]; P[j + 2] = f[2]; p.v = vel(f); p.l = life * rnd(0.7, 1.3); p.t = p.t > 2 ? 0 : (p.t - 1) % 1; if (!warm) { p.t = Math.random(); for (let q = 0; q < 3; q++) P[j + q] += p.v[q] * p.t * p.l; } }
+        if (p.t >= 1 && i < n * k) { const f = from(); P[j] = f[0]; P[j + 1] = f[1]; P[j + 2] = f[2]; p.l = life * rnd(0.7, 1.3); p.v = vel(f, p.l); p.t = p.t > 2 ? 0 : (p.t - 1) % 1; if (!warm) { p.t = Math.random(); for (let q = 0; q < 3; q++) P[j + q] += p.v[q] * p.t * p.l; } }
         if (p.t < 1) { left = true; const w = curl * Math.sin(p.s + p.t * 6); P[j] += (p.v[0] + w) * d * speed; P[j + 1] += p.v[1] * d * speed; P[j + 2] += p.v[2] * d * speed; }
         const al = p.t < 1 ? Math.sin(Math.PI * clamp(p.t)) * peak : 0; C[j] = base.r * al; C[j + 1] = base.g * al; C[j + 2] = base.b * al;
       }
@@ -164,14 +164,23 @@ export function gadgetArt(T, { few = false, calm = false, say = x => x } = {}) {
     const drop = flow(k.g, 8, { color: 0x7dd3fc, size: 0.05, life: 0.7, peak: 1, from: () => [rnd(-0.08, 0.08), 0.33 * q, D / 2 + 0.012], vel: () => [0, -0.3, 0] }); let on = 0, lv = 0;
     return done(k, { top: H + 0.03, step(s, t, dt) { on = k.ease(on, s.on ? 1 : 0, dt); lv = k.ease(lv, s.tank / 100, dt); led.emissive.set(s.tankBad ? 0xfb7185 : 0x34d399); led.emissiveIntensity = s.tankBad ? 1.6 : on * 1.6; w.scale.y = clamp(lv, 0.02); w.position.y = (0.09 + 0.125 * w.scale.y) * q; const g = s.on ? 1 : 0, a = inn.step(dt, g), b = out.step(dt, g), c = drop.step(dt, g); return { slow: a || b || c }; } });
   };
-  B.extractor = (f, { color, box: [W0, D], wallH }) => { // in the wall, or lying in the ceiling: it draws the steam in
+  B.extractor = (f, { color, box: [W0, D], wallH }) => { // in the wall, or lying in the ceiling: it draws the steam in, and blows it out behind
     const k = kit(), up = f.style === 'ceiling', W = up ? W0 : gadgetH(f, wallH), R = W * 0.36, q = W / 0.42, body = M(color, { r: 0.4 }), led = k.lit(0x1e293b, 0x34d399), c = k.group(0, up ? 0 : W / 2, up ? 0 : -D / 2); if (up) c.rotation.x = -Math.PI / 2;
     k.soft(0, -W / 2, 0.02, W, W, 0.045, 0.04 * q, body, c); k.disc(0, 0, 0.042, R + 0.012, 0.012, M(0x0b1020, { r: 0.9 }), c); k.ring(0, 0, 0.05, R + 0.012, 0.013, chrome, c);
     const b = blades(k, c, 7, R - 0.01, M(0xb8c4d3, { r: 0.35, m: 0.2 }), 0.054); k.disc(0, 0, 0.062, 0.035 * q, 0.02, body, c); for (const a of [0, Math.PI / 2]) { const m = k.box(0, -0.003, 0.075, R * 2, 0.006, 0.006, body, c); m.rotation.z = a; }
     k.box(W * 0.38, -W * 0.44, 0.045, 0.02, 0.01, 0.004, led, c);
+    // its other side, seen from behind: a vent with the same blades, on the outside of an outer wall (`mount.out`: how far that is), a duct between the two
+    let b2 = null; const out = f.mount?.out, far = out != null ? Math.max(0.02, out - D / 2) : 0;
+    if (!up) {
+      const o = k.group(0, 0, -far, c), S = W * 0.94; o.rotation.y = Math.PI; if (far > 0.03) k.soft(0, -S * 0.45, -far / 2, S * 0.9, S * 0.9, far, 0.03 * q, M(0xaeb9c7, { r: 0.35, m: 0.15 }), o);
+      k.soft(0, -S / 2, 0.012, S, S, 0.022, 0.04 * q, body, o); k.disc(0, 0, 0.02, R + 0.004, 0.012, M(0x0b1020, { r: 0.9 }), o); k.ring(0, 0, 0.026, R + 0.004, 0.011, chrome, o);
+      b2 = blades(k, o, 7, R - 0.014, M(0xb8c4d3, { r: 0.35, m: 0.2 }), 0.03); k.disc(0, 0, 0.038, 0.035 * q, 0.016, body, o); for (const a of [0, Math.PI / 2]) { const m = k.box(0, -0.003, 0.048, R * 2, 0.006, 0.006, body, o); m.rotation.z = a; }
+    }
     // the air comes from the room: in front of a wall's, from below for one in the ceiling
-    const side = up ? -1 : 1, air = flow(c, 60, { color: 0xcfe9ff, size: 0.06, life: 1.5, peak: 0.62, from: () => { const [x, y] = around(0.1, 0.55); return [x, y - (up ? 0 : 0.12), side * rnd(0.6, 0.95)]; }, vel: p => [-p[0] * 0.62, -p[1] * 0.62, -p[2] * 0.64] }); let on = 0;
-    return done(k, { top: up ? 0.08 : W, step(s, t, dt) { on = k.ease(on, s.on ? 1 : 0, dt, 2); if (!calm) b.rotation.z -= dt * on * (6 + s.speed * 0.16); led.emissiveIntensity = on * 1.8; const a = air.step(dt, s.on ? 0.35 + s.speed / 150 : 0, 0.6 + s.speed / 80); return { alive: a || (!calm && on > 0) }; } });
+    const side = up ? -1 : 1, air = flow(c, 60, { color: 0xcfe9ff, size: 0.06, life: 1.5, peak: 0.62, from: () => { const [x, y] = around(0.1, 0.55); return [x, y - (up ? 0 : 0.12), side * rnd(0.6, 0.95)]; }, vel: (p, l) => [-p[0] * 0.92 / l, -p[1] * 0.92 / l, (side * 0.05 - p[2]) / l] }); let on = 0; // each dot ends at the blades
+    // …and it leaves behind: outside for a fan in an outer wall, above for one in the ceiling; into another room, nothing (it goes in a duct)
+    const gone = up || out != null ? flow(c, 45, { color: 0xe6f2ff, size: 0.07, life: 1.5, curl: 0.05, peak: 0.6, from: () => { const [x, y] = around(0.02, R * 0.85); return [x, y, up ? 0.08 : -far - 0.06]; }, vel: p => [p[0] * 1.1, p[1] * 0.8 + (up ? 0 : 0.1), -side * rnd(0.45, 0.8)] }) : null;
+    return done(k, { top: up ? 0.08 : W, step(s, t, dt) { on = k.ease(on, s.on ? 1 : 0, dt, 2); if (!calm) b.rotation.z -= dt * on * (6 + s.speed * 0.16); if (b2) b2.rotation.z = -b.rotation.z; led.emissiveIntensity = on * 1.8; const n = s.on ? 0.35 + s.speed / 150 : 0, v = 0.6 + s.speed / 80, a = air.step(dt, n, v), e = gone?.step(dt, n, v); return { alive: a || e || (!calm && on > 0) }; } });
   };
   B.ventilation = (f, { color, box: [W, D], y = 0, wallH }) => { // a heat recovery unit: stale air out, fresh air in, through one exchanger
     const k = kit(), H = gadgetH(f, wallH), q = W / 0.72, led = k.lit(0x1e293b, 0x34d399), tube = M(0xaeb9c7, { r: 0.35, m: 0.15 }), warm = k.lit(0x7c3f1d, 0xff8a3d), cold = k.lit(0x1d4a7c, 0x60a5fa), up = Math.max(0.12, wallH - y - H);

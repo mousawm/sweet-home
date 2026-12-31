@@ -18,7 +18,7 @@ import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
 import { hangsOn } from './drapes.js';
-import { bedSensors, onDesks, placeGadgets } from './gadgets.js';
+import { bedSensors, onDesks, placeGadgets, wallBehind } from './gadgets.js';
 import { stairWell, turns } from './stairs.js';
 import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './devcard.js';
 
@@ -1169,6 +1169,7 @@ export function buildModel(cfg = {}, hass) {
   placeAppliances(furniture); // a kettle on its counter, a range as high as the one it is in…
   furniture.forEach((f, i) => { f.idx = i; f.level = f.room ? lvOfRoom[f.room] ?? lvOf(f.level) : lvOf(f.level); if (!Array.isArray(f.entities)) f.entities = furnEntities(f); });
   onDesks(furniture); // what goes up and down with a desk
+  for (const f of furniture) { const on = wallBehind(f, walls, (x, z) => rooms.find(r => r.level === f.level && inRoom(r.rects, r.poly, x, z))); if (on) f.mount = on; } // what hangs on a wall: that wall
   for (const f of furniture) if (f.type === 'bed') f.occ = !!bedSensors(f, id => R.states[id]);
   // curtains and blinds: the window (its glass) and the wall they hang on, for their place and size
   for (const f of furniture) if (['curtain', 'blinds'].includes(f.type)) f.hang = hangsOn(walls, [num(f.x0, 0), num(f.z0, 0), num(f.x1, 1), num(f.z1, 0)], f.level, wallH);

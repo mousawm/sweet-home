@@ -1019,7 +1019,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     // the devices of gadgets.js (radiator, speakers, fans, a desk that goes up and down…) and who is in a bed
     const TURN = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }, art = gadgetArt(T, { few: COARSE || !!this.lite, calm: CALM, say: tr });
     const gadget = (f, rm, A, ang, y = 0) => {
-      const [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)); A.g.position.set(gx, y, gz); A.g.rotation.y = ang; this._at().add(A.g);
+      const [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), p = f.mount?.push || 0; A.g.position.set(gx + Math.sin(ang) * p, y, gz + Math.cos(ang) * p); A.g.rotation.y = ang; this._at().add(A.g); // `push`: on its wall's face
       for (const m of A.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
       this.gads.push({ f, A, y, S: this.card._gadOf(f) }); return A;
     };
