@@ -140,6 +140,7 @@ export function morph(oldP, newP, skip) {
     const o = oldK[i];
     if (!o) { oldP.appendChild(n); return; }
     if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { oldP.replaceChild(n, o); return; }
+    if (o === skip && o.classList?.contains('dial')) return; // a thermostat's dial being turned (panels/gadget.js)
     if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
     if (o.tagName === 'IMG' && o.dataset.cam) { if (o.dataset.cam !== n.dataset.cam) oldP.replaceChild(n, o); return; }
     if (o.dataset?.live) { if (o.dataset.live !== n.dataset.live) oldP.replaceChild(n, o); return; }

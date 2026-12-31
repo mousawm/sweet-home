@@ -277,6 +277,23 @@ try {
   check('a fireplace lights the room in its flame\'s color, and nothing when it is out', red.r - red.b > out.r - out.b + 6 && blue.b - blue.r > out.b - out.r + 6, JSON.stringify({ out, red, blue }));
   check('no page errors (fireplace)', !p.errors.length, p.errors.join(' | '));
   await p.close();
+
+  // a radiator warms from white to coral as its valve opens, and an aquarium shines in its light's colour
+  p = await open('?config=demo&card=3d');
+  await p.evaluate(() => { card.style.cssText = 'display:block;height:560px'; card.layout = 'grid'; });
+  const warm = async (valve, on) => {
+    await p.evaluate(async ([valve, on]) => {
+      if (!card._config.house.rooms.some(r => r.name === 'Den')) card.setConfig({ ...card._config, christmas: 'off', house: { rooms: [{ name: 'Den', rects: [[0, 0, 4, 3]], furniture: [{ type: 'radiator', x: 1.1, z: 0.15, w: 1.6, facing: 's', entity: 'sensor.valve' }, { type: 'aquarium', x: 3, z: 0.4, facing: 's', entity: 'light.tank' }] }] } });
+      const h = window.hassObj, st = (entity_id, state, attributes) => ({ entity_id, state, attributes, last_changed: '', last_updated: '' }); card.hass = { ...h, states: { ...h.states, 'sensor.valve': st('sensor.valve', String(valve), { unit_of_measurement: '%' }), 'light.tank': st('light.tank', on ? 'on' : 'off', { brightness: 255, rgb_color: [0, 90, 255], color_mode: 'rgb', supported_color_modes: ['rgb'] }) } };
+    }, [valve, on]);
+    await p.waitForFunction(() => Object.values(card._three?.rooms || {}).some(R => R.r.name === 'Den') && card._three.gads.length === 2, null, { timeout: 30000 });
+    await p.waitForTimeout(1500); await p.evaluate(() => { const S = card._three; for (const o of [S.goal, S.orbit]) Object.assign(o, { theta: 0, phi: 0.95, radius: 4.2 }); S._dirty = true; }); await p.waitForTimeout(2500);
+    const v = await rectOf(p, '#viewport'), third = v.width / 3, half = i => ({ ...v, x: v.x + third * (i ? 1.55 : 0.4), width: third }); return [await pixels(p, half(0)), await pixels(p, half(1))];
+  };
+  const cold = await warm(0, false), hot = await warm(100, true), warmth = x => x.r - x.b;
+  check('a radiator turns warm as its valve opens; an aquarium lights up blue', warmth(hot[0]) > warmth(cold[0]) + 2 && warmth(hot[1]) < warmth(cold[1]) - 2, JSON.stringify({ cold, hot }));
+  check('no page errors (radiator, aquarium)', !p.errors.length, p.errors.join(' | '));
+  await p.close();
   }
 } finally { await browser.close(); server.close(); }
 

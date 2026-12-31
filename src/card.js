@@ -29,6 +29,7 @@ import { CarPanels } from './panels/car.js';
 import { StartViewPanels } from './panels/startview.js';
 import { DevicePanels } from './panels/device.js';
 import { FirePanels } from './panels/fireplace.js';
+import { GadgetPanels } from './panels/gadget.js';
 import { tabsHiddenFor } from './usertabs.js';
 import { SafetyPanels } from './panels/safety.js';
 import { ReplayPanels } from './panels/replay.js';
@@ -524,7 +525,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!this._wired) {
     this._wired = true;
     this._longPress();
-    this._spkInput();
+    this._spkInput(); this._gadInput();
     this.shadowRoot.addEventListener('click', e => this._onClick(e));
     this.shadowRoot.addEventListener('pointerdown', e => { this._viewSrc(e.target); this._voTouch(); this._svTouch(); }, true); // view only: where the tap was; each tap keeps it unlocked
     this.shadowRoot.addEventListener('keydown', e => this._viewSrc(e.target), true);
@@ -929,7 +930,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._ha) html = haInline(html); // the Home Assistant theme: inline colours in its colours
     if (box._html === html) return; box._html = html;
     const tpl = document.createElement('template'); tpl.innerHTML = html;
-    if (!box.firstChild) box.replaceChildren(tpl.content); else morph(box, tpl.content, /^(rename:|rnbadge:|rprange)/.test(this._info) ? this._dragging : null); // keeps the name being typed
+    if (!box.firstChild) box.replaceChildren(tpl.content); else morph(box, tpl.content, /^(rename:|rnbadge:|rprange)/.test(this._info) || this._dragging?.matches?.('.dial') ? this._dragging : null); // keeps the name being typed, the dial being turned
   }
   // While a popup sheet is open the page behind it must not scroll: a drag / wheel on the
   // dimmed backdrop does nothing, and one inside the sheet only scrolls the sheet (overscroll-behavior:contain
@@ -1632,7 +1633,7 @@ export class SweetHomeCard extends HTMLElement {
 }
 
 // the panels and tools, kept in src/panels/: their methods become the card's own
-for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, SafetyPanels, ReplayPanels])
+for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, GadgetPanels, SafetyPanels, ReplayPanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
 // every method of the card and the scene works on its own instance's model, and in its language (several cards / the editor preview:

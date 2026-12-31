@@ -83,6 +83,9 @@ function act(domain, service, data = {}) {
   for (const id of [].concat(data.entity_id || [])) {
     const st = states[id]; if (!st) continue; const d = id.split('.')[0], [on, off] = ON[d] || ['on', 'off'], is = st.state !== off && !['off', 'idle', 'closed', 'docked'].includes(st.state);
     if (service === 'toggle' || service === 'media_play_pause') put(id, is ? off : on);
+    else if (service === 'press') press(id);
+    else if (service === 'oscillate') put(id, null, { oscillating: data.oscillating }); else if (service === 'set_percentage') put(id, data.percentage ? 'on' : 'off', { percentage: data.percentage }); else if (service === 'set_humidity') put(id, null, { humidity: data.humidity });
+    else if (service === 'set_preset_mode') put(id, null, { preset_mode: data.preset_mode }); else if (service === 'set_mode') put(id, null, { mode: data.mode }); else if (/media_(next|previous)_track/.test(service)) put(id, 'playing', { media_title: TRACKS[(TRACKS.indexOf(st.attributes.media_title) + (service === 'media_next_track' ? 1 : TRACKS.length - 1)) % TRACKS.length] });
     else if (service === 'turn_on') put(id, d === 'light' || !is ? on : null, data.brightness_pct != null ? { brightness: Math.round(data.brightness_pct * 2.55) } : data.rgb_color ? { rgb_color: data.rgb_color } : data.percentage != null ? { percentage: data.percentage } : {});
     else if (['turn_off', 'close_cover', 'close_valve', 'lock', 'return_to_base', 'media_stop', 'media_pause'].includes(service)) put(id, off, d === 'cover' ? { current_position: 0 } : {});
     else if (['open_cover', 'open_valve', 'unlock', 'start', 'clean_area', 'media_play'].includes(service)) put(id, on, d === 'cover' ? { current_position: 100 } : service === 'clean_area' ? { current_room: base.areas[[].concat(data.cleaning_area_id)[0]]?.name } : {}); // the vacuum drives to that room
@@ -99,10 +102,18 @@ function act(domain, service, data = {}) {
     else if (/^alarm_/.test(service)) put(id, service === 'alarm_disarm' ? 'disarmed' : service.replace('alarm_arm', 'armed'));
   }
 }
+const TRACKS = ['Evening Lights', 'Slow River', 'Paper Boats', 'Northern Window'];
+// a button: the desk goes to a saved height, the 3D printer pauses, the fish are fed
+function press(id) {
+  put(id, new Date().toISOString());
+  if (id === 'button.desk_sit' || id === 'button.desk_stand') put('number.desk_height', id.endsWith('sit') ? '73' : '112');
+  if (id.startsWith('button.printer_')) put('sensor.printer_print_status', { pause: 'paused', resume: 'running', stop: 'idle' }[id.split('_')[1]]);
+}
 // what follows from it: the car draws from the grid only while it charges, a pump's power goes with its switch
 function follow() {
   const on = states['switch.ev_charger'].state === 'on', car = Number(states['sensor.ev_power'].state) > 0;
   if (on !== car) { put('sensor.ev_power', on ? String(CHARGER) : '0'); put('switch.model_y_charge', on ? 'on' : 'off'); put('sensor.grid_power', String(Number(states['sensor.grid_power'].state) + (on ? CHARGER : -CHARGER))); }
+  const pc = states['switch.gaming_pc'].state === 'on'; if (pc !== Number(states['sensor.gaming_pc_power'].state) > 50) { put('sensor.gaming_pc_power', pc ? '192' : '3'); put('sensor.gaming_pc_cpu_usage', pc ? '34' : '0'); }
   for (const [k, w] of [['well_pump', '420'], ['garden_pump', '380']]) { const w1 = states[`switch.${k}`].state === 'on' ? w : '0'; if (states[`sensor.${k}_power`].state !== w1) put(`sensor.${k}_power`, w1); }
 }
 // to-do items and calendar events: added, ticked off and deleted in this page only

@@ -35,13 +35,13 @@ export function topUnder(x, z, pieces, skip) {
   const tops = [];
   for (const p of pieces) {
     if (p === skip) continue;
-    const h = { block: num(p.h, 0.5), counter: num(p.h, 0.5), box: num(p.h, 0.5), table: num(p.h, 0.76), nightstand: num(p.h, 0.55), washer: num(p.h, 0.85), dishwasher: num(p.h, 0.85), dryer: num(p.h, 0.85), oven: p.style === 'built-in' ? null : num(p.h, 0.9) }[p.type];
+    const h = { block: num(p.h, 0.5), counter: num(p.h, 0.5), box: num(p.h, 0.5), table: num(p.h, 0.76), nightstand: num(p.h, 0.55), washer: num(p.h, 0.85), dishwasher: num(p.h, 0.85), dryer: num(p.h, 0.85), desk: num(p.h, 0.72), oven: p.style === 'built-in' ? null : num(p.h, 0.9) }[p.type];
     if (h == null) continue;
     let b;
     if (p.x0 != null) b = [Math.min(p.x0, p.x1), Math.min(p.z0, p.z1), Math.max(p.x0, p.x1), Math.max(p.z0, p.z1)];
-    else { const [w, d] = SIZE[p.type] ? applianceBox(p) : [num(p.w, { table: 1.2, washer: 0.6 }[p.type] ?? 0.5), num(p.d, { table: 0.8, washer: 0.6, nightstand: 0.4 }[p.type] ?? 0.5)]; b = [p.x - w / 2, p.z - d / 2, p.x + w / 2, p.z + d / 2]; }
+    else { const [w, d] = SIZE[p.type] ? applianceBox(p) : [num(p.w, { table: 1.2, washer: 0.6, desk: ['e', 'w'].includes(p.facing) ? 0.75 : 1.6 }[p.type] ?? 0.5), num(p.d, { table: 0.8, washer: 0.6, nightstand: 0.4, desk: ['e', 'w'].includes(p.facing) ? 1.6 : 0.75 }[p.type] ?? 0.5)]; b = [p.x - w / 2, p.z - d / 2, p.x + w / 2, p.z + d / 2]; }
     if (x < b[0] - 0.01 || x > b[2] + 0.01 || z < b[1] - 0.01 || z > b[3] + 0.01) continue;
-    const y = p.type === 'table' ? 0 : num(p.y, 0); tops.push([y, y + h]);
+    const y = p.type === 'table' || p.type === 'desk' ? 0 : num(p.y, 0); tops.push([y, y + h]);
   }
   let top = 0;
   for (const [y, t] of tops.sort((a, b) => a[0] - b[0])) if (y <= top + 0.06 && t > top) top = t;

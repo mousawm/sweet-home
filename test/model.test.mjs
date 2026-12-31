@@ -26,6 +26,9 @@ import { fireList, appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, na
 import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUnder } from '../src/appliances.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
+import { GADGETS, airLevel, bedSensors, bedState, climateState, gadgetBox, gadgetH, gadgetRoles, gadgetSig, gadgetState, gadgetY, wordLevel } from '../src/gadgets.js';
+import { STAIR_SHAPES, stairLines, stairPlan, stairWell, turns } from '../src/stairs.js';
+import { devArt } from '../src/devart.js';
 import { dashNames, setDashName, oneName } from '../src/names.js';
 import { gfxOf, gfxStart, gfxDown, pxOf, frameDt, resting, GfxMeter, STEPS, SAVER } from '../src/gfx.js';
 import { movingParts } from '../src/batch.js';
@@ -2400,6 +2403,84 @@ test('floor plan photo: its size from a wall of a known length, and only a pictu
   assert.deepEqual([p.op, photoScale(p, [2, 1], [5, 1], 6)].map(x => (typeof x === 'object' ? [x.w, x.x, x.z] : x)), [0.5, [24, -2, -1]]);
   assert.equal(photoScale(p, [2, 1], [2, 1], 6), p); assert.equal(photoScale(p, [2, 1], [5, 1], 0), p);
   assert.deepEqual([photoOk(null), photoOk({ src: 'https://x/y.png' }), photoOk({ src: 'data:image/svg+xml;base64,AA==' }), photoOk({ src: 'data:image/png;base64,AA\"onload=' })], [null, null, null, null]);
+});
+/* ---------------- radiators, fans, speakers, desks, computers… and who is in bed ---------------- */
+{
+  const U = { p: '%', c: '°C', w: 'W', cm: 'cm', min: 'min' };
+  // 'number.desk_height': ['73', { … }] → what gadgets.js reads: { id, d, k, st }
+  const ents = o => Object.entries(o).map(([id, v]) => { const [state, attributes = {}] = Array.isArray(v) ? v : [v]; return { id, d: id.split('.')[0], k: id.split('.')[1], st: { state: String(state), attributes, last_changed: '2026-01-01T00:00:00Z' } }; });
+  const G = (type, o, f = {}, now) => gadgetState(type, ents(o), { type, ...f }, now), role = (type, o) => Object.fromEntries(Object.entries(gadgetRoles(type, ents(o))).filter(([k]) => k !== 'presets').map(([k, e]) => [k, e.id]));
+  test('radiator and thermostat: how far the valve is open, else what the thermostat does', () => {
+    const cl = (mode, cur, set, a) => ({ 'climate.trv': [mode, { current_temperature: cur, temperature: set, hvac_modes: ['heat', 'off'], ...a }] });
+    assert.deepEqual([G('radiator', { ...cl('heat', 20, 22), 'sensor.trv_valve_position': ['62', { unit_of_measurement: U.p }] })].map(s => [s.on, s.valve, s.heat]), [[true, 62, 0.62]]);
+    assert.equal(G('radiator', { ...cl('off', 20, 22), 'sensor.trv_valve_position': ['62', { unit_of_measurement: U.p }] }).on, false, 'off is cold, whatever the valve last said');
+    const h = G('radiator', cl('heat', 19, 22)); assert.ok(h.on && h.heat > 0.9 && h.valve == null); assert.equal(G('radiator', cl('heat', 22.4, 22)).on, false); assert.equal(G('radiator', cl('heat', 22.4, 22, { hvac_action: 'heating' })).on, true, 'its own word wins');
+    assert.equal(G('radiator', { 'number.valve': ['30', { min: 0, max: 100, unit_of_measurement: U.p }] }).heat, 0.3); assert.equal(G('radiator', { 'switch.heater': 'on' }).heat, 1); assert.equal(G('radiator', { 'switch.heater': 'on', 'sensor.heater_power': ['1', { device_class: 'power', unit_of_measurement: U.w }] }).on, false, 'a plug that is on but draws nothing');
+    const t = (mode, a) => climateState(ents({ 'climate.x': [mode, a] })[0]);
+    assert.deepEqual([t('heat', { current_temperature: 19, temperature: 21 }).action, t('cool', { current_temperature: 26, temperature: 23 }).action, t('heat', { current_temperature: 21, temperature: 21 }).action, t('off', {}).action, t('dry', {}).action, t('unavailable', {}).action], ['heating', 'cooling', 'idle', 'off', 'drying', 'off']);
+    const two = t('heat_cool', { current_temperature: 27, target_temp_low: 20, target_temp_high: 25 }); assert.deepEqual([two.action, two.low, two.high, two.set], ['cooling', 20, 25, null]); assert.deepEqual([t('heat', { current_temperature: 70, temperature: 72 }).min, t('heat', { current_temperature: 20, temperature: 21 }).min], [45, 7], '°F and °C');
+    assert.equal(G('thermostat', { ...cl('heat', 19, 22), 'sensor.trv_humidity': ['41', { device_class: 'humidity', unit_of_measurement: U.p }] }).hum, 41);
+  });
+  test('fans, purifiers, humidifiers, ventilation: on, speed, swing, air and tank, whatever the brand gives', () => {
+    const F = (o, t = 'pedestal') => { const s = G(t, o); return [s.on, s.speed, s.osc]; };
+    assert.deepEqual(F({ 'fan.a': ['on', { percentage: 40, oscillating: true }] }), [true, 40, true]); assert.deepEqual(F({ 'fan.a': ['on', { preset_mode: 'high', preset_modes: ['low', 'mid', 'high'] }], 'switch.a_oscillation': 'on' }), [true, 100, true]);
+    assert.deepEqual(F({ 'switch.fan_plug': 'on' }), [true, 60, false], 'a fan on a smart plug'); assert.equal(F({ 'switch.fan_plug': 'on', 'sensor.fan_plug_power': ['0', { device_class: 'power', unit_of_measurement: U.w }] })[0], false); assert.equal(F({ 'fan.a': ['off', { percentage: 40 }] })[0], false);
+    assert.deepEqual(['8', '20', '60', 'unavailable'].map(v => G('purifier', { 'fan.p': 'on', 'sensor.p_pm25': [v, { device_class: 'pm25' }] }).air), ['good', 'fair', 'poor', null]); assert.equal(airLevel(null), null);
+    const h = G('humidifier', { 'humidifier.h': ['on', { humidity: 50, current_humidity: 41, mode: 'boost', available_modes: ['auto', 'boost'] }], 'sensor.h_water_level': ['70', { unit_of_measurement: U.p }] }); assert.deepEqual([h.on, h.target, h.hum, h.tank, h.level], [true, 50, 41, 70, 1]);
+    assert.equal(G('humidifier', { 'humidifier.h': ['on', { action: 'idle' }] }).on, false, 'on, but at its target'); assert.equal(G('dehumidifier', { 'humidifier.d': 'on', 'binary_sensor.d_tank_full': 'on' }).tank, 100); assert.equal(G('humidifier', { 'humidifier.h': 'on', 'binary_sensor.h_water_empty': 'on' }).tank, 2);
+    const v = G('ventilation', { 'fan.v': ['on', { percentage: 50, preset_mode: 'normal' }], 'sensor.v_outdoor_temperature': ['6.2', { unit_of_measurement: U.c }], 'sensor.v_supply_temperature': ['18', { unit_of_measurement: U.c }], 'sensor.v_co2': ['720', { device_class: 'carbon_dioxide' }] }); assert.deepEqual([v.on, v.speed, v.tOut, v.tIn, v.co2, v.preset], [true, 50, 6.2, 18, 720, 'normal']);
+    assert.deepEqual([wordLevel('low'), wordLevel('Off'), wordLevel('2', ['1', '2', '3', '4']), wordLevel('unknown')], [0.33, 0, 0.5, null]);
+    assert.equal(role('pedestal', { 'fan.a': 'on', 'switch.a_child_lock': 'on', 'switch.a_display': 'on' }).power, undefined, 'a child lock is not its power');
+  });
+  test('a desk’s real height: from its number, a sensor in any unit, or how far its cover is up', () => {
+    const D = (o, f) => { const s = G('desk', o, f); return Math.round(s.h * 1000) / 1000; }, L = u => ({ unit_of_measurement: u });
+    assert.deepEqual([D({ 'number.desk_height': ['112', { ...L('cm'), min: 62, max: 128 }] }), D({ 'sensor.desk_height': ['1120', L('mm')] }), D({ 'sensor.desk_height': ['1.12', L('m')] }), D({ 'sensor.desk_height': ['44', L('in')] }), D({ 'cover.desk': ['open', { current_position: 0 }] }), D({ 'cover.desk': ['open', { current_position: 100 }] })], [1.12, 1.12, 1.12, 1.118, 0.62, 1.27]);
+    assert.equal(D({}, { h: 0.8 }), 0.8); assert.equal(D({ 'number.desk_height': ['unavailable', L('cm')] }), 0.72, 'no reading: its usual height'); assert.equal(D({ 'sensor.desk_height': ['900', L('cm')] }), 1.4, 'never through the ceiling');
+    assert.equal(G('desk', { 'cover.desk': ['opening', { current_position: 40 }] }).way, 1); assert.deepEqual(Object.keys(role('desk', { 'number.desk_height': ['73', L('cm')], 'button.desk_stand': 'unknown', 'button.desk_sit': 'unknown', 'button.desk_save_memory': 'unknown' })).sort(), ['heightN', 'sit', 'stand'], 'saving a height is no way to move it');
+  });
+  test('speakers, computers, 3D printers and aquariums', () => {
+    const s = G('speaker', { 'media_player.s': ['playing', { volume_level: 0.35, media_title: 'Song', media_artist: 'Band' }] }); assert.deepEqual([s.on, s.vol, s.title, s.who], [true, 35, 'Song', 'Band']); assert.equal(G('speaker', { 'media_player.s': ['paused', { volume_level: 0.35 }] }).on, false); assert.equal(G('speaker', { 'media_player.s': ['playing', { volume_level: 0.35, is_volume_muted: true }] }).vol, 0);
+    const pc = o => G('pc', o).on; assert.deepEqual([pc({ 'switch.pc': 'on' }), pc({ 'device_tracker.pc': 'not_home' }), pc({ 'binary_sensor.pc_online': 'on' }), pc({ 'switch.pc': 'on', 'sensor.pc_power': ['4', { device_class: 'power', unit_of_measurement: U.w }] }), pc({ 'sensor.pc_cpu_usage': ['unavailable', { unit_of_measurement: U.p }] })], [true, false, true, false, false]); assert.equal(G('minipc', { 'sensor.nas_cpu_usage': ['12', { unit_of_measurement: U.p }] }).load, 12);
+    const P = (status, p, o = {}) => { const x = G('printer', { ...(status ? { 'sensor.p_print_status': status } : {}), 'sensor.p_print_progress': [p, { unit_of_measurement: U.p }], ...o }); return [x.stage, x.on, x.p, x.left]; };
+    assert.deepEqual(P('running', '64', { 'sensor.p_remaining_time': ['92', { unit_of_measurement: U.min }] }), ['run', true, 64, 92]); assert.deepEqual(P('paused', '64'), ['pause', false, 64, null]); assert.deepEqual(P('finish', '100'), ['done', false, 100, null]); assert.deepEqual(P('idle', '64'), ['idle', false, 0, null], 'the last print’s progress is not a print'); assert.equal(P(null, '20')[0], 'run', 'progress alone');
+    const now = Date.parse('2026-01-01T10:00:10Z'), A = G('aquarium', { 'light.a': ['on', { rgb_color: [0, 80, 255], brightness: 128 }], 'switch.a_pump': 'off', 'button.a_feed': '2026-01-01T10:00:00Z', 'sensor.a_ph': ['7.2', { device_class: 'ph' }] }, {}, now); assert.deepEqual([A.on, A.color, A.pump, A.feed, Math.round(A.bri)], [true, '#0050ff', false, true, 50]); assert.equal(G('aquarium', { 'light.a': 'on', 'button.a_feed': '2026-01-01T10:00:00Z' }, {}, now + 6e4).feed, false);
+  });
+  test('gadgets: a state is redrawn only when what it shows changes; a device that is gone says so', () => {
+    const o = { 'fan.a': ['on', { percentage: 40 }] }; assert.equal(gadgetSig(G('pedestal', o)), gadgetSig(G('pedestal', o))); assert.notEqual(gadgetSig(G('pedestal', o)), gadgetSig(G('pedestal', { 'fan.a': ['on', { percentage: 60 }] })));
+    for (const t of GADGETS) { const s = G(t, { 'switch.gone': 'unavailable' }); assert.ok(!/NaN|undefined/.test(gadgetSig(s)), t); if (!['pc', 'minipc'].includes(t)) assert.equal(s.offline, true, t); assert.ok(!/NaN/.test(gadgetSig(G(t, {}))), t); }
+  });
+  test('who is in bed: a side each, one sensor for both, or a pressure mat above its threshold', () => {
+    const st = o => { const m = Object.fromEntries(ents(o).map(e => [e.id, e.st])); return id => m[id]; }, B = (f, o) => { const r = bedState({ type: 'bed', ...f }, st(o)); return r && [r.isLeft, r.isRight, r.n]; }, occ = v => [v, { device_class: 'occupancy' }];
+    assert.deepEqual(B({ left: 'binary_sensor.l', right: 'binary_sensor.r' }, { 'binary_sensor.l': occ('on'), 'binary_sensor.r': occ('off') }), [true, false, 1]); assert.deepEqual(B({ entities: ['binary_sensor.bed'] }, { 'binary_sensor.bed': occ('on') }), [true, true, 1]);
+    assert.deepEqual(B({ left: 'sensor.mat', threshold: 20 }, { 'sensor.mat': '19' }), [false, false, 0]); assert.deepEqual(B({ left: 'sensor.mat', threshold: 20 }, { 'sensor.mat': '45' }), [true, false, 1]); assert.equal(B({ entities: ['light.lamp'] }, { 'light.lamp': 'on' }), null, 'its lamp is not who is in it');
+    assert.deepEqual(bedSensors({ entities: ['binary_sensor.bed_left', 'binary_sensor.bed_right', 'light.lamp'] }, st({ 'binary_sensor.bed_left': occ('on'), 'binary_sensor.bed_right': occ('on'), 'light.lamp': 'on' })), { left: 'binary_sensor.bed_left', right: 'binary_sensor.bed_right', all: [] }); assert.equal(bedState({ left: 'binary_sensor.l' }, st({ 'binary_sensor.l': 'unavailable' })).isLeft, false);
+  });
+  test('gadgets in a house: they stand on what is under them, a desk takes its things along, and take the room’s own device', () => {
+    const at = (entity_id, state, attributes = {}, device_id) => [entity_id, { entity_id, state, attributes: { friendly_name: entity_id, ...attributes }, last_changed: '', last_updated: '' }, device_id], list = [at('climate.den', 'heat', { hvac_modes: ['heat', 'off'], temperature: 21, current_temperature: 20 }), at('media_player.den', 'playing', { device_class: 'speaker' }), at('fan.pure', 'on', { percentage: 30 }, 'pure'), at('sensor.pure_pm25', '9', { device_class: 'pm25' }, 'pure')];
+    const h = { states: Object.fromEntries(list.map(([id, s]) => [id, s])), entities: Object.fromEntries(list.map(([id, , d]) => [id, { entity_id: id, area_id: 'den', device_id: d, platform: 'x' }])), devices: { pure: { id: 'pure', name: 'Air Purifier', area_id: 'den' } }, areas: { den: { area_id: 'den', name: 'Den' } }, floors: {} };
+    const m = buildModel({ house: { rooms: [{ name: 'Den', area: 'den', rects: [[0, 0, 6, 5]], furniture: [{ type: 'desk', x: 2, z: 1, w: 1.6, d: 0.75 }, { type: 'minipc', x: 2.4, z: 1 }, { type: 'table', x: 4, z: 3, w: 1, d: 1, h: 0.4 }, { type: 'speaker', style: 'smart', x: 4, z: 3 }, { type: 'speaker', x: 0.3, z: 4 }, { type: 'thermostat', x: 5.9, z: 1, facing: 'w' }, { type: 'radiator', x: 3, z: 4.8, facing: 'n' }, { type: 'purifier', x: 5, z: 4 }, { type: 'bed', x: 1, z: 3, left: 'binary_sensor.none' }] }] } }, h), f = m.furniture;
+    assert.deepEqual([f[1].y, f[1].onDesk, f[3].y, f[3].onDesk], [0.72, 0, 0.4, undefined]); assert.deepEqual([f[5], f[6], f[3], f[4]].map(x => x.entities), [['climate.den'], ['climate.den'], ['media_player.den'], ['media_player.den']]); assert.ok(f[7].entities.length && f[7].entities.every(id => /pure/.test(id))); assert.equal(f[8].occ, false); assert.ok(!m.rooms[0].ac, 'a heating thermostat drawn on the wall is no air conditioner');
+    assert.deepEqual(gadgetBox({ type: 'radiator', w: 1.4, facing: 'n' })[0], 1.4); const r = gadgetBox({ type: 'radiator', facing: 'n' }); assert.deepEqual(gadgetBox({ type: 'radiator', facing: 'e' }), [r[1], r[0]]); for (const t of GADGETS) for (const wall of [0.6, 1.35, 2.6]) { const y = gadgetY({ type: t }, wall), H = gadgetH({ type: t }, wall); assert.ok(y >= 0 && H > 0 && (y === 0 || y + H <= Math.max(wall, 0.1 + H) + 1e-9), `${t} hangs above a ${wall} m wall`); }
+  });
+  test('gadgets on their card: every reading in its place, and nothing twice', () => {
+    const H = { states: {}, entities: {}, devices: { p: { id: 'p', name: 'Printer' } }, areas: {} }, add = o => { for (const e of ents(o)) { H.states[e.id] = { entity_id: e.id, ...e.st }; H.entities[e.id] = { entity_id: e.id, device_id: 'p', platform: 'x' }; } };
+    add({ 'sensor.p_print_status': 'running', 'sensor.p_print_progress': ['64', { unit_of_measurement: '%' }], 'button.p_pause': 'unknown', 'sensor.p_wifi_signal': ['-60', { unit_of_measurement: 'dBm' }], 'sensor.p_total_usage': ['120', { unit_of_measurement: 'h' }] });
+    const a = pieceDevice(H, 'printer', ['sensor.p_print_progress']); assert.deepEqual([a.kind, a.ids.length], ['printer', 5], 'any of its entities brings the whole device'); const d = readDevice(H, a); assert.equal(d.G.p, 64); const rest = [...d.options, ...d.buttons, ...d.usage, ...d.care, ...d.more], used = Object.values(d.G.R).flat().filter(Boolean).map(e => e.id); assert.equal(new Set([...rest, ...used]).size, rest.length + used.length); assert.equal(new Set([...rest, ...used]).size, 5);
+  });
+  test('gadget pictures: drawn for every kind, on, off and with no reading', () => {
+    for (const k of [...GADGETS.filter(k => k !== 'thermostat'), 'bed']) for (const o of [{ run: true, h: 112, p: 64, fill: 50, left: true }, { off: true }, {}]) { const s = devArt(k, o); assert.ok(/^<svg/.test(s) && !/NaN|undefined|null/.test(s), k); }
+  });
+}
+test('stairs that turn: every step inside its box, higher one after the other, and the hole over the flight that goes down', () => {
+  for (const shape of STAIR_SHAPES) for (const turn of ['right', 'left']) for (const [A, B] of [[2, 3], [3, 2], [2.4, 2.4]]) for (const n of [8, 12, 15]) {
+    const P = stairPlan(shape, A, B, n, turn), name = `${shape} ${turn} ${A}×${B} ${n}`; if (shape === 'spiral') { assert.deepEqual([P.R, P.sweep > 0], [Math.min(A, B) / 2, turn === 'right'], name); continue; }
+    assert.deepEqual(P.steps.map(s => s.n), P.steps.map((_, i) => i + 1), name); assert.equal(P.steps.length, n, name); assert.equal(P.steps.filter(s => s.landing).length, 1, name); for (const s of P.steps) assert.ok(s.w > 0.05 && s.d > 0.05 && Math.abs(s.x) + s.w / 2 <= A / 2 + 1e-9 && Math.abs(s.z) + s.d / 2 <= B / 2 + 1e-9, `${name}: step ${s.n} sticks out`);
+    const l = stairPlan(shape, A, B, n, turn === 'left' ? 'right' : 'left'); assert.ok(Math.abs(l.steps[0].x + P.steps[0].x) < 1e-9, `${name}: left is the mirror of right`);
+  }
+  const f = { x0: 1, z0: 2, x1: 3, z1: 5, axis: 'z', shape: 'u', steps: 12 }; assert.deepEqual(stairWell({ ...f, mode: 'down' }), [1, 2, 3, 5]); assert.equal(stairWell({ ...f, shape: 'l', mode: 'split' }), null);
+  for (const axis of ['x', 'z']) for (const reverse of [true, false]) for (const turn of ['right', 'left']) { const w = stairWell({ ...f, axis, reverse, turn, mode: 'split' }); assert.ok(w[0] >= 1 - 1e-9 && w[1] >= 2 - 1e-9 && w[2] <= 3 + 1e-9 && w[3] <= 5 + 1e-9 && (w[2] - w[0]) * (w[3] - w[1]) < 3.1 && w[2] > w[0] && w[3] > w[1], `${axis} ${reverse} ${turn}: ${w}`); const L = stairLines({ ...f, axis, reverse, turn }).flat(); assert.ok(L.length > 40 && L.every(Number.isFinite)); }
+  const room = s => buildModel({ house: { rooms: [{ name: 'Stairs', rects: [[0, 0, 2, 3]], stairs: s }, { name: 'Stairs', id: 'up', level: 1, rects: [[0, 0, 2, 3]], stairs: s }] } }, { states: {}, entities: {}, devices: {}, areas: {}, floors: {} }).furniture.filter(x => x.type === 'stairs');
+  const [lo, up] = room({ shape: 'u', turn: 'left', rail: 'glass' }); assert.deepEqual([lo.shape, lo.turn, lo.rail, lo.mode, up.mode, lo.steps], ['u', 'left', 'glass', 'up', 'down', 12]); assert.equal(turns(room(true)[0]), false, 'a plain flight stays as it was');
 });
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');

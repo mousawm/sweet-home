@@ -6,10 +6,16 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Device cards: a reading with a decimal and no unit (a pH of 7.2) is no longer split in two.
 
 ### Changed
 
 ### Added
+- 3D home: new pieces that follow their device, each with a badge that says what matters (20.4°, 64%, 1 in bed). Radiator (warms up as its valve opens), thermostat, speakers (floor-standing and smart), air purifier, humidifier, dehumidifier, extractor fan, ventilation unit, pedestal and wall fans, PC, mini PC, 3D printer (the print grows with its progress) and aquarium. They are in the card editor's furniture list, with a new group, *Heating & air*.
+- 3D home: a standing desk whose top is at its real height, with its screen and whatever stands on it.
+- 3D home: a bed shows who is in it, on each side, from bed sensors.
+- 3D home: L-shaped, U-shaped and spiral stairs, turning left or right, with a railing, a glass side or none, and open steps.
+- Device cards for all of these: a round dial for a thermostat, playback and volume for a speaker, swing for a fan, Sit / Stand and the height for a desk, Pause / Stop for a 3D printer, and more.
 
 ## v0.6.96 — 2026-12-31
 

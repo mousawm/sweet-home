@@ -4,7 +4,7 @@
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { isRTL, t as tr, uiLang } from '../i18n.js';
 import { MODEL, FURN, ROOM, esc, ic, bidi, clamp, ago, pretty, BAD, BIN_LABEL, DC_ICON, domIcon, furnName, furnIcon } from '../core.js';
-import { DEV_KINDS, COLD, QUICK, PIECE_KINDS, deviceIndex, pieceDevice, pieceLinks, kindOf, readDevice, rootOf, keyOf } from '../devcard.js';
+import { DEV_KINDS, COLD, ONLY_PIECE, QUICK, PIECE_KINDS, deviceIndex, pieceDevice, pieceLinks, kindOf, readDevice, rootOf, keyOf } from '../devcard.js';
 import { devArt } from '../devart.js';
 
 const dom = id => String(id).split('.')[0];
@@ -24,6 +24,7 @@ export class DevicePanels {
   // is this piece one whose tap opens a device card: an appliance, or any piece linked to one (a Device put for a robot vacuum)
   _apPiece(f) {
     if (!MODEL?.deviceCards || !f?.entities?.length || ['tv', 'charger', 'car', 'ac'].includes(f.type)) return false;
+    if (f.type === 'bed' && !f.occ) return false; // (a bed's lamp is not who is in it)
     if (PIECE_KINDS[f.type]) return f.entities.some(id => this.s(id));
     const H = this._apH(), ix = this._apIndex(H);
     return f.entities.some(id => { const d = H.entities[id]?.device_id && rootOf(H.devices, H.entities[id].device_id); return d && kindOf(H, d, ix.get(d) || []); });
@@ -80,6 +81,7 @@ export class DevicePanels {
   _apSay(a, d) {
     const w = d.word;
     if (d.offline) return [tr('Offline'), 'na'];
+    if (ONLY_PIECE.includes(a.kind)) return this._gadSay(a, d); // panels/gadget.js
     const word = d.stage === 'on' || d.stage === 'off' || (w?.id && !['sensor'].includes(dom(w.id))) ? tr(STAGE[d.stage] || '—') : w?.text ? tr(pretty(w.text)) : w?.id ? this._apTxt(w.id) : d.stage ? tr(STAGE[d.stage]) : '';
     if (w?.id && dom(w.id) === 'vacuum') return [tr(pretty(this.v(w.id))), d.stage === 'run' ? 'run' : d.stage === 'error' ? 'bad' : ''];
     if (['error', 'action'].includes(d.stage)) return [word, 'bad'];
@@ -97,9 +99,9 @@ export class DevicePanels {
     const busy = ['run', 'pause', 'wait'].includes(d.stage), hot = !COLD.includes(a.kind) && busy && d.temps.length ? this._apDeg(this._apZone(d.temps[0]).cur) : '';
     const ph = d.phase && d.stage === 'run' ? this._apTxt(d.phase) : say;
     const txt = d.offline ? tr('Offline') : bad.length ? this._apLabel(bad[0].id, a) : open.length && (left || d.stage !== 'done') ? tr('Door open') + (temps ? ` · ${temps}` : '')
-      : temps || [ph, d.left ? tr('{0} left', this._apDur(d.left)) : hot].filter(Boolean).join(' · ') || tr('Ready');
+      : temps || (d.stage === 'run' && a.kind === 'printer' ? '' : this._gadLine(a, d)) || [ph, d.left ? tr('{0} left', this._apDur(d.left)) : hot].filter(Boolean).join(' · ') || tr('Ready');
     const tone = d.offline ? 'na' : bad.length || left || cls === 'bad' ? 'open' : cls === 'run' ? 'on' : '';
-    const sw = QUICK.includes(a.kind) && !d.offline ? d.R.main[0] : null, isOn = sw && (dom(sw) === 'vacuum' ? d.stage === 'run' : d.stage === 'on' || d.stage === 'run');
+    const sw = d.offline ? null : QUICK.includes(a.kind) ? d.R.main[0] : ['extractor', 'ventilation', 'pedestal', 'wallfan'].includes(a.kind) ? d.G.power?.id : null, isOn = sw && (dom(sw) === 'vacuum' ? d.stage === 'run' : d.stage === 'on' || d.stage === 'run');
     const btn = sw ? `<button class="pow ${isOn ? 'on' : ''}" data-act="ap" data-op="quick" data-id="${sw}" aria-label="${esc(tr(isOn ? 'Turn off' : 'Turn on'))}">${ic(dom(sw) === 'vacuum' ? (isOn ? 'mdi:pause' : 'mdi:play') : 'mdi:power')}</button>` : '';
     return `<div class="mrow aprow ${tone}" role="button" tabindex="0" data-act="devcard" data-k="${esc(a.key)}" data-id="${a.main}">${ic(a.icon)}<span>${esc(a.name)}</span>${!bad.length && d.alerts.length ? ic('mdi:alert-circle-outline', 'apw') : ''}<b>${bidi(esc(txt))}</b>${btn || ic('mdi:chevron-right', 'apch')}</div>`;
   }
@@ -116,13 +118,13 @@ export class DevicePanels {
     const running = d.stage === 'run' || (d.stage === 'on' && ['hood', 'kettle', 'purifier', 'humidifier', 'dehumidifier', 'cooktop', 'oven'].includes(a.kind));
     const art = devArt(a.kind, { run: running, off: d.offline || d.stage === 'off', open: oth, freezerOpen: frz, lit: R.lights.some(id => this.on(id)), top: show(by('fridge') || by('') || by('wine') || (a.kind !== 'fridge' && by('freezer'))), bottom: show(by('freezer')) });
 
-    /* a fireplace: its own picture and settings (panels/fireplace.js) */
+    /* a fireplace, or a piece of gadgets.js: its own picture and settings (panels/fireplace.js, panels/gadget.js) */
     const cb = (icon, label, attrs, cl = '') => `<button class="cbtn ${cl}" ${attrs}>${ic(icon)}<span>${tr(label)}</span></button>`;
-    const X = d.F ? this._fireBits(a, d, { cb, ask, L }) : null;
+    const X = d.F ? this._fireBits(a, d, { cb, ask, L }) : ONLY_PIECE.includes(a.kind) ? this._gadBits(a, d, { cb, ask, L }) : null;
 
     /* what it is doing: the state, the program and the phase, the time left */
     const prog = d.program ? d.program.text || this._apTxt(d.program.id) : '', phase = d.phase ? this._apTxt(d.phase) : '';
-    const sub = [busy ? prog : '', phase !== say ? phase : ''].filter(Boolean).join(' · ');
+    const sub = [busy ? prog : '', phase !== say ? phase : '', !X && d.G && !d.offline ? this._gadSub(d.G) : ''].filter(Boolean).join(' · ');
     const quiet = !say ? tr('Ready') : say;
     const hero = `<div class="apart${cls ? ' ' + cls : ''}">${art || `<div class="apic">${ic(a.icon)}</div>`}<div class="apst"><b>${bidi(esc(quiet))}</b>${sub ? `<span>${bidi(esc(sub))}</span>` : ''}
       ${d.left ? `<em>${bidi(esc(tr(d.stage === 'wait' ? 'in {0}' : '{0} left', this._apDur(d.left))))}</em>${d.end && d.stage !== 'wait' ? `<span>${bidi(esc(tr('Done at {0}', this._apClock(d.end))))}</span>` : ''}` : ''}
@@ -162,7 +164,7 @@ export class DevicePanels {
       return row(z.cur || z.own || z.goal, has(cur) && has(goal) ? tr('Target {0}', this._apDeg(goal)) : has(cur) ? '' : tr('Target'), `<b class="vtv">${bidi(this._apDeg(has(cur) ? cur : goal))}</b>`);
     }).filter(Boolean);
     // a fan's speed, a (de)humidifier's target, their modes, a vacuum's suction
-    const more = [];
+    const more = X?.rows || [];
     if (!X) for (const id of R.main) {
       const st = this.s(id), at = st.attributes, dm = dom(id);
       if (dm === 'fan' && at.percentage != null && Number(at.supported_features || 1) & 1) more.push(this._apRange(id, 'pct', 'mdi:fan', tr('Speed'), at.percentage, 0, 100, Math.max(1, Math.round(at.percentage_step || 1)), '%'));
@@ -184,7 +186,7 @@ export class DevicePanels {
     for (const id of d.buttons) tiles.push(`<button class="vct${ask('press', id)[0]}" data-act="ap" data-op="press" data-id="${id}"${ask('press', id)[1]}>${ic(icon(id))}<span><b>${esc(L(id))}</b><em>${tr('Tap twice')}</em></span></button>`);
 
     /* usage, care, and everything else it reports */
-    const stats = d.usage.map(id => { const s = this._apVal(id), m = /^(-?[\d.,\s\u00a0\u202f]*\d)\s*(\D.*)$/.exec(s); return `<div data-act="more" data-id="${id}"><span>${esc(L(id))}</span><b>${bidi(m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(s))}</b></div>`; });
+    const stats = d.usage.map(id => { const s = this._apVal(id), m = /^(-?[\d.,\s\u00a0\u202f]*\d)\s*([^\d.,].*)$/.exec(s); return `<div data-act="more" data-id="${id}"><span>${esc(L(id))}</span><b>${bidi(m ? `${esc(m[1])}<small>${esc(m[2])}</small>` : esc(s))}</b></div>`; });
     const info = id => `<div class="mrow" data-act="more" data-id="${id}">${ic(icon(id))}<span>${esc(L(id))}</span><b>${bidi(esc(this._apVal(id)))}</b></div>`;
     const pct = id => { const n = this.n(id), u = this.s(id).attributes.unit_of_measurement; return u === '%' && n != null ? `<div class="apcare" data-act="more" data-id="${id}">${ic(icon(id))}<span>${esc(L(id))}</span><b>${bidi(Math.round(n) + '%')}</b><div class="vtbar"><i class="now" style="width:${clamp(n, 0, 100)}%"></i></div></div>` : info(id); };
     const sec = (t, h) => (h ? `<div class="dsec">${tr(t)}</div>${h}` : '');
@@ -214,7 +216,7 @@ export class DevicePanels {
   _apRange(id, kind, icon, label, v, lo, hi, step, unit) {
     lo = Number(lo); hi = Number(hi); v = clamp(Number(v) || 0, lo, hi);
     const u = unit === '%' ? '%' : unit ? ' ' + unit : '', p = hi > lo ? Math.round((v - lo) / (hi - lo) * 100) : 0, lid = this.sliderLabel(id, kind);
-    return `<div class="cnum aprng">${ic(icon)}<span>${esc(label)}</span><em id="${lid}">${esc(v + u)}</em><input type="range" class="sl" min="${lo}" max="${hi}" step="${step}" value="${v}" style="--p:${p}%;--c:var(--teal)" data-${kind}="${id}" data-unit="${esc(u)}" data-lbl="${lid}" aria-label="${esc(label)}"></div>`;
+    return `<div class="cnum aprng">${ic(icon)}<span>${esc(label)}</span><em id="${lid}" dir="ltr">${esc(v + u)}</em><input type="range" class="sl" min="${lo}" max="${hi}" step="${step}" value="${v}" style="--p:${p}%;--c:var(--teal)" data-${kind}="${id}" data-unit="${esc(u)}" data-lbl="${lid}" aria-label="${esc(label)}"></div>`;
   }
 
   /* ---------- taps ---------- */
@@ -235,21 +237,25 @@ export class DevicePanels {
       case 'opt': this.call(d, 'select_option', { entity_id: id, option: t.dataset.o }); break;
       case 'toggle': case 'power': this.call(d === 'climate' ? d : 'homeassistant', this._apOn(id) ? 'turn_off' : 'turn_on', { entity_id: id }); break;
       case 'vac': this.call('vacuum', t.dataset.svc, { entity_id: id }); break;
+      case 'osc': case 'cover': case 'temp2': this._gadAct(t, id, op); break;
       case 'quick': if (d === 'vacuum') this.call('vacuum', ['cleaning', 'returning'].includes(this.v(id)) ? 'pause' : 'start', { entity_id: id }); else this.call(d, this.on(id) ? 'turn_off' : 'turn_on', { entity_id: id }); break;
       case 'temp': { // taps change the number on screen; one call goes out 1.2 s after the last (as the AC's)
         const a = this.s(id).attributes, isNum = d.endsWith('number'), step = Number(isNum ? a.step : a.target_temp_step) || 1;
-        const lo = Number(isNum ? a.min : a.min_temp), hi = Number(isNum ? a.max : a.max_temp), P = (this._apPend ||= {}), base = Number(this._apT(id));
-        const p = (P[id] ||= {}); clearTimeout(p.timer); clearTimeout(p.drop);
+        const lo = Number(isNum ? a.min : a.min_temp), hi = Number(isNum ? a.max : a.max_temp), base = Number(this._apT(id));
         const big = step < 1 && !isNum ? 0.5 : step < 0.5 ? 0.5 : step; // 0.1° steps would take for ever
-        p.t = Math.round(clamp(base + big * Number(t.dataset.d), isNaN(lo) ? -40 : lo, isNaN(hi) ? 300 : hi) * 100) / 100; p.sent = false;
-        p.timer = setTimeout(() => {
-          p.sent = true;
-          if (p.t !== (isNum ? Number(this.v(id)) : this.s(id)?.attributes.temperature)) this.call(d, isNum ? 'set_value' : 'set_temperature', { entity_id: id, [isNum ? 'value' : 'temperature']: p.t });
-          p.drop = setTimeout(() => { if (P[id] === p) { delete P[id]; again(); } }, 10e3); // shown until it reports it, 10 s at most
-          again();
-        }, 1200);
+        this._apGoal(id, clamp(base + big * Number(t.dataset.d), isNaN(lo) ? -40 : lo, isNaN(hi) ? 300 : hi));
         return again();
       }
     }
+  }  // a target chosen on screen: shown at once, sent `wait` ms after the last change (null: not yet, a dial still being dragged)
+  _apGoal(id, v, wait = 1200) {
+    const d = dom(id), isNum = d.endsWith('number'), P = (this._apPend ||= {}), p = (P[id] ||= {}), again = () => { if (this._info) this._renderInfo(); this._rerender('drawer'); };
+    clearTimeout(p.timer); clearTimeout(p.drop); p.t = Math.round(v * 100) / 100; p.sent = false; if (wait == null) return;
+    p.timer = setTimeout(() => {
+      p.sent = true;
+      if (p.t !== (isNum ? Number(this.v(id)) : this.s(id)?.attributes.temperature)) this.call(d, isNum ? 'set_value' : 'set_temperature', { entity_id: id, [isNum ? 'value' : 'temperature']: p.t });
+      p.drop = setTimeout(() => { if (P[id] === p) { delete P[id]; again(); } }, 10e3); // shown until it reports it, 10 s at most
+      again();
+    }, wait);
   }
 }

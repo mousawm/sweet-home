@@ -10,6 +10,7 @@
  */
 import { stageOf, stateWord } from './appliances.js';
 import { fireState, isFireplace } from './fireplace.js';
+import { GADGETS, bedState, gadgetState } from './gadgets.js';
 
 // kind: [name, icon]
 export const DEV_KINDS = {
@@ -19,15 +20,21 @@ export const DEV_KINDS = {
   airfryer: ['Air fryer', 'mdi:toaster-oven'], cooker: ['Multicooker', 'mdi:pot-steam-outline'], coffee: ['Coffee machine', 'mdi:coffee-maker-outline'], kettle: ['Kettle', 'mdi:kettle-outline'],
   vacuum: ['Robot vacuum', 'mdi:robot-vacuum'], purifier: ['Air purifier', 'mdi:air-purifier'], humidifier: ['Humidifier', 'mdi:air-humidifier'], dehumidifier: ['Dehumidifier', 'mdi:air-humidifier-off'],
   fireplace: ['Fireplace', 'mdi:fireplace'],
+  radiator: ['Radiator', 'mdi:radiator'], thermostat: ['Thermostat', 'mdi:thermostat'], speaker: ['Speaker', 'mdi:speaker'], extractor: ['Extractor fan', 'mdi:fan-chevron-up'], ventilation: ['Ventilation unit', 'mdi:hvac'],
+  pedestal: ['Pedestal fan', 'mdi:fan'], wallfan: ['Wall fan', 'mdi:fan'], desk: ['Standing desk', 'mdi:desk'], pc: ['PC', 'mdi:desktop-tower-monitor'], minipc: ['Mini PC', 'mdi:server'], printer: ['3D printer', 'mdi:printer-3d'], aquarium: ['Aquarium', 'mdi:fishbowl'],
+  bed: ['Bed', 'mdi:bed'],
 };
+// the kinds only a piece on the plan makes (gadgets.js): no device is taken for one by itself
+export const ONLY_PIECE = [...GADGETS.filter(k => !['purifier', 'humidifier', 'dehumidifier'].includes(k)), 'bed'];
 export const COLD = ['fridge', 'freezer', 'wine'];
 export const HOT = ['oven', 'microwave', 'cooktop', 'airfryer', 'cooker'];
 // their own temperature, humidity and fan say nothing about the room's air (a purifier's or a humidifier's do)
-export const CLOSED = Object.keys(DEV_KINDS).filter(k => !['vacuum', 'purifier', 'humidifier', 'dehumidifier'].includes(k));
+export const CLOSED = Object.keys(DEV_KINDS).filter(k => !['vacuum', 'purifier', 'humidifier', 'dehumidifier', ...ONLY_PIECE].includes(k));
 // a tap on the row's button turns these on and off; the others open their card for that
 export const QUICK = ['vacuum', 'purifier', 'humidifier', 'dehumidifier'];
 // the kinds a 3D piece can stand for (its type first)
-export const PIECE_KINDS = { fridge: ['fridge'], freezer: ['freezer'], dishwasher: ['dishwasher'], washer: ['washer', 'washdry'], dryer: ['dryer'], oven: ['oven'], cooktop: ['cooktop'], hood: ['hood'], airfryer: ['airfryer'], coffee: ['coffee'], kettle: ['kettle'], vacuum: ['vacuum'], fireplace: ['fireplace'] };
+export const PIECE_KINDS = { fridge: ['fridge'], freezer: ['freezer'], dishwasher: ['dishwasher'], washer: ['washer', 'washdry'], dryer: ['dryer'], oven: ['oven'], cooktop: ['cooktop'], hood: ['hood'], airfryer: ['airfryer'], coffee: ['coffee'], kettle: ['kettle'], vacuum: ['vacuum'], fireplace: ['fireplace'],
+  purifier: ['purifier'], humidifier: ['humidifier'], dehumidifier: ['dehumidifier'], ...Object.fromEntries(ONLY_PIECE.map(k => [k, [k]])) };
 
 const BADV = ['unavailable', 'unknown', 'none', 'None', '', null, undefined];
 const dom = id => String(id).split('.')[0];
@@ -205,10 +212,12 @@ export function pieceLinks(H, a) {
 // power and energy of a plug that has a single outlet (a kettle on a smart plug).
 export function pieceDevice(H, type, ids, idx = deviceIndex(H)) {
   const own = ids.filter(id => H.states?.[id]), kinds = PIECE_KINDS[type] || [], found = [];
-  let all = [...own];
+  let all = [...own]; if (type === 'bed') return { device: null, kind: 'bed', ids: all }; // (a presence sensor's other rooms are not the bed's)
+  // a gadget (gadgets.js) takes the whole device of what it is linked to, unless that is one of several outlets, fans, zones of it
+  const gadget = GADGETS.includes(type), only = (id, di) => ['climate', 'media_player', 'fan', 'switch', 'light', 'cover'].includes(dom(id)) && di.filter(x => dom(x) === dom(id) && !/led|indicator|child_?lock|lock|backlight/.test(keyOf(H, x))).length > 1;
   for (const id of own) {
     const e = H.entities?.[id], dev = e?.device_id && rootOf(H.devices, e.device_id); if (!dev || found.some(f => f.device === dev)) continue;
-    const di = idx.get(dev) || [], k = kindOf(H, dev, di) || (type === 'fireplace' && isFireplace(fireList(H, di), true) ? type : null); found.push({ device: dev, kind: k });
+    const di = idx.get(dev) || [], k = kindOf(H, dev, di) || (type === 'fireplace' && isFireplace(fireList(H, di), true) ? type : gadget && !only(id, di) ? type : null); found.push({ device: dev, kind: k });
     if (k) { all.push(...di); continue; }
     if (dom(id) === 'switch' && di.filter(x => ['switch', 'light', 'cover'].includes(dom(x)) && !/led|indicator|child_?lock|lock|backlight/.test(keyOf(H, x))).length === 1) all.push(...di.filter(x => dom(x) === 'sensor' && ['power', 'energy'].includes(H.states[x]?.attributes?.device_class)));
   }
@@ -249,11 +258,12 @@ const CARE = /filter|descal|clean|salt|rinse_aid|rinse_level|softening|detergent
 const SKIP = ['event', 'update', 'calendar', 'image', 'camera', 'notify', 'todo', 'conversation', 'scene', 'remote', 'device_tracker', 'media_player', 'tts', 'stt', 'assist_satellite'];
 
 // Everything a card needs, from its entities now. `now` in ms.
-export function readDevice(H, { ids, kind = null }, now = Date.now()) {
+export function readDevice(H, { ids, kind = null, f = null }, now = Date.now()) {
+  const own = ONLY_PIECE.includes(kind); if (own) return readGadget(H, { ids, kind, f }, now);
   const S = H.states || {}, live = ids.filter(id => S[id] && !SKIP.includes(dom(id))), up = live.filter(id => !BADV.includes(S[id].state) || (['button', 'input_button', 'select'].includes(dom(id)) && S[id].state === 'unknown')); // never pressed, or nothing picked: still usable
   const offline = live.length > 0 && !up.some(id => S[id].state !== 'unknown') || (() => { const c = live.filter(id => !['button', 'light', 'switch'].includes(dom(id))); return c.length > 1 && c.every(id => S[id].state === 'unavailable'); })();
   const R = rolesOf(H, up), first = l => l[0] || null, st = id => S[id];
-  const out = { kind, offline, R, stage: null, word: null, phase: null, program: null, left: null, end: null, progress: null, temps: [], alerts: [], options: [], buttons: [], usage: [], care: [], more: [], ctl: {}, F: null };
+  const out = { kind, offline, R, stage: null, word: null, phase: null, program: null, left: null, end: null, progress: null, temps: [], alerts: [], options: [], buttons: [], usage: [], care: [], more: [], ctl: {}, F: null, G: GADGETS.includes(kind) ? gadgetState(kind, fireList(H, ids), f || {}, now) : null };
   // integrations that keep it all in one entity's attributes (LG through HACS): run_state, current_course, remain_time, door_open
   const box = up.find(id => S[id].attributes?.run_state !== undefined || S[id].attributes?.remain_time !== undefined), A = box ? S[box].attributes : {};
 
@@ -333,24 +343,37 @@ export function readDevice(H, { ids, kind = null }, now = Date.now()) {
   if (Z.size === 2 && Z.has('')) { const g = Z.get(''), o = [...Z.values()].find(z => z !== g); if ((!g.cur || !o.cur) && (!g.set || !o.set) && (!g.goal || !o.goal)) { for (const k of ['cur', 'set', 'goal', 'own']) o[k] ??= g[k]; Z.delete(''); } }
   out.temps = [...Z.values()].filter(z => z.cur || z.set || z.goal || z.own).sort((a, b) => ['fridge', 'chiller', 'flex', 'freezer'].indexOf(a.zone) - ['fridge', 'chiller', 'flex', 'freezer'].indexOf(b.zone));
 
-  /* the rest, by what it is for */
   const taken = new Set([...R.status, ...R.phase, ...R.finish, ...R.progress, ...R.remain, ...R.elapsed, ...R.total, ...R.doors, ...R.remoteOn, ...R.programs.slice(0, 1), ...R.program, ...R.start, ...R.pause, ...R.resume, ...R.stop, ...(opts.every(o => /^(start|run|stop|pause|resume|cancel)$/i.test(o)) ? R.op : []), ...R.main, ...R.power,
     ...out.temps.flatMap(z => [z.cur, z.set, z.goal]), ...(F ? Object.values(F.R).filter(e => e && !['watts', 'remain', 'timer'].some(k => F.R[k] === e)).map(e => e.id) : []), ...out.options].filter(Boolean));
+  sortRest(H, out, up.filter(id => !taken.has(id) && id !== act), !!F);
+  out.alerts.sort((a, b) => (a.level === 'warn') - (b.level === 'warn'));
+  return out;
+}
+// what no line of the card shows by itself, by what it is for: alerts, options, buttons, usage, care, and the rest
+function sortRest(H, out, ids, fire = false) {
+  const S = H.states;
   const diag = id => H.entities?.[id]?.entity_category === 'diagnostic';
-  for (const id of up) {
-    if (taken.has(id)) continue;
-    const d = dom(id), k = keyOf(H, id), a = alertOf(H, id) || (F && d === 'sensor' && /^(alert|alarm)$/.test(k) && !isNum(S[id].state) && !['none', 'no', 'ok', 'off', 'unknown'].includes(stateWord(S[id].state)) ? 'bad' : null);
-    if (id === act) continue;
+  for (const id of ids) {
+    const d = dom(id), k = keyOf(H, id), a = alertOf(H, id) || (fire && d === 'sensor' && /^(alert|alarm)$/.test(k) && !isNum(S[id].state) && !['none', 'no', 'ok', 'off', 'unknown'].includes(stateWord(S[id].state)) ? 'bad' : null);
     if (a) { out.alerts.push({ id, level: a }); continue; }
     if (isAlertKey(H, id)) { out.more.push(id); continue; } // nothing to say now
     if (['switch', 'input_boolean', 'light', 'select', 'input_select', 'number', 'input_number', 'cover', 'fan', 'lock', 'valve', 'humidifier'].includes(d)) { out.options.push(id); continue; }
     if (d === 'button' || d === 'input_button') { out.buttons.push(id); continue; }
-    if (d === 'sensor' && (USAGE_DC.includes(st(id).attributes?.device_class) || USAGE.test(k)) && !CARE.test(k)) out.usage.push(id);
+    if (d === 'sensor' && (USAGE_DC.includes(S[id].attributes?.device_class) || USAGE.test(k)) && !CARE.test(k)) out.usage.push(id);
     else if (d === 'sensor' && CARE.test(k)) out.care.push(id);
-    else if (d === 'sensor' && !diag(id) && ['pm25', 'pm10', 'pm1', 'aqi', 'humidity', 'carbon_dioxide', 'volatile_organic_compounds'].includes(st(id).attributes?.device_class)) out.usage.push(id);
+    else if (d === 'sensor' && !diag(id) && ['pm25', 'pm10', 'pm1', 'aqi', 'humidity', 'carbon_dioxide', 'volatile_organic_compounds'].includes(S[id].attributes?.device_class)) out.usage.push(id);
     else out.more.push(id);
   }
-  out.alerts.sort((a, b) => (a.level === 'warn') - (b.level === 'warn'));
+}
+// A piece of gadgets.js: its state and its own settings are in `G` (a bed: `bed`), which its card draws; here is the rest of its device.
+function readGadget(H, { ids, kind, f }, now) {
+  const S = H.states || {}, seen = ids.filter(id => S[id]), bed = kind === 'bed' ? bedState(f || {}, id => S[id]) : null, G = bed ? null : gadgetState(kind, fireList(H, seen), f || {}, now), X = bed || G || {};
+  const shown = ['pc', 'minipc', 'printer'].includes(kind) ? G.R : { ...G?.R, watts: null, speedR: null }; // (elsewhere these only say how it runs: their readings stay with the others)
+  const used = new Set(bed ? [bed.left, bed.right, ...bed.all] : Object.values(shown).flat().filter(Boolean).map(e => e.id)), rest = seen.filter(id => !used.has(id) && !SKIP.includes(dom(id)) && (!BADV.includes(S[id].state) || (['button', 'input_button', 'select'].includes(dom(id)) && S[id].state === 'unknown')));
+  const on = X.on, stage = kind === 'printer' ? G.stage : on ? 'run' : 'off';
+  const out = { kind, offline: !!X.offline, R: rolesOf(H, []), stage, word: null, phase: null, program: null, left: kind === 'printer' ? G.left : null, end: null, progress: kind === 'printer' && ['run', 'pause'].includes(stage) && G.known ? Math.round(G.p) : null, temps: [], alerts: [], options: [], buttons: [], usage: [], care: [], more: [], ctl: {}, F: null, G, bed, doors: [], remoteOff: false };
+  if (out.left && stage === 'run') out.end = now + out.left * 6e4;
+  sortRest(H, out, rest); out.alerts.sort((a, b) => (a.level === 'warn') - (b.level === 'warn'));
   return out;
 }
 const doorIs = st => ['on', 'open', 'opened', 'ajar', 'true'].includes(stateWord(st?.state));
