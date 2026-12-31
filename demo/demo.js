@@ -20,12 +20,14 @@ const next = (t, p) => { const d = new Date(t); if (p === 'month') d.setMonth(d.
 // the car's charges on top of the hourly use: the charger's own meter, the grid and its cost
 const EV = { 'sensor.demo_ev': 1, 'sensor.demo_grid_in': 1, 'sensor.demo_grid_cost': 0.28 };
 const total = (f, a, b) => { if (b - a <= HOUR) return f(a) * (b - a) / HOUR; const day = Array.from({ length: 24 }, (_, h) => f(a + h * HOUR)).reduce((x, y) => x + y, 0); return b - a >= 864e5 - HOUR ? day * (b - a) / 864e5 : 0; };
+// the power sensors behind today's chart: the average W of the energy meters' curves (grid: + in, − out)
+const WATTS = { 'sensor.solar_power': (a, b) => total(KWH['sensor.demo_solar'], a, b) * HOUR / (b - a) * 1000, 'sensor.grid_power': (a, b) => (total(KWH['sensor.demo_grid_in'], a, b) + chargedKwh(a, b) - total(KWH['sensor.demo_grid_out'], a, b)) * HOUR / (b - a) * 1000 };
 const meanOf = (id, t) => { const n = Number(states[id]?.state); return Number.isFinite(n) ? n + wave(t, hash(id)) * (/humid/.test(id) ? 5 : /temp/.test(id) ? 1.3 : n * 0.2) : null; };
 function statistics(m) {
   const end = Math.min(Date.now(), Date.parse(m.end_time || new Date().toISOString())), out = {};
   for (const id of m.statistic_ids) {
     const f = KWH[id], rows = []; if (!f && !states[id]) continue;
-    for (let t = Date.parse(m.start_time), i = 0; t < end && i < 9000; i++) { const e = next(t, m.period); if (e > end && ['hour', '5minute'].includes(m.period)) break; if (f) rows.push({ start: t, end: e, change: total(f, t, Math.min(e, end)) + (EV[id] ? EV[id] * chargedKwh(t, Math.min(e, end)) : 0) }); else rows.push({ start: t, end: e, mean: meanOf(id, t) }); t = e; }
+    for (let t = Date.parse(m.start_time), i = 0; t < end && i < 9000; i++) { const e = next(t, m.period); if (e > end && ['hour', '5minute'].includes(m.period)) break; if (f) rows.push({ start: t, end: e, change: total(f, t, Math.min(e, end)) + (EV[id] ? EV[id] * chargedKwh(t, Math.min(e, end)) : 0) }); else rows.push({ start: t, end: e, mean: WATTS[id] && ['hour', '5minute'].includes(m.period) ? WATTS[id](t, Math.min(e, end)) : meanOf(id, t) }); t = e; }
     out[id] = rows;
   }
   return out;

@@ -1612,6 +1612,39 @@ try {
     return Object.values(out).every(Boolean) || JSON.stringify({ ...out, night, sunny, idle });
   }); check('energy flow: a bubble glows only while power flows (no Solar glow at 0 W, Grid glows importing or exporting)', r === true, r); }
   { const r = await p.evaluate(async () => {
+    // Home Assistant off for 34 minutes: no false peak in today's chart, with power sensors (one of them in kW) and without;
+    // Today, Month (from the 16th) and Year with their cost count all the energy, from the statistics, helpers or not
+    const cfg0 = card._config, h = card._hass._raw || card._hass, keep = h.states, ws0 = h.callWS, pr0 = card._eprefs, in0 = card._einfo, st0 = card._stats, D0 = Date, out = {};
+    const NOW = new D0(2026, 11, 31, 12, 2).getTime(), day0 = +new D0(2026, 11, 31), M5 = 3e5, HR = 36e5, off = [day0 + 9 * HR + M5, day0 + 9 * HR + 7 * M5];
+    window.Date = class extends D0 { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
+    try {
+      // kWh in 5 minutes; W
+      const kwh = (id, t) => (t >= off[0] && t < off[1] ? 0 : t === off[1] ? { gi: 0.911, pv: 1.02 }[id] || 0 : { gi: 0.125, pv: 0.14 }[id] || 0), prefs = rate => ({ energy_sources: [
+        { type: 'grid', stat_energy_from: 'sensor.gi', stat_energy_to: 'sensor.go', number_energy_price: 0.3, ...(rate ? { stat_rate: 'sensor.grid_w' } : {}) }, { type: 'solar', stat_energy_from: 'sensor.pv', ...(rate ? { stat_rate: 'sensor.pv_kw' } : {}) }] });
+      const asked = [];
+      card._stats = async m => { asked.push(m); const a = D0.parse(m.start_time), P = m.period === 'hour' ? HR : M5, e = Math.floor(D0.parse(m.end_time) / P) * P, res = {};
+        for (const id of m.statistic_ids) { const k = id.slice(7), rows = res[id] = [];
+          for (let t = Math.max(a, +new D0(2026, 11, 15)); t < e; t += P) {
+            if (k === 'grid_w' || k === 'pv_kw') rows.push({ start: t, mean: k === 'grid_w' ? 1500 : t < day0 + 6 * HR ? -9 : 1700 });
+            else { let c = 0; for (let x = t; x < t + P; x += M5) c += kwh(k === 'gi_cost' ? 'gi' : k, x); rows.push({ start: t, change: k === 'gi_cost' ? c * 0.3 : c }); } } }
+        return res; };
+      h.states = { ...keep, 'sensor.grid_w': { entity_id: 'sensor.grid_w', state: '1500', attributes: { unit_of_measurement: 'W' } }, 'sensor.pv_kw': { entity_id: 'sensor.pv_kw', state: '1.7', attributes: { unit_of_measurement: 'kW' } }, 'sensor.helper': { entity_id: 'sensor.helper', state: '99', attributes: { unit_of_measurement: 'kWh' } } }; card._hass = h;
+      const load = async (rate, en) => { h.callWS = async m => m.type === 'energy/get_prefs' ? prefs(rate) : m.type === 'energy/info' ? { cost_sensors: { 'sensor.gi': 'sensor.gi_cost' } } : ws0(m);
+        card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { month_start_day: 16, ...en } } }); await settle(); await card._loadEPrefs(); card._etotBusy = false; asked.length = 0; await card._loadHistory(); await card._loadETotals(); };
+      const text = s => { const t = document.createElement('template'); t.innerHTML = s; return t.content.textContent.replace(/\s+/g, ' '); };
+      const pk = () => Number(/([\d.]+)kW ·/.exec(text(card._sparkSVG()))?.[1]), T = () => ['d', 'm', 'y', 'cd', 'cm', 'cy'].map(k => +card._etot[k].toFixed(3));
+      await load(true, {}); out.asks = asked[0].units.power === 'W' && asked[0].types.includes('mean') && asked[0].statistic_ids.includes('sensor.pv_kw');
+      out.power = pk() === 3.2 || pk(); out.night = card._hist.solar[12] === 0 && card._hist.solar[120] === 1700; out.live = Math.round(card._homeW()) === 3200 || card._homeW(); const t1 = T();
+      await load(false, {}); out.meters = pk() > 3.1 && pk() < 3.4 || pk(); const t2 = T();
+      // 144 steps today, 7 of them the outage's; Month: from the 16th, 15 whole days before
+      const day = 0.125 * 137 + 0.911, month = 15 * 288 * 0.125 + day, year = 16 * 288 * 0.125 + day;
+      out.totals = JSON.stringify(t1) === JSON.stringify(t2) && [day, month, year, day * 0.3, month * 0.3, year * 0.3].every((v, i) => Math.abs(v - t1[i]) < 0.002) || JSON.stringify([t1, t2, day, month, year]);
+      out.from = card._etot.m0 === +new D0(2026, 11, 16) && /16/.test(text(card._eCardKpis()));
+      out.stats = !/99\.0/.test(text(card._eCardKpis())); await load(false, { energy_dashboard_totals: false, month_sensor: 'sensor.helper' }); out.helper = /99\.0/.test(text(card._eCardKpis()));
+    } finally { window.Date = D0; h.callWS = ws0; h.states = keep; card._hass = h; card._eprefs = pr0; card._einfo = in0; card._stats = st0; card._ehCache = {}; card._hist = null; card.setConfig(cfg0); await settle(); }
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('Energy after Home Assistant was off: no false peak in today\'s chart (power sensors, kW too, or energy meters); Today, Month from the 16th, Year and their cost count it all', r === true, r); }
+  { const r = await p.evaluate(async () => {
     // several solar sources in HA's Energy settings (PV1 reads 0): history, today's chart and live power add them all up;
     // solar_energy in the card wins. Hidden power-chart legend items stay hidden after a reload (kept on this device)
     const cfg0 = card._config, h = card._hass._raw || card._hass, keep = { ...h.states }, out = {};

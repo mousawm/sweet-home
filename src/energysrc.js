@@ -31,6 +31,10 @@ export const energyShow = (o = {}) => {
 // a grid source's flows, in Home Assistant's older form (flow_from / flow_to lists, one per tariff) and its newer one
 // (the meters on the source itself)
 const flows = (g, k) => [...(g?.[k === 'from' ? 'stat_energy_from' : 'stat_energy_to'] ? [g] : []), ...arr(g?.[k === 'from' ? 'flow_from' : 'flow_to'])];
+// a source's power sensors (stat_rate; Home Assistant makes one, + in / − out, when two sensors or an inverted one are set)
+const ratesOf = s => (s?.stat_rate ? [s.stat_rate] : arr(s?.power).map(x => x?.stat_rate).filter(Boolean));
+// the power sensors to draw a kind of source from: only when every source of it has one, else its energy meters are read
+const allRates = list => (list.length && list.every(s => ratesOf(s).length) ? uniq(list.flatMap(ratesOf)) : []);
 const hasPrice = f => !!(f?.stat_cost || f?.stat_compensation || f?.entity_energy_price || f?.number_energy_price != null && f?.number_energy_price !== ''
   || f?.entity_energy_price_export || f?.number_energy_price_export != null && f?.number_energy_price_export !== '');
 
@@ -44,20 +48,26 @@ export const energySources = (prefs, opts = {}, fallback = {}, info = null) => {
     const H = energySources(prefs, { ...opts, energy_settings: true }, fallback, info), O = energySources(null, { ...opts, energy_settings: false });
     const pick = (k, ...keys) => (keys.some(x => arr(opts[x]).filter(Boolean).length) ? O[k] : H[k]);
     const ownPrice = O.priced;
+    // today's chart: a power sensor picked in the card, else (only an energy meter picked) that meter, else Home Assistant's
+    const has = (...keys) => keys.some(k => arr(opts[k]).filter(Boolean).length);
+    const draw = (k, power, ...energy) => (has(power) ? O.chart[k] : has(...energy) ? [] : H.chart[k]);
     return { ...H, mode: 'fill',
       gridIn: pick('gridIn', 'grid_import'), gridIns: pick('gridIns', 'grid_import'), gridOut: pick('gridOut', 'grid_export'), gridOuts: pick('gridOuts', 'grid_export'),
       solar: pick('solar', 'solar_energy'), solarRates: pick('solarRates', 'solar_power'), gridRate: pick('gridRate', 'grid_power'),
       batIn: pick('batIn', 'battery_energy_in'), batOut: pick('batOut', 'battery_energy_out'), batRates: pick('batRates', 'battery_power'),
       // a price picked in the card: the import × that price, in place of HA's cost statistics
       costIn: ownPrice ? [] : H.costIn, costOut: ownPrice ? [] : H.costOut, price: ownPrice ? O.price : null, priced: ownPrice || H.priced,
-      gas: pick('gas', 'gas_meter'), water: pick('water', 'water_meter') };
+      gas: pick('gas', 'gas_meter'), water: pick('water', 'water_meter'),
+      chart: { grid: draw('grid', 'grid_power', 'grid_import', 'grid_export'), solar: draw('solar', 'solar_power', 'solar_energy'), bat: draw('bat', 'battery_power', 'battery_energy_in', 'battery_energy_out') } };
   }
   if (mode === 'own') {
     const gi = uniq(arr(opts.grid_import)), go = uniq(arr(opts.grid_export)), price = opts.price ?? null;
+    const so = uniq(arr(opts.solar_energy)), sw = uniq(arr(opts.solar_power)), bi = uniq(arr(opts.battery_energy_in)), bo = uniq(arr(opts.battery_energy_out)), bw = uniq(arr(opts.battery_power));
     return {
       mode: 'own', gridIn: gi[0] || null, gridOut: go[0] || null, gridIns: gi, gridOuts: go,
-      solar: uniq(arr(opts.solar_energy)), solarRates: uniq(arr(opts.solar_power)), gridRate: opts.grid_power || null,
-      batIn: uniq(arr(opts.battery_energy_in)), batOut: uniq(arr(opts.battery_energy_out)), batRates: uniq(arr(opts.battery_power)),
+      solar: so, solarRates: sw, gridRate: opts.grid_power || null,
+      batIn: bi, batOut: bo, batRates: bw,
+      chart: { grid: uniq([opts.grid_power]), solar: sw.length >= so.length ? sw : [], bat: bw.length >= Math.max(bi.length, bo.length) ? bw : [] }, // fewer than the meters: one is missing
       costIn: [], costOut: [], price: price === '' ? null : price, priced: price != null && price !== '',
       gas: uniq(arr(opts.gas_meter)).map(stat => ({ stat, cost: null })), water: uniq(arr(opts.water_meter)).map(stat => ({ stat, cost: null })),
       forecasts: [], devices: null,
@@ -67,7 +77,7 @@ export const energySources = (prefs, opts = {}, fallback = {}, info = null) => {
   const cs = info?.cost_sensors || {};
   const fFrom = G.flatMap(g => flows(g, 'from')).filter(f => f.stat_energy_from), fTo = G.flatMap(g => flows(g, 'to')).filter(f => f.stat_energy_to);
   const gi = uniq(fFrom.map(f => f.stat_energy_from)), go = uniq(fTo.map(f => f.stat_energy_to));
-  const rate = s => s?.stat_rate || arr(s?.power)[0]?.stat_rate || null;
+  const rate = s => ratesOf(s)[0] || null;
   const meter = type => P.filter(x => x.type === type && x.stat_energy_from).map(x => ({ stat: x.stat_energy_from, cost: x.stat_cost || cs[x.stat_energy_from] || null }));
   return {
     mode: 'ha',
@@ -76,6 +86,7 @@ export const energySources = (prefs, opts = {}, fallback = {}, info = null) => {
     solar: (s => s.length ? s : uniq(arr(fallback.solar)))(uniq(sol.map(s => s.stat_energy_from))),
     solarRates: uniq(sol.map(rate)), gridRate: rate(G[0]),
     batIn: uniq(bat.map(b => b.stat_energy_to)), batOut: uniq(bat.map(b => b.stat_energy_from)), batRates: uniq(bat.map(rate)),
+    chart: { grid: allRates(G), solar: allRates(sol), bat: allRates(bat) }, // today's power chart: what it is drawn from
     // cost of what came from the grid, and what the export paid: a cost statistic of its own, or the one HA keeps for a price
     costIn: uniq(fFrom.map(f => f.stat_cost || cs[f.stat_energy_from])), costOut: uniq(fTo.map(f => f.stat_compensation || cs[f.stat_energy_to])),
     price: null, priced: fFrom.some(hasPrice) || fTo.some(hasPrice),
@@ -90,6 +101,76 @@ export const sumSeries = list => {
   if (!list.length) return [];
   return list[0].map((_, i) => { let v = null; for (const a of list) if (a[i] != null) v = (v ?? 0) + a[i]; return v; });
 };
+
+// ---- today's power chart: the day's 5-minute statistics → W per step ----
+export const STEPS = 288; // 5-minute steps in a day
+// Home Assistant was off, or a meter was away: what was counted meanwhile arrives in one step when it is back, which would
+// draw as a peak. That energy is spread evenly over the time it was missing (its total stays the same).
+// meters: kWh per step, one list per energy meter (null: no row); `last`: the last step Home Assistant has compiled.
+//  1. a meter without rows (it was unavailable): over the steps without one;
+//  2. every meter at 0 at once (a home always uses something, so nothing was read), then together far more than in the
+//     next step: over that time. Not known yet what comes next: compared with the step before. As much as next: a power cut.
+const LATE = 3; // steps (15 min) a meter may come back after the first one
+export const fillGaps = (meters, last) => {
+  const M = meters.map(a => a.slice()), on = v => v > 0;
+  const spread = (a, from, at) => { const n = at - from + 1, v = a[at]; if (!inMeter(v, n / 12)) return; for (let j = from; j <= at; j++) a[j] = v / n; };
+  for (const a of M) {
+    let seen = -1; // its last step with a row
+    for (let i = 0; i <= last; i++) { if (a[i] == null) continue; if (seen >= 0 && i - seen > 1 && on(a[i])) spread(a, seen + 1, i); seen = i; }
+  }
+  const quiet = i => M.every(a => !on(a[i]));
+  for (let i = 1; i <= last; i++) {
+    if (!quiet(i)) continue;
+    const from = i; while (i <= last && quiet(i)) i++;
+    if (i > last) break;
+    // each meter's first count after it
+    const back = M.map(a => { for (let j = i; j <= Math.min(last, i + LATE); j++) if (on(a[j])) return j; return -1; });
+    const sum = f => back.reduce((t, at, m) => t + (at < 0 ? 0 : Math.max(0, f(M[m], at) || 0)), 0);
+    const nextKnown = Math.max(...back) < last;
+    const lump = sum((a, at) => (inMeter(a[at], (at - from + 1) / 12) ? a[at] : 0)), usual = sum((a, at) => a[nextKnown ? at + 1 : from - 1]);
+    if (lump > 1.5 * usual && (nextKnown || usual > 0)) back.forEach((at, m) => { if (at >= 0) spread(M[m], from, at); });
+  }
+  return M.map(a => a.map(v => (v == null ? null : inMeter(v, 1 / 12) ? v : 0))); // more than a meter can count: it started over
+};
+// the day's rows (each: start, change in kWh for a meter, mean in W for a power sensor) → { grid (+ in, − out), solar, bo, bi }.
+// Drawn from the power sensors (S.chart); a step without their reading, or a source without one, from the energy meters.
+export const dayPower = (rows, S, day0, nowI) => {
+  const B = STEPS, none = () => new Array(B).fill(null);
+  let last = -1; // the last step compiled, of any of them
+  const read = (id, k) => {
+    const a = none();
+    for (const row of rows?.[id] || []) {
+      const i = Math.floor(((typeof row.start === 'number' ? row.start : Date.parse(row.start)) - day0) / 3e5);
+      if (i < 0 || i >= B || row[k] == null) continue;
+      a[i] = k === 'change' ? Math.max(0, row[k]) : row[k]; if (i <= nowI) last = Math.max(last, i);
+    }
+    return a;
+  };
+  const W = Object.fromEntries(Object.entries(S.chart || {}).map(([k, ids]) => [k, ids.map(id => read(id, 'mean'))]));
+  const ids = uniq([...S.gridIns, ...S.gridOuts, ...S.solar, ...S.batIn, ...S.batOut]), raw = ids.map(id => read(id, 'change'));
+  const meter = {};
+  fillGaps(raw, last).forEach((a, m) => {
+    let own = -1; for (let i = 0; i <= last; i++) if (raw[m][i] != null) own = i;
+    // W; no row inside the day = nothing counted; not compiled yet = as the last one
+    meter[ids[m]] = a.map((v, i) => (own < 0 || i > last ? null : i > own ? a[own] : v ?? 0)).map(v => (v == null ? null : v * 12000));
+  });
+  const many = list => (list.length ? sumSeries(list.map(id => meter[id])) : none());
+  // the power sensors added up, each through `f`; a step where one has no reading stays null
+  const watts = (list, f = v => v) => none().map((_, i) => (list?.length && i <= last && list.every(a => a[i] != null) ? list.reduce((t, a) => t + f(a[i]), 0) : null));
+  const plus = v => Math.max(0, v), minus = v => Math.max(0, -v);
+  // a sensor that never goes below 0 though the meter for that way counted: it reads one way only, so the meters are used
+  const oneWay = (list, back) => { let kwh = 0; for (let i = 0; i <= last; i++) if (list.every(a => a[i] != null)) { if (list.some(a => a[i] < 0)) return false; kwh += (back[i] || 0) / 12000; } return kwh > 0.2; };
+  const gi = many(S.gridIns), go = many(S.gridOuts), so = many(S.solar), bo = many(S.batOut), bi = many(S.batIn);
+  const gW = W.grid?.length && !oneWay(W.grid, go) ? W.grid : [], bW = W.bat?.length && !oneWay(W.bat, bi) ? W.bat : [];
+  const net = gi.map((v, i) => (v == null || (S.gridOuts.length && go[i] == null) ? null : v - (go[i] || 0)));
+  const or = (a, b) => a.map((v, i) => v ?? b[i]);
+  // steps not compiled yet hold the last one
+  const hold = a => a.map((v, i) => (i > last && i <= nowI && last >= 0 ? a[last] : v));
+  const zero = a => a.map(v => v ?? 0);
+  return { grid: hold(or(watts(gW), net)), solar: zero(hold(or(watts(W.solar, plus), so))), bo: zero(hold(or(watts(bW, plus), bo))), bi: zero(hold(or(watts(bW, minus), bi))) };
+};
+// a power sensor's unit → how many W one of it is
+export const wattsPer = unit => ({ kW: 1e3, MW: 1e6, mW: 1e-3 }[unit] || 1);
 
 // the power chart's hidden legend items, as kept on this device ("home,export") → a Set of the known keys
 export const SPK_KEYS = ['solar', 'battery', 'import', 'export', 'home'];

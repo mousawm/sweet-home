@@ -4,7 +4,7 @@ import { t as tr } from '../i18n.js';
 import { E, tc, esc, ic, clamp, skl, skPill, pretty, fmtW, bidi } from '../core.js';
 import { pickGrid, stepMonth, pickMonths, pickYears } from '../daterange.js';
 import { firstWeekday } from '../calendar.js';
-import { energySources, sumSeries, spkHideRead, spkHideWrite, powerSplit, nestDevices, meterMax, inMeter, devLimit, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../energysrc.js';
+import { energySources, sumSeries, spkHideRead, spkHideWrite, powerSplit, nestDevices, meterMax, inMeter, devLimit, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart, dayPower, STEPS, wattsPer } from '../energysrc.js';
 import { devGet, devSet } from '../myview.js';
 
 const BAT_C = '#2dd4bf'; // the battery's colour (flow, chart, gauges)
@@ -13,9 +13,9 @@ export class EnergyPanels {
   // Power sheet: from the header "… now" chip, instead of HA's more-info of the grid sensor
   // (long press still opens that; double tap = solar). Live split, today's chart (same as the Energy tab), top devices.
   _powerHTML(head) {
-    const g = this.n(E.energy.grid) ?? 0, sol = this._solW() ?? 0, b = this._batShown() ? this._batW() ?? 0 : 0, home = this._homeW(), exp = g < 0, sun = this._hasSolar(), bat = this._batShown();
+    const g = this._w(E.energy.grid) ?? 0, sol = this._solW() ?? 0, b = this._batShown() ? this._batW() ?? 0 : 0, home = this._homeW(), exp = g < 0, sun = this._hasSolar(), bat = this._batShown();
     const selfUse = home > 0 ? Math.round(Math.min(sol, home) / home * 100) : 0;
-    const cons = this._eConsumers().map(([id, n, i]) => [n, i, this.n(id), id]).filter(c => c[2] != null && c[2] >= 6).sort((a, b) => b[2] - a[2]).slice(0, 6);
+    const cons = this._eConsumers().map(([id, n, i]) => [n, i, this._w(id), id]).filter(c => c[2] != null && c[2] >= 6).sort((a, b) => b[2] - a[2]).slice(0, 6);
     const max = Math.max(1, ...cons.map(c => c[2]));
     const big = (id, icon, label, w, col, sub) => `<div class="pwb" ${id ? `data-act="more" data-id="${id}"` : ''} style="--c:${col}">${ic(icon)}<span>${label}</span><b>${fmtW(w)}</b><small>${sub}</small></div>`;
     const lvl = this._batLevel();
@@ -37,12 +37,12 @@ export class EnergyPanels {
   // the live flow: Solar on top, Grid left, Home right, the Battery under them, the devices using most under Home
   _rEnergy() {
     const SH = E.energy.show;
-    const g = this.n(E.energy.grid) ?? 0, s = this._solW() ?? 0, bat = this._batShown(), b = bat ? this._batW() ?? 0 : 0;
+    const g = this._w(E.energy.grid) ?? 0, s = this._solW() ?? 0, bat = this._batShown(), b = bat ? this._batW() ?? 0 : 0;
     const home = this._homeW();
     const exporting = g < -1, charging = b < -5, discharging = b > 5;
     const spd = w => w <= 1 ? 0 : clamp(Math.round(4 - Math.log10(w)), 1, 4); // smaller = faster
     const split = powerSplit(g, s, Math.max(0, b), Math.max(0, -b)), flowS = split.S;
-    const cons = this._eConsumers().map(([id, n, i]) => [n, i, this.n(id), id]).filter(c => c[2] != null && c[2] >= 6).sort((a, b) => b[2] - a[2]); // HA energy devices (no car); under 6 W hidden
+    const cons = this._eConsumers().map(([id, n, i]) => [n, i, this._w(id), id]).filter(c => c[2] != null && c[2] >= 6).sort((a, b) => b[2] - a[2]); // HA energy devices (no car); under 6 W hidden
     const max = Math.max(1, ...cons.map(c => c[2]));
     // top 3 devices drawing power right now, branching off the Home node; below the Battery when there is one
     // no solar: Grid → Home only, moved up into the Solar bubble's place (OY)
@@ -245,20 +245,22 @@ export class EnergyPanels {
   }
   // grid in / out, solar, battery, cost, gas and water meters (HA energy sources, or the card's own sensors)
   _eSrc() { return energySources(this._eprefs, this._config?.panels?.energy || {}, E.ehist, this._einfo); }
+  // a power sensor's state in W, also one that reads in kW
+  _w(id) { const v = this.n(id); return v == null ? null : v * wattsPer(this.s(id)?.attributes?.unit_of_measurement); }
   // live solar power (W): every solar power sensor added up; null when none reads
   _solW() {
     const ids = E.energy.solars?.length ? E.energy.solars : [E.energy.solar];
-    let w = null; for (const id of ids) { const v = this.n(id); if (v != null) w = (w ?? 0) + Math.max(0, v); }
+    let w = null; for (const id of ids) { const v = this._w(id); if (v != null) w = (w ?? 0) + Math.max(0, v); }
     return w;
   }
   // live battery power (W): every battery's power sensor added up, + while discharging, − while charging (as Home
   // Assistant's Energy settings take it); null when none reads
   _batW() {
-    let w = null; for (const id of E.energy.batteries || []) { const v = this.n(id); if (v != null) w = (w ?? 0) + v; }
+    let w = null; for (const id of E.energy.batteries || []) { const v = this._w(id); if (v != null) w = (w ?? 0) + v; }
     return w;
   }
   // the home's use now: grid + solar + battery out − battery in
-  _homeW() { return Math.max(0, (this.n(E.energy.grid) ?? 0) + (this._solW() ?? 0) + (this._batShown() ? this._batW() ?? 0 : 0)); }
+  _homeW() { return Math.max(0, (this._w(E.energy.grid) ?? 0) + (this._solW() ?? 0) + (this._batShown() ? this._batW() ?? 0 : 0)); }
   _hasBattery() { const S = this._eSrc(); return !!(E.energy.batteries?.length || S.batIn.length || S.batOut.length); }
   _batShown() { return E.energy.show.battery && this._hasBattery(); }
   // the battery's charge level sensor: battery_level, else a battery sensor on the device of one of its meters
@@ -274,7 +276,7 @@ export class EnergyPanels {
   // card (solar_power / solar_energy): no Solar bubble, legend item or history box (a grid-only home)
   _hasSolar() { return (E.energy.mode !== 'own' && this._eprefs === undefined) || !!(E.energy.solar || E.energy.solars?.length || this._eSrc().solar.length); }
   // the solar power sensor a tap on Solar opens: the one producing most now (with several sources)
-  _solId() { const ids = (E.energy.solars?.length ? E.energy.solars : [E.energy.solar]).filter(id => this.s(id)); return ids.sort((a, b) => (this.n(b) ?? 0) - (this.n(a) ?? 0))[0] || null; }
+  _solId() { const ids = (E.energy.solars?.length ? E.energy.solars : [E.energy.solar]).filter(id => this.s(id)); return ids.sort((a, b) => (this._w(b) ?? 0) - (this._w(a) ?? 0))[0] || null; }
   // the power chart's legend items hidden on this device (kept across reloads)
   _spkHidden() { return this._spkHide || (this._spkHide = spkHideRead(devGet('spk_hide'))); }
   _spkToggle(k) { const h = this._spkHidden(); h.has(k) ? h.delete(k) : h.add(k); devSet('spk_hide', spkHideWrite(h)); this._spkPaint(); }
@@ -322,10 +324,11 @@ export class EnergyPanels {
       const ts = row => typeof row.start === 'number' ? row.start : Date.parse(row.start);
       const lastH = Math.max(0, ...ids.flatMap(id => (r[id] || []).map(ts))) + 3600e3;
       const r5 = await q(new Date(Math.max(+d0, lastH)), '5minute', [...ids, ...cids]).catch(() => ({}));
-      // cap: leave out what a meter can't have counted (not for money)
-      const m5 = 5 / 60, sumOf = (list, from, cap) => { let v = 0; for (const [id, sg] of list) {
+      // cap: leave out what a meter can't have counted (not for money); a 5-minute row has the hour's limit too: after Home
+      // Assistant was off it holds all that was used meanwhile
+      const sumOf = (list, from, cap) => { let v = 0; for (const [id, sg] of list) {
         for (const row of r[id] || []) { const c = row.change || 0; if ((cap ? inMeter(c, 1) : c) && ts(row) >= +from) v += sg * c; }
-        for (const row of r5[id] || []) { const c = row.change || 0; if ((cap ? inMeter(c, m5) : c) && ts(row) >= Math.max(+from, lastH)) v += sg * c; } } return v; };
+        for (const row of r5[id] || []) { const c = row.change || 0; if ((cap ? inMeter(c, 1) : c) && ts(row) >= Math.max(+from, lastH)) v += sg * c; } } return v; };
       const en = [...S.gridIns.map(id => [id, 1]), ...S.gridOuts.map(id => [id, -1])];
       const tot = from => sumOf(en, from, true);
       // cost: HA's cost statistics (what came in − what the export paid); 'own': each hour's import × that hour's price
@@ -335,7 +338,7 @@ export class EnergyPanels {
         const pr = pid ? await q(from0, 'hour', [pid], ['mean']).catch(() => ({})) : {}, byH = {}; for (const row of pr[pid] || []) if (row.mean != null) byH[ts(row)] = row.mean;
         const pNow = this._priceNow();
         cost = from => { const gi = {}; for (const id of S.gridIns) { for (const row of r[id] || []) { const c = row.change || 0; if (inMeter(c, 1) && ts(row) >= +from) gi[ts(row)] = (gi[ts(row)] || 0) + c; }
-          for (const row of r5[id] || []) { const c = row.change || 0; if (inMeter(c, m5) && ts(row) >= Math.max(+from, lastH)) { const h = Math.floor(ts(row) / 3600e3) * 3600e3; gi[h] = (gi[h] || 0) + c; } } }
+          for (const row of r5[id] || []) { const c = row.change || 0; if (inMeter(c, 1) && ts(row) >= Math.max(+from, lastH)) { const h = Math.floor(ts(row) / 3600e3) * 3600e3; gi[h] = (gi[h] || 0) + c; } } }
           return costFromPrice(gi, byH, pNow); };
       }
       this._etot = { m0: +m0, d: tot(d0), m: tot(m0), y: tot(y0), cd: cost?.(d0), cm: cost?.(m0), cy: cost?.(y0), at: Date.now() };
@@ -614,7 +617,7 @@ export class EnergyPanels {
     const nowI = clamp(Math.floor((now - day0) / 3e5), 0, B - 1);
     // series (W); the bucket for "now" follows the live sensors
     const gr = H.grid.slice(), so = H.solar.slice(), bo = (H.bo || []).slice(), bi = (H.bi || []).slice();
-    const lg = this.n(E.energy.grid), ls = this._solW(), lb = hasBat ? this._batW() : null;
+    const lg = this._w(E.energy.grid), ls = this._solW(), lb = hasBat ? this._batW() : null;
     if (lg != null) gr[nowI] = lg; if (ls != null) so[nowI] = Math.max(0, ls); if (lb != null) { bo[nowI] = Math.max(0, lb); bi[nowI] = Math.max(0, -lb); }
     const S = [], Bt = [], I = [], C = [], X = [], Hm = [];
     for (let i = 0; i < B; i++) {
@@ -682,31 +685,17 @@ export class EnergyPanels {
     <div class="sk-lg">${sun ? leg('solar', '#fbbf24', tr('Solar')) : ''}${hasBat ? leg('battery', BAT_C, tr('Battery')) : ''}${leg('import', '#60a5fa', tr('Grid'))}${sun || X.some(v => v > 0) ? leg('export', '#34d399', tr('Exported')) : ''}${leg('home', 'transparent', homeL, 'dash')}
       <span>${pk >= 0 ? `${tr('Peak')} ${fmtW(Hm[pk])} · ${bidi(fmt(pk))}` : ''}</span></div>`;
   }
-  // Today's power chart from the SAME data as HA's Energy dashboard: the grid in / out, solar and battery energy
-  // meters' 5-minute statistics (kWh per 5 min × 12 = average kW). The live sensors fill the current step.
+  // Today's power chart, as Home Assistant's own Energy "Now": the 5-minute averages (W) of the power sensors in its Energy
+  // settings; without one, the energy meters' 5-minute statistics (kWh × 12 = average kW, dayPower). The live sensors fill
+  // the current step.
   async _loadHistory() {
     if (!this._hass) return;
     try {
       if (this._eprefs === undefined && E.energy.mode !== 'own') { try { this._eprefs = await this._hass.callWS({ type: 'energy/get_prefs' }); } catch (e) { this._eprefs = null; } }
       const S = this._eSrc(), end = new Date(), day0 = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-      const ids = [...S.gridIns, ...S.gridOuts, ...S.solar, ...S.batIn, ...S.batOut];
-      const r = await this._stats({ type: 'recorder/statistics_during_period', start_time: day0.toISOString(), end_time: end.toISOString(), statistic_ids: uniqIds(ids), period: '5minute', types: ['change'], units: { energy: 'kWh' } });
-      const B = 288, nowI = Math.min(B - 1, Math.floor((end - day0) / 3e5));
-      const ser = id => {
-        const a = new Array(B).fill(null); let last = -1;
-        for (const row of r[id] || []) {
-          const t = typeof row.start === 'number' ? row.start : Date.parse(row.start), i = Math.floor((t - day0) / 3e5);
-          if (i < 0 || i >= B) continue; const c = row.change || 0;
-          a[i] = inMeter(c, 5 / 60) ? c * 12000 : 0; last = Math.max(last, i); // W; more than a meter can count = it started over
-        }
-        for (let i = 0; i <= last; i++) if (a[i] == null) a[i] = 0;  // no row inside the day = nothing counted
-        for (let i = last + 1; i <= nowI; i++) a[i] = last >= 0 ? a[last] : null; // steps not compiled yet: hold the last one
-        return a;
-      };
-      const many = list => list.length ? sumSeries(list.map(ser)) : new Array(B).fill(null);
-      const gi = many(S.gridIns), go = S.gridOuts.length ? many(S.gridOuts) : new Array(B).fill(0).map((v, i) => gi[i] == null ? null : 0), so = many(S.solar);
-      const bo = many(S.batOut), bi = many(S.batIn);
-      this._hist = { day0, grid: gi.map((v, i) => v == null || go[i] == null ? null : v - go[i]), solar: so.map(v => v == null ? 0 : v), bo: bo.map(v => v ?? 0), bi: bi.map(v => v ?? 0) };
+      const ids = [...S.gridIns, ...S.gridOuts, ...S.solar, ...S.batIn, ...S.batOut, ...S.chart.grid, ...S.chart.solar, ...S.chart.bat];
+      const r = await this._stats({ type: 'recorder/statistics_during_period', start_time: day0.toISOString(), end_time: end.toISOString(), statistic_ids: uniqIds(ids), period: '5minute', types: ['change', 'mean'], units: { energy: 'kWh', power: 'W' } });
+      this._hist = { day0, ...dayPower(r, S, +day0, Math.min(STEPS - 1, Math.floor((end - day0) / 3e5))) };
       this._spkPaint();
     } catch (e) { console.warn('sweet-home power chart', e); }
   }
