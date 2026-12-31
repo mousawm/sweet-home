@@ -6,15 +6,19 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+
+### Changed
+
+### Added
+
+## v0.6.95 — 2026-12-31
+
+### Fixed
 - Curtains start at the top of their window and hang in front of the wall, not half inside it. Their rod height and length are now sliders up to the wall height, showing the size they have: a height above the 3D walls did nothing before.
 - Blinds cover their own window, also one with its own bottom or top height.
 - Card editor: emptying a furniture setting (height, radius, opacity…) brings its default back. It kept the old value.
 - Furniture: the color of a TV (its frame), a cooktop and a sprinkler now shows. A big ball no longer sinks into the floor, a bench's back stays above a high seat, a bathtub's tap follows the way it faces, and a mirror or towel warmer set high on the wall keeps its shape.
 - Energy: an hour with more than 25 kWh from the grid (15 kWh of solar or battery) now counts in the totals, the history and the cost. It was left out as a reading error.
-
-### Changed
-
-### Added
 
 ## v0.6.94 — 2026-12-30
 
