@@ -32,7 +32,7 @@ import { movingParts } from '../src/batch.js';
 import { SAFETY_KINDS, safetyConfig, safetySensors, safetyNow } from '../src/safety.js';
 import { t, setLang, loadLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
 import { HOUR, MIN5, chargeMeter, gridPrice, pricePicked, priceFactor, powerFactor, kwhBy, meanBy, ratioBy, joinRows, sumRows, findCharges, monthsBack, yearsBack } from '../src/carcost.js';
-import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, meterMax, inMeter, devLimit, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
+import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, meterMax, inMeter, devLimit, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart, dayPower, fillGaps, wattsPer } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
@@ -1862,6 +1862,73 @@ test('Energy: the power split (battery charges from spare solar first), nested d
   assert.deepEqual(ms(2026, 2, 10, 31), [2026, 1, 28, 0], '31 in February: its last day');
   assert.deepEqual(ms(2026, 3, 30, 31), [2026, 3, 30, 0], '31 in April: the 30th');
   assert.deepEqual(ms(2026, 4, 1, 99), [2026, 3, 30, 0], 'out of range: 31');
+});
+
+// today's power chart. A day's 5-minute rows from functions of the step; HA off 09:03–09:37: steps 109–114 count 0, the 115th all of it
+const DAY0 = +new Date(2026, 11, 31), step = (h, m) => h * 12 + m / 5, dayRows = (n, k, f) => Array.from({ length: n }, (_, i) => ({ start: DAY0 + i * 3e5, [k]: f(i) })).filter(x => x[k] !== undefined);
+const homeOf = d => d.grid.map((g, i) => (g == null ? null : powerSplit(g, d.solar[i], d.bo[i], d.bi[i]).home)), near = (a, b, e = 0.5) => Math.abs(a - b) <= e;
+const OFF = [step(9, 5), step(9, 35)], outage = (each, lump) => i => (i >= OFF[0] && i < OFF[1] ? 0 : i === OFF[1] ? lump : each);
+const kwhOf = a => a.reduce((x, y) => x + (y || 0), 0) / 12000;
+
+test('Energy chart: no false peak after Home Assistant was off (energy meters only); the energy stays the same', () => {
+  const S = energySources({ energy_sources: [{ type: 'grid', stat_energy_from: 'gi', stat_energy_to: 'go' }, { type: 'solar', stat_energy_from: 'pv' }] });
+  assert.deepEqual(S.chart, { grid: [], solar: [], bat: [] });
+  const n = step(12, 0), rows = { gi: dayRows(n, 'change', outage(0.125, 0.911)), go: dayRows(n, 'change', () => 0), pv: dayRows(n, 'change', outage(0.14, 1.02)) };
+  const d = dayPower(rows, S, DAY0, n), H = homeOf(d);
+  assert.ok(near(H[OFF[1]], 1931 * 12 / 7), 'the 23.17 kW step is now its average over the 35 minutes: 3.3 kW'); assert.ok(Math.max(...H) < 3400);
+  assert.ok(H.slice(OFF[0], OFF[1] + 1).every(v => near(v, H[OFF[1]])), 'evenly');
+  assert.ok(near(kwhOf(d.grid.slice(0, n)), rows.gi.reduce((a, r) => a + r.change, 0), 1e-6) && near(kwhOf(d.solar.slice(0, n)), rows.pv.reduce((a, r) => a + r.change, 0), 1e-6), 'the same kWh');
+  assert.equal(d.grid[n], d.grid[n - 1], 'the step not compiled yet holds the last one'); assert.equal(d.grid[n + 1], null, 'the hours ahead are empty');
+  // solar comes back 10 minutes after the grid; and right after the outage, before the next step is known
+  rows.pv = dayRows(n, 'change', i => (i >= OFF[0] && i < OFF[1] + 2 ? 0 : i === OFF[1] + 2 ? 1.3 : 0.14));
+  assert.ok(Math.max(...homeOf(dayPower(rows, S, DAY0, n))) < 3700, 'a meter that comes back later');
+  const now = { gi: rows.gi.slice(0, OFF[1] + 1), go: rows.go.slice(0, OFF[1] + 1) }; assert.ok(Math.max(...homeOf(dayPower(now, S, DAY0, OFF[1] + 1))) < 1600, 'as soon as it is back');
+});
+
+test('Energy chart: gaps in the meters: missing rows, a power cut, coarse meters, a long outage, real peaks', () => {
+  const at = (o, n = 12) => Array.from({ length: n }, (_, i) => (i in o ? o[i] : 0.1)), r = a => a.map(v => (v == null ? null : +v.toFixed(4)));
+  assert.deepEqual(r(fillGaps([at({ 3: null, 4: null, 5: 0.6 }), at({})], 11)[0]).slice(2, 7), [0.1, 0.2, 0.2, 0.2, 0.1], 'one meter without rows: over that time');
+  assert.deepEqual(r(fillGaps([at({ 3: 0, 4: 0, 5: 0.1 })], 11)[0]).slice(2, 7), [0.1, 0, 0, 0.1, 0.1], 'a power cut: nothing was used');
+  assert.deepEqual(r(fillGaps([[0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0]], 11)[0]).slice(1), [0.125, 0.125, 0.125, 0.125, ...new Array(5).fill(0.1), 0, 0], 'a meter that counts in steps of 0.5 kWh');
+  assert.deepEqual(r(fillGaps([at({ 3: 0, 4: 0, 5: 0.6 }), at({})], 11)[0]), at({ 3: 0, 4: 0, 5: 0.6 }), 'another meter counted: exporting, then an oven');
+  assert.deepEqual(r(fillGaps([at({ 5: 0.9 })], 11)[0]), at({ 5: 0.9 }), 'a real peak stays');
+  const long = fillGaps([Array.from({ length: 100 }, (_, i) => (i < 20 || i > 60 ? 0.3 : i < 60 ? 0 : 12.3))], 99)[0]; assert.ok(near(long[40], 0.3, 1e-9), 'more than one step can hold (12.3 kWh), over 3.4 hours');
+  assert.equal(fillGaps([at({ 5: 9000 })], 11)[0][5], 0, 'a meter that started over'); assert.equal(fillGaps([at({ 3: 0, 4: 0, 5: 9000 })], 11)[0][5], 0);
+});
+
+test('Energy chart: drawn from the power sensors of HA\'s Energy settings: the signs, solar at night, home use, no peak', () => {
+  const src = (g, s = 'pv_w', b) => energySources({ energy_sources: [{ type: 'grid', stat_energy_from: 'gi', stat_energy_to: 'go', stat_rate: g }, { type: 'solar', stat_energy_from: 'pv', stat_rate: s }, ...(b ? [{ type: 'battery', stat_energy_from: 'bo', stat_energy_to: 'bi', stat_rate: b }] : [])] });
+  const n = step(14, 0), S = src('grid_w', 'pv_w', 'bat_w');
+  assert.deepEqual(S.chart, { grid: ['grid_w'], solar: ['pv_w'], bat: ['bat_w'] });
+  const rows = { gi: dayRows(n, 'change', outage(0.125, 0.911)), go: dayRows(n, 'change', () => 0), pv: dayRows(n, 'change', outage(0.14, 1.02)),
+    grid_w: dayRows(n, 'mean', i => (i < 72 ? 400 : i >= 150 ? -800 : 1500)), pv_w: dayRows(n, 'mean', i => (i < 72 ? -9 : 1700)), bat_w: dayRows(n, 'mean', i => (i < 72 ? 300 : -200)) };
+  const d = dayPower(rows, S, DAY0, n), H = homeOf(d);
+  assert.deepEqual([d.solar[10], d.solar[100]], [0, 1700], '−9 W at night is 0'); assert.deepEqual([d.grid[10], d.grid[160]], [400, -800], '+ import, − export');
+  assert.deepEqual([d.bo[10], d.bi[10], d.bo[100], d.bi[100]], [300, 0, 0, 200], '+ discharging, − charging');
+  assert.deepEqual([H[10], H[100], H[160]], [700, 3000, 700], 'solar + import − export + out of the battery − into it'); assert.equal(Math.max(...H), 3000, 'no false peak');
+  // no reading during the outage: from the energy meters, spread
+  const gone = i => i >= OFF[0] && i <= OFF[1]; rows.grid_w = rows.grid_w.filter((_, i) => !gone(i)); rows.pv_w = rows.pv_w.filter((_, i) => !gone(i));
+  assert.ok(near(dayPower(rows, S, DAY0, n).grid[112], 911 * 12 / 7), 'a power sensor without readings: its meter');
+  // only some have a power sensor: each from what it has
+  assert.deepEqual(src('grid_w', null).chart, { grid: ['grid_w'], solar: [], bat: [] });
+  assert.ok(near(dayPower(rows, src('grid_w', null), DAY0, n).solar[100], 1680), 'solar from its meter');
+  assert.deepEqual(energySources({ energy_sources: [{ type: 'solar', stat_energy_from: 'a', stat_rate: 'a_w' }, { type: 'solar', stat_energy_from: 'b' }] }).chart.solar, [], 'one of two solar sources: the meters');
+  // a sensor that only reads the import: the export would be lost
+  const X = { gi: dayRows(n, 'change', () => 0), go: dayRows(n, 'change', () => 0.05), grid_w: dayRows(n, 'mean', () => 0), pv: dayRows(n, 'change', () => 0.1) };
+  assert.ok(near(dayPower(X, src('grid_w', null), DAY0, n).grid[100], -600), 'the export from its meter');
+  // power sensors alone (no energy meter), and nothing at all
+  const P = dayPower({ g: dayRows(n, 'mean', () => 250) }, energySources({ energy_sources: [{ type: 'grid', stat_rate: 'g' }] }), DAY0, n); assert.deepEqual([P.grid[5], P.solar[5]], [250, 0]);
+  assert.ok(dayPower({}, S, DAY0, n).grid.every(v => v == null));
+  assert.deepEqual(['W', 'kW', 'MW', undefined].map(wattsPer), [1, 1000, 1e6, 1]);
+});
+
+test('Energy chart: which power sensors with sensors picked in the card', () => {
+  const P = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'gi' }], flow_to: [], power: [{ stat_rate: 'g1' }, { stat_rate: 'g2' }] }, { type: 'solar', stat_energy_from: 'pv', stat_rate: 'pv_w' }] };
+  assert.deepEqual(energySources(P).chart, { grid: ['g1', 'g2'], solar: ['pv_w'], bat: [] }, 'the older form, two of them');
+  assert.deepEqual(energySources(P, { grid_power: 'mine' }).chart, { grid: ['mine'], solar: ['pv_w'], bat: [] });
+  assert.deepEqual(energySources(P, { solar_energy: 'mine_kwh' }).chart, { grid: ['g1', 'g2'], solar: [], bat: [] }, 'an energy meter picked: that meter');
+  assert.deepEqual(energySources(P, { energy_settings: false, grid_import: 'i', solar_power: 'a_w', solar_energy: ['a', 'b'] }).chart, { grid: [], solar: [], bat: [] }, 'fewer power sensors than meters');
+  assert.deepEqual(energySources(P, { energy_settings: false, grid_power: 'w', solar_power: ['a_w', 'b_w'] }).chart, { grid: ['w'], solar: ['a_w', 'b_w'], bat: [] });
 });
 
 test('Energy: the solar forecasts of HA\'s Energy settings added up; the battery level found on its device', () => {

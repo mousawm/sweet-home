@@ -6,8 +6,12 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Energy: today's power chart no longer shows a false peak after Home Assistant was off for a while. The energy counted meanwhile is spread evenly over that time instead of drawn in one step.
+- Energy: after Home Assistant was off for a few hours, Today, Month and Year count all the energy used meanwhile at once. A big catch-up was left out until the hour was over.
+- Energy: a power sensor that reads in kW now shows the right power in the energy flow, the devices list and the chart. It was taken as W.
 
 ### Changed
+- Energy: today's power chart and its peak are drawn from the power sensors in Home Assistant's Energy settings (their 5-minute averages, like its own "Now" page). Without a power sensor, from the energy meters as before. Totals and costs still come from the energy meters.
 
 ### Added
 

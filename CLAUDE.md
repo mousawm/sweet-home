@@ -81,6 +81,9 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/zigbee.js`: Zigbee2MQTT / ZHA devices → one list (pure, unit-tested); `src/panels/zigbee.js` draws it.
 - `src/calendar.js`: calendar events and to-do items → what the Calendar & To-do tab shows (month / week / day ranges, the hour
   grid's layout, the New event form's data, to-do sorting; pure, unit-tested); `src/panels/calendar.js` loads and draws them.
+- `src/energysrc.js`: Home Assistant's Energy settings → the meters and power sensors the Energy tab reads, and its numbers (pure, unit-tested). Today's power chart
+  is `dayPower`: the power sensors' 5-minute means (`chart` in `energySources`), else the energy meters', whose catch-up after Home Assistant was off is spread
+  by `fillGaps`. Totals and costs always come from the energy meters (`_loadETotals` in `src/panels/energy.js`).
 - `src/repairs.js`: the entities the card's config names → which are broken → the Spook `repairs.create` / `repairs.remove`
   calls for Home Assistant's Repairs (pure, unit-tested); `_syncHaRepairs` in `src/panels/system.js` sends them.
 - `src/appliances.js`: kitchen and laundry appliances (`fridge`, `oven`, `hood`…): sizes, what they stand on (`placeAppliances`,
