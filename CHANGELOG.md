@@ -6,9 +6,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
-- Device cards: a reading with a decimal and no unit (a pH of 7.2) is no longer split in two.
 
 ### Changed
+
+### Added
+
+## v0.6.97-beta.1 — 2026-12-31
+
+### Fixed
+- Device cards: a reading with a decimal and no unit (a pH of 7.2) is no longer split in two.
 
 ### Added
 - 3D home: new pieces that follow their device, each with a badge that says what matters (20.4°, 64%, 1 in bed). Radiator (warms up as its valve opens), thermostat, speakers (floor-standing and smart), air purifier, humidifier, dehumidifier, extractor fan, ventilation unit, pedestal and wall fans, PC, mini PC, 3D printer (the print grows with its progress) and aquarium. They are in the card editor's furniture list, with a new group, *Heating & air*.
