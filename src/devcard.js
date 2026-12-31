@@ -210,6 +210,35 @@ export function pieceLinks(H, a) {
   const l = [...new Set([lead[0], ...R.doors, ...(a.kind === 'hood' ? R.lights.slice(0, 1) : [])].filter(Boolean))];
   return l.length ? l : [[...R.temps, ...R.climate, ...R.targets, ...a.ids.filter(id => H.states?.[id])][0]].filter(Boolean);
 }
+// a device's outlets: its switches, lights and covers that are not one of its settings
+const outlets = (H, di) => di.filter(x => ['switch', 'light', 'cover'].includes(dom(x)) && !/led|indicator|child_?lock|lock|backlight/.test(keyOf(H, x))).length;
+
+/* ---------------- names given on this dashboard ---------------- */
+const CONTROL = ['switch', 'input_boolean', 'light', 'fan', 'climate', 'media_player', 'humidifier', 'water_heater', 'vacuum', 'lawn_mower', 'cover', 'valve'];
+// The entity that stands for a row, so that naming it names the row: what switches a plug or one channel of a relay (`linked`: the piece's
+// entities); of a whole device, the entity Home Assistant names like the device, else the one that says what it is doing. null: none does
+// (a fridge: its doors are parts of it; a bed with a sensor on each side). `S`: the states with Home Assistant's own names.
+export function standsFor(H, a, linked = [], S = H.states) {
+  const l = linked.filter(id => H.states?.[id]), mine = l.find(id => CONTROL.includes(dom(id))) || l[0] || null;
+  if (a.kind === 'bed') return l.length === 1 ? l[0] : null;
+  if (!a.device) return mine;
+  const n = devName(H.devices?.[a.device]), same = n && a.ids.find(id => S?.[id]?.attributes?.friendly_name === n); if (same) return same;
+  return COLD.includes(a.kind) ? null : (GADGETS.includes(a.kind) && mine) || pieceLinks(H, a)[0] || null;
+}
+// { device id: name }: the devices named here, on their own id (a room's rename sheet), on the entity that stands for them, or on their
+// battery sensor (the Devices panel). A channel of a relay names itself, not the relay. `names`: names.js.
+export function deviceNames(H, names, S = H.states) {
+  const out = {}, rank = {}, put = (d, v, r) => { if (v && !(rank[d] >= r)) { out[d] = v; rank[d] = r; } }; let idx = null;
+  for (const [id, v] of Object.entries(names || {})) {
+    if (H.devices?.[id]) { put(id, v, 4); continue; }
+    const own = H.entities?.[id]?.device_id, D = own && H.devices?.[own], at = S?.[id]?.attributes; if (!D || !at) continue;
+    const dev = rootOf(H.devices, own), ids = (idx ||= deviceIndex(H)).get(dev) || [], kind = kindOf(H, dev, ids);
+    if (at.device_class === 'battery') put(own, v.replace(/\s*battery( level)?$/i, '').trim(), 1);
+    else if (at.friendly_name === devName(D) && (kind || own !== dev || !['switch', 'light', 'cover'].includes(dom(id)) || outlets(H, ids) < 2)) put(own, v, 3);
+    if (kind && standsFor(H, { kind, device: dev, ids }, [], S) === id) put(dev, v, 2);
+  }
+  return out;
+}
 // What one piece's card shows. Its entities' own appliance (`device`) when one is recognised; else just the entities, with the
 // power and energy of a plug (a kettle on a smart plug): of a relay with several channels, those of the linked one only (relay.js).
 export function pieceDevice(H, type, ids, idx = deviceIndex(H)) {
@@ -218,14 +247,13 @@ export function pieceDevice(H, type, ids, idx = deviceIndex(H)) {
   // a gadget (gadgets.js) takes the whole device of what it is linked to, unless that is one of several outlets, fans, zones of it
   const gadget = GADGETS.includes(type), only = (id, di) => ['climate', 'media_player', 'fan', 'switch', 'light', 'cover'].includes(dom(id)) && di.filter(x => dom(x) === dom(id) && !/led|indicator|child_?lock|lock|backlight/.test(keyOf(H, x))).length > 1;
   const reads = (di, dc) => di.filter(x => dom(x) === 'sensor' && H.states[x]?.attributes?.device_class === dc);
-  const outlets = di => di.filter(x => ['switch', 'light', 'cover'].includes(dom(x)) && !/led|indicator|child_?lock|lock|backlight/.test(keyOf(H, x))).length;
   for (const id of own) {
     const e = H.entities?.[id], dev = e?.device_id && rootOf(H.devices, e.device_id); if (!dev || found.some(f => f.device === dev)) continue;
     const di = idx.get(dev) || [], relay = dom(id) === 'switch' || e.platform === 'switch_as_x', W = reads(di, 'power'), J = reads(di, 'energy');
-    const channels = relay && W.length > 1 && (J.length > 1 || outlets(di) > 1); // this switch is one of its channels
+    const channels = relay && W.length > 1 && (J.length > 1 || outlets(H, di) > 1); // this switch is one of its channels
     const k = kindOf(H, dev, di) || (channels ? null : type === 'fireplace' && isFireplace(fireList(H, di), true) ? type : gadget && !only(id, di) ? type : null); found.push({ device: dev, kind: k });
     if (k) { all.push(...di); continue; }
-    if (W.length < 2 && dom(id) === 'switch' && outlets(di) === 1) all.push(...W, ...J);
+    if (W.length < 2 && dom(id) === 'switch' && outlets(H, di) === 1) all.push(...W, ...J);
     else if (relay) for (const l of [W, J]) all.push(...inChannel(item(H, id), l.map(x => item(H, x))).map(x => x.id));
   }
   const best = found.find(f => kinds.includes(f.kind)) || found.find(f => f.kind) || null;

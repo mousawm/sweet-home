@@ -14,13 +14,15 @@ export class RenameTools {
   _roomRnIds(r) {
     return [...new Set([...(r.lights || []), r.climate, r.temp, r.hum, ...(r.motion || []), ...(r.doors || []), ...(r.locks || []), ...(r.plugs || []).map(p => p.id), r.fan, r.media, ...(r.entities || []).map(e => e.id), ...(r.furnEnts || [])].filter(id => id && this.s(id)))];
   }
+  // the appliances' rows by what renames them: { entity, or device id when no entity stands for it: the row (_apNamed) }
+  _rnRows(r) { return Object.fromEntries(this._apList(r).filter(a => a.rn).map(a => [a.rn, a])); }
   _rRename(r) {
-    const ids = this._roomRnIds(r);
+    const R = this._rnRows(r), ids = [...new Set([...this._roomRnIds(r), ...Object.keys(R)])];
     const raw = this._hass._raw || this._hass, pend = this._pendNames || {};
     const rows = ids.map(id => {
-      const st = this.s(id), d = id.split('.')[0], own = raw.states[id]?.attributes.friendly_name || id;
-      const cur = pend[id] ?? st.attributes.friendly_name ?? id;
-      return `<label class="rnrow">${ic((SMART && NAMED_DOMAINS.concat('scene').includes(d) && nameIcon(id, cur)) || st.attributes.icon || domIcon(d, st.state, st.attributes))}<input data-rename="${id}" value="${esc(cur)}" placeholder="${esc(own)}" aria-label="${esc(tr('Name of {0}', id))}" enterkeyhint="done"><small>${esc(id)}</small></label>`;
+      const st = this.s(id), d = id.split('.')[0], a = R[id], own = a?.own || raw.states[id]?.attributes.friendly_name || id;
+      const cur = pend[id] ?? a?.name ?? st?.attributes.friendly_name ?? id; // an appliance's row: the name it shows
+      return `<label class="rnrow">${ic(a?.icon || (SMART && NAMED_DOMAINS.concat('scene').includes(d) && nameIcon(id, cur)) || st.attributes.icon || domIcon(d, st.state, st.attributes))}<input data-rename="${id}" value="${esc(cur)}" placeholder="${esc(own)}" aria-label="${esc(tr('Name of {0}', id))}" enterkeyhint="done"><small>${esc(st ? id : `${tr('Device')} · ${own}`)}</small></label>`;
     }).join('');
     return `<div class="dh">${ic('mdi:pencil-outline')}<h3>${tr('Rename · {0}', esc(r.name))}</h3><button class="ibtn on" data-act="names" title="${tr('Done')}" aria-label="${tr('Done')}">${ic('mdi:check')}</button></div>
       <div class="sub" style="margin-bottom:10px;font-size:12px;color:var(--mu)">${tr('Names change on this dashboard only. Clear a name to go back to the default.')}</div>
@@ -86,18 +88,22 @@ export class RenameTools {
   _rename(id, name) { (this._pendNames ||= {})[id] = name.trim(); }
   // Names for this dashboard: each one is kept in one place only (names.js): the room it was renamed in (`ci`), else where it
   // already was, else the card's own `names`, so the same entity shows the same name on every panel and in the card editor.
-  _storeNames(cfg, pend, ci) {
+  _storeNames(cfg, pend, ci, rows = {}) {
     const raw = this._hass._raw || this._hass, room = (ci != null && cfg.house?.rooms?.[ci]) || null;
     for (const [id, v] of Object.entries(pend)) {
-      const dev = E.devices.some(d => d.bat === id); // a Devices row: its default is the device's name, not the sensor's
-      setDashName(cfg, id, v === raw.states[id]?.attributes.friendly_name || (dev && v === this._devDefaultName(id)) ? '' : v, room);
+      const dev = E.devices.some(d => d.bat === id), a = rows[id]; // a Devices row: its default is the device's name, not the sensor's
+      setDashName(cfg, id, v === raw.states[id]?.attributes.friendly_name || (dev && v === this._devDefaultName(id)) || v === a?.own ? '' : v, room);
+      if (!a) continue;
+      // an appliance's row: this is its name now, not one its piece was given in the card editor, nor an older one of its device
+      const src = a.f?.src, piece = src && (src.house != null ? cfg.house?.furniture : cfg.house?.rooms?.[src.room]?.furniture)?.[src.i ?? src.house]; if (piece?.name) delete piece.name;
+      if (a.device && a.device !== id) setDashName(cfg, a.device, '');
     }
   }
   async _saveNames(r) {
     const pend = this._pendNames || {}; this._pendNames = null;
     if (!Object.keys(pend).length) return;
     const cfg = JSON.parse(JSON.stringify(this._config || {}));
-    this._storeNames(cfg, pend, r?.ci ?? null);
+    this._storeNames(cfg, pend, r?.ci ?? null, r ? this._rnRows(r) : {});
     if (JSON.stringify(cfg) === JSON.stringify(this._config)) return;
     if (r) this._reselect = r.id; // open the room again after the card is rebuilt with the new names
     if (await this._applyConfig(cfg)) { this.haptic('success'); this._toast(tr('Names saved')); } else this._reselect = null;

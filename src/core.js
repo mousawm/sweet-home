@@ -32,6 +32,8 @@ export const TAB_SECS = { home: ['glance'], calendar: ['calendar', 'todo'], secu
 // Title Case for names: capitalise each word that is all lowercase (keeps LED, TV, iPad, LocalAI as they are); a name
 // given on this dashboard stays as typed ("YT +1 h")
 export const tc = s => GIVEN.has(s) ? s : String(s ?? '').replace(/(^|[\s(/&-])(\p{Ll}[\p{Ll}\d']*)(?=$|[\s),./&-])/gu, (m, a, w) => a + w[0].toUpperCase() + w.slice(1));
+// …without some of its words ("Shelly …", "… occupancy"); a name given on this dashboard is never cut
+export const tcut = (s, ...cuts) => (GIVEN.has(s) ? s : tc(cuts.reduce((x, re) => x.replace(re, ''), String(s ?? '')) || s));
 // "just now", "5 min ago", "2 h 10 min ago", "yesterday 21:40", "Sat 14:05", "12 Nov 09:30". In the card's language:
 // English as written here; any other language through the browser's own formatting (Intl), so "15 min ago" reads
 // "قبل 15 دقيقة" in Arabic and is right in every language, with no word list to keep up.

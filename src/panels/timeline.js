@@ -120,12 +120,12 @@ export class TimelinePanels {
       return zb.has(id) || (!only && (A.unavailDomains.includes(d) || A.unavailPlatforms.includes(e?.platform)));
     }).sort().slice(0, 600);
     const G = new Map();
-    const tunName = id => (h.states[id]?.attributes?.friendly_name || id).replace(/^(\s*cloudflare\s+tunnels?\b)+\s*/i, '').replace(/[-_]+/g, ' ').trim() || id;
+    const tunName = id => this._nameMap?.[id] || (h.states[id]?.attributes?.friendly_name || id).replace(/^(\s*cloudflare\s+tunnels?\b)+\s*/i, '').replace(/[-_]+/g, ' ').trim() || id;
     for (const id of ids) {
       const tun = T.tunnels && isTun(id), d = tun ? null : isPulse(id) ? pulseDev(id) : main(ents[id]?.device_id), k = d || id; // a tunnel is its own row, even on a shared device
       if (!G.has(k)) {
         const st = h.states[id], ar = h.areas?.[(ents[id]?.device_id === d && ents[id]?.area_id) || h.devices?.[d]?.area_id || ents[id]?.area_id]?.name;
-        G.set(k, { key: k, kind: tun ? 'tunnel' : zb.has(id) ? 'zigbee' : 'device', name: tc(tun ? tunName(id) : devName(d) || st?.attributes?.friendly_name || id), area: ar ? tc(ar) : tun ? tr('Cloudflare tunnel') : '', ents: [] });
+        G.set(k, { key: k, kind: tun ? 'tunnel' : zb.has(id) ? 'zigbee' : 'device', name: tc(tun ? tunName(id) : (d && this._dvName(d)) || st?.attributes?.friendly_name || id), area: ar ? tc(ar) : tun ? tr('Cloudflare tunnel') : '', ents: [] });
       }
       G.get(k).ents.push(id);
     }

@@ -22,7 +22,7 @@ import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefus
 import { brands } from './brands.mjs';
 import { fireState, fireColors, plainFire } from '../src/fireplace.js';
 import { fireArt } from '../src/fireart.js';
-import { fireList, appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
+import { standsFor, deviceNames, fireList, appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
 import { APPLIANCES, applianceBox, applianceH, applianceY, runs, doorOpen, topUnder } from '../src/appliances.js';
 import { PIECE_GROUPS, ALL_PIECES, groupPieces, groupsOnce, groupFor, findPieces } from '../src/palette.js';
 import { xmasMode, xmasOn, outerWalls, bulbsAlong, treeSpot, BULB_COLORS, garland, santaHat, wreath, holly, snowCorner, snowStrip, snowCap, cornerSprig, warmStrand, sideStrand, swag, hollyBadge, xmasCss, svgUrl } from '../src/christmas.js';
@@ -2516,5 +2516,17 @@ test('a thermostat and an extractor on their wall: how far they come out of it, 
     assert.equal(M.rooms[0].plugs[0].power, `sensor.${o}_fan_power`);
   });
 }
+test('names given on this dashboard: the entity that stands for a row, and the devices they name', () => {
+  const H = brands(Date.parse('2026-12-24T10:00:00Z')), all = appliancesIn(H), by = Object.fromEntries(all.map(a => [a.device, a])), lead = d => standsFor(H, by[d]);
+  assert.deepEqual([lead('bosch_dw'), lead('purifier'), lead('sam_fridge')], ['sensor.bosch_dw_betriebszustand', 'fan.purifier', null], 'what it is doing; its main entity; none for a fridge');
+  assert.equal(standsFor(H, { kind: 'kettle', device: null, ids: [] }, ['sensor.miele_oven', 'switch.marzocco']), 'switch.marzocco', 'a plug: what switches it');
+  const bed = l => standsFor({ states: { 'binary_sensor.l': {}, 'binary_sensor.r': {} } }, { kind: 'bed', ids: l }, l); assert.deepEqual([bed(['binary_sensor.l']), bed(['binary_sensor.l', 'binary_sensor.r'])], ['binary_sensor.l', null], 'a bed: only its single sensor');
+  assert.deepEqual(deviceNames(H, { 'sensor.bosch_dw_betriebszustand': 'Dishes', 'fan.purifier': 'Clean air', sam_fridge: 'Fridge', 'sensor.nothing': 'x' }), { bosch_dw: 'Dishes', purifier: 'Clean air', sam_fridge: 'Fridge' });
+  // a Shelly 2.5 whose first channel has the relay's own name: that name is the channel's, not the relay's; a battery sensor names its device
+  const st = (id, n, a = {}) => ({ entity_id: id, state: 'on', attributes: { friendly_name: n, ...a } }), S = { 'switch.sh': st('switch.sh', 'Shelly'), 'switch.sh_fan': st('switch.sh_fan', 'Shelly Fan'), 'lock.door': st('lock.door', 'Front lock'), 'sensor.ph': st('sensor.ph', 'Pixel Battery', { device_class: 'battery' }), 'sensor.lk': st('sensor.lk', 'Front lock Battery', { device_class: 'battery' }) };
+  const h = { states: S, devices: { sh: { name: 'Shelly' }, lk: { name: 'Front lock' }, ph: { name: 'Pixel' } }, entities: { 'switch.sh': { device_id: 'sh' }, 'switch.sh_fan': { device_id: 'sh' }, 'lock.door': { device_id: 'lk' }, 'sensor.lk': { device_id: 'lk' }, 'sensor.ph': { device_id: 'ph' } } };
+  assert.deepEqual(deviceNames(h, { 'switch.sh': 'Light', 'switch.sh_fan': 'Fan', 'sensor.lk': 'Door battery', 'lock.door': 'Main door', 'sensor.ph': 'Phone' }), { lk: 'Main door', ph: 'Phone' }); assert.deepEqual(deviceNames(h, {}), {});
+  const M = buildModel({ names: { 'lock.door': 'Main door' } }, h); assert.equal(M.devNames.lk, 'Main door');
+});
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');

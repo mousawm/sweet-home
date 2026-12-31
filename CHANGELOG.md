@@ -7,6 +7,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 - A relay with two channels (such as a Shelly 2.5): a fan, radiator, PC, speaker, 3D printer, fireplace, kettle or coffee machine on one channel now follows its own power. It could show off while it was running, because the other channel was read. Its card shows that channel's power and energy only, and a room's plug its own power.
+- A name given on this dashboard is now used everywhere. An appliance or device row (a fan, a kettle, a washing machine…) kept its device's name, such as “Shelly 2.5 master room”, after its switch was renamed; its card, its 3D badge, Needs Attention, the online / offline timeline, the Zigbee list and the Devices panel now show the new name too, and names you type are no longer shortened (“Shelly”, “occupancy”).
+- A room's rename sheet lists its appliances by the name they show, also those with no entity of their own to rename, such as a fridge.
+- A fan's switch is listed once in its room, not under Plugs as well.
 - 3D home: a thermostat or an extractor fan on an outside wall is no longer sunk into the wall.
 
 ### Changed

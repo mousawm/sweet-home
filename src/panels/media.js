@@ -471,7 +471,7 @@ export class MediaPanels {
   _qbtDevices() {
     const Q = E.mserver.qbt, ents = this._hass?.entities || {};
     return [Q, ...(Q.more || [])].map(o => { const id = o.active || o.all || o.down, d = ents[id]?.device_id, dv = this._hass?.devices?.[d];
-      return d ? { id: d, name: tc(dv?.name_by_user || dv?.name || 'qBittorrent') } : null; }).filter(Boolean);
+      return d ? { id: d, name: tc((dv && this._dvName(d)) || 'qBittorrent') } : null; }).filter(Boolean);
   }
   async _loadTorrents() {
     if (this._qtBusy || !this._hass) return; this._qtBusy = true;
@@ -901,7 +901,7 @@ export class MediaPanels {
       return `<div class="jfs ${play ? 'play' : ''}" data-act="more" data-id="${id}">
         <div class="jfp">${a.entity_picture ? `<img src="${esc(a.entity_picture)}" alt="" loading="lazy">` : ic(series ? 'mdi:television-classic' : 'mdi:movie-open')}</div>
         <div class="jfi"><b>${esc(title)}</b><span>${esc(sub)}</span>
-          <em>${ic(play ? 'mdi:play' : 'mdi:pause')}${esc(tc(String(a.friendly_name || id).replace(/^JellyHA (Device|User)\s+/i, '').replace(/^Plex \((.*)\)$/, '$1')))}${both ? ` · ${from || 'Jellyfin'}` : ''}${left != null ? ` · ${tr('{0} min left', left)}` : ''}</em>
+          <em>${ic(play ? 'mdi:play' : 'mdi:pause')}${esc(this._nameMap?.[id] || tc(String(a.friendly_name || id).replace(/^JellyHA (Device|User)\s+/i, '').replace(/^Plex \((.*)\)$/, '$1')))}${both ? ` · ${from || 'Jellyfin'}` : ''}${left != null ? ` · ${tr('{0} min left', left)}` : ''}</em>
           <div class="jfbar"><i style="width:${pct.toFixed(1)}%"></i></div></div></div>`;
     }).join('');
     const clients = this.n(J.clients);

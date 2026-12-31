@@ -9,7 +9,7 @@ import INTER_TR from './fonts/inter-turkish-wght-normal.woff2'; // …and its Tu
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
 import { t as tr, setLang, loadLang, lang, isRTL, uiLang } from './i18n.js';
 import { gfxOf, REST } from './gfx.js';
-import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
+import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, tcut, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
 import { CSS } from './styles.js';
@@ -821,7 +821,7 @@ export class SweetHomeCard extends HTMLElement {
     // opened from an info sheet (a screen time's Limits): that sheet stops redrawing (it would cover the options at the next
     // update) and comes back once an option is picked
     if (this._info) { this._pickBack = this._info; this._info = null; }
-    const name = tc((st.attributes.friendly_name || id).replace(/^Shelly\s*/i, ''));
+    const name = tcut(st.attributes.friendly_name || id, /^Shelly\s*/i);
     const sh = this.$('sheet');
     sh.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(P.title)}">
       <div class="sh-h"><div><b>${esc(tr(P.title))}</b><span>${esc(name)}</span></div><button class="ibtn" data-act="sheetclose" aria-label="Close">${ic('mdi:close')}</button></div>
@@ -871,7 +871,7 @@ export class SweetHomeCard extends HTMLElement {
           const st = this.s(l), isOn = st.state === 'on', fx = r.lightFx?.[l];
           const lv = isOn && st.attributes.brightness ? Math.round(st.attributes.brightness / 2.55) + '%' : isOn ? tr('On') : st.state === 'off' ? tr("Off") : pretty(st.state);
           const icon = fx === 'strip' ? 'mdi:led-strip-variant' : fx === 'tv' ? 'mdi:television-ambient-light' : fx === 'spots' ? 'mdi:light-recessed' : fx === 'pendant' ? (isOn ? 'mdi:ceiling-light-multiple' : 'mdi:ceiling-light-multiple-outline') : isOn ? 'mdi:ceiling-light' : 'mdi:ceiling-light-outline';
-          const nm = r.lightNames?.[l] || tc((st.attributes.friendly_name || l).replace(/^Shelly\s*/i, ''));
+          const nm = r.lightNames?.[l] || tcut(st.attributes.friendly_name || l, /^Shelly\s*/i);
           const lc = lightCss(st); // tinted in the bulb's real colour
           return `<button class="lrow ${isOn ? 'on' : ''}${lc ? ` tint" style="--lc:${lc}` : ''}" data-act="toggle" data-id="${l}">${ic(icon)}<span>${esc(nm)}</span><b>${esc(lv)}</b></button>`;
         }).join('');

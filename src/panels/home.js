@@ -5,7 +5,7 @@ import { peopleIn } from '../people.js';
 import { roomVacuums } from '../vacroom.js';
 import { isGadget } from '../gadgets.js';
 import { DAY, fromStats, fromHistory, dayLine, sparkPath } from '../minigraph.js';
-import { E, MODEL, ROOMS, ROOM, DOOR_INFO, FURN, tc, ago, agoShort, esc, ic, BAD, FAHR, tempRGB, rgb, skl, pretty, TOGGLE_DOMAINS, BIN_LABEL, DC_ICON, NAMED_DOMAINS, SMART, nameIcon, plugCharger, plugIcon, domIcon, furnName, furnIcon, fmtW, wxName, WEATHER_ICON, HVAC_ICON, HVAC_COLOR, ALARM, alarmInfo, bidi, lightCss } from '../core.js';
+import { E, MODEL, ROOMS, ROOM, DOOR_INFO, FURN, tc, tcut, ago, agoShort, esc, ic, BAD, FAHR, tempRGB, rgb, skl, pretty, TOGGLE_DOMAINS, BIN_LABEL, DC_ICON, NAMED_DOMAINS, SMART, nameIcon, plugCharger, plugIcon, domIcon, furnName, furnIcon, fmtW, wxName, WEATHER_ICON, HVAC_ICON, HVAC_COLOR, ALARM, alarmInfo, bidi, lightCss } from '../core.js';
 
 export class HomePanels {
   // Weather sheet: replaces HA's weather more-info (still on long press). Daily + hourly forecasts
@@ -260,7 +260,7 @@ export class HomePanels {
       const pct = st.attributes.brightness ? Math.max(1, Math.round(st.attributes.brightness / 2.55)) : 100;
       const fx = r.lightFx?.[l];
       const icon = fx === 'strip' ? 'mdi:led-strip-variant' : fx === 'tv' ? 'mdi:television-ambient-light' : fx === 'spots' ? 'mdi:light-recessed' : fx === 'pendant' ? (on ? 'mdi:ceiling-light-multiple' : 'mdi:ceiling-light-multiple-outline') : on ? 'mdi:ceiling-light' : 'mdi:ceiling-light-outline';
-      const lname = r.lightNames?.[l] || tc((st.attributes.friendly_name || l).replace(/^Shelly\s*/i, ''));
+      const lname = r.lightNames?.[l] || tcut(st.attributes.friendly_name || l, /^Shelly\s*/i);
       // a dimmable light that is on: its % shows once, on the row (the slider under it moves that number)
       const slid = !simple && dim && on;
       // the row, its icon, % and slider take the bulb's real colour
@@ -270,7 +270,7 @@ export class HomePanels {
     });
     const motion = (r.motion || []).filter(m => this.s(m)).map(m => {
       const on = this.v(m) === 'on';
-      return [m, `<div class="mrow ${on ? 'on' : ''}" data-act="more" data-id="${m}">${ic(on ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off')}<span>${esc(r.motionNames?.[m] || tc((this.s(m).attributes.friendly_name || m).replace(/\s*occupancy\s*$/i, '')))}</span><b data-ago="${this.s(m).last_changed}" data-pre="${on ? tr('Detected') : tr('Clear')}" data-short="1" title="${esc(ago(this.s(m).last_changed, this._loc()))}">${on ? tr('Detected') : tr('Clear')} · ${agoShort(this.s(m).last_changed, this._loc())}</b></div>`];
+      return [m, `<div class="mrow ${on ? 'on' : ''}" data-act="more" data-id="${m}">${ic(on ? 'mdi:motion-sensor' : 'mdi:motion-sensor-off')}<span>${esc(r.motionNames?.[m] || tcut(this.s(m).attributes.friendly_name || m, /\s*occupancy\s*$/i))}</span><b data-ago="${this.s(m).last_changed}" data-pre="${on ? tr('Detected') : tr('Clear')}" data-short="1" title="${esc(ago(this.s(m).last_changed, this._loc()))}">${on ? tr('Detected') : tr('Clear')} · ${agoShort(this.s(m).last_changed, this._loc())}</b></div>`];
     });
     const ac = r.climate && this.s(r.climate) ? (() => {
       const st = this.s(r.climate); const on = this.climOn(r.climate);
@@ -298,7 +298,9 @@ export class HomePanels {
         return [d, `<div class="mrow ${o ? 'open' : ''}" data-act="more" data-id="${d}"${info.timeout ? ` data-id2="${info.timeout}"` : ''}>${ic(o ? 'mdi:door-open' : 'mdi:door-closed')}<span>${esc(info.name)}</span><b>${o ? (long ? tr('Open too long') : tr('Open')) : tr('Closed')}</b></div>`];
       }),
     ];
-    const plugs = (r.plugs || []).filter(p => this.s(p.id)).map(p => {
+    const apList = this._apList(r), hasRow = id => apList.some(a => a.f && isGadget(a.f) && a.main === id); // (a fan or a speaker of its own piece has its row under Appliances)
+    const fanRow = id => apList.some(a => a.f && a.rn === id && ['extractor', 'ventilation', 'pedestal', 'wallfan'].includes(a.kind)); // (…and so has the plug or relay that switches a fan: its row has the button too)
+    const plugs = (r.plugs || []).filter(p => this.s(p.id) && !fanRow(p.id)).map(p => {
       const on = this.on(p.id); const w = this.n(p.power); const drawing = on && (w ?? 0) > 1.5, chg = drawing && plugCharger(p);
       const val = !on ? tr('Off') : chg ? tr('Charging · {0} W', w.toFixed(1)) : drawing ? tr('On · {0} W', w < 10 ? w.toFixed(1) : Math.round(w)) : p.power ? tr('On · idle') : tr('On');
       return [p.id, `<button class="lrow ${on ? 'on cool' : ''}" data-act="toggle" data-id="${p.id}"${p.power ? ` data-id2="${p.power}"` : ''}>${ic(chg ? 'mdi:battery-charging' : plugIcon(this, p), on && SMART && nameIcon(p.id, p.name) === 'mdi:fan' ? 'spin' : '')}<span>${esc(p.name)}</span><b>${val}</b></button>`];
@@ -306,7 +308,6 @@ export class HomePanels {
     // on / off sensors say someone is there, not how many (people.js)
     const ppl = peopleIn(r.count, this._hass.states, [r.name, r.area, this._hass.areas?.[r.area]?.name, r.id]);
     if (ppl) extra.push([r.count[0], `<div class="mrow ${ppl.n ? 'on' : ''}" data-act="more" data-id="${r.count[0]}">${ic('mdi:account-multiple')}<span>${tr('People Detected')}</span><b>${ppl.exact ? ppl.n : tr(ppl.n ? 'Detected' : 'None')}</b></div>`]);
-    const apList = this._apList(r), hasRow = id => apList.some(a => a.f && isGadget(a.f) && a.main === id); // (a fan or a speaker of its own piece has its row under Appliances)
     const devs = [];
     if (r.fan && this.s(r.fan) && !hasRow(r.fan)) devs.push([r.fan, `<button class="lrow ${this.on(r.fan) ? 'on cool' : ''}" data-act="toggle" data-id="${r.fan}">${ic('mdi:fan', this.on(r.fan) ? 'spin' : '')}<span>${esc(r.names?.[r.fan] || tc(this.s(r.fan).attributes.friendly_name || 'Fan'))}</span><b>${this.on(r.fan) ? tr('On') : tr('Off')}</b></button>`]);
     if (r.media && this.s(r.media) && !hasRow(r.media)) devs.push([r.media, `<div class="mrow ${this.v(r.media) === 'playing' ? 'on' : ''}" data-act="more" data-id="${r.media}">${ic('mdi:television-play')}<span>${esc(tc(this.s(r.media).attributes.app_name || this.s(r.media).attributes.friendly_name || 'TV'))}</span><b>${esc(tr(pretty(this.v(r.media))))}</b></div>`]);

@@ -76,6 +76,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   unit-tested); `src/panels/safety.js`: the banner on every tab (`_safeSync` on each `_update`), also read by Needs Attention and the room labels in scene.js.
 - `src/names.js`: names given on this dashboard, one per entity (`names`, a room's `names`, or a panel row's `name`): read with `dashNames`,
   changed only with `setDashName` (the pencil sheets, the editor's `_nameForm` fields and its Names list); pure, unit-tested.
+  An appliance's row and a device follow them too: `standsFor` (the entity whose name is the row's) and `deviceNames` in `src/devcard.js` (→ `MODEL.devNames`); show a device's name
+  only with the card's `_dvName`, a piece's with `_pieceName`, and shorten a name only with `tcut` (core.js), which leaves a given one as typed.
 - `src/kiosk.js`: kiosk mode (Home Assistant's header / sidebar hidden): `kioskDecide` (pure, unit-tested) and the styles put into
   Home Assistant's page; `src/panels/kiosk.js` runs it on the card (and the held-title way back).
 - `src/zigbee.js`: Zigbee2MQTT / ZHA devices → one list (pure, unit-tested); `src/panels/zigbee.js` draws it.

@@ -2126,6 +2126,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const st = c.s(ids[0]), icon = P.f.icon || gi || (car ? (parked ? 'mdi:car' : 'mdi:car-off') : st ? st.attributes.icon || domIcon(ids[0].split('.')[0], st.state, st.attributes) : furnIcon(P.f));
       const lc = g ? (act ? gc : null) : act && !car ? lightsCss(ids.filter(id => id.startsWith('light.')).map(id => c.s(id))) : null; // a lamp's badge in its light's colour
       const word = big && gl && (this.sel === P.f.room || this.hoverF === P.idx || (this.vp?.clientWidth || 999) > 600) ? gl : '', sig = [act, na, big, icon, lc, word].join('|');
+      if (P.names !== MODEL.names) { P.names = MODEL.names; P.el.title = this.card?._pieceName?.(P.f) || furnName(P.f); } // (renamed: the house is not built again)
       if (P.el._sig !== sig) { P.el._sig = sig; P.el.className = `fb ${act ? 'on' : ''} ${na ? 'na' : ''} ${big ? 'big' : ''} ${lc ? 'tint' : ''} ${word ? 'val' : ''}`; if (lc) P.el.style.setProperty('--lc', lc); else P.el.style.removeProperty('--lc'); P.el.innerHTML = big ? ic(icon) + (word ? `<b>${esc(word)}</b>` : '') : ''; }
     }
     this.tvOn = (this.tvs || []).some(tv => tv.on) ? 1 : 0;

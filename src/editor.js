@@ -4190,16 +4190,17 @@ class SweetHomeCardEditor extends HTMLElement {
   // Names on this dashboard: every entity renamed here, in a room or on a panel. Home Assistant keeps its own names.
   _mNames(body) {
     const inRoom = id => { const i = this._rooms.findIndex(r => r.names?.[id] != null || r.light_names?.[id] != null); return i < 0 ? '' : this._roomName(this._rooms[i], i); };
+    const ownName = id => this._hass.devices?.[id]?.name_by_user || this._hass.devices?.[id]?.name || this._reg.name(id), what = id => (this._hass.devices?.[id] ? t('Device') : id); // (a fridge is named on its device)
     const list = Object.entries(dashNames(this._config)).map(([id, v]) => [id, v, inRoom(id)]);
     if (this._newName && !list.some(x => x[0] === this._newName)) list.push([this._newName, '', '']);
     const box = document.createElement('div'); box.className = 'sh-ed';
     box.innerHTML = `<div class="sh-hint">${t('Renamed in a room popup, on a panel (pencil while editing) or here. They replace the entity name everywhere on this dashboard; Home Assistant keeps its own names. Clear a name to go back to the default.')}</div>
-      ${list.map(([id, v, room]) => `<div class="sh-ent"><span class="nm">${esc(this._reg.name(id))}<small>${esc(id)}${room ? ' · ' + esc(room) : ''}</small></span><input data-nm="${esc(id)}" value="${esc(v)}" placeholder="${esc(this._reg.name(id))}" style="flex:1;min-width:140px;padding:6px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit"><button data-nmdel="${esc(id)}" class="del" title="${t('Default name')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`).join('') || `<div class="sh-hint">${t('No names yet.')}</div>`}`;
+      ${list.map(([id, v, room]) => `<div class="sh-ent"><span class="nm">${esc(ownName(id))}<small>${esc(what(id))}${room ? ' · ' + esc(room) : ''}</small></span><input data-nm="${esc(id)}" value="${esc(v)}" placeholder="${esc(ownName(id))}" style="flex:1;min-width:140px;padding:6px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit"><button data-nmdel="${esc(id)}" class="del" title="${t('Default name')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`).join('') || `<div class="sh-hint">${t('No names yet.')}</div>`}`;
     body.appendChild(box);
     const add = this._form([{ name: 'entity', selector: { entity: {} } }], {}, v => { if (v.entity) { this._newName = v.entity; this._render(); } }, { entity: 'Rename another entity' });
     box.appendChild(add);
     const set = (id, v) => {
-      setDashName(this._config, id, v === this._reg.name(id) ? '' : v);
+      setDashName(this._config, id, v === ownName(id) ? '' : v);
       if (this._newName === id) this._newName = null;
       this._emit(); this._render();
     };

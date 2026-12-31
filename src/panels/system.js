@@ -64,10 +64,12 @@ export class SystemPanels {
     // hiding a device from this list is part of editing the dashboard: the eye only shows in edit mode
     const hide = (id, kind = '', dev = '') => (h.user?.is_admin && this._editing ? `<button class="hbtn edit-only" data-act="exclude" data-id="${id}" data-kind="${kind}"${dev ? ` data-dev="${esc(dev)}"` : ''} title="${esc(tr('Hide this device here'))}" aria-label="${esc(tr('Hide this device here'))}">${ic('mdi:eye-off-outline')}</button>` : '');
     const nm = st => tc(st.attributes.friendly_name || st.entity_id);
-    // label = the main device (bold) with the entity under it; just the entity when it has no device
+    // label = the main device (bold) with the entity under it; just the entity when it has no device. One named on this
+    // dashboard: that name, with its device under it
+    const given = id => this._nameMap?.[id], shown = d => tc(d ? this._dvName(d) : '');
     const lab = (st, name = nm(st)) => {
-      const dn = tc(devName(st.entity_id)); if (!dn) return `<span>${esc(name)}</span>`;
-      const rest = name.toLowerCase().startsWith(dn.toLowerCase()) ? name.slice(dn.length).replace(/^[\s:·-]+/, '') : name;
+      const dv = shown(h.entities?.[st.entity_id]?.device_id), mine = given(st.entity_id), dn = mine || dv; if (!dn) return `<span>${esc(name)}</span>`;
+      const rest = mine ? dv : name.toLowerCase().startsWith(dn.toLowerCase()) ? name.slice(dn.length).replace(/^[\s:·-]+/, '') : name;
       const e = h.entities?.[st.entity_id], ar = h.areas?.[e?.area_id || h.devices?.[e?.device_id]?.area_id]?.name;
       const sub = [rest && rest.toLowerCase() !== dn.toLowerCase() ? tc(rest) : '', ar ? tc(ar) : ''].filter(Boolean).join(' · ');
       return `<span class="m2">${esc(dn)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
@@ -113,11 +115,11 @@ export class SystemPanels {
       const st = g.find(x => h.entities?.[x.entity_id]?.device_id === k) || g[0], devOf = x => h.entities?.[x.entity_id]?.device_id;
       if (g.length === 1 && (devOf(st) || k) === k) return `<div class="mrow" data-act="more" data-id="${st.entity_id}">${ic(DI[st.entity_id.split('.')[0]] || 'mdi:lan-disconnect')}${lab(st)}<b data-ago="${st.last_changed}" data-pre="${tr('Offline')}" data-short="1">${tr('Offline')} · ${agoShort(st.last_changed, lang)}</b>${hide(st.entity_id)}</div>`;
       // named after the main device, even when only its channels are listed (its own entities may not be watched)
-      const dn = tc(dName(k) || devName(st.entity_id)), e = h.entities?.[st.entity_id], ar = h.areas?.[(devOf(st) === k && e?.area_id) || DV[k]?.area_id || e?.area_id]?.name;
-      const cut = n => tc(n.toLowerCase().startsWith(dn.toLowerCase()) ? n.slice(dn.length).replace(/^[\s:·-]+/, '') || n : n);
+      const dn = shown(k) || tc(devName(st.entity_id)), hn = tc(dName(k)), e = h.entities?.[st.entity_id], ar = h.areas?.[(devOf(st) === k && e?.area_id) || DV[k]?.area_id || e?.area_id]?.name;
+      const cut = n => { const l = [dn, hn].find(x => x && n.toLowerCase().startsWith(x.toLowerCase())); return tc(l ? n.slice(l.length).replace(/^[\s:·-]+/, '') || n : n); };
       // the main device's entities by name, then each sub-device once, by its own name
       const own = g.filter(x => (h.entities?.[x.entity_id]?.device_id || k) === k), subs = [...new Set(g.map(x => h.entities?.[x.entity_id]?.device_id).filter(d => d && d !== k))];
-      const parts = [...own.map(x => cut(nm(x))), ...subs.map(d => cut(dName(d)))];
+      const parts = [...own.map(x => given(x.entity_id) || cut(nm(x))), ...subs.map(d => cut(shown(d)))];
       const sub = [parts.length <= 3 ? parts.join(', ') : tr('{0} parts offline', parts.length), ar ? tc(ar) : ''].filter(Boolean).join(' · ');
       const since = g.map(x => x.last_changed).sort()[0];
       return `<div class="mrow" data-act="more" data-id="${st.entity_id}">${ic('mdi:lan-disconnect')}<span class="m2">${esc(dn)}<small>${esc(sub)}</small></span><b data-ago="${since}" data-pre="${tr('Offline')}" data-short="1">${tr('Offline')} · ${agoShort(since, lang)}</b>${hide(st.entity_id, '', DV[k] ? k : '')}</div>`;
@@ -138,7 +140,7 @@ export class SystemPanels {
     const upd = all.filter(st => st.entity_id.startsWith('update.') && st.state === 'on' && (st.attributes.supported_features & 1)
       && st.attributes.skipped_version !== st.attributes.latest_version)
       .sort((a, b) => nm(a).localeCompare(nm(b))).map(st => {
-        const a = st.attributes, name = tc(a.title || (a.friendly_name || st.entity_id).replace(/\s*update$/i, ''));
+        const a = st.attributes, name = given(st.entity_id) || tc(a.title || (a.friendly_name || st.entity_id).replace(/\s*update$/i, ''));
         // installing: HA's update_percentage (2024.12+), or a number in in_progress (older); none: a moving bar
         const busy = a.in_progress !== false && a.in_progress != null;
         const pct = !busy ? null : typeof a.update_percentage === 'number' ? a.update_percentage : typeof a.in_progress === 'number' ? a.in_progress : null;
@@ -166,7 +168,7 @@ export class SystemPanels {
   _updSheet(head, id) {
     const st = this.s(id);
     if (!st) return head('mdi:package-up', tr('Update'), tr('Not found'));
-    const a = st.attributes, name = tc(a.title || (a.friendly_name || id).replace(/\s*update$/i, ''));
+    const a = st.attributes, name = this._nameMap?.[id] || tc(a.title || (a.friendly_name || id).replace(/\s*update$/i, ''));
     const U = (this._updS ||= {}), u = (U[id] ||= {});
     // the changelog: asked once per version (only from integrations that have release notes: feature 16)
     const key = a.latest_version || '';

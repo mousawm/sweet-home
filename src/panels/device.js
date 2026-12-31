@@ -4,7 +4,7 @@
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { isRTL, t as tr, uiLang } from '../i18n.js';
 import { MODEL, FURN, ROOM, esc, ic, bidi, clamp, ago, pretty, BAD, BIN_LABEL, DC_ICON, domIcon, furnName, furnIcon } from '../core.js';
-import { DEV_KINDS, COLD, ONLY_PIECE, QUICK, PIECE_KINDS, deviceIndex, pieceDevice, pieceLinks, kindOf, readDevice, rootOf, keyOf } from '../devcard.js';
+import { DEV_KINDS, COLD, ONLY_PIECE, QUICK, PIECE_KINDS, deviceIndex, devName, pieceDevice, pieceLinks, standsFor, kindOf, readDevice, rootOf, keyOf } from '../devcard.js';
 import { devArt } from '../devart.js';
 
 const dom = id => String(id).split('.')[0];
@@ -29,19 +29,28 @@ export class DevicePanels {
     const H = this._apH(), ix = this._apIndex(H);
     return f.entities.some(id => { const d = H.entities[id]?.device_id && rootOf(H.devices, H.entities[id].device_id); return d && kindOf(H, d, ix.get(d) || []); });
   }
-  // what a card key shows: 'ap:<piece number>' or 'dev:<device id>' → { key, kind, device, ids, name, icon, room }
+  // a device's name: the one given on this dashboard, else Home Assistant's
+  _dvName(d) { return MODEL?.devNames?.[d] || devName(this._hass?.devices?.[d]); }
+  // a row's name, and how it is renamed (panels/rename.js): `rn` the entity that stands for it, else its device; `own` its name when none is given
+  _apNamed(a) {
+    const H = this._apH(), given = this._nameMap || {}, lead = standsFor(H, a, a.f?.entities, this._hass?._raw?.states || H.states);
+    const own = devName(H.devices[a.device]) || (a.f ? furnName({ ...a.f, name: '' }) : '');
+    return { ...a, own, rn: lead || a.device || null, name: a.f?.name || given[a.device] || given[lead] || (a.device && this._dvName(a.device)) || own };
+  }
+  // the name a piece goes by: its row's, or what kind of piece it is
+  _pieceName(f) { return (this._hass && this._apPiece(f) && this._apGet('ap:' + f.idx)?.name) || furnName(f); }
+  // what a card key shows: 'ap:<piece number>' or 'dev:<device id>' → { key, kind, device, ids, name, own, rn, icon, room }
   _apGet(key) {
-    const H = this._apH(), ix = this._apIndex(H), k = String(key), v = k.slice(k.indexOf(':') + 1), dn = d => this._apRoomName(d, H);
+    const H = this._apH(), ix = this._apIndex(H), k = String(key), v = k.slice(k.indexOf(':') + 1);
     if (k.startsWith('ap:')) {
       const f = FURN[Number(v)]; if (!f?.entities?.length) return null;
       const a = pieceDevice(H, f.type, f.entities, ix);
-      return { ...a, key: k, f, name: f.name || (a.device ? dn(a.device) : '') || furnName(f), icon: f.icon || DEV_KINDS[a.kind]?.[1] || furnIcon(f), room: ROOM[f.room]?.name || '', main: f.entities[0] };
+      return this._apNamed({ ...a, key: k, f, icon: f.icon || DEV_KINDS[a.kind]?.[1] || furnIcon(f), room: ROOM[f.room]?.name || '', main: f.entities[0] });
     }
     const ids = ix.get(v), D = H.devices[v], kind = D && ids && kindOf(H, v, ids); if (!kind) return null;
     const r = Object.values(ROOM).find(x => x.appliances?.some(a => a.device === v));
-    return { key: k, device: v, kind, ids, name: dn(v), icon: DEV_KINDS[kind][1], room: r?.name || this._hass?.areas?.[D.area_id]?.name || '', main: pieceLinks(H, { kind, ids })[0] || ids[0] };
+    return this._apNamed({ key: k, device: v, kind, ids, icon: DEV_KINDS[kind][1], room: r?.name || this._hass?.areas?.[D.area_id]?.name || '', main: pieceLinks(H, { kind, ids })[0] || ids[0] });
   }
-  _apRoomName(d, H) { const D = H.devices[d]; return D?.name_by_user || D?.name || ''; }
   // the appliances of a room: its pieces first, then the area's devices that no piece stands for
   _apList(r) {
     if (!MODEL?.deviceCards || !this._hass) return [];

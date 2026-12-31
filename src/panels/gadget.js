@@ -3,7 +3,7 @@
 // The rest of the card (alerts, options, care, details) is every appliance's: `_devSheet` in panels/device.js, which asks here for these parts.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr } from '../i18n.js';
-import { FURN, esc, ic, bidi, clamp, pretty, furnName, BAD, HVAC_COLOR, HVAC_ICON } from '../core.js';
+import { FURN, esc, ic, bidi, clamp, pretty, BAD, HVAC_COLOR, HVAC_ICON } from '../core.js';
 import { deviceIndex, fireList, pieceDevice } from '../devcard.js';
 import { devArt } from '../devart.js';
 import { AIR_COLOR, bedState, climateState, gadgetState } from '../gadgets.js';
@@ -139,7 +139,7 @@ export class GadgetPanels {
     const goal = (id, label, em, v, extra) => `<div class="vtgt"><button class="vtl" data-act="more" data-id="${id}">${ic('mdi:thermostat')}<span><b>${esc(label)}</b>${em ? `<em>${bidi(esc(em))}</em>` : ''}</span></button>${step(id, -1, 'Lower', 'mdi:minus', extra)}<b class="vtv">${bidi(this._apDeg(v))}</b>${step(id, 1, 'Higher', 'mdi:plus', extra)}</div>`;
     const modes = id => { const st = this.s(id), l = st.attributes.hvac_modes || []; return l.length > 1 ? `<div class="modes">${l.map(m => `<button class="mbtn ${st.state === m ? 'on' : ''}" style="--c:${m === 'off' ? '#94a3b8' : HVAC_COLOR[m] || '#60a5fa'}" data-act="acmode" data-id="${id}" data-mode="${m}" aria-pressed="${st.state === m}">${ic(HVAC_ICON[m] || 'mdi:thermostat')}<em>${esc(pretty(m))}</em></button>`).join('')}</div>` : ''; };
     // the other piece it works with: a thermostat's radiators
-    const link = (f, txt) => `<div class="mrow aprow" role="button" tabindex="0" data-act="devcard" data-k="ap:${f.idx}" data-id="${f.entities[0]}">${ic('mdi:radiator')}<span>${esc(f.name || furnName(f))}</span><b>${bidi(esc(txt))}</b>${ic('mdi:chevron-right', 'apch')}</div>`;
+    const link = (f, txt) => `<div class="mrow aprow" role="button" tabindex="0" data-act="devcard" data-k="ap:${f.idx}" data-id="${f.entities[0]}">${ic('mdi:radiator')}<span>${esc(this._pieceName(f))}</span><b>${bidi(esc(txt))}</b>${ic('mdi:chevron-right', 'apch')}</div>`;
     // a fan's own settings, whichever entity holds them
     const fan = () => {
       const e = R.fan, at = up(e) ? e.st.attributes : {}, ft = Number(at.supported_features || 0), climate = !e && up(R.climate) ? R.climate : null;

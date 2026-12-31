@@ -21,7 +21,7 @@ import { inChannel } from './relay.js';
 import { hangsOn } from './drapes.js';
 import { bedSensors, onDesks, placeGadgets, wallBehind } from './gadgets.js';
 import { stairWell, turns } from './stairs.js';
-import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './devcard.js';
+import { appliancesIn, deviceNames, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './devcard.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -876,6 +876,7 @@ const MODE_ICON = { scene: 'mdi:palette', script: 'mdi:script-text-play', automa
 export function buildModel(cfg = {}, hass) {
   cfg = cleanConfig(cfg);
   const R = registry(hass, cfg.device_cards !== false), ownNames = dashNames(cfg); // the names given on this dashboard (names.js)
+  const devNames = deviceNames({ states: R.states, entities: R.ents, devices: R.devs }, ownNames, hass?._raw?.states || R.states); // …and the devices they name (devcard.js)
   const house = cfg.house || {};
   const states = R.states;
   const first = (domain, pred = () => true) => Object.keys(states).find(id => id.startsWith(domain + '.') && R.visible(id) && pred(id)) || null;
@@ -1215,7 +1216,7 @@ export function buildModel(cfg = {}, hass) {
     const on = (pred) => (trk ? R.sameDevice(trk, pred)[0] || null : null);
     const pick = (k, found) => (own ? o[k] || null : o[k] === false ? null : found);
     phones[p] = {
-      name: o.name || (trk && (R.devs[R.ents[trk]?.device_id]?.name_by_user || R.devs[R.ents[trk]?.device_id]?.name || R.name(trk))) || R.name(p), tracker: trk || null,
+      name: o.name || (trk && (ownNames[trk] || devNames[R.ents[trk]?.device_id] || R.devs[R.ents[trk]?.device_id]?.name_by_user || R.devs[R.ents[trk]?.device_id]?.name || R.name(trk))) || R.name(p), tracker: trk || null,
       battery: pick('battery', on(e => /battery_level$/.test(e))), charging: pick('charging', on(e => /is_charging$/.test(e) || (e.startsWith('binary_sensor.') && R.dc(e) === 'battery_charging'))),
       location: pick('location', on(e => /geocoded_location$/.test(e))), ringer: pick('ringer', on(e => /ringer_mode$/.test(e))), wifi: pick('wifi', on(e => /wi_fi_connection$|wifi_connection$/.test(e))),
       entities: arr(o.entities).filter(e => typeof e === 'string'),
@@ -1414,7 +1415,7 @@ export function buildModel(cfg = {}, hass) {
     };
     const E2 = {
       device: dev, model: M, modelKey: M?.key || null, image: given('image'), cabinImage: given('cabin_image'),
-      name: CAR.name || (M ? M.model && M.brand ? `${M.brand} ${M.model}` : M.model : null) || D.name_by_user || D.name || null,
+      name: CAR.name || (M ? M.model && M.brand ? `${M.brand} ${M.model}` : M.model : null) || devNames[D.id] || D.name_by_user || D.name || null,
       brand: CAR.brand || M?.brand || D.manufacturer || '', kind: CAR.kind || carKind(M),
       color: hex(CAR.color) || M?.color || null, capacity: Number(CAR.capacity) > 0 ? Number(CAR.capacity) : null,
       rhd: CAR.drive === 'right' || (CAR.drive !== 'left' && RHD.includes(String(hass?.config?.country || '').toUpperCase())),
@@ -1465,7 +1466,7 @@ export function buildModel(cfg = {}, hass) {
     const ch = d.charging || d.charging_state ? null : R.sameDevice(id, e => /is_charging$|battery_state$|charger_type$/.test(e) || (e.startsWith('binary_sensor.') && R.dc(e) === 'battery_charging'))[0];
     // a name given on this dashboard (rename sheet of the Devices panel) is kept on the battery sensor and wins
     const renamed = hass?._raw && hass._raw.states?.[id] && states[id] !== hass._raw.states[id];
-    const dn = d.name || (renamed ? R.name(id) : null) || dev?.name_by_user || dev?.name || R.name(id).replace(/\s*battery( level)?$/i, '');
+    const dn = d.name || (renamed ? R.name(id) : null) || devNames[dev?.id] || dev?.name_by_user || dev?.name || R.name(id).replace(/\s*battery( level)?$/i, '');
     const kind = `${dn} ${dev?.model || ''}`.toLowerCase();
     const icon = d.icon || (/watch/.test(kind) ? 'mdi:watch' : /pad|tab/.test(kind) ? 'mdi:tablet' : /mac|book|laptop|pc\b/.test(kind) ? 'mdi:laptop' : /lock/.test(kind) ? 'mdi:lock' : /remote/.test(kind) ? 'mdi:remote' : R.platform(id) === 'mobile_app' || /phone|pixel|galaxy/.test(kind) ? 'mdi:cellphone' : 'mdi:battery');
     return { name: dn, icon, bat: id, chg: d.charging || (ch && ch.startsWith('binary_sensor.') ? ch : undefined), chgState: d.charging_state || (ch && ch.startsWith('sensor.') ? ch : undefined), trk: d.tracker || R.sameDevice(id, e => e.startsWith('device_tracker.'))[0] };
@@ -1625,7 +1626,7 @@ export function buildModel(cfg = {}, hass) {
     viewModes: cfg.view_modes == null ? [...VIEW_MODES] : arr(cfg.view_modes).filter(m => VIEW_MODES.includes(m)),
     cardOrder: cfg.card_order && typeof cfg.card_order === 'object' && !Array.isArray(cfg.card_order) ? cfg.card_order : {},
     startTab: cfg.start_tab || 'home', deviceCards: cfg.device_cards !== false,
-    names: ownNames, // the names given on this dashboard: shown as typed (core.js, tc)
+    devNames, names: ownNames, // the names given on this dashboard: shown as typed (core.js, tc)
   };
 }
 
