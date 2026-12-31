@@ -1737,22 +1737,24 @@ try {
     return Object.values(out).every(v => v === true) || JSON.stringify(out);
   }); check('energy: battery (bubble, level, flow, chart), costs, gauges, low-carbon, Compare, gas, devices inside another, the forecast from Energy settings, and parts switched off', r === true, r); }
   { const r = await p.evaluate(async () => {
-    // Energy History: a car charger's full hours count (11 kW), a meter that starts over does not
+    // Energy History: a car charger's full hours count (11 and 22 kW), also when the home draws more than 25 kWh in one; a meter that starts over does not
     const cfg0 = card._config, h = card._hass._raw || card._hass, out = {}, pr0 = card._eprefs, st0 = card._stats, ws0 = h.callWS, wait = ms => new Promise(r => setTimeout(r, ms));
     const prefs = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.gi' }], flow_to: [] }], device_consumption: [{ stat_consumption: 'sensor.charger', name: 'Car charger' }, { stat_consumption: 'sensor.lamp', name: 'Lamp' }] };
-    const V = { 'sensor.gi': [12, 1, 12, 1], 'sensor.charger': [11, 0, 11, 1500], 'sensor.lamp': [0.5, 8, 0.5, 0.5] };
+    const V = { 'sensor.gi': [12, 1, 31, 9000], 'sensor.charger': [11, 0, 22, 1500], 'sensor.lamp': [0.5, 8, 0.5, 0.5] };
     h.callWS = async m => m.type === 'energy/get_prefs' ? prefs : m.type === 'energy/info' ? { cost_sensors: {} } : ws0(m);
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await settle();
-    card._stats = async m => Object.fromEntries(m.statistic_ids.map(id => [id, (V[id] || []).map((change, i) => ({ start: +new Date(m.start_time) + i * 3600e3, change }))]));
+    card._stats = async m => m.period === '5minute' ? {} : Object.fromEntries(m.statistic_ids.map(id => [id, (V[id] || []).map((change, i) => ({ start: new Date().setHours(i, 0, 0, 0), change }))])); // the first hours of today
     await card._loadEPrefs(); await wait(100);
     const sec = card._sections.find(x => x.el.id === 'ehist'), off0 = sec.off, disp0 = sec.el.style.display; sec.off = false; sec.el.style.display = '';
     card._ehCache = {}; card._ehBody = null; card._eh = { p: 'day', off: 0, sel: null, bar: null }; card._setTab('energy'); card._rerender('ehist');
     const row = id => card.shadowRoot.querySelector(`#ehist .cons .ehrow[data-id="${id}"] b bdi`)?.textContent;
     for (let i = 0; i < 40 && !row('sensor.charger'); i++) await wait(50);
-    out.charger = /^22(\.0+)?(\D|$)/.test(row('sensor.charger')) || String(row('sensor.charger')); out.lamp = /^1\.50?(\D|$)/.test(row('sensor.lamp')) || String(row('sensor.lamp'));
+    out.charger = /^33(\.0+)?(\D|$)/.test(row('sensor.charger')) || String(row('sensor.charger')); out.lamp = /^1\.50?(\D|$)/.test(row('sensor.lamp')) || String(row('sensor.lamp'));
+    const C = Object.values(card._ehCache).find(x => x.gi), sum = a => a.reduce((x, y) => x + y, 0); out.grid = C && sum(C.gi) === 44 && sum(C.home) === 44 || JSON.stringify(C?.gi?.slice(0, 5));
+    card._etot = null; await card._loadETotals(); out.today = card._etot?.d === 44 || JSON.stringify(card._etot); // Today, Month and Year: the same hours (no 5-minute rows here)
     h.callWS = ws0; card._eprefs = pr0; card._stats = st0; card._ehCache = {}; card._ehBody = null; sec.off = off0; sec.el.style.display = disp0; card.setConfig(cfg0); await settle();
     return Object.values(out).every(v => v === true) || JSON.stringify(out);
-  }); check('energy history: an 11 kW car charger counts in full, a meter that starts over does not', r === true, r); }
+  }); check('energy history: a car charger and an hour above 25 kWh from the grid count in full, a meter that starts over does not', r === true, r); }
   check('no page errors (card)', !p.errors.length, p.errors.join(' | '));
   await p.close();
   }
@@ -2326,6 +2328,32 @@ try {
     const put = type => { editor._addPiece(editor._sel, type, mx, mz); const r = editor._config.house.rooms[editor._sel], f = r.furniture.at(-1), l = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]); r.furniture.pop(); return l; };
     const c = put('curtain'), b = put('blinds'); editor._fsel = null; editor._emit(); editor._render();
     return Math.abs(c - len - 0.3) < 0.02 && Math.abs(b - len) < 0.02 || { w, c, b };
+  }));
+  check('curtains start at the top of their window, in front of the wall, and their sliders change them', await p.evaluate(async () => {
+    const keep = JSON.stringify(editor._config), w = editor._walls().find(s => s[4] === 'win' && s[1] === s[3]), out = {}; if (!w) return 'no window';
+    editor._addPiece(editor._sel, 'curtain', (w[0] + w[2]) / 2, w[1] + 0.1); editor._emit(); editor._render(); await settle();
+    const f = () => editor._config.house.rooms[editor._sel].furniture.at(-1), form = () => editor.querySelector('.sh-piece ha-form'), own = () => JSON.stringify([f().y, f().h, f().inset]);
+    const slide = o => form().dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...form().data, ...o } } })), shown = () => ['y', 'h', 'inset'].map(k => form().data[k]).join();
+    const rod = () => { const S = card._three, i = card._model.furniture.findIndex(x => x.type === 'curtain' && x.hang?.win), B = new S.T.Box3(); S.scene.updateMatrixWorld(true); S.scene.traverse(m => { if (m.isMesh && m.userData.fi === i) B.expandByObject(m); }); return [B.max.y, B.min.y].map(v => Math.round(v * 100) / 100).join(); };
+    const wh = card._model.wallH; out.max = form().schema.flatMap(x => x.type === 'grid' ? x.schema : [x]).filter(x => ['y', 'h'].includes(x.name)).every(x => x.selector.number.max === wh && x.selector.number.mode === 'slider');
+    out.usual = shown() === [wh, wh, 0.05].join() && own() === '[null,null,null]' && rod() === [r2(wh + 0.03), 0.02].join();
+    slide({ y: 1 }); await settle(); out.rod = own() === '[1,null,null]' && shown() === '1,1,0.05' && rod() === '1.03,0.02'; // the length follows the rod
+    slide({ h: 0.6 }); await settle(); out.length = own() === '[1,0.6,null]' && rod() === '1.03,0.4';
+    slide({ y: wh, h: undefined }); await settle(); out.back = own() === '[null,null,null]' && rod() === [r2(wh + 0.03), 0.02].join();
+    const last = [shown(), own(), rod()].join(' | '); editor._fsel = null; editor.setConfig(JSON.parse(keep)); editor._emit(); editor._render(); await settle();
+    return Object.values(out).every(Boolean) || JSON.stringify({ out, last });
+    function r2(v) { return Math.round(v * 100) / 100; }
+  }));
+  check('every piece: a setting that is emptied goes back to its default', await p.evaluate(async () => {
+    const { ALL_PIECES } = await import('/src/palette.js'), bad = [], keep = JSON.stringify(editor._config), n0 = editor._config.house.rooms[editor._sel].furniture?.length || 0; let n = 0;
+    for (const ty of ALL_PIECES) {
+      editor._addPiece(editor._sel, ty, 3, 3); editor._render(); const list = editor._config.house.rooms[editor._sel].furniture, f = list.at(-1), form = editor.querySelector('.sh-piece ha-form');
+      if (!form || list.length !== n0 + 1) { bad.push(ty + ' (no form)'); continue; }
+      const send = o => { const fm = editor.querySelector('.sh-piece ha-form'); fm.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...fm.data, ...o } } })); };
+      for (const s of form.schema.flatMap(x => x.type === 'grid' ? x.schema : [x])) if (s.selector.number) { const m = s.selector.number, v = Math.min(m.max, Math.max(m.min, 0.4)); send({ [s.name]: v }); const had = f[s.name]; send({ [s.name]: undefined }); n++; if (had == null || f[s.name] != null) bad.push(`${ty} ${s.name}: ${had} → ${f[s.name]}`); }
+      list.pop(); editor._fsel = null;
+    }
+    editor.setConfig(JSON.parse(keep)); editor._emit(); editor._render(); await settle(); return !bad.length && n > 90 || JSON.stringify([n, bad]);
   }));
   // (the card rebuilds after each editor change: wait until the System tab shows the row)
   await p.waitForFunction(() => { if (card._tab !== 'system') card._setTab('system'); return !!card.shadowRoot.querySelector('#alerts [data-act=exclude][data-id="sensor.door_sensor_battery"]'); }, null, { timeout: 10000, polling: 300 });

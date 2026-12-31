@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { trail, stateAt, pastState, sunHeight, dayRange, playTime, SPAN } from '../src/replay.js';
 import { photoOk, photoScale } from '../src/planphoto.js';
+import { hangsOn, curtainSize, curtainInset, blindSize, drapeNow, drapeSet } from '../src/drapes.js';
 import { DAY, fromStats, fromHistory, dayLine, sparkPath } from '../src/minigraph.js';
 import { hideTabs, tabsHiddenFor } from '../src/usertabs.js';
 import { roomVacuums } from '../src/vacroom.js';
@@ -31,7 +32,7 @@ import { movingParts } from '../src/batch.js';
 import { SAFETY_KINDS, safetyConfig, safetySensors, safetyNow } from '../src/safety.js';
 import { t, setLang, loadLang, uiLang, isRTL, DICTS, LANGS } from '../src/i18n.js';
 import { HOUR, MIN5, chargeMeter, gridPrice, pricePicked, priceFactor, powerFactor, kwhBy, meanBy, ratioBy, joinRows, sumRows, findCharges, monthsBack, yearsBack } from '../src/carcost.js';
-import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, devLimit, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
+import { energySources, sumSeries, spkHideRead, spkHideWrite, energyMode, energyShow, powerSplit, nestDevices, meterMax, inMeter, devLimit, ownPart, gauges, lowCarbon, compareSum, forecastSum, costFromPrice, findBatteryLevel, monthStart } from '../src/energysrc.js';
 import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepMonth } from '../src/daterange.js';
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
@@ -1824,9 +1825,13 @@ test('Energy: batteries, prices, gas, water and the solar forecast from Home Ass
 test('energy: a device counts up to what the home used (an 11 kW car charger), its meter starting over does not', () => {
   assert.ok(11 <= devLimit(undefined, 1, 11.6), 'an 11 kW charger, one hour'); assert.ok(22 <= devLimit(undefined, 1, 23), 'a 22 kW charger');
   assert.ok(7.2 <= devLimit(undefined, 1, 7), 'meters that report a little apart');
-  assert.ok(8 > devLimit(undefined, 1, 1), 'more than the whole home used: its meter started over'); assert.ok(1500 > devLimit(undefined, 1, 2000), 'never above 25 kWh an hour');
+  assert.ok(8 > devLimit(undefined, 1, 1), 'more than the whole home used: its meter started over'); assert.ok(1500 > devLimit(undefined, 1, 2000), 'never more than a home can draw'); assert.ok(30 <= devLimit(undefined, 1, 34), 'two chargers on one meter');
   assert.equal(devLimit(undefined, 1, 0.4), 5, 'up to 5 kWh an hour always counts'); assert.equal(devLimit(undefined, 1, 0), 25, 'no reading of the home'); assert.equal(devLimit(undefined, 1, undefined), 25);
   assert.equal(devLimit(undefined, 24, 30), 120, 'a day'); assert.equal(devLimit(3, 1, 20), 3, 'its own limit wins'); assert.equal(devLimit(3, 24, 20), 72);
+});
+test('energy: a home that draws more than 25 kWh in an hour counts, a meter starting over does not', () => {
+  assert.ok(inMeter(31, 1) && inMeter(48, 1), 'a 22 kW charger and the heating; a full 200 A connection'); assert.ok(!inMeter(8432, 1), 'the whole reading at once'); assert.ok(!inMeter(0, 1) && !inMeter(-3, 1));
+  assert.ok(inMeter(3.5, 5 / 60) && !inMeter(60, 5 / 60), 'a 5-minute row'); assert.equal(meterMax(24), 2400, 'a day');
 });
 
 test('Energy: the power split (battery charges from spare solar first), nested devices, gauges, low-carbon, compare', () => {
@@ -2296,6 +2301,32 @@ test('replay the day: how high the sun stood (Riyadh at noon in June and Decembe
   const at = (iso, lat, lon) => sunHeight(Date.parse(iso), lat, lon);
   assert.ok(Math.abs(at('2026-06-21T08:55:00Z', 24.7, 46.7) - 88.7) < 1); assert.ok(Math.abs(at('2026-12-21T08:51:00Z', 24.7, 46.7) - 41.9) < 1); assert.ok(at('2026-06-21T21:00:00Z', 24.7, 46.7) < -30);
   const S = pastState({ entity_id: 'sun.sun', state: 'above_horizon', attributes: { elevation: 40 } }, null, Date.parse('2026-06-21T21:00:00Z'), { latitude: 24.7, longitude: 46.7 }); assert.equal(S.state, 'below_horizon'); assert.ok(S.attributes.elevation < -30);
+});
+test('curtains and blinds: the window they hang on, and their usual size', () => {
+  const W = [[0, 0, 1.5, 0, 'w', 0], [1.5, 0, 3.5, 0, 'win', 0, { sill: 0.4, top: 1.05 }], [3.5, 0, 6, 0, 'w', 0], [0, 0, 0, 5, 'win', 0], [1.5, 0, 3.5, 0, 'win', 1]], on = (q, l = 0) => hangsOn(W, q, l);
+  assert.deepEqual(on([1.35, 0, 3.65, 0]), { win: { sill: 0.4, top: 1.05 }, wall: 0 }); assert.deepEqual(on([1.35, 0.1, 3.65, 0.1]).wall, 0.1); // its own window; 10 cm into the room
+  assert.deepEqual(on([0, 1, 0, 3]).win, { sill: 0.75, top: 1.35 }); assert.deepEqual(on([1.35, 0, 3.65, 0], 1).win, { sill: 0.75, top: 1.35 }); // up to the wall's top; the floor above
+  assert.deepEqual(on([4, 0, 5, 0]), { win: null, wall: 0 }); assert.deepEqual(on([2, 2, 4, 2]), { win: null, wall: null }); // a plain wall; the middle of the room
+  // the rod is just above the window, at most at the wall's top, and the curtain reaches the floor
+  const C = (f, win) => { const { y, h } = curtainSize(f, win); return [y, h]; }, low = { sill: 0.4, top: 1.05 }, full = { sill: 0.75, top: 1.35 };
+  assert.deepEqual([C({}, full), C({}, low), C({}, null)], [[1.35, 1.35], [1.1, 1.1], [1.35, 1.35]]);
+  assert.deepEqual([C({ y: 0.9 }, full), C({ h: 0.8 }, full), C({ y: 1, h: 0.5 }, full), C({ y: 2.4, h: 2.2 }, full)], [[0.9, 0.9], [1.35, 0.8], [1, 0.5], [1.35, 1.35]]);
+  // a blind covers its window; with only a height it still hangs from the window's top
+  const B = (f, win) => { const { y, h } = blindSize(f, win); return [y, y + h].map(v => Math.round(v * 100) / 100); };
+  assert.deepEqual([B({}, full), B({}, low), B({}, null)], [[0.75, 1.31], [0.4, 1.01], [0.75, 1.31]]); assert.deepEqual([B({ h: 0.3 }, low), B({ y: 0.2 }, low), B({ y: 0.5, h: 0.4 }, low)], [[0.71, 1.01], [0.2, 1.01], [0.5, 0.9]]);
+  // never inside the wall it hangs on (an outer wall is 22 cm thick); a distance of its own is from the line it is drawn on
+  assert.deepEqual([curtainInset({}, { wall: 0 }), curtainInset({}, { wall: 0.1 }), curtainInset({ inset: 0.02 }, { wall: 0 }), curtainInset({ inset: 0.3 }, { wall: 0 }), curtainInset({}, null)].map(v => Math.round(v * 100) / 100), [0.16, 0.06, 0.11, 0.3, 0.05]);
+  const m = buildModel({ house: { rooms: [{ name: 'A', rects: [[0, 0, 6, 5]], furniture: [{ type: 'curtain', from: [1.35, 0], to: [3.65, 0] }, { type: 'blinds', from: [1.5, 0], to: [3.5, 0] }, { type: 'box', x: 1, z: 1 }] }], windows: [[1.5, 0, 3.5, 0, 0, 0.4, 1.05]] } }, { states: {} });
+  assert.deepEqual(m.furniture.map(f => f.hang?.win), [low, low, undefined]);
+});
+test('curtains and blinds: the editor’s sliders save only the one moved, and nothing when it is as usual', () => {
+  const hang = { win: { sill: 0.75, top: 1.35 }, wall: 0 }, f = { type: 'curtain', from: [0, 0], to: [2, 0] }, own = () => { const { type, from, to, ...o } = f; return o; };
+  const move = (o, h = hang) => { const now = drapeNow(f, h); drapeSet(f, now, { ...now, ...o }, h); return own(); };
+  assert.deepEqual(drapeNow(f, hang), { y: 1.35, h: 1.35, inset: 0.05 });
+  assert.deepEqual(move({ y: 1 }), { y: 1 }); assert.deepEqual(drapeNow(f, hang), { y: 1, h: 1, inset: 0.05 }); // a lower rod: the length shown follows, not saved
+  assert.deepEqual(move({ y: 1.2 }), { y: 1.2 }); assert.deepEqual(move({ h: 0.6 }), { y: 1.2, h: 0.6 }); assert.deepEqual(move({ inset: 0.2 }), { y: 1.2, h: 0.6, inset: 0.31 }); assert.equal(drapeNow(f, hang).inset, 0.2);
+  assert.deepEqual(move({ h: 1.2 }), { y: 1.2, inset: 0.31 }); assert.deepEqual(move({ y: 1.35, inset: undefined }), {}); assert.deepEqual(move({}), {}); // back as usual, or emptied
+  f.type = 'blinds'; assert.deepEqual(drapeNow(f, hang), { y: 0.75, h: 0.56 }); assert.deepEqual(move({ y: 0.5 }), { y: 0.5 }); assert.equal(drapeNow(f, hang).h, 0.81); assert.deepEqual(move({ y: 0.75 }), {}); assert.deepEqual(move({ h: 0.3 }), { h: 0.3 }); assert.equal(drapeNow(f, hang).y, 1.01);
 });
 test('floor plan photo: its size from a wall of a known length, and only a picture is kept', () => {
   const p = photoOk({ src: 'data:image/jpeg;base64,AA==', ar: 0.5, x: 0, z: 0, w: 12 });

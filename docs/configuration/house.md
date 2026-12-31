@@ -140,14 +140,14 @@ furniture:
 | `nightstand` | `x z w d h facing (n/s/e/w: where the drawers look) drawers (1-4) lamp (false hides it) color top handle shade entity plug power charging_w`: a bedside table with a table lamp that glows with its light. With `plug` (a phone charger's smart plug), a phone lies on top while it charges: while the plug draws more than `charging_w` (1.5 W) on `power`. `power` is found from the plug's own device when left out; with no power sensor, plug on means charging. Automatic bedrooms get one each side of the bed. |
 | `plant` | `x z size kind y color stems`: `kind` is `pot` (a potted plant, the default), `palm` (a fan palm; `stems` above 1 makes a clump), `banana`, `fern`, `shrub` or `grass` (ornamental grass); `color` tints the leaves; `y` lifts it, and a plant in a raised bed (no `y`) sits on the bed's fill |
 | `cylinder`, `ball` | `x z radius h y color` |
-| `tv` | `x z w h y facing entity`: the screen flickers while the player plays |
+| `tv` | `x z w h y facing color entity`: the screen flickers while the player plays; `color`: its frame |
 | `charger` | `x z y plug power charging_w color phone_color`: a charging pad; the phone on it shows (and glows) only while it charges, as for `nightstand` |
 | `stairs` | `from to axis (x/z) reverse mode (up/down/split) steps motion`: a flight climbs along +x or +z (`axis`); `reverse: true` (or `from` past `to` along the climb) turns it round to climb toward -x or -z. In the card editor, Turn steps it round all four ways |
 | `lamp` | `x z h size color shade entity`: the shade glows in the light's color and brightness |
 | `fan` | `x z y radius color blade entity`: a ceiling fan whose blades turn at the fan's speed |
 | `marker` | `x z y color entity`: a device with no furniture (a sensor, a plug): a dot that lights up while it is on |
-| `blinds` | `from to y h color shade entity`: a blind along a window that rolls down with the cover's position |
-| `curtain` | `from to y h side inset color rod entity`: curtains on a rod over a window, whose pleated panels slide to the sides as the cover opens (they follow its position). `side`: `both` (two panels, default), `start` or `end` (one panel); `y`: the rod's height; `inset`: how far into the room it hangs (default 0.08 m). In the card editor, curtains (and blinds) placed near a window fit it by themselves |
+| `blinds` | `from to y h color shade entity`: a blind along a window that rolls down with the cover's position. It covers the window's glass unless you set `y` (its bottom edge) or `h` (its height) |
+| `curtain` | `from to y h side inset color rod entity`: curtains on a rod over a window, whose pleated panels slide to the sides as the cover opens (they follow its position). `side`: `both` (two panels, default), `start` or `end` (one panel); `y`: the rod's height above the floor (default: the top of its window; at most the wall height); `h`: the length from the rod down (default: to the floor); `inset`: how far into the room it hangs from the line it is drawn on (default: 5 cm in front of the wall). In the card editor, curtains (and blinds) placed near a window fit it by themselves |
 | `vacuum` | `x z color entity`: a dock and a robot that drives around the room while it cleans and goes back after. It follows the real robot when its integration tells where it is: see [Robot vacuums](#robot-vacuums) |
 | `car` | `x z facing (n/e/s/w: where its front points) color length width entity parked_state`: a car in a painted bay. With a sensor it is there only while it is parked, and drives in / off when that changes: a binary sensor that is on, a tracker or person at `home`, or a state like `parked` (`parked_state` sets the exact state; in the card editor once a sensor is linked). |
 | `ac` | `x z style (wall/cassette/floor) facing (n/e/s/w: where it blows) color y entity`: an AC unit that glows and blows air in its mode's color while its climate entity runs. With no entity it uses its room's. A room with an `ac` piece has no automatic unit; in the editor a wall unit turns to blow away from the wall it is put against. |
@@ -171,7 +171,7 @@ furniture:
 | `tree` | `x z size color trunk` |
 | `hedge` | `from to h color` |
 | `pool` | `from to color` |
-| `sprinkler` | `x z radius entity`: sprays water in 3D while its valve or switch is on |
+| `sprinkler` | `x z radius color entity`: sprays water in 3D while its valve or switch is on |
 | `path` | `from to` (or `x z w d`) `surface h`: a path, paving or a patio, a thin slab of its `surface`: `patio`, `slabs`, `stone`, `gravel`, `bark`, `soil`, `decking` or `grass` |
 | `planter` | `from to` (or `x z w d`) `h edge fill color`: a raised bed, a timber border (`color`, `edge` thick) round a bed of `fill` (a surface, default bark), `h` high (0.45 m). Plants and garden lights in it sit on top |
 | `bench` | `from to` (or `x z w d`) `h back (n/s/e/w/none) back_h color`: a built-in timber bench with slats, its back on the `back` side |
