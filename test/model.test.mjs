@@ -2489,5 +2489,32 @@ test('a thermostat and an extractor on their wall: how far they come out of it, 
   assert.deepEqual(outer, [0.05, 0.26], 'an outer wall: on its face, its vent on the outside'); assert.deepEqual(inner, [0, null], 'a wall to another room: no way out');
   assert.deepEqual(terrace, [0, 0.16], 'a wall to a terrace: it blows out there'); assert.equal(th[0], 0.05, 'a thermostat comes out of a thick wall'); assert.deepEqual([loose, ceiling], [undefined, undefined], 'on no wall, or in the ceiling: where it is');
 });
+// a relay with several channels (a Shelly 2.5: a light on one, the bathroom fan on the other): each piece follows its own channel's readings
+{
+  const P = { device_class: 'power', unit_of_measurement: 'W' }, J = { device_class: 'energy', unit_of_measurement: 'kWh' }, N = 'Shelly 2.5 master room', o = 'shelly_2_5_master_room';
+  const mk = (list, devs = { d: N }) => { const H = { states: {}, entities: {}, areas: { bath: { area_id: 'bath', name: 'Bath' } }, devices: Object.fromEntries(Object.entries(devs).map(([id, name]) => [id, { id, name, area_id: 'bath', ...(id !== 'd' ? { parent_device_id: 'd' } : {}) }])) };
+    for (const [id, state, name, a = {}, dev = 'd', platform = 'shelly'] of list) { H.states[id] = { entity_id: id, state: String(state), attributes: { friendly_name: name, ...a } }; H.entities[id] = { entity_id: id, device_id: dev, platform }; } return H; };
+  const usage = (p, f) => [[`sensor.${o}_power`, p, `${N} Power`, P], [`sensor.${o}_energy`, 0, `${N} Energy`, J], [`sensor.${o}_fan_power`, f, `${N} Fan power`, P], [`sensor.${o}_fan_energy`, 0.17, `${N} Fan energy`, J], [`button.${o}_restart`, 'unknown', `${N} Restart`]];
+  const see = (H, type, id) => { const f = { type, entities: [id] }, a = pieceDevice(H, type, [id], deviceIndex(H)), d = readDevice(H, { ids: a.ids, kind: a.kind, f }); return [d.stage === 'run', ...a.ids.slice(1).map(x => x.split('.')[1].replace(`${o}_`, ''))]; };
+  const fan = (state, p, f, sw = [`switch.${o}_fan`, state, `${N} Fan`]) => see(mk([sw, ...usage(p, f)]), 'extractor', sw[0]), mine = ['fan_power', 'fan_energy'];
+  test('a relay with two channels: a fan on one is on whatever the other one draws, and shows its own power only', () => {
+    assert.deepEqual(fan('on', 0, 11.2), [true, ...mine], 'the fan runs, the other channel is at 0 W'); assert.deepEqual(fan('off', 40, 0), [false, ...mine], 'off, while the light is on');
+    assert.deepEqual(fan('on', 40, 0), [false, ...mine], 'switched on, but it draws nothing'); assert.deepEqual(fan('on', 0, 11.2, ['switch.bathroom_fan', 'on', 'Bathroom fan']), [true, ...mine], 'the switch renamed');
+    assert.deepEqual(fan('on', 0, 11.2, ['switch.exhaust', 'on', 'Exhaust']), [true], 'nothing tells the channels apart: the switch is believed');
+    for (const other of [[`switch.${o}`, 'off', N], [`light.${o}`, 'off', N, {}, 'd', 'switch_as_x']]) assert.deepEqual(see(mk([other, [`switch.${o}_fan`, 'on', `${N} Fan`], ...usage(0, 11.2)]), 'extractor', `switch.${o}_fan`), [true, ...mine], other[0]);
+    assert.deepEqual(see(mk([['fan.bathroom', 'on', 'Bathroom fan', {}, 'd', 'switch_as_x'], ...usage(0, 11.2)]), 'extractor', 'fan.bathroom'), [true, ...mine], 'the switch shown as a fan');
+  });
+  test('…the other pieces too; channels told apart by a number, or by a device of their own; a single plug as before', () => {
+    for (const t of ['radiator', 'pc', 'speaker', 'printer', 'kettle', 'coffee', 'fireplace', 'wallfan']) assert.deepEqual(see(mk([[`switch.${o}_fan`, 'on', `${N} Fan`], ...usage(0, 1500)]), t, `switch.${o}_fan`), [true, ...mine], t);
+    const ch = [1, 2].flatMap(n => [[`switch.relay_2_5_channel_${n}`, 'on', `Relay 2.5 channel ${n}`], [`sensor.relay_2_5_channel_${n}_power`, n === 2 ? 30 : 0, `Relay 2.5 channel ${n} power`, P]]);
+    assert.deepEqual([1, 2].map(n => see(mk(ch), 'wallfan', `switch.relay_2_5_channel_${n}`)), [[false, 'relay_2_5_channel_1_power'], [true, 'relay_2_5_channel_2_power']]);
+    assert.deepEqual(see(mk([['switch.a', 'on', 'Fan', {}, 'c2'], ['sensor.p1', 0, 'Power', P, 'c1'], ['sensor.p2', 11, 'Power', P, 'c2']].concat([['sensor.e1', 0, 'Energy', J, 'c1'], ['sensor.e2', 1, 'Energy', J, 'c2']]), { d: 'Shelly', c1: 'Light', c2: 'Fan' }), 'extractor', 'switch.a'), [true, 'p2', 'e2']);
+    const plug = w => see(mk([['switch.plug', 'on', 'Plug'], ['sensor.plug_power', w, 'Plug Power', P], ['sensor.plug_energy', 1, 'Plug Energy', J]], { d: 'Plug' }), 'extractor', 'switch.plug'); assert.deepEqual([plug(0), plug(9)], [[false, 'plug_power', 'plug_energy'], [true, 'plug_power', 'plug_energy']]);
+  });
+  test('…and a room\'s plug shows the power of its own channel', () => {
+    const M = buildModel({ house: { rooms: [{ area: 'bath', rects: [[0, 0, 3, 3]], plugs: [`switch.${o}_fan`] }] } }, mk([[`switch.${o}`, 'off', N], [`switch.${o}_fan`, 'on', `${N} Fan`], ...usage(0, 11.2)]));
+    assert.equal(M.rooms[0].plugs[0].power, `sensor.${o}_fan_power`);
+  });
+}
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');

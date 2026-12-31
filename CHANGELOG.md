@@ -6,6 +6,7 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- A relay with two channels (such as a Shelly 2.5): a fan, radiator, PC, speaker, 3D printer, fireplace, kettle or coffee machine on one channel now follows its own power. It could show off while it was running, because the other channel was read. Its card shows that channel's power and energy only, and a room's plug its own power.
 - 3D home: a thermostat or an extractor fan on an outside wall is no longer sunk into the wall.
 
 ### Changed

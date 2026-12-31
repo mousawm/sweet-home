@@ -17,6 +17,7 @@ import { cameraSensors } from './cameras.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
+import { inChannel } from './relay.js';
 import { hangsOn } from './drapes.js';
 import { bedSensors, onDesks, placeGadgets, wallBehind } from './gadgets.js';
 import { stairWell, turns } from './stairs.js';
@@ -105,7 +106,8 @@ export function registry(hass, cards = true) {
   const powerOf = id => {
     if (!id) return null;
     const rank = e => !e.startsWith('sensor.') || /energy|kwh|_today|_total|voltage|current$/i.test(e) && dc(e) !== 'power' && !isW(e) ? 0 : dc(e) === 'power' ? 3 : isW(e) ? 2 : /power|watt/i.test(e) ? 1 : 0;
-    const best = list => list.map(e => [rank(e), e]).filter(([r]) => r).sort((a, b) => b[0] - a[0])[0]?.[1] || null;
+    const item = e => ({ id: e, dev: ents[e]?.device_id, name: states[e]?.attributes?.friendly_name });
+    const best = list => { const l = list.map(e => [rank(e), e]).filter(([r]) => r).sort((a, b) => b[0] - a[0]), top = l.filter(([r]) => r === l[0][0]).map(([, e]) => e); return inChannel(item(id), top.map(item))[0]?.id || top[0] || null; }; // a relay with several channels: its own
     const obj = String(id).split('.')[1] || '';
     return best(sameDevice(id, () => true)) || best(Object.keys(states).filter(e => e.startsWith(`sensor.${obj}_`) && (dc(e) === 'power' || isW(e))));
   };

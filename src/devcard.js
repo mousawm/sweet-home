@@ -11,6 +11,7 @@
 import { stageOf, stateWord } from './appliances.js';
 import { fireState, isFireplace } from './fireplace.js';
 import { GADGETS, bedState, gadgetState } from './gadgets.js';
+import { inChannel } from './relay.js';
 
 // kind: [name, icon]
 export const DEV_KINDS = {
@@ -121,7 +122,8 @@ export function rolesOf(H, ids) {
 }
 
 // a fireplace's entities as src/fireplace.js reads them, and the fire they describe
-export const fireList = (H, ids) => ids.filter(id => H.states?.[id]).map(id => ({ id, d: dom(id), k: keyOf(H, id), st: H.states[id], plat: H.entities?.[id]?.platform }));
+export const fireList = (H, ids) => ids.filter(id => H.states?.[id]).map(id => ({ id, d: dom(id), k: keyOf(H, id), st: H.states[id], plat: H.entities?.[id]?.platform, dev: H.entities?.[id]?.device_id }));
+const item = (H, id) => ({ id, dev: H.entities?.[id]?.device_id, name: H.states?.[id]?.attributes?.friendly_name }); // for relay.js
 
 /* ---------------- what kind of appliance a device is ---------------- */
 // by its name or model (English, French, Arabic, German, Spanish, Italian, Dutch): the more exact word first
@@ -209,17 +211,22 @@ export function pieceLinks(H, a) {
   return l.length ? l : [[...R.temps, ...R.climate, ...R.targets, ...a.ids.filter(id => H.states?.[id])][0]].filter(Boolean);
 }
 // What one piece's card shows. Its entities' own appliance (`device`) when one is recognised; else just the entities, with the
-// power and energy of a plug that has a single outlet (a kettle on a smart plug).
+// power and energy of a plug (a kettle on a smart plug): of a relay with several channels, those of the linked one only (relay.js).
 export function pieceDevice(H, type, ids, idx = deviceIndex(H)) {
   const own = ids.filter(id => H.states?.[id]), kinds = PIECE_KINDS[type] || [], found = [];
   let all = [...own]; if (type === 'bed') return { device: null, kind: 'bed', ids: all }; // (a presence sensor's other rooms are not the bed's)
   // a gadget (gadgets.js) takes the whole device of what it is linked to, unless that is one of several outlets, fans, zones of it
   const gadget = GADGETS.includes(type), only = (id, di) => ['climate', 'media_player', 'fan', 'switch', 'light', 'cover'].includes(dom(id)) && di.filter(x => dom(x) === dom(id) && !/led|indicator|child_?lock|lock|backlight/.test(keyOf(H, x))).length > 1;
+  const reads = (di, dc) => di.filter(x => dom(x) === 'sensor' && H.states[x]?.attributes?.device_class === dc);
+  const outlets = di => di.filter(x => ['switch', 'light', 'cover'].includes(dom(x)) && !/led|indicator|child_?lock|lock|backlight/.test(keyOf(H, x))).length;
   for (const id of own) {
     const e = H.entities?.[id], dev = e?.device_id && rootOf(H.devices, e.device_id); if (!dev || found.some(f => f.device === dev)) continue;
-    const di = idx.get(dev) || [], k = kindOf(H, dev, di) || (type === 'fireplace' && isFireplace(fireList(H, di), true) ? type : gadget && !only(id, di) ? type : null); found.push({ device: dev, kind: k });
+    const di = idx.get(dev) || [], relay = dom(id) === 'switch' || e.platform === 'switch_as_x', W = reads(di, 'power'), J = reads(di, 'energy');
+    const channels = relay && W.length > 1 && (J.length > 1 || outlets(di) > 1); // this switch is one of its channels
+    const k = kindOf(H, dev, di) || (channels ? null : type === 'fireplace' && isFireplace(fireList(H, di), true) ? type : gadget && !only(id, di) ? type : null); found.push({ device: dev, kind: k });
     if (k) { all.push(...di); continue; }
-    if (dom(id) === 'switch' && di.filter(x => ['switch', 'light', 'cover'].includes(dom(x)) && !/led|indicator|child_?lock|lock|backlight/.test(keyOf(H, x))).length === 1) all.push(...di.filter(x => dom(x) === 'sensor' && ['power', 'energy'].includes(H.states[x]?.attributes?.device_class)));
+    if (W.length < 2 && dom(id) === 'switch' && outlets(di) === 1) all.push(...W, ...J);
+    else if (relay) for (const l of [W, J]) all.push(...inChannel(item(H, id), l.map(x => item(H, x))).map(x => x.id));
   }
   const best = found.find(f => kinds.includes(f.kind)) || found.find(f => f.kind) || null;
   return { device: best?.device || null, kind: kinds.length ? (best && kinds.includes(best.kind) ? best.kind : kinds[0]) : best?.kind || null, ids: [...new Set(all)] };
@@ -276,7 +283,8 @@ export function readDevice(H, { ids, kind = null, f = null }, now = Date.now()) 
   if (box && (!stage || !word)) { stage = stageOf(A.run_state) || (S[box].state === 'on' ? 'run' : S[box].state === 'off' ? 'off' : stage); src = null; out.word = A.run_state && !BADV.includes(A.run_state) && String(A.run_state) !== '-' ? { text: String(A.run_state) } : null; }
   if (!word && phase && stage) src = phase;
   if (!stage && !word) {
-    const m = first(R.main) || first(R.power), p = up.find(id => dom(id) === 'sensor' && S[id].attributes?.device_class === 'power' && isNum(S[id].state));
+    const m = first(R.main) || first(R.power), W = up.filter(id => dom(id) === 'sensor' && S[id].attributes?.device_class === 'power' && isNum(S[id].state));
+    const p = m && W.length > 1 ? inChannel(item(H, m), W.map(id => item(H, id)))[0]?.id : W[0]; // several channels: only the one of its own switch
     if (m) {
       const v = stateWord(S[m].state), d = dom(m); src = m;
       if (d === 'vacuum') stage = { cleaning: 'run', returning: 'run', paused: 'pause', error: 'error', docked: 'idle', idle: 'idle' }[v] || null;
@@ -368,7 +376,7 @@ function sortRest(H, out, ids, fire = false) {
 // A piece of gadgets.js: its state and its own settings are in `G` (a bed: `bed`), which its card draws; here is the rest of its device.
 function readGadget(H, { ids, kind, f }, now) {
   const S = H.states || {}, seen = ids.filter(id => S[id]), bed = kind === 'bed' ? bedState(f || {}, id => S[id]) : null, G = bed ? null : gadgetState(kind, fireList(H, seen), f || {}, now), X = bed || G || {};
-  const shown = ['pc', 'minipc', 'printer'].includes(kind) ? G.R : { ...G?.R, watts: null, speedR: null }; // (elsewhere these only say how it runs: their readings stay with the others)
+  const shown = ['pc', 'minipc', 'printer'].includes(kind) ? { ...G.R, meter: null } : { ...G?.R, watts: null, meter: null, speedR: null }; // (elsewhere these only say how it runs: their readings stay with the others)
   const used = new Set(bed ? [bed.left, bed.right, ...bed.all] : Object.values(shown).flat().filter(Boolean).map(e => e.id)), rest = seen.filter(id => !used.has(id) && !SKIP.includes(dom(id)) && (!BADV.includes(S[id].state) || (['button', 'input_button', 'select'].includes(dom(id)) && S[id].state === 'unknown')));
   const on = X.on, stage = kind === 'printer' ? G.stage : on ? 'run' : 'off';
   const out = { kind, offline: !!X.offline, R: rolesOf(H, []), stage, word: null, phase: null, program: null, left: kind === 'printer' ? G.left : null, end: null, progress: kind === 'printer' && ['run', 'pause'].includes(stage) && G.known ? Math.round(G.p) : null, temps: [], alerts: [], options: [], buttons: [], usage: [], care: [], more: [], ctl: {}, F: null, G, bed, doors: [], remoteOff: false };

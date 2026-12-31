@@ -7,6 +7,7 @@
  * A list here is [{ id, d (its domain), k (its key), st (its state object), plat }]: `fireList` in devcard.js.
  */
 import { stateWord, topUnder } from './appliances.js';
+import { inChannel } from './relay.js';
 
 const num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -129,7 +130,7 @@ const RULES = {
   aquarium: [['light', ['light'], () => true], ['lightT', TOG, k => /light|lamp|led/.test(k)], ['pump', [...TOG, 'fan'], k => /pump|filter|air|bubbl|skimmer|return|wave|flow|circulat/.test(k)], ['heater', TOG, k => /heat/.test(k)], ['temp', ['sensor'], (k, st) => temp(st)], ['ph', ['sensor'], (k, st) => dc(st) === 'ph' || /(^|_)ph(_|$)/.test(k)],
     ['feed', BTN, k => /feed|food|fish/.test(k)], ['feedS', TOG, k => /feed/.test(k)], ['level', ['sensor', 'binary_sensor'], k => /water_?level|(^|_)level$/.test(k)], ['power', TOG, k => PLUG.test(k)]],
 };
-// role → its entity (from the list), or null; `presets`: all the desk's preset buttons
+// role → its entity (from the list), or null; `presets`: all the desk's preset buttons; `meter`: the power its switch draws, when that is sure
 export function gadgetRoles(type, list) {
   const rules = RULES[type] || [], R = { presets: [] };
   for (const e of list) {
@@ -144,6 +145,9 @@ export function gadgetRoles(type, list) {
   if (type === 'desk' && !R.height && !R.heightN) { const l = list.find(e => e.st && [...NUM, 'sensor'].includes(e.d) && LEN.test(unit(e.st))); if (l) R[l.d === 'sensor' ? 'height' : 'heightN'] = l; }
   if (type === 'radiator' && !R.valveS && !R.valveN && first && first.d === 'sensor' && pct(first.st)) R.valveS = first;
   if (['pc', 'minipc'].includes(type) && first && first.d === 'binary_sensor') R.net = first;
+  // what its switch really draws (a plug that is on may feed nothing): with several power sensors, only the one of the switch's own channel
+  const W = list.filter(e => e.st && e.d === 'sensor' && dc(e.st) === 'power'), item = e => ({ id: e.id, dev: e.dev, name: e.st.attributes?.friendly_name });
+  const m = R.power && W.length > 1 ? W.find(e => e.id === inChannel(item(R.power), W.map(item))[0]?.id) : R.watts; if (m) R.meter = m;
   return R;
 }
 
@@ -163,7 +167,7 @@ export function wordLevel(v, list) {
 }
 // how a fan runs: on, its speed (0–100), swinging. A switch or a plug that is on runs at a middle speed
 function fanState(R) {
-  const f = R.fan, a = f?.st.attributes || {}, main = f || R.power, w = watts(R.watts);
+  const f = R.fan, a = f?.st.attributes || {}, main = f || R.power, w = watts(R.meter);
   const go = main ? on(main) && !(main === R.power && w != null && w < 1) : R.speedS ? live(R.speedS) && wordLevel(R.speedS.st.state, R.speedS.st.attributes.options) !== 0 : R.speedN ? (val(R.speedN) || 0) > 0 : (val(R.speedR) || 0) > 0;
   const s = f && a.percentage != null ? Number(a.percentage) / 100 : wordLevel(a.preset_mode, a.preset_modes) ?? part(R.speedN) ?? (R.speedS ? wordLevel(R.speedS.st.state, R.speedS.st.attributes.options) : null) ?? (val(R.speedR) != null ? val(R.speedR) / 100 : null);
   return { on: !!go, speed: Math.round(100 * clamp(s ?? 0.6, 0.05)), known: s != null, osc: a.oscillating != null ? a.oscillating === true : R.swing ? on(R.swing) : false };
@@ -204,13 +208,13 @@ export function gadgetState(type, list, f = {}, now = Date.now()) {
     const C = R.climate && live(R.climate) ? climateState(R.climate) : null, a = R.climate?.st.attributes || {};
     let v = val(R.valveS) ?? (R.valveN ? (part(R.valveN) ?? 0) * 100 : null) ?? (R.valve && live(R.valve) ? num(R.valve.st.attributes.current_position, on(R.valve) ? 100 : 0) : null);
     for (const k of ['valve_position', 'pi_heating_demand', 'valve_open_degree']) if (v == null && isNum(a[k])) v = Number(a[k]);
-    const sw = R.water || R.power || R.heatB, w = watts(R.watts), plug = sw && (R.water ? !['off', 'idle'].includes(stateWord(sw.st.state)) && live(sw) : on(sw) && !(w != null && w < 5)), t = val(R.temp);
+    const sw = R.water || R.power || R.heatB, w = watts(R.meter), plug = sw && (R.water ? !['off', 'idle'].includes(stateWord(sw.st.state)) && live(sw) : on(sw) && !(w != null && w < 5)), t = val(R.temp);
     // the valve says how much; a thermostat only that it heats: more, the further there is to go
     const h = C?.mode === 'off' ? 0 : v != null ? v / 100 : C ? (C.action === 'heating' ? clamp(0.55 + 0.2 * ((C.set ?? C.low ?? 0) - (C.cur ?? C.set ?? 0)), 0.55, 1) : 0) : sw ? (plug ? 1 : 0) : t != null ? clamp((t - (t > 80 ? 95 : 28)) / (t > 80 ? 60 : 32)) : 0;
     return { ...S, C, valve: v == null ? null : Math.round(v), heat: clamp(h), on: h > 0.02 };
   }
   if (type === 'speaker') {
-    const p = R.player, a = p?.st.attributes || {}, w = stateWord(p?.st.state), go = p ? ['playing', 'buffering'].includes(w) : on(R.power) && !(watts(R.watts) != null && watts(R.watts) < 5);
+    const p = R.player, a = p?.st.attributes || {}, w = stateWord(p?.st.state), go = p ? ['playing', 'buffering'].includes(w) : on(R.power) && !(watts(R.meter) != null && watts(R.meter) < 5);
     return { ...S, on: go, play: p && live(p) ? w : null, vol: a.is_volume_muted ? 0 : Math.round(100 * num(a.volume_level, 0.4)), title: a.media_title || '', who: a.media_artist || a.media_album_name || a.app_name || a.source || '', offline: S.offline || (!!p && !live(p)) };
   }
   if (['purifier', 'humidifier', 'dehumidifier', 'extractor', 'ventilation', 'pedestal', 'wallfan'].includes(type)) {
@@ -230,7 +234,7 @@ export function gadgetState(type, list, f = {}, now = Date.now()) {
   }
   if (type === 'desk') { const D = deskState(R, f); return { ...S, ...D, on: D.moving }; }
   if (type === 'pc' || type === 'minipc') {
-    const n = R.net, w = watts(R.watts), word = stateWord(n?.st.state), seen = [R.cpu, R.mem, R.disk, R.temp].filter(Boolean);
+    const n = R.net, w = watts(R.meter), word = stateWord(n?.st.state), seen = [R.cpu, R.mem, R.disk, R.temp].filter(Boolean);
     // online: what says so, else a plug that is on and really draws power, else its own readings arriving
     const up = n ? (live(n) && !['off', 'not_home', 'offline', 'away', 'disconnected', 'down', 'sleep', 'suspended', 'shutdown', 'standby', 'false'].includes(word)) : R.power ? on(R.power) && !(w != null && w < 12) : seen.length ? seen.some(live) : w != null ? w > 12 : false;
     return { ...S, on: up, load: val(R.cpu), offline: false, stage: up ? 'on' : 'off' };
@@ -238,8 +242,8 @@ export function gadgetState(type, list, f = {}, now = Date.now()) {
   if (type === 'printer') {
     const word = stateWord(live(R.status) ? R.status.st.state : ''), p = val(R.progress); let stage = (PRINT.find(([, re]) => re.test(word)) || [null])[0];
     if (!stage && R.printing) stage = on(R.printing) ? 'run' : null;
-    if (!stage && !R.status && p != null && p > 0 && p < 100 && (R.power ? on(R.power) : true) && !(watts(R.watts) != null && watts(R.watts) < 20)) stage = 'run';
-    if (!stage && !R.status && !R.progress && !R.printing && R.power) stage = on(R.power) && (watts(R.watts) == null || watts(R.watts) > 20) ? 'run' : null;
+    if (!stage && !R.status && p != null && p > 0 && p < 100 && (R.power ? on(R.power) : true) && !(watts(R.meter) != null && watts(R.meter) < 20)) stage = 'run';
+    if (!stage && !R.status && !R.progress && !R.printing && R.power) stage = on(R.power) && (watts(R.meter) == null || watts(R.meter) > 20) ? 'run' : null;
     const end = live(R.finish) ? Date.parse(R.finish.st.state) : NaN, left = mins(R.remain) ?? (end > now ? (end - now) / 6e4 : null), L = R.light || R.lightT;
     return { ...S, stage: stage || 'idle', on: stage === 'run', p: stage === 'done' ? 100 : ['run', 'pause', 'error'].includes(stage) ? clamp(p ?? 40, 0, 100) : 0, known: p != null, left: stage === 'run' && left > 0 ? Math.max(1, Math.round(left)) : null, light: L ? on(L) : stage === 'run', file: live(R.file) ? R.file.st.state : '', offline: S.offline || (!!R.status && !live(R.status) && R.status.st.state === 'unavailable') };
   }
