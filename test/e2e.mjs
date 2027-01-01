@@ -2054,9 +2054,9 @@ try {
     await open(['switch.vent_plug']); out.starts = on() && D3();
     let answer; card._callNow = (...a) => { (out.sent ||= []).push(a[1]); return new Promise(r => { answer = r; }); };
     const tap = () => row().querySelector('.pow').click();
-    tap(); await wait(100); out.offAtOnce = !on() && !D3() && H.states['switch.vent_plug'].state === 'on'; // (its last power reading still says 11 W)
-    answer(true); await wait(50); out.stays = !on(); tell('off'); await wait(500); out.reported = !on() && card._soon === null;
-    tap(); await wait(100); out.onAtOnce = on() && D3(); answer(false); await wait(150); out.refused = !on() && !D3(); tell('on'); await wait(500); out.sent = JSON.stringify(out.sent) === '["turn_off","turn_on"]' && on();
+    const t0 = performance.now(); tap(); await until(() => !on() && !D3(), 2000); out.offAtOnce = !on() && !D3() && H.states['switch.vent_plug'].state === 'on'; // (its last power reading still says 11 W)
+    answer(true); await wait(50); out.stays = !on(); out.soon = performance.now() - t0 < 2500 || Math.round(performance.now() - t0); tell('off'); await wait(500); out.reported = !on() && card._soon === null;
+    tap(); await until(() => on() && D3(), 2000); out.onAtOnce = on() && D3() && H.states['switch.vent_plug'].state === 'off'; answer(false); await until(() => !on() && !D3(), 2000); out.refused = !on() && !D3(); tell('on'); await wait(500); out.sent = JSON.stringify(out.sent) === '["turn_off","turn_on"]' && on();
     // linked to its power reading: the switch of the same device is followed too
     card._select(null); await wait(300); await open(['sensor.vent_plug_power']); out.sibling = on(); tell('off'); await wait(600); out.siblingOff = !on();
     card._select(null); delete card._callNow; card.hass = h0; card.setConfig(c0); await settle();
