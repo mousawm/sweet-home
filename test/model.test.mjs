@@ -21,7 +21,7 @@ import { isPeopleCount, peopleSensors, peopleIn } from '../src/people.js';
 import { appOf, appKey, isNoise, appTimes, appList, historyRows } from '../src/appuse.js';
 import { camBase, cameraSensors, plateText } from '../src/cameras.js';
 import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
-import { brands } from './brands.mjs';
+import { brands, moreBrands } from './brands.mjs';
 import { fireState, fireColors, plainFire } from '../src/fireplace.js';
 import { fireArt } from '../src/fireart.js';
 import { standsFor, deviceNames, fireList, appliancesIn, readDevice, pieceDevice, pieceLinks, kindOf, nameKind, deviceIndex, toMinutes, keyOf, rolesOf } from '../src/devcard.js';
@@ -1999,6 +1999,23 @@ test('appliances: when one runs, and when its door is open', () => {
     const off = { ...H, states: Object.fromEntries(Object.entries(H.states).map(([k, s]) => [k, k.includes('bosch_dw') ? { ...s, state: 'unavailable' } : s])) }, o = readDevice(off, by.bosch_dw, now);
     assert.equal(o.offline, true); assert.deepEqual([o.stage, o.alerts.length, o.options.length], [null, 0, 0]); assert.equal(kindOf(off, 'bosch_dw', by.bosch_dw.ids), 'dishwasher', 'still recognised while it is offline');
   });
+  test('device cards: two ovens or two baskets, compartments that share a key, states that are numbers, and look-alikes', () => {
+    const M = moreBrands(now), list = appliancesIn(M), of = Object.fromEntries(list.map(a => [a.device, a])), rm = d => readDevice(M, of[d], now), Z = (d, f = z => z.zone) => rm(d).temps.map(f), val = id => id && M.states[id].state;
+    assert.deepEqual(Object.fromEntries(list.map(a => [a.device, a.kind])), { aeg_double: 'oven', whirl_double: 'oven', dual_fryer: 'airfryer', sam_range: 'oven', miele_probe: 'oven', matter_fridge: 'fridge', lg_fridge: 'fridge', lg_kimchi: 'fridge', miele_freezer: 'freezer', miele_combi: 'fridge', tuya_kettle2: 'kettle', tuya_dehum: 'dehumidifier', rock: 'vacuum', ge_washer: 'washer', ge_range: 'oven', hon_wm: 'washer', hon_dw: 'dishwasher' }, 'not the car with washer fluid, nor the thermostat that dries');
+    // the busy part speaks for the appliance, with its own time and buttons
+    const a = rm('aeg_double'); assert.deepEqual([a.stage, a.left], ['run', 20]); ends(a.word.id, 'bottom_state'); ends(a.program.id, 'bottom_program'); ends(a.ctl.stop.id, 'bottom_stop'); assert.deepEqual(Z('aeg_double'), ['top_zone', 'bottom_zone']); assert.equal(val(a.lead.cur), '205', 'not the food probe, not the other oven'); assert.ok(tail(a.more).includes('aeg_double_upper_state'));
+    const q = rm('whirl_double'); ends(q.word.id, 'upper_state'); assert.deepEqual(Z('whirl_double', z => !!z.cur && !!z.set), [true, true]);
+    const f = rm('dual_fryer'); assert.deepEqual([f.stage, f.left], ['run', 7]); ends(f.ctl.pause.id, 'basket_2_pause'); assert.deepEqual(Z('dual_fryer', z => [z.zone, val(z.cur)]), [['zone_1', '100'], ['zone_2', '200']]); assert.equal(val(f.lead.cur), '200');
+    const g = rm('ge_range'); assert.deepEqual([g.stage, g.left, val(g.lead.cur)], ['run', 30, '350']);
+    assert.deepEqual(Z('sam_range', z => [z.zone, val(z.cur)]), [['', '200'], ['zone_2', '79']]); assert.deepEqual(Z('miele_probe', z => val(z.cur)), ['190']);
+    // fridges
+    assert.deepEqual(Z('matter_fridge', z => [z.zone, val(z.set)]), [['fridge', '4'], ['freezer', '-18']]); assert.deepEqual(Z('lg_fridge', z => [z.zone, val(z.set)]), [['fridge', '37'], ['freezer', '0']]); assert.deepEqual(Z('lg_kimchi'), ['top_zone', 'middle_zone']);
+    assert.deepEqual(Z('miele_combi'), ['fridge', 'freezer'], 'each compartment once'); assert.deepEqual(Z('miele_freezer'), ['freezer']);
+    const w = {}; for (const d of ['ge_washer', 'hon_wm', 'hon_dw', 'rock', 'tuya_dehum', 'tuya_kettle2']) { const x = rm(d); w[d] = [x.stage, x.left]; }
+    assert.deepEqual(w, { ge_washer: ['run', 24], hon_wm: ['run', 31], hon_dw: ['done', null], rock: ['run', null], tuya_dehum: ['off', null], tuya_kettle2: ['off', null] });
+    ends(rm('ge_washer').phase, 'sub_cycle'); ends(rm('rock').word.id, 'status'); assert.deepEqual([runs('sensor.hon_wm_mode', M.states['sensor.hon_wm_mode']), runs('sensor.hon_dw_mode', M.states['sensor.hon_dw_mode'])], [true, false], 'in 3D too');
+    for (const x of list) { const r = rm(x.device), l = [...r.options, ...r.buttons, ...r.usage, ...r.care, ...r.more, ...r.alerts.map(y => y.id)]; assert.equal(new Set(l).size, l.length, x.device); }
+  });
   test('device cards: a piece shows its device; on a smart plug, the plug and what it uses; another room’s things are left out', () => {
     const P = (t, ...ids) => pieceDevice(H, t, ids);
     assert.deepEqual([P('fridge', 'binary_sensor.sam_fridge_fridge_door').device, P('fridge', 'binary_sensor.sam_fridge_fridge_door').ids.length], ['sam_fridge', by.sam_fridge.ids.length]);
@@ -2447,6 +2464,19 @@ test('floor plan photo: its size from a wall of a known length, and only a pictu
     const P = (status, p, o = {}) => { const x = G('printer', { ...(status ? { 'sensor.p_print_status': status } : {}), 'sensor.p_print_progress': [p, { unit_of_measurement: U.p }], ...o }); return [x.stage, x.on, x.p, x.left]; };
     assert.deepEqual(P('running', '64', { 'sensor.p_remaining_time': ['92', { unit_of_measurement: U.min }] }), ['run', true, 64, 92]); assert.deepEqual(P('paused', '64'), ['pause', false, 64, null]); assert.deepEqual(P('finish', '100'), ['done', false, 100, null]); assert.deepEqual(P('idle', '64'), ['idle', false, 0, null], 'the last print’s progress is not a print'); assert.equal(P(null, '20')[0], 'run', 'progress alone');
     const now = Date.parse('2026-01-01T10:00:10Z'), A = G('aquarium', { 'light.a': ['on', { rgb_color: [0, 80, 255], brightness: 128 }], 'switch.a_pump': 'off', 'button.a_feed': '2026-01-01T10:00:00Z', 'sensor.a_ph': ['7.2', { device_class: 'ph' }] }, {}, now); assert.deepEqual([A.on, A.color, A.pump, A.feed, Math.round(A.bri)], [true, '#0050ff', false, true, 50]); assert.equal(G('aquarium', { 'light.a': 'on', 'button.a_feed': '2026-01-01T10:00:00Z' }, {}, now + 6e4).feed, false);
+  });
+  test('gadgets: each integration’s own keys (Proxmox, Synology, System Bridge, Glances, printers, aquarium, ventilation)', () => {
+    const p = { unit_of_measurement: U.p }, c = { unit_of_measurement: U.c, device_class: 'temperature' }, on = (t, o) => G(t, o).on;
+    assert.deepEqual([on('minipc', { 'binary_sensor.node_backup_status': ['off', { device_class: 'problem' }], 'sensor.node_status': 'online', 'sensor.node_cpu': ['12', p] }), on('minipc', { 'sensor.node_status': 'offline', 'sensor.node_cpu': ['12', p] }), on('minipc', { 'sensor.container_state': 'exited' })], [true, false, false], 'a backup is not whether it is online');
+    assert.deepEqual(role('minipc', { 'sensor.cpu_other_load': ['1', p], 'sensor.cpu_user_load': ['2', p], 'sensor.cpu_total_load': ['8', p], 'sensor.cpu_5min_load': ['3', p], 'sensor.memory_real_usage': ['40', p], 'sensor.volume_percentage_used': ['61', p] }), { cpu: 'sensor.cpu_total_load', mem: 'sensor.memory_real_usage', disk: 'sensor.volume_percentage_used' });
+    assert.deepEqual(role('pc', { 'binary_sensor.power_ac_connected': 'on', 'binary_sensor.battery_is_charging': ['off', { device_class: 'battery_charging' }], 'sensor.gpu_memory_usage': ['9', p], 'sensor.memory_used': ['50', p], 'switch.keep_awake': 'off' }), { mem: 'sensor.memory_used' }); assert.equal(role('minipc', { 'sensor.containers_cpu_usage': ['90', p], 'sensor.cpu_usage': ['7', p] }).cpu, 'sensor.cpu_usage');
+    const P = o => { const s = G('printer', o); return [s.stage, s.p]; }, R = o => { const { nozzle, bed, status } = role('printer', o); return [nozzle, bed, status]; };
+    assert.deepEqual(P({ 'sensor.status': 'printing_from_sd', 'sensor.job_percentage': ['41', p], 'sensor.actual_tool0_temp': ['210', c] }), ['run', 41]); assert.deepEqual(P({ 'sensor.job_phase': 'building', 'sensor.job_status': 'building', 'sensor.progress': ['5', p] }), ['run', 5]);
+    assert.deepEqual(R({ 'sensor.max_platform_temperature': ['100', c], 'sensor.max_extruder_temperature': ['280', c], 'sensor.platform_temperature': ['60', c], 'sensor.extruder': ['215', c] }), ['sensor.extruder', 'sensor.platform_temperature', undefined]);
+    assert.deepEqual(P({ 'sensor.printer_state': 'ready', 'sensor.current_print_state': 'printing', 'sensor.progress': ['33', p] }), ['run', 33], 'its print before the printer'); assert.equal(R({ 'sensor.idle_timeout_state': 'Ready', 'sensor.print_state': 'printing' })[2], 'sensor.print_state');
+    const key = (id, k, v) => ({ id, d: 'sensor', k, st: { state: v, attributes: c, last_changed: '' } }), M = gadgetRoles('printer', [key('sensor.voron_heater_bed_temperature', 'heater_temperature', '60'), key('sensor.voron_extruder_temperature', 'heater_temperature', '210')]); assert.deepEqual([M.bed.id, M.nozzle.id], ['sensor.voron_heater_bed_temperature', 'sensor.voron_extruder_temperature'], 'one key for every heater');
+    assert.equal(G('aquarium', { 'light.tank': 'on', 'climate.heater': ['auto', { current_temperature: 24.2, temperature: 25 }] }).temp, 24.2); assert.equal(on('ventilation', { 'switch.flow_in': 'on', 'switch.flow_out': 'off' }), true); assert.equal(role('ventilation', { 'sensor.boiler_supply_temperature': ['60', c], 'sensor.supply_air_temperature': ['19', c] }).tIn, 'sensor.supply_air_temperature');
+    assert.equal(role('humidifier', { 'humidifier.h': 'on', 'select.h_light_level': 'low', 'select.h_mist_level': 'high' }).levelS, 'select.h_mist_level');
   });
   test('gadgets: a state is redrawn only when what it shows changes; a device that is gone says so', () => {
     const o = { 'fan.a': ['on', { percentage: 40 }] }; assert.equal(gadgetSig(G('pedestal', o)), gadgetSig(G('pedestal', o))); assert.notEqual(gadgetSig(G('pedestal', o)), gadgetSig(G('pedestal', { 'fan.a': ['on', { percentage: 60 }] })));

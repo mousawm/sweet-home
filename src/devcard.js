@@ -79,23 +79,41 @@ export function keyOf(H, id) {
 
 /* ---------------- what each entity is for ---------------- */
 // a part of a bigger appliance (the second cavity, an upper washer, one basket): shown with the rest, never as the main reading
-const PART = /_(cavity_0?1|for_location|basket(_\d+)?|lower|upper|zone_\d)$|^(bottomoven|upperoven|extracavity|washer_sub|hobzone\d*|icemaker|sub)_/;
+const PART = /_(cavity_0?1|for_location|basket(_\d+)?|lower|upper|zone_\d)$|^(bottomoven|upperoven|extracavity|washer_sub|hobzone\d*|icemaker|sub(?!_cycle))_/;
+// which part, and the key without it: some ovens, ranges and air fryers have nothing but parts
+const SIDES = [[/^(upperoven|upper_oven|oven_upper)_(?=.)/, 'upper'], [/^(bottomoven|lower_oven|oven_lower)_(?=.)/, 'lower'], [/_upper$/, 'upper'], [/_lower$/, 'lower'], [/_for_location$/, '#'], [/_basket$/, '#']];
+const sideOf = k => { const s = SIDES.find(([re]) => re.test(k)); return s ? [s[1], k.replace(s[0], '')] : null; };
+// which of the parts that share a key an entity is (1, 2…): its place among them in the registry, whatever some of them say now
+const NTH = new WeakMap();
+function nthOf(H, id) {
+  let m = H.entities && NTH.get(H.entities);
+  if (!m) { m = new Map(); const n = {}; for (const [i, e] of Object.entries(H.entities || {})) if (SIDES.some(([re, s]) => s === '#' && re.test(e?.translation_key || ''))) { const k = `${e.device_id} ${dom(i)}.${e.translation_key}`; m.set(i, n[k] = (n[k] || 0) + 1); } if (H.entities) NTH.set(H.entities, m); }
+  return m.get(id) || 0;
+}
+// GE Home puts the appliance before every key (laundry_machine_state, dishwasher_time_remaining, microwave_state_status)
+const plain = (H, id) => { const k = keyOf(H, id); return H.entities?.[id]?.platform === 'ge_home' ? k.replace(/^(laundry|dishwasher|microwave_state|microwave)_(?=.)/, '') : k; };
+// Haier hOn says what an appliance does as a number: sensor key → number → stage
+const HON = { wash_mode: 'off idle run pause wait wait error done run run', dishwasher_mode: 'off idle run wait wait idle error done', tumbledryer_mode: 'off idle run pause wait wait error done' };
+const honStage = (H, id) => { const w = HON[H.entities?.[id]?.translation_key], v = H.states?.[id]?.state; return w && isNum(v) ? w.split(' ')[Number(v)] || null : null; };
+const stageAt = (H, id) => honStage(H, id) || stageOf(H.states[id].state);
 // [role, domains, test(key, state, device class)] : the first that fits
 const time = st => st?.attributes?.device_class === 'timestamp';
 const RULES = [
   ['doors', ['binary_sensor'], (k, st, dc) => (['door', 'opening'].includes(dc) || /(^|_)door(_state|_status|_open)?$/.test(k)) && !/alarm|lock|warn|overtime|assist/.test(k)],
   ['doors', ['sensor'], k => /(^|_)door(_state|_status)?$/.test(k)],
-  ['remoteOn', ['binary_sensor'], k => /^(sub_)?(remote_control|remote_start|mobile_start|remote_control_enabled)(_for_location)?$/.test(k)],
-  ['status', ['sensor'], (k, st) => !isNum(st?.state) && /^(operation_state|operational_state|appliance_state|current_state|status|state|run_state|machine_status|machine_state|cycle_state|running_state|device_status|work_status|working_status|cook_status|cooking_status|washer_state|dryer_state|oven_state|cooktop_operating_state|(dishwasher|washer|dryer|oven)_machine_state)$/.test(k)],
+  ['remoteOn', ['binary_sensor'], k => /^(sub_)?(remote_control|remote_start|mobile_start|remote_control_enabled|remote_enabled|remote_start_enable|remote_status)(_for_location)?$/.test(k)],
+  ['status', ['sensor'], k => k in HON],
+  ['status', ['sensor'], (k, st) => !isNum(st?.state) && /^(operation_state|operating_mode|operational_state|appliance_state|current_state|status|state|run_state|machine_status|machine_state|cycle_state|running_state|device_status|work_status|working_status|cook_status|cooking_status|washer_state|dryer_state|oven_state|cooktop_operating_state|(dishwasher|washer|dryer|oven)_machine_state)$/.test(k)],
+  ['phase', ['sensor'], k => /^(wash|tumbledryer)_program_phase$/.test(k)], // (Haier hOn: numbers, worded by Home Assistant)
   ['phase', ['sensor'], (k, st) => !isNum(st?.state) && /^(.*_job_state|program_phase|cycle_phase|current_phase|wash_progress|sub_cycle|phase|(dishwasher_)?sub_cycle)$/.test(k)],
-  ['finish', ['sensor'], (k, st) => time(st) && /finish|completion|complete|(^|_)end(_time|_at)?$|cook_end|estimated_end|ready_time|countdown_end|end_time/.test(k)],
+  ['finish', ['sensor'], (k, st) => time(st) && /time_remaining$|remaining_time$|finish|completion|complete|(^|_)end(_time|_at)?$|cook_end|estimated_end|ready_time|countdown_end|end_time/.test(k)],
   ['progress', ['sensor'], (k, st) => unitOf(st) === '%' && /(^|_)progress$/.test(k)],
-  ['remain', ['sensor'], (k, st) => !time(st) && /^(.*_)?(remain|remaining|remain_time|remaining_time|time_remaining|time_left|left_time|remaining_program_time|cook_time_remaining)$/.test(k) && !/filter|battery|days|life|brush|mop|sensor|descal|clean|maintenance|warranty/.test(k) && !/^(%|d|kWh|L|l)$/.test(unitOf(st))],
+  ['remain', ['sensor'], (k, st) => !time(st) && /^(.*_)?(remain|remaining|remain_time|remaining_time|time_remaining|time_left|left_time|remaining_program_time|cook_time_remaining)$/.test(k) && !/delay|filter|battery|days|life|brush|mop|sensor|descal|clean|maintenance|warranty/.test(k) && !/^(%|d|kWh|L|l)$/.test(unitOf(st))],
   ['elapsed', ['sensor'], (k, st) => !time(st) && /^(elapsed_time|time_elapsed|running|running_time|run_time)$/.test(k)],
   ['total', ['sensor'], (k, st) => !time(st) && /^(total|total_time|initial_time|cook_set_time|program_duration)$/.test(k)],
   ['op', ['select'], (k, st) => /^(operating_state|operation_mode|operation)$/.test(k) && (st?.attributes?.options || []).some(o => /^(run|start)$/i.test(o))],
   ['programs', ['select', 'input_select'], k => /(^|_)(selected_program|program|programs|washing_course|course|cycle|recipe|cook_mode|cooking_mode|cooktop_mode)$|^mode$/.test(k) && k !== 'active_program'],
-  ['program', ['sensor', 'select'], (k, st) => !isNum(st?.state) && /^(active_program|program_id|program|program_name|current_dish_washing_course|current_course|course|cycle_name|cycle|cooking_mode|oven_mode|cook_mode|oven_cook_mode|wash_program|dry_program|washer_mode|dryer_mode|recipe|recipe_name)$/.test(k)],
+  ['program', ['sensor', 'select'], (k, st) => !isNum(st?.state) && /^(programs_(dw|wm|wd|td|ov|ih)|active_program|program_id|program|program_name|current_dish_washing_course|current_course|course|cycle_name|cycle|cooking_mode|oven_mode|cook_mode|oven_cook_mode|wash_program|dry_program|washer_mode|dryer_mode|recipe|recipe_name)$/.test(k)],
   ['start', ['button'], k => /^(start|start_program|start_cooking|start_cycle|appliance_start|oven_start|begin)$/.test(k)],
   ['pause', ['button'], k => /^(pause|pause_program|pause_cooking|pause_cycle)$/.test(k)],
   ['resume', ['button'], k => /^(resume|resume_program|resume_cooking|resume_cycle)$/.test(k)],
@@ -108,15 +126,31 @@ const RULES = [
   ['targets', ['select'], k => /^(refrigerator_temperature_level|temperature_level|cooktop_temperature_level)$/.test(k)],
   ['power', ['switch', 'input_boolean'], k => /^(|power|switch|main|start|on|on_off|operation_power|power_switch|outlet|relay|socket)$/.test(k)],
 ];
-const ORDER = { status: ['operation_state', 'operational_state', 'appliance_state', 'current_state', 'status'], programs: ['selected_program'], program: ['active_program', 'program_id'] };
+const ORDER = { status: ['operating_mode', 'operation_state', 'operational_state', 'appliance_state', 'current_state', 'status'], programs: ['selected_program'], program: ['active_program', 'program_id'] };
+const roleOfKey = (H, id, k, may = () => true) => { const st = H.states[id], d = dom(id), hit = RULES.find(([role, ds, ok]) => ds.includes(d) && ok(k, st, st.attributes?.device_class) && may(role)); return hit ? hit[0] : 'rest'; };
+// An appliance that says what it does only part by part (two ovens, two baskets): the part that is busy speaks for it, with its own program,
+// time left and buttons; the other one's stay with the rest. Parts that share one key (`…_basket` twice) are told apart by their order (`nthOf`).
+function leadPart(H, ids, R) {
+  const parts = new Map();
+  for (const id of ids) {
+    const s = H.states?.[id] && sideOf(plain(H, id)); if (!s) continue;
+    const p = s[0] === '#' ? '#' + nthOf(H, id) : s[0]; (parts.get(p) || parts.set(p, []).get(p)).push([id, s[1]]);
+  }
+  const rank = ['error', 'action', 'run', 'pause', 'wait', 'done'], best = [...parts].sort((a, b) => (b[0] === 'upper') - (a[0] === 'upper')).map(([, l]) => { const s = l.find(([id, k]) => roleOfKey(H, id, k) === 'status'); return s && { l, r: rank.indexOf(stageAt(H, s[0])) }; }).filter(Boolean)
+    .sort((a, b) => (a.r < 0 ? 9 : a.r) - (b.r < 0 ? 9 : b.r))[0];
+  for (const [id, k] of best?.l.reverse() || []) { for (const l of Object.values(R)) if (l.includes(id)) l.splice(l.indexOf(id), 1); R[roleOfKey(H, id, k)].unshift(id); }
+}
 export function rolesOf(H, ids) {
   const R = { doors: [], remoteOn: [], status: [], phase: [], finish: [], progress: [], remain: [], elapsed: [], total: [], programs: [], program: [], start: [], pause: [], resume: [], stop: [], op: [], main: [], climate: [], lights: [], temps: [], targets: [], power: [], rest: [] };
   for (const id of ids) {
     const st = H.states?.[id]; if (!st) continue;
-    const k = keyOf(H, id), d = dom(id), dc = st.attributes?.device_class, part = PART.test(k);
-    const hit = RULES.find(([role, ds, ok]) => ds.includes(d) && ok(k, st, dc) && (!part || ['doors', 'temps', 'targets', 'lights'].includes(role)));
-    R[hit ? hit[0] : 'rest'].push(id);
+    const k = plain(H, id), part = PART.test(k);
+    R[roleOfKey(H, id, k, r => !part || ['doors', 'temps', 'targets', 'lights'].includes(r))].push(id);
   }
+  if (!R.status.length && !R.phase.length && !R.main.length) leadPart(H, ids, R);
+  // the food's own thermometer, and a second cavity's, come after the appliance's temperature
+  const late = id => { const k = keyOf(H, id); return /(^|_)(core|probe|food|meat)(_|$)/.test(k) ? 2 : /_cavity_0?1$/.test(k) ? 1 : 0; };
+  R.temps.sort((a, b) => late(a) - late(b));
   for (const [role, keys] of Object.entries(ORDER)) R[role].sort((a, b) => { const i = x => { const n = keys.indexOf(keyOf(H, x)); return n < 0 ? 99 : n; }; return i(a) - i(b); });
   return R;
 }
@@ -134,7 +168,7 @@ const NAMES = [
   ['dryer', /tumble|dryer|s[eè]che[- ]?linge|w[aä]schetrockner|secadora|asciugatrice|droger|نشافة|مجفف(ة)?/],
   ['washer', /washing machine|washer|lave[- ]?linge|waschmaschine|lavadora|lavatrice|wasmachine|غسالة/],
   ['microwave', /micro[- ]?wave|micro[- ]?ondes|mikrowelle|microondas|magnetron|ميكروويف|مايكرويف/],
-  ['airfryer', /air ?fryer|airfryer|friteuse|hei(ss|ß)luftfritteuse|freidora|friggitrice|قلاية/],
+  ['airfryer', /air ?fryer|airfryer|chef ?maker|friteuse|hei(ss|ß)luftfritteuse|freidora|friggitrice|قلاية/],
   ['hood', /(range|cooker|kitchen|extractor)[- ]?hood|\bhood\b|hotte|dunstabzug|campana extractora|\bcappa\b|afzuigkap|شفاط/],
   ['wine', /wine|cave [aà] vin|weinschrank|vinoteca|cantinetta/],
   ['fridge', /fridge|refrigerat|r[eé]frig[eé]rateur|frigo|k[uü]hl(schrank|[- ]?gefrier)|nevera|frigor[ií]fico|koelkast|ثلاجة|براد(?!ة| ?شاي)/],
@@ -143,7 +177,7 @@ const NAMES = [
   ['oven', /\boven\b|\bstove\b|\b(gas|electric|induction|cooking) range\b|^ range $|\(range\)|backofen|\bhorno\b|\bforno\b|فرن|طباخ/],
   ['coffee', /coffee|espresso|\bcaf[eé](ti[eè]re)?\b|kaffee|cafetera|macchina (da|del) caff|koffie|قهوة|اسبريسو|إسبريسو/],
   ['kettle', /kettle|bouilloire|wasserkocher|hervidor|bollitore|waterkoker|غلاية/],
-  ['cooker', /multi[- ]?cooker|rice cooker|pressure cooker|slow cooker|cooking pot|cuiseur|multicuiseur|طنجرة/],
+  ['cooker', /multi[- ]?cooker|cook ?processor|rice cooker|pressure cooker|slow cooker|cooking pot|cuiseur|multicuiseur|طنجرة/],
   ['dehumidifier', /dehumidif|d[eé]shumidif|entfeuchter|مزيل رطوبة/],
   ['humidifier', /humidif|luftbefeuchter|مرطب/],
   ['purifier', /purif|air ?cleaner|luftreiniger|منقي|تنقية/],
@@ -151,10 +185,10 @@ const NAMES = [
 export const nameKind = s => { const t = ` ${String(s || '').toLowerCase().replace(/[_.]+/g, ' ')} `; return (NAMES.find(([, re]) => re.test(t)) || [null])[0]; };
 // by its entities' keys: [kind, test]
 const KEYS = [
-  ['dishwasher', /dish_?wash|dishcare|(^|_)rinse_refill$|brilliance_dry/], ['coffee', /coffee|espresso|bean_(amount|container)|backflush|brew_active|milk_(counter|tank)/],
+  ['washdry', /^programs_wd$/], ['dishwasher', /dish_?wash|dishcare|(^|_)rinse_refill$|brilliance_dry/], ['coffee', /coffee|espresso|bean_(amount|container)|backflush|brew_active|milk_(counter|tank)/],
   ['kettle', /kettle|temperature_after_boiling|quick_heat_temperature/],
-  ['washer', /^washer_|laundry_care_washer|laundry_washer|spin_(level|speed)$|^wash_program$|whirlpool_tank/], ['dryer', /^dryer_|laundry_care_dryer|drying_target|^dry_program$/],
-  ['airfryer', /cook_set_temp|air_?fryer/],
+  ['washer', /^washer_(?!fluid)|laundry_care_washer|laundry_washer|spin_(level|speed)$|^wash_(program|mode)$|whirlpool_tank/], ['dryer', /^dryer_|laundry_care_dryer|laundry_dryer|^tumbledryer_|drying_target|^dry_program$/],
+  ['airfryer', /cook_set_temp|air_?fryer|_basket$/],
   ['oven', /^oven_|oven_(program|temperature)|cooking_oven|current_cavity|cavity_light|bottomoven|upperoven/],
   ['cooktop', /^cooktop_|hobzone|^plate(_\d+)?$/],
   ['hood', /^hood_|venting_level|intensive_level|grease_filter|cooking_hood/],
@@ -171,12 +205,12 @@ export function kindOf(H, dev, ids) {
   if (seen.some(id => dom(id) === 'vacuum')) return 'vacuum';
   const called = nameKind(devName(D)) || nameKind(D.name) || nameKind(D.model) || nameKind(prefixOf(H, dev));
   if (isFireplace(fireList(H, seen), called === 'fireplace')) return 'fireplace';
-  const R = rolesOf(H, seen), keys = seen.map(id => keyOf(H, id));
+  const R = rolesOf(H, seen), keys = seen.map(id => keyOf(H, id)).filter(k => k !== 'fridge_freezer_mode'); // (Miele: on a lone freezer too)
   // Home Connect's programs carry the appliance in their name (dishcare_dishwasher_program_…)
   for (const id of R.programs.concat(seen.filter(i => keyOf(H, i) === 'active_program'))) keys.push(String((H.states[id].attributes?.options || [])[0] || ''));
   const has = k => KEYS.find(x => x[0] === k)[1], hit = k => keys.some(x => has(k).test(x));
-  const known = R.status.some(id => stageOf(H.states[id].state) || (H.states[id].attributes?.options || []).some(stageOf) || BRANDS.includes(H.entities[id]?.platform) || /^(operation|appliance|machine|run_state|cook)|_state$/.test(H.entities[id]?.translation_key || '')) || seen.some(isBox(H));
-  const says = known || [R.phase, R.finish, R.remain, R.progress, R.targets, R.op, R.programs.filter(id => keyOf(H, id) !== 'mode'), R.program].some(l => l.length);
+  const brand = id => BRANDS.includes(H.entities[id]?.platform), known = R.status.some(id => stageAt(H, id) || (H.states[id].attributes?.options || []).some(stageOf) || brand(id) || /^(operation|appliance|machine|run_state|cook)|_state$/.test(H.entities[id]?.translation_key || '')) || seen.some(isBox(H));
+  const says = known || (COLD.includes(called) && R.temps.some(brand)) || seen.some(id => /^kettle_|temperature_after_boiling|quick_heat_temperature/.test(H.entities[id]?.translation_key || '')) || [R.phase, R.finish, R.remain, R.progress, R.targets, R.op, R.programs.filter(id => keyOf(H, id) !== 'mode'), R.program].some(l => l.length);
   let sig = null;
   if (says || R.doors.length > 1 || R.main.length || R.climate.length || keys.some(k => /power_cool|power_freeze|super_?(cool|frost|freez)|express_fridge/.test(k))) {
     sig = (KEYS.find(([k]) => hit(k)) || [null])[0];
@@ -188,7 +222,7 @@ export function kindOf(H, dev, ids) {
   const hum = seen.find(id => dom(id) === 'humidifier'), airy = ['humidifier', 'dehumidifier', 'purifier'];
   if (named && !airy.includes(named) && (!sig || FAMILY.some(f => f.includes(sig) && f.includes(named)))) return named;
   if (sig) return sig;
-  if (hum) return H.states[hum].attributes?.device_class === 'dehumidifier' || word === 'dehumidifier' ? 'dehumidifier' : 'humidifier';
+  if (hum && !R.climate.length) return H.states[hum].attributes?.device_class === 'dehumidifier' || word === 'dehumidifier' ? 'dehumidifier' : 'humidifier';
   if (seen.some(id => dom(id) === 'fan') && (word === 'purifier' || keys.some(k => /filter_life|filter_lifetime|hepa|pm_?2_?5|purif/.test(k)))) return 'purifier';
   return airy.includes(word) && R.main.length && !R.climate.length ? word : null;
 }
@@ -271,7 +305,21 @@ export function toMinutes(st) {
   const u = unitOf(st).toLowerCase(), k = /^(s|sec|secs|seconds?)$/.test(u) ? 1 / 60 : /^(h|hr|hrs|hours?)$/.test(u) ? 60 : /^(ms)$/.test(u) ? 1 / 60000 : 1;
   return Number(v) * k;
 }
-const zoneOf = k => (/freez|frost/.test(k) ? 'freezer' : /cooler|fridge|refrigerat/.test(k) ? 'fridge' : /cool_select|flex/.test(k) ? 'flex' : /chiller_left|left_chiller/.test(k) ? 'chiller_left' : /chiller_right|right_chiller/.test(k) ? 'chiller_right' : /chiller/.test(k) ? 'chiller' : /wine/.test(k) ? 'wine' : (/(top|middle|bottom)_zone/.exec(k) || /zone_[123]/.exec(k) || [''])[0]);
+const zoneOf = k => (/freez|frost/.test(k) ? 'freezer' : /cooler|fridge|refrigerat/.test(k) ? 'fridge' : /cool_select|flex/.test(k) ? 'flex' : /chiller_left|left_chiller/.test(k) ? 'chiller_left' : /chiller_right|right_chiller/.test(k) ? 'chiller_right' : /chiller/.test(k) ? 'chiller' : /wine/.test(k) ? 'wine' : /_cavity_0?1$/.test(k) ? 'zone_2' : { upper: 'top_zone', lower: 'bottom_zone' }[sideOf(k)?.[0]] || (/(top|middle|bottom)_zone/.exec(k) || /zone_[123]/.exec(k) || [''])[0]);
+// Compartments that share one key (Matter, LG, an air fryer's two baskets): told apart by the words of the entity's id, a fridge's by what
+// is set to freeze, else by their order. → entity id: its compartment
+function twinZones(H, ids, kind) {
+  const out = {}, by = new Map();
+  for (const id of ids) { const k = `${dom(id)}.${keyOf(H, id)}`; if (!zoneOf(keyOf(H, id))) (by.get(k) || by.set(k, []).get(k)).push(id); }
+  for (const l of by.values()) {
+    if (l.length < 2) continue;
+    const words = l.map(id => { const o = id.split('.')[1], w = /(^|_)(top|upper)(_|$)/.test(o) ? 'top_zone' : /(^|_)(bottom|lower)(_|$)/.test(o) ? 'bottom_zone' : /(^|_)middle(_|$)/.test(o) ? 'middle_zone' : ''; return w || zoneOf(o.slice(prefixOf(H, H.entities[id]?.device_id).length)); });
+    const ice = id => { const s = H.states[id], top = Number(s.attributes?.max ?? s.state); return isNum(s.state) && top <= (/F/.test(unitOf(s)) ? 20 : -5); };
+    const cold = COLD.includes(kind) && l.filter(ice).length === 1 && l.length === 2;
+    l.forEach((id, i) => { out[id] = new Set(words).size === l.length && words.every(Boolean) ? words[i] : cold ? (ice(id) ? 'freezer' : 'fridge') : `zone_${Math.min(3, nthOf(H, id) || i + 1)}`; });
+  }
+  return out;
+}
 const isTarget = k => /target|setpoint|set_temp|setting_temp/.test(k);
 // entities that ask for something: [id, level] with 'bad' (stops it working) or 'warn'
 const ALERT = /alarm|failure|fault|(^|_)error$|blockage|blocked|(^|_)full$|empty|lack|shortage|overdue|should_be|nearly|refill|water_lacks|reminder|overtime|door_warn|leak|(^|_)no_water$|descaling_in|calc_n_clean_in|salt_low|rinse_aid$|filter_status|dirty|water_tank$/;
@@ -293,19 +341,22 @@ const USAGE_DC = ['energy', 'power', 'water', 'volume', 'gas', 'weight'], USAGE 
 const CARE = /filter|descal|clean|salt|rinse_aid|rinse_level|softening|detergent|dust|brush|mop|water_level|water_tank|tank|twin_dos|i_dos|battery/;
 const SKIP = ['event', 'update', 'calendar', 'image', 'camera', 'notify', 'todo', 'conversation', 'scene', 'remote', 'device_tracker', 'media_player', 'tts', 'stt', 'assist_satellite'];
 
+const BOT = { cleaning: 'run', returning: 'run', paused: 'pause', error: 'error', docked: 'idle', idle: 'idle' }; // (a robot's status sensor has a word for every step; the vacuum itself says what they amount to)
+const ZONES = ['fridge', 'chiller', 'flex', 'top_zone', 'middle_zone', 'bottom_zone', 'zone_1', 'zone_2', 'zone_3', 'freezer'];
 // Everything a card needs, from its entities now. `now` in ms.
 export function readDevice(H, { ids, kind = null, f = null }, now = Date.now()) {
   const own = ONLY_PIECE.includes(kind); if (own) return readGadget(H, { ids, kind, f }, now);
   const S = H.states || {}, live = ids.filter(id => S[id] && !SKIP.includes(dom(id))), up = live.filter(id => !BADV.includes(S[id].state) || (['button', 'input_button', 'select'].includes(dom(id)) && S[id].state === 'unknown')); // never pressed, or nothing picked: still usable
   const offline = live.length > 0 && !up.some(id => S[id].state !== 'unknown') || (() => { const c = live.filter(id => !['button', 'light', 'switch'].includes(dom(id))); return c.length > 1 && c.every(id => S[id].state === 'unavailable'); })();
   const R = rolesOf(H, up), first = l => l[0] || null, st = id => S[id];
-  const out = { kind, offline, R, stage: null, word: null, phase: null, program: null, left: null, end: null, progress: null, temps: [], alerts: [], options: [], buttons: [], usage: [], care: [], more: [], ctl: {}, F: null, G: GADGETS.includes(kind) ? gadgetState(kind, fireList(H, ids), f || {}, now) : null };
+  const out = { kind, offline, R, stage: null, word: null, phase: null, program: null, left: null, end: null, progress: null, temps: [], lead: null, alerts: [], options: [], buttons: [], usage: [], care: [], more: [], ctl: {}, F: null, G: GADGETS.includes(kind) ? gadgetState(kind, fireList(H, ids), f || {}, now) : null };
   // integrations that keep it all in one entity's attributes (LG through HACS): run_state, current_course, remain_time, door_open
   const box = up.find(id => S[id].attributes?.run_state !== undefined || S[id].attributes?.remain_time !== undefined), A = box ? S[box].attributes : {};
 
   /* the state: the status word, sharpened by the phase; else the thing itself (a plug, a kettle, a hood's fan) */
-  const word = first(R.status), phase = R.phase.find(id => !['none', 'normal', 'no'].includes(stateWord(S[id].state))) || null;
-  let stage = word ? stageOf(S[word].state) || (stateWord(S[word].state) === 'on' ? 'on' : null) : null, src = word;
+  if (['humidifier', 'dehumidifier'].includes(kind)) R.main.sort((a, b) => (dom(b) === 'humidifier') - (dom(a) === 'humidifier')); // (its fan is a setting of it)
+  const bot = up.find(id => dom(id) === 'vacuum'), word = first(R.status), phase = R.phase.find(id => !['none', 'normal', 'no'].includes(stateWord(S[id].state))) || null;
+  let stage = word ? (bot && BOT[stateWord(S[bot].state)]) || stageAt(H, word) || (stateWord(S[word].state) === 'on' ? 'on' : null) : null, src = word;
   const ph = phase && stageOf(S[phase].state);
   if ((!stage || stage === 'run') && ph && ['run', 'done', 'wait', 'pause'].includes(ph) && (!word || ph !== 'wait' || stage !== 'run')) { if (!word || ph !== 'run') stage = ph; }
   if (stage === 'idle' && ph === 'done') stage = 'done'; // stopped, its last phase says finished
@@ -316,7 +367,7 @@ export function readDevice(H, { ids, kind = null, f = null }, now = Date.now()) 
     const p = m && W.length > 1 ? inChannel(item(H, m), W.map(id => item(H, id)))[0]?.id : W[0]; // several channels: only the one of its own switch
     if (m) {
       const v = stateWord(S[m].state), d = dom(m); src = m;
-      if (d === 'vacuum') stage = { cleaning: 'run', returning: 'run', paused: 'pause', error: 'error', docked: 'idle', idle: 'idle' }[v] || null;
+      if (d === 'vacuum') stage = BOT[v] || null;
       else if (['off', 'idle'].includes(v)) stage = 'off';
       else {
         stage = 'on';
@@ -327,7 +378,7 @@ export function readDevice(H, { ids, kind = null, f = null }, now = Date.now()) 
       stage = sw && S[sw].state === 'off' ? 'off' : w > 5 ? 'run' : sw && !caughtUp(S[sw], S[p], now) ? 'on' : 'idle';
     }
   }
-  const act = ['on', 'idle'].includes(stage) && up.find(id => dom(id) === 'binary_sensor' && S[id].attributes?.device_class === 'running' && S[id].state === 'on');
+  const act = (['on', 'idle'].includes(stage) || (!stage && !word)) && up.find(id => dom(id) === 'binary_sensor' && (S[id].attributes?.device_class === 'running' || /is_brewing$/.test(keyOf(H, id))) && S[id].state === 'on');
   if (act) { stage = 'run'; src = act; } // a coffee machine, brewing now
   // cold appliances are always on: a state of theirs is worth words only when something is wrong
   if (COLD.includes(kind) && !['error', 'action'].includes(stage)) { stage = null; src = null; out.word = null; }
@@ -339,7 +390,8 @@ export function readDevice(H, { ids, kind = null, f = null }, now = Date.now()) 
     R.programs.splice(0).forEach(id => out.options.push(id)); R.program = []; R.temps = R.temps.filter(id => /^(room_|current_|ambient_)?temperature$/.test(keyOf(H, id)));
   }
   const busy = ['run', 'pause', 'wait', 'action', 'error'].includes(stage);
-  if (phase && ['run', 'pause'].includes(stage) && phase !== src) out.phase = phase;
+  const step = phase || R.status.find(id => id !== word && plain(H, id) === 'cycle_state'); // (GE: the cycle's step has a sensor of its own)
+  if (step && ['run', 'pause'].includes(stage) && step !== src) out.phase = step;
 
   /* the program, and how long is left */
   const dash = x => BADV.includes(x) || ['-', 'none', 'off', 'no_program'].includes(stateWord(x));
@@ -375,13 +427,19 @@ export function readDevice(H, { ids, kind = null, f = null }, now = Date.now()) 
   }
 
   /* temperatures: one line a compartment, with its reading and what sets it */
-  const Z = new Map(), zone = k => { const z = zoneOf(k); return Z.get(z) || Z.set(z, { zone: z, cur: null, set: null, goal: null }).get(z); };
-  for (const id of R.temps) { const k = keyOf(H, id), z = zone(k); if (isTarget(k)) z.goal ??= id; else z.cur ??= id; }
-  for (const id of R.targets) zone(keyOf(H, id)).set ??= id;
+  const twins = twinZones(H, [...R.temps, ...R.targets], kind), Z = new Map(), zone = (k, id) => { const z = twins[id] || zoneOf(k); return Z.get(z) || Z.set(z, { zone: z, cur: null, set: null, goal: null }).get(z); };
+  // a fridge whose compartments are thermostats (Miele) reads each of them there: its plain "temperature", "temperature zone 2" say the same again
+  const bare = COLD.includes(kind) ? R.temps.filter(id => !isTarget(keyOf(H, id)) && /^(|zone_\d)$/.test(zoneOf(keyOf(H, id)))) : [], same = bare.length && R.climate.length > 1 && R.climate.filter(id => S[id].attributes?.current_temperature != null).length >= bare.length ? bare : [];
+  for (const id of R.temps) { const k = keyOf(H, id); if (same.includes(id)) continue; if (/_cavity_0?1$/.test(k) && !Number(S[id].state)) continue; const z = zone(k, id); if (isTarget(k)) z.goal ??= id; else z.cur ??= id; }
+  for (const id of R.targets) zone(keyOf(H, id), id).set ??= id;
   for (const id of [...R.climate, ...R.main.filter(x => dom(x) === 'water_heater')]) { const z = zone(R.climate.length > 1 || /freez|refrig|fridge|wine|zone/.test(keyOf(H, id)) ? keyOf(H, id) : ''); z.set ??= id; if (S[id].attributes?.current_temperature != null) z.own = id; }
+  const lead = [...Z.values()][0] || null; // (of two ovens, the one that is busy)
   // a reading with no compartment in its name belongs to the only compartment there is
   if (Z.size === 2 && Z.has('')) { const g = Z.get(''), o = [...Z.values()].find(z => z !== g); if ((!g.cur || !o.cur) && (!g.set || !o.set) && (!g.goal || !o.goal)) { for (const k of ['cur', 'set', 'goal', 'own']) o[k] ??= g[k]; Z.delete(''); } }
-  out.temps = [...Z.values()].filter(z => z.cur || z.set || z.goal || z.own).sort((a, b) => ['fridge', 'chiller', 'flex', 'freezer'].indexOf(a.zone) - ['fridge', 'chiller', 'flex', 'freezer'].indexOf(b.zone));
+  if (Z.size === 1 && ['top_zone', 'bottom_zone'].some(z => Z.has(z)) && !COLD.includes(kind)) [...Z.values()][0].zone = ''; // one oven, whatever it is called
+  out.temps = [...Z.values()].filter(z => z.cur || z.set || z.goal || z.own).sort((a, b) => ZONES.indexOf(a.zone) - ZONES.indexOf(b.zone));
+
+  out.lead = out.temps.includes(lead) ? lead : out.temps[0] || null;
 
   const taken = new Set([...R.status, ...R.phase, ...R.finish, ...R.progress, ...R.remain, ...R.elapsed, ...R.total, ...R.doors, ...R.remoteOn, ...R.programs.slice(0, 1), ...R.program, ...R.start, ...R.pause, ...R.resume, ...R.stop, ...(opts.every(o => /^(start|run|stop|pause|resume|cancel)$/i.test(o)) ? R.op : []), ...R.main, ...R.power,
     ...out.temps.flatMap(z => [z.cur, z.set, z.goal]), ...(F ? Object.values(F.R).filter(e => e && !['watts', 'remain', 'timer'].some(k => F.R[k] === e)).map(e => e.id) : []), ...out.options].filter(Boolean));

@@ -67,11 +67,11 @@ const STAGE_WORDS = {
   error: 'error failure fault alarm exception hard_stop_or_error power_fail power_failure aborting program_interrupted blocked_brushes blocked_drive_wheels blocked_front_wheel motor_overload vacuum_internal_fault wheel_lifted dirty_sensors dust_box_missing blocked stuck service',
   action: 'actionrequired action_required customer_focus_mode pull_out',
   pause: 'pause paused paused_program delay_paused delay_pause smart_grid_pause rinse_hold pause_cancel cooking_stop preheat_stop frozen_prevent_pause vacuum_cleaning_paused uv_paused hold stopping',
-  wait: 'delayedstart delayed_start reserved reservation programmed waiting_to_start waiting_for_start delay_countdown smart_delay delay_wash scheduled_start scheduled_end appointing delay delay_choosing order automatic_start waiting scheduled',
+  wait: 'delayedstart delayed_start reserved reservation programmed waiting_to_start waiting_for_start delay_countdown smart_delay delay_wash scheduled_start scheduled_end appointing delay delay_choosing order automatic_start waiting scheduled delay_run',
   done: 'finished finish complete completed done end ended end_of_cycle program_ended process_finished cook_complete cooking_end cooking_complete running_end cleaning_is_done end_cooling cycle_complete cycle_finished washing_complete drying_complete prevent_wrinkle_end',
   off: 'off power_off inactive not_running not_connected powered_off',
   idle: 'idle ready standby stop stopped initial initializing ready_to_start none power_on on_idle setting oven_setting setdate system_initialize lock sleep cancel cancelled preference stay docked demo_mode monitoring_detecting energy_save save_power normal',
-  run: 'run start running in_use active working process_running program_running smart_grid_run wash washing main_wash main_dishwash pre_wash prewash pre_dishwash mainwash ai_wash ai_rinse ai_spin ai_drying air_wash rinse rinsing rinses coldrinse hotrinse extrarinse interim_rinse final_rinse rinse_out_lint '
+  run: 'run start running cycle_active pre_soak pre_heated in_use active working process_running program_running smart_grid_run wash washing main_wash main_dishwash pre_wash prewash pre_dishwash mainwash ai_wash ai_rinse ai_spin ai_drying air_wash rinse rinsing rinses coldrinse hotrinse extrarinse interim_rinse final_rinse rinse_out_lint '
     + 'spin spinning hi_speed_spin thermo_spin drain draining pre_drain add_drain dry drying pre_drying ado_drying timed_drying extra_dry hygiene_drying night_dry warm_air slightly_dry machine_iron hand_iron hand_iron_1 hand_iron_2 normal_plus smoothing moisten steam_smoothing perfect_dry_active steam_reduction '
     + 'anticrease anti_crease wrinkle_prevent wrinkle_care refreshing sanitizing disinfecting hygiene sterilize soak soaking softening starch_stop venting freshen_up_and_moisten flex_load_active comfort_cooling safety_cooling dehumidifying continuous_dehumidifying internal_care freeze_protection frozen_prevent_initial frozen_prevent_running thawing_frozen_inside '
     + 'weight_sensing weight sensing detecting detergent_amount display_loadsize checking_turbidity dispensing filtering cool cooling cooling_down cool_down cooling_phase steam steam_softening presteam shoes_module change_condition running_maincycle running_postcycle cycle_filling cycle_rinsing cycle_sensing cycle_soaking cycle_spinning cycle_washing '
@@ -80,7 +80,9 @@ const STAGE_WORDS = {
 };
 const STAGE_OF = Object.fromEntries(Object.entries(STAGE_WORDS).flatMap(([k, w]) => w.split(' ').map(x => [x, k])));
 export const stateWord = v => String(v ?? '').trim().replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().replace(/[\s.-]+/g, '_');
-export const stageOf = v => STAGE_OF[stateWord(v)] || null;
+// GE's ovens say how they bake: Bake, Broil (High), Convection Roast, Air Fry, Self Clean…
+const BAKES = /^(conv(ection)?|dual|multi|vent)?_?(multi_)?(bake|broil|roast)(_\(.*\))?$|^(air_fry|self_clean|steam_clean|proof|baked_goods|frozen_(pizza|snacks))$/;
+export const stageOf = v => { const w = stateWord(v); return STAGE_OF[w] || (BAKES.test(w) ? 'run' : null); };
 
 // An appliance runs: a plug or switch that is on, a power reading above 5 W, minutes left, or a status that says so. Other
 // readings (°C, %, kWh) say nothing.
@@ -89,6 +91,7 @@ export function runs(id, st) {
   if (!v || v === 'unavailable' || v === 'unknown') return false;
   if (dom === 'water_heater') return !['off', 'idle'].includes(v); // a kettle: its mode while it heats
   if (dom === 'sensor' && !isNaN(Number(st.state))) {
+    if (/_mode$/.test(id) && !st.attributes?.unit_of_measurement) return Number(st.state) === 2; // Haier hOn: 2 is running, 7 finished
     const u = String(st.attributes?.unit_of_measurement || '').trim(), n = Number(st.state);
     return u === 'min' ? n > 0 : u === 'kW' ? n > 0.005 : !u || u === 'W' || u === 'VA' ? n > 5 : false;
   }

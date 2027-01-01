@@ -289,12 +289,14 @@ the brand's integration gives Home Assistant, so it differs from one appliance t
 Refrigerators, freezers, wine coolers, dishwashers, washing machines, dryers, ovens, microwaves, cooktops, hoods, air fryers,
 multicookers, coffee machines, kettles, robot vacuums, air purifiers, humidifiers, dehumidifiers and [fireplaces](#fireplaces) are recognised (and [the pieces above](#heating-air-fans-speakers-computers)). Known by
 their integration: Samsung SmartThings, Home Connect (Bosch, Siemens, Neff, Gaggenau), LG ThinQ, Miele, Electrolux / AEG,
-Whirlpool, VeSync (Cosori), Midea, Liebherr, La Marzocco, Tuya and Matter. Others (Xiaomi, Haier, GE…) are read from the names and
-readings of their entities. Which buttons there are depends on the integration and on the appliance: many only start from a
+Whirlpool, VeSync (Cosori), Midea, Liebherr, La Marzocco, Tuya and Matter, and from HACS GE Home and Haier hOn. Others (Xiaomi, Dreo…) are read from the
+names and readings of their entities. [Every device and its brands](../../README.md#devices-and-brands). Which buttons there are depends on the integration and on the appliance: many only start from a
 distance once *remote start* is switched on at the appliance.
 
 - An appliance piece with no entity follows the only device of its kind in the room's area. With none or several, link it yourself:
   any one entity of the device is enough for its card.
+- Two ovens or two baskets in one appliance: the card's state, program, time left and buttons are those of the busy one; each one's
+  temperature is listed, and the rest of the other one is under the details.
 - An appliance on a smart plug shows the plug's switch, power and energy: link the piece to the plug.
 - An appliance's own thermometer, thermostat, fan, door and lamp are no longer taken for the room's (a hood's light still is). To
   have one there, add it to the room yourself.

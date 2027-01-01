@@ -94,15 +94,17 @@ const BATTERY = ['battery', ['sensor'], (k, st) => dc(st) === 'battery' && unit(
 const WATTS = ['watts', ['sensor'], (k, st) => dc(st) === 'power'];
 const FILTER = ['filter', ['sensor'], (k, st) => /filter/.test(k) && pct(st)];
 const TANK = [['tank', ['sensor'], (k, st) => /tank|water_?level|reservoir|bucket|(^|_)water$/.test(k) && pct(st)], ['tankBad', ['binary_sensor'], k => /tank|bucket|water_(empty|low|lack|shortage)|no_water|(^|_)full$|out_of_water/.test(k)]];
-const FAN = [['fan', ['fan'], () => true], ['swing', TOG, k => /oscillat|swing|(^|_)rotat/.test(k)], ['speedN', NUM, k => /(^|_)(speed|fan)(_|$)/.test(k)], ['speedS', SEL, k => /speed|(^|_)(level|fan)(_|$)/.test(k)], ['mode', SEL, k => /mode|preset|program/.test(k)], ['speedR', ['sensor'], (k, st) => /speed|(^|_)fan(_|$)/.test(k) && pct(st)], ['power', TOG, k => PLUG.test(k)], WATTS];
+const FAN = [['fan', ['fan'], () => true], ['swing', TOG, k => /oscillat|swing|(^|_)rotat/.test(k)], ['speedN', NUM, k => /(^|_)(speed|fan)(_|$)/.test(k)], ['speedS', SEL, k => /speed|(^|_)(level|fan)(_|$)/.test(k) && !/light|bright/.test(k)], ['mode', SEL, k => /mode|preset|program/.test(k)], ['speedR', ['sensor'], (k, st) => /speed|(^|_)fan(_|$)/.test(k) && pct(st)], ['power', TOG, k => PLUG.test(k)], WATTS];
+// (an on / off sensor that does not say whether the computer is on)
+const NOT_ON = (k, st) => ['problem', 'safety', 'battery_charging', 'plug', 'update'].includes(dc(st)) || /process|ac_connected|charg|plus$/.test(k);
 const COMPUTER = [
-  ['net', ['device_tracker'], () => true], ['net', ['binary_sensor'], (k, st) => dc(st) === 'connectivity' || dc(st) === 'running' || /status|online|state|connect|ping|alive|(^|_)on$/.test(k)],
-  ['cpu', ['sensor'], (k, st) => pct(st) && /cpu|processor|(^|_)load/.test(k) && !/gpu/.test(k)], ['gpu', ['sensor'], (k, st) => pct(st) && /gpu|graphics/.test(k) && !/mem/.test(k)],
-  ['mem', ['sensor'], (k, st) => pct(st) && /mem|(^|_)ram(_|$)/.test(k)], ['disk', ['sensor'], (k, st) => pct(st) && /disk|storage|drive|(^|_)(root|ssd|nvme|volume)(_|$)/.test(k)],
+  ['net', ['device_tracker'], () => true], ['net', ['binary_sensor'], (k, st) => !NOT_ON(k, st) && !/backup/.test(k) && (dc(st) === 'connectivity' || dc(st) === 'running' || /status|online|state|connect|ping|alive|(^|_)on$/.test(k))],
+  ['cpu', ['sensor'], (k, st) => pct(st) && /cpu|processor|(^|_)load/.test(k) && !/gpu|process(es)?_|pressure|(other|user|system|\d+_?m(in)?)_load|containers?_cpu_usage/.test(k)], ['gpu', ['sensor'], (k, st) => pct(st) && /gpu|graphics/.test(k) && !/mem/.test(k)],
+  ['mem', ['sensor'], (k, st) => pct(st) && /mem|(^|_)ram(_|$)/.test(k) && !/gpu|graphics|pressure/.test(k)], ['disk', ['sensor'], (k, st) => pct(st) && /disk|storage|drive|(^|_)(root|ssd|nvme|volume)(_|$)/.test(k) && !/life/.test(k)],
   ['temp', ['sensor'], (k, st) => temp(st) && /cpu|processor|package|core|soc|temperature|thermal/.test(k)],
-  WATTS, ['boot', ['sensor'], (k, st) => dc(st) === 'timestamp' && /boot|uptime|start|(^|_)up(_|$)/.test(k)], ['net', ['sensor'], (k, st) => !isNum(st.state) && /^(status|state|power_?state|session_?state|satellite_state|online|system_state)$/.test(k)],
+  WATTS, ['boot', ['sensor'], (k, st) => dc(st) === 'timestamp' && /boot|uptime|start|(^|_)up(_|$)/.test(k)], ['net', ['sensor'], (k, st) => !isNum(st.state) && /^(((node|vm|container|online|device)_)?(status|state)|power_?state|session_?state|satellite_state|online|system_state)$/.test(k)],
   ['wake', BTN, k => /wake|(^|_)wol(_|$)|power_on|turn_on/.test(k)], ['sleep', BTN, k => /sleep|suspend|hibernate/.test(k)], ['shut', BTN, k => /shut_?down|power_off|turn_off/.test(k)], ['again', BTN, k => /restart|reboot/.test(k)],
-  ['power', TOG, k => PLUG.test(k) || /power|computer|(^|_)pc(_|$)|wake/.test(k)],
+  ['power', TOG, k => PLUG.test(k) || (/power|computer|(^|_)pc(_|$)|wake/.test(k) && !/keep_awake|display/.test(k))],
 ];
 // type → [role, domains, test(key, state)]: the first that fits an entity; the first entity of a role is the one used, in the
 // order the piece links them
@@ -113,38 +115,42 @@ const RULES = {
   thermostat: [['climate', ['climate'], () => true], ['hum', ['sensor'], hum], BATTERY],
   speaker: [['player', ['media_player'], () => true], ['power', TOG, k => PLUG.test(k)], WATTS],
   purifier: [['pm', ['sensor'], (k, st) => dc(st) === 'pm25' || /pm_?2_?5/.test(k)], ['pm10', ['sensor'], (k, st) => dc(st) === 'pm10'], ['quality', ['sensor'], (k, st) => dc(st) === 'aqi' || /air_quality|(^|_)aqi(_|$)|allergen/.test(k)], FILTER, ['humE', ['humidifier'], () => true], ...FAN],
-  humidifier: [['humE', ['humidifier'], () => true], ['levelN', NUM, k => /mist|fog|level|speed|intensity|output/.test(k) && !/target|humid/.test(k)], ['levelS', SEL, k => /mist|fog|level|speed|intensity|output/.test(k)], ...TANK, FILTER, ['hum', ['sensor'], hum], ['target', NUM, k => /humid|target/.test(k)], ...FAN],
-  dehumidifier: [['humE', ['humidifier'], () => true], ['levelS', SEL, k => /speed|fan|level/.test(k)], ...TANK, FILTER, ['hum', ['sensor'], hum], ['target', NUM, k => /humid|target/.test(k)], ...FAN],
+  humidifier: [['humE', ['humidifier'], () => true], ['levelN', NUM, k => /mist|fog|level|speed|intensity|output/.test(k) && !/target|humid/.test(k)], ['levelS', SEL, k => /mist|fog|level|speed|intensity|output/.test(k) && !/light|bright/.test(k)], ...TANK, FILTER, ['hum', ['sensor'], hum], ['target', NUM, k => /humid|target/.test(k)], ...FAN],
+  dehumidifier: [['humE', ['humidifier'], () => true], ['levelS', SEL, k => /speed|fan|level/.test(k) && !/light|bright/.test(k)], ...TANK, FILTER, ['hum', ['sensor'], hum], ['target', NUM, k => /humid|target/.test(k)], ...FAN],
   extractor: [['hum', ['sensor'], hum], ...FAN, ['light', ['light'], () => true]],
-  ventilation: [['fan', ['fan'], () => true], ['climate', ['climate'], () => true], ['tIn', ['sensor'], (k, st) => temp(st) && /supply|fresh|incoming|inlet|(^|_)in(_|$)/.test(k) && !/room|indoor/.test(k)], ['tOut', ['sensor'], (k, st) => temp(st) && /outdoor|outside|ambient|intake|(^|_)oda(_|$)/.test(k)],
-    ['co2', ['sensor'], (k, st) => dc(st) === 'carbon_dioxide' || /co_?2/.test(k)], ['hum', ['sensor'], hum], ['effi', ['sensor'], (k, st) => /efficien|recovery/.test(k) && pct(st)], ['flow', ['sensor'], (k, st) => /m³\/h|m3\/h|l\/s|CFM/i.test(unit(st)) || dc(st) === 'volume_flow_rate'], FILTER, ...FAN],
+  ventilation: [['fan', ['fan'], () => true], ['climate', ['climate'], () => true], ['tIn', ['sensor'], (k, st) => temp(st) && /supply|fresh|incoming|inlet|(^|_)in(_|$)/.test(k) && !/room|indoor|^temperature_in$|compressor|condenser|evaporator|boiler|circuit|water|dhw|buffer/.test(k)], ['tOut', ['sensor'], (k, st) => temp(st) && /outdoor|outside|ambient|intake|(^|_)oda(_|$)/.test(k)],
+    ['co2', ['sensor'], (k, st) => dc(st) === 'carbon_dioxide' || /co_?2/.test(k)], ['hum', ['sensor'], hum], ['effi', ['sensor'], (k, st) => /efficien|recovery/.test(k) && pct(st)], ['flow', ['sensor'], (k, st) => /m³\/h|m3\/h|l\/s|CFM/i.test(unit(st)) || dc(st) === 'volume_flow_rate'], FILTER, ['power', TOG, k => /^flow_(in|out)$/.test(k)], ...FAN],
   pedestal: FAN, wallfan: FAN,
   desk: [['heightN', NUM, (k, st) => /height|position|desk/.test(k) && !/min|max|preset|memory|stand|sit|offset|speed|keypad|calib/.test(k) && (LEN.test(unit(st)) || unit(st) === '')], ['height', ['sensor'], (k, st) => LEN.test(unit(st)) && (/height|position|desk/.test(k) || dc(st) === 'distance')], ['cover', ['cover'], () => true],
     ['move', ['binary_sensor'], (k, st) => dc(st) === 'moving' || /moving|motion/.test(k)], ['stand', BTN, k => /stand/.test(k)], ['sit', BTN, k => /(^|_)sit/.test(k)], ['preset', BTN, k => /preset|memory|position|favou?rite|m_?[1-4]$/.test(k) && !/save|store|set_|reset/.test(k)], ['up', BTN, k => /(^|_)(up|raise)(_|$)/.test(k)], ['stop', BTN, k => /stop/.test(k)], ['down', BTN, k => /(^|_)(down|lower)(_|$)/.test(k)]],
   pc: COMPUTER, minipc: COMPUTER,
   printer: [['progress', ['sensor'], (k, st) => pct(st) && /progress|percent|complet|(^|_)job/.test(k)], ['remain', ['sensor'], (k, st) => dc(st) !== 'timestamp' && isNum(st.state) && /remain|time_left|left/.test(k) && /^(s|min|h|ms)$/.test(unit(st))], ['finish', ['sensor'], (k, st) => dc(st) === 'timestamp' && /finish|end|eta|complet/.test(k)],
-    ['status', ['sensor'], (k, st) => !isNum(st.state) && dc(st) !== 'timestamp' && /^(.*_)?(print_status|print_state|current_print_state|printer_state|current_state|status|state)$|^(printer|print|)$/.test(k) && !/stage|network|wifi/.test(k)], ['printing', ['binary_sensor'], k => /printing|(^|_)active$/.test(k)],
-    ['nozzle', ['sensor'], (k, st) => temp(st) && /nozzle|extruder|tool|hotend/.test(k) && !/target/.test(k)], ['bed', ['sensor'], (k, st) => temp(st) && /bed/.test(k) && !/target/.test(k)], ['chamber', ['sensor'], (k, st) => temp(st) && /chamber|enclosure/.test(k) && !/target/.test(k)],
+    ['status', ['sensor'], (k, st) => !isNum(st.state) && dc(st) !== 'timestamp' && /^(.*_)?(print_status|print_state|current_print_state|printer_state|current_state|status|state)$|^(printer|print|)$/.test(k) && !/stage|network|wifi|queue|timeout/.test(k)], ['printing', ['binary_sensor'], k => /printing|(^|_)active$/.test(k)],
+    ['nozzle', ['sensor'], (k, st) => temp(st) && /nozzle|extruder|tool|hotend/.test(k) && !/target|max/.test(k)], ['bed', ['sensor'], (k, st) => temp(st) && /bed|platform/.test(k) && !/target|max/.test(k)], ['chamber', ['sensor'], (k, st) => temp(st) && /chamber|enclosure/.test(k) && !/target/.test(k)],
     ['layer', ['sensor'], (k, st) => isNum(st.state) && /current_layer|(^|_)layer$/.test(k)], ['layers', ['sensor'], (k, st) => isNum(st.state) && /total_layer|layer_count|layers_total/.test(k)], ['file', ['sensor'], (k, st) => !isNum(st.state) && /task_name|subtask|file_?name|gcode_file|job_name|(^|_)file$|print_?name|model_name/.test(k)],
     ['light', ['light'], () => true], ['lightT', TOG, k => /light|lamp/.test(k)], ['pause', BTN, k => /pause/.test(k)], ['resume', BTN, k => /resume/.test(k)], ['stop', BTN, k => /stop|cancel/.test(k) && !/emergency/.test(k)], WATTS, ['power', TOG, k => PLUG.test(k)]],
   aquarium: [['light', ['light'], () => true], ['lightT', TOG, k => /light|lamp|led/.test(k)], ['pump', [...TOG, 'fan'], k => /pump|filter|air|bubbl|skimmer|return|wave|flow|circulat/.test(k)], ['heater', TOG, k => /heat/.test(k)], ['temp', ['sensor'], (k, st) => temp(st)], ['ph', ['sensor'], (k, st) => dc(st) === 'ph' || /(^|_)ph(_|$)/.test(k)],
     ['feed', BTN, k => /feed|food|fish/.test(k)], ['feedS', TOG, k => /feed/.test(k)], ['level', ['sensor', 'binary_sensor'], k => /water_?level|(^|_)level$/.test(k)], ['power', TOG, k => PLUG.test(k)]],
 };
+const PRINTS = /(^|_)(print|job)_(status|state)$/;
 // role → its entity (from the list), or null; `presets`: all the desk's preset buttons; `meter`: the power its switch draws, when that is sure
 export function gadgetRoles(type, list) {
   const rules = RULES[type] || [], R = { presets: [] };
   for (const e of list) {
-    if (!e.st) continue; const k = stateWord(e.k), own = list.indexOf(e) === 0;
+    if (!e.st) continue; const own = list.indexOf(e) === 0, k = type === 'printer' && /^(heater|named)_/.test(e.k) ? e.id.split('.')[1] : stateWord(e.k); // (Moonraker: one key for every heater, the entity says which)
     if (NOISE.test(k) && !own && !['printer', 'aquarium', 'pc', 'minipc'].includes(type)) continue;
     const hit = rules.find(([role, ds, ok]) => ds.includes(e.d) && (!R[role] || role === 'preset') && ok(k, e.st));
     if (!hit) continue; if (hit[0] === 'preset') R.presets.push(e); else R[hit[0]] = e;
   }
+  if (R.tIn?.plat === 'vicare') R.tIn = null; // (the heating's flow, not fresh air)
+  // a printer's own state (ready, whatever it prints) is less than its print's
+  if (type === 'printer' && R.status && !PRINTS.test(R.status.k)) R.status = list.find(e => e.st && e.d === 'sensor' && PRINTS.test(e.k) && !isNum(e.st.state)) || R.status;
   // a lone switch, whatever it is called ("Coffee corner"), turns the thing on; a lone number or sensor of a length is the desk's height
   const first = list.find(e => e.st);
   if (first && TOG.includes(first.d) && !R.power && !Object.values(R).includes(first)) R.power = first;
   if (type === 'desk' && !R.height && !R.heightN) { const l = list.find(e => e.st && [...NUM, 'sensor'].includes(e.d) && LEN.test(unit(e.st))); if (l) R[l.d === 'sensor' ? 'height' : 'heightN'] = l; }
   if (type === 'radiator' && !R.valveS && !R.valveN && first && first.d === 'sensor' && pct(first.st)) R.valveS = first;
-  if (['pc', 'minipc'].includes(type) && first && first.d === 'binary_sensor') R.net = first;
+  if (['pc', 'minipc'].includes(type) && first && first.d === 'binary_sensor' && !NOT_ON(first.k, first.st)) R.net = first;
   // what its switch really draws (a plug that is on may feed nothing): with several power sensors, only the one of the switch's own channel
   const W = list.filter(e => e.st && e.d === 'sensor' && dc(e.st) === 'power'), item = e => ({ id: e.id, dev: e.dev, name: e.st.attributes?.friendly_name });
   const m = R.power && W.length > 1 ? W.find(e => e.id === inChannel(item(R.power), W.map(item))[0]?.id) : R.watts; if (m) R.meter = m;
@@ -178,7 +184,7 @@ function fanState(R) {
 // PM2.5 in words, as the air quality index has them: up to 12 good, up to 35 fair
 export const airLevel = pm => (pm == null ? null : pm <= 12 ? 'good' : pm <= 35 ? 'fair' : 'poor');
 export const AIR_COLOR = { good: '#34d399', fair: '#fbbf24', poor: '#fb7185' };
-const airWord = v => { const w = stateWord(v); return /^(very_)?(good|excellent|clean|low)$/.test(w) ? 'good' : /^(fair|moderate|medium|normal|inferior|ok)$/.test(w) ? 'fair' : /poor|bad|unhealthy|high|severe|hazard/.test(w) ? 'poor' : null; };
+const airWord = v => { const w = stateWord(v); return /^(very_)?(good|great|excellent|clean|low)$/.test(w) ? 'good' : /^(fair|moderate|medium|normal|inferior|ok)$/.test(w) ? 'fair' : /poor|bad|unhealthy|high|severe|hazard/.test(w) ? 'poor' : null; };
 // what a thermostat does: its own word for it, else worked out from its mode and the two temperatures
 const ACTION = { heating: 'heating', preheating: 'heating', defrosting: 'heating', cooling: 'cooling', drying: 'drying', fan: 'fan', idle: 'idle', off: 'off' };
 export function climateState(e) {
@@ -192,7 +198,7 @@ export function climateState(e) {
   const f = Number(cur ?? set ?? 0) > 45; // °F
   return { mode, action: act, set, cur, low: set == null ? low : null, high: set == null ? high : null, min: n(a.min_temp) ?? (f ? 45 : 7), max: n(a.max_temp) ?? (f ? 95 : 35), step: n(a.target_temp_step) || 0.5, hum: n(a.current_humidity), preset: a.preset_mode ?? null };
 }
-const PRINT = [['run', /^(running|printing|prepare|preparing|preheating|heating|slicing|init|busy|resuming|calibrat\w*|homing|cleaning|print|printing_from_sd|sending\w*)$/], ['pause', /paus/], ['done', /^(finish|finished|complete|completed|done|success|print_complete)$/], ['error', /fail|error|attention|jam|fault/]];
+const PRINT = [['run', /^(running|printing\w*|building|starting\w*|finishing|transferring\w*|prepare|preparing|preheating|heating|slicing|init|busy|resuming|calibrat\w*|homing|cleaning|print|sending\w*)$/], ['pause', /paus/], ['done', /^(finish|finished|complete|completed|done|success|print_complete)$/], ['error', /fail|error|attention|jam|fault/]];
 const metres = e => { const v = val(e); if (v == null) return null; return v * ({ mm: 0.001, cm: 0.01, m: 1, in: 0.0254, '"': 0.0254, ft: 0.3048 }[unit(e.st)] ?? (v > 300 ? 0.001 : v > 3 ? 0.01 : 1)); };
 // the desk's height in metres, from its number, its sensor, or how far its cover is up (62 cm down, 127 cm up, as most are)
 export function deskState(R, f = {}) {
@@ -239,7 +245,7 @@ export function gadgetState(type, list, f = {}, now = Date.now()) {
   if (type === 'pc' || type === 'minipc') {
     const n = R.net, w = watts(R.meter), word = stateWord(n?.st.state), seen = [R.cpu, R.mem, R.disk, R.temp].filter(Boolean);
     // online: what says so, else a plug that is on and really draws power, else its own readings arriving
-    const up = n ? (live(n) && !['off', 'not_home', 'offline', 'away', 'disconnected', 'down', 'sleep', 'suspended', 'shutdown', 'standby', 'false'].includes(word)) : R.power ? on(R.power) && !(w != null && w < 12) : seen.length ? seen.some(live) : w != null ? w > 12 : false;
+    const up = n ? (live(n) && !['off', 'not_home', 'offline', 'away', 'disconnected', 'down', 'sleep', 'suspended', 'shutdown', 'standby', 'stopped', 'exited', 'dead', 'false'].includes(word)) : R.power ? on(R.power) && !(w != null && w < 12) : seen.length ? seen.some(live) : w != null ? w > 12 : false;
     return { ...S, on: up, load: val(R.cpu), offline: false, stage: up ? 'on' : 'off' };
   }
   if (type === 'printer') {
@@ -253,7 +259,7 @@ export function gadgetState(type, list, f = {}, now = Date.now()) {
   if (type === 'aquarium') {
     const L = R.light || R.lightT || R.power, a = R.light?.st.attributes || {}, c = R.light && on(R.light) && Array.isArray(a.rgb_color) && a.rgb_color.length === 3 ? a.rgb_color : null, white = c && Math.max(...c) - Math.min(...c) < 60;
     const fed = Math.max(...[R.feed, R.feedS].map(e => (e ? (e.d.endsWith('button') ? Date.parse(e.st.state) : on(e) ? now : NaN) : NaN)).map(x => (isNaN(x) ? 0 : x)));
-    return { ...S, on: L ? on(L) : true, bri: num(a.brightness, 230) / 2.55, color: c && !white ? '#' + c.map(x => Math.round(x).toString(16).padStart(2, '0')).join('') : '#6cc4ff', pump: R.pump ? on(R.pump) : true, feed: fed > 0 && now - fed < 25e3, temp: val(R.temp), lit: L };
+    return { ...S, on: L ? on(L) : true, bri: num(a.brightness, 230) / 2.55, color: c && !white ? '#' + c.map(x => Math.round(x).toString(16).padStart(2, '0')).join('') : '#6cc4ff', pump: R.pump ? on(R.pump) : true, feed: fed > 0 && now - fed < 25e3, temp: val(R.temp) ?? num(list.find(e => e.d === 'climate' && live(e))?.st.attributes.current_temperature, null), lit: L };
   }
   return S;
 }

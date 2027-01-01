@@ -6,10 +6,20 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- Double ovens (Electrolux / AEG, Whirlpool, GE) and air fryers with two baskets (Cosori): the card now shows the state, program, time left and buttons of the one that is running, and both temperatures. Most of it was missing.
+- Fridges whose compartments share one name in Home Assistant (Matter, LG): each temperature is under its own compartment, fridge or freezer. Miele fridge-freezers no longer list their temperatures twice.
+- GE Home and Haier hOn washing machines, dryers and dishwashers, and Roborock vacuums: whether they are running, their program, phase and time left are read correctly.
+- Ovens show the oven's own temperature, not the food probe's (Miele) or the second oven's (Samsung).
+- More devices get their card: Miele freezers, LG kimchi fridges, Tuya kettles, Bosch Cookit. A Volvo is no longer taken for a washing machine, nor a Comelit thermostat for a dehumidifier.
+- Dehumidifiers with a separate fan (Tuya) show as on or off by the dehumidifier, not by its fan.
+- PC and mini PC: a server is online by its own status, not by its backup, charger or keep-awake entities (Proxmox VE, System Bridge), and its processor is its own, not its containers' (Glances) or only part of its load (Synology).
+- 3D printers: the nozzle, the bed and the print's state are read correctly for Dremel and Moonraker (Klipper), and a print that is starting or transferring counts as printing (OctoPrint).
+- Aquariums with an EHEIM heater show the water's temperature, and ventilation units show fresh air only, never the heating's water temperature (Viessmann).
 
 ### Changed
 
 ### Added
+- The README lists [every device in the furniture list with the brands it works with](README.md#devices-and-brands).
 
 ## v0.6.97 — 2027-01-01
 
