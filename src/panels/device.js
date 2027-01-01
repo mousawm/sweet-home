@@ -51,6 +51,8 @@ export class DevicePanels {
     const r = Object.values(ROOM).find(x => x.appliances?.some(a => a.device === v));
     return this._apNamed({ key: k, device: v, kind, ids, icon: DEV_KINDS[kind][1], room: r?.name || this._hass?.areas?.[D.area_id]?.name || '', main: pieceLinks(H, { kind, ids })[0] || ids[0] });
   }
+  // every entity the rooms' rows read: a piece linked to one entity of its device follows the others too (its switch, its phase, its alerts)
+  _apDeps() { return MODEL?.deviceCards && this._hass ? [...new Set(FURN.filter(f => f.entities?.length && this._apPiece(f)).flatMap(f => this._apGet('ap:' + f.idx)?.ids || []))] : []; }
   // the appliances of a room: its pieces first, then the area's devices that no piece stands for
   _apList(r) {
     if (!MODEL?.deviceCards || !this._hass) return [];
@@ -110,7 +112,7 @@ export class DevicePanels {
     const txt = d.offline ? tr('Offline') : bad.length ? this._apLabel(bad[0].id, a) : open.length && (left || d.stage !== 'done') ? tr('Door open') + (temps ? ` · ${temps}` : '')
       : temps || (d.stage === 'run' && a.kind === 'printer' ? '' : this._gadLine(a, d)) || [ph, d.left ? tr('{0} left', this._apDur(d.left)) : hot].filter(Boolean).join(' · ') || tr('Ready');
     const tone = d.offline ? 'na' : bad.length || left || cls === 'bad' ? 'open' : cls === 'run' ? 'on' : '';
-    const sw = d.offline ? null : QUICK.includes(a.kind) ? d.R.main[0] : ['extractor', 'ventilation', 'pedestal', 'wallfan'].includes(a.kind) ? d.G.power?.id : null, isOn = sw && (dom(sw) === 'vacuum' ? d.stage === 'run' : d.stage === 'on' || d.stage === 'run');
+    const sw = d.offline ? null : QUICK.includes(a.kind) ? d.R.main[0] : ['extractor', 'ventilation', 'pedestal', 'wallfan'].includes(a.kind) ? d.G.power?.id : null, isOn = sw && (dom(sw) === 'vacuum' ? d.stage === 'run' : this._apOn(sw)); // (its own switch: what a tap changes)
     const btn = sw ? `<button class="pow ${isOn ? 'on' : ''}" data-act="ap" data-op="quick" data-id="${sw}" aria-label="${esc(tr(isOn ? 'Turn off' : 'Turn on'))}">${ic(dom(sw) === 'vacuum' ? (isOn ? 'mdi:pause' : 'mdi:play') : 'mdi:power')}</button>` : '';
     return `<div class="mrow aprow ${tone}" role="button" tabindex="0" data-act="devcard" data-k="${esc(a.key)}" data-id="${a.main}">${ic(a.icon)}<span>${esc(a.name)}</span>${!bad.length && d.alerts.length ? ic('mdi:alert-circle-outline', 'apw') : ''}<b>${bidi(esc(txt))}</b>${btn || ic('mdi:chevron-right', 'apch')}</div>`;
   }
@@ -244,10 +246,10 @@ export class DevicePanels {
     switch (op) {
       case 'press': this.call(d, 'press', { entity_id: id }); break;
       case 'opt': this.call(d, 'select_option', { entity_id: id, option: t.dataset.o }); break;
-      case 'toggle': case 'power': this.call(d === 'climate' ? d : 'homeassistant', this._apOn(id) ? 'turn_off' : 'turn_on', { entity_id: id }); break;
+      case 'toggle': case 'power': this.call(d === 'climate' ? d : 'homeassistant', this._apOn(id) ? 'turn_off' : 'turn_on', { entity_id: id }, true); break;
       case 'vac': this.call('vacuum', t.dataset.svc, { entity_id: id }); break;
       case 'osc': case 'cover': case 'temp2': this._gadAct(t, id, op); break;
-      case 'quick': if (d === 'vacuum') this.call('vacuum', ['cleaning', 'returning'].includes(this.v(id)) ? 'pause' : 'start', { entity_id: id }); else this.call(d, this.on(id) ? 'turn_off' : 'turn_on', { entity_id: id }); break;
+      case 'quick': if (d === 'vacuum') this.call('vacuum', ['cleaning', 'returning'].includes(this.v(id)) ? 'pause' : 'start', { entity_id: id }); else this.call(d, this._apOn(id) ? 'turn_off' : 'turn_on', { entity_id: id }, true); break;
       case 'temp': { // taps change the number on screen; one call goes out 1.2 s after the last (as the AC's)
         const a = this.s(id).attributes, isNum = d.endsWith('number'), step = Number(isNum ? a.step : a.target_temp_step) || 1;
         const lo = Number(isNum ? a.min : a.min_temp), hi = Number(isNum ? a.max : a.max_temp), base = Number(this._apT(id));

@@ -9,7 +9,7 @@
  *
  * A list here is [{ id, d (its domain), k (its key), st (its state object), plat (its integration) }]: `fireList` in devcard.js.
  */
-import { inChannel } from './relay.js';
+import { inChannel, caughtUp } from './relay.js';
 const BAD = ['unavailable', 'unknown', 'none', 'None', '', null, undefined];
 const word = v => String(v ?? '').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '');
 const isNum = v => v !== '' && v != null && !isNaN(Number(v));
@@ -122,7 +122,7 @@ export function fireState(list, now = Date.now()) {
   if (on && (is(R.flame) === false || tall === -1)) on = false; // switched on with no flame: only its lights, or the pilot
   if (on && R.power && watts != null && !R.lit && !R.height && !R.flame) { // a plug left on that draws nothing; on a relay with several channels, only its own reading counts (relay.js)
     const W = list.filter(e => e.st?.attributes?.device_class === 'power' && e.d === 'sensor'), item = e => ({ id: e.id, dev: e.dev, name: e.st.attributes.friendly_name }), m = W.length > 1 ? W.find(e => e.id === inChannel(item(R.power), W.map(item))[0]?.id) : R.watts;
-    if (up(m)) on = Number(m.st.state) * (unit(m.st) === 'kW' ? 1000 : 1) > 2;
+    if (up(m) && caughtUp(R.power.st, m.st, now)) on = Number(m.st.state) * (unit(m.st) === 'kW' ? 1000 : 1) > 2;
   }
   const powered = R.power ? is(R.power) !== false : true, colors = [];
   if (up(R.color)) colors.push(...fireColors(R.color.st.state)); else { const c = lampColor(R.flame); if (c && is(R.flame)) colors.push(c); }

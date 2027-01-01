@@ -197,7 +197,7 @@ furniture:
 placed near a wall sits flat against it and turns to face into the room. Automatic bathrooms get a toilet, a sink and a
 bathtub (or a shower when the room is small); laundries get a washing machine and a dryer.
 
-An appliance **runs** while a linked plug or switch is on, a power sensor reads above 5 W (or 0.005 kW), a sensor counts
+An appliance **runs** while a linked plug or switch is on, a power sensor reads above 5 W (or 0.005 kW; not while the plug it is linked to first is off), a sensor counts
 minutes left, or a status sensor says so (`running`, `Run`, `heating`, `brewing`…). Other readings (°C, %, kWh) show in its popup and change
 nothing in 3D. A cooktop, air fryer, coffee machine or kettle with no `y` sits on the counter, table or low appliance under it.
 
@@ -260,7 +260,7 @@ a thermostat or a radiator takes the room's thermostat and a speaker the room's 
 | 3D printer | its progress or status | progress, time left, layer, temperatures, light, Pause, Resume and Stop (Stop asks for a second tap) |
 | Aquarium | its light | light and color, pump, heater, water readings, Feed |
 
-A device whose integration gives little still works: a fan on a smart plug turns while the plug is on, and a piece shows only what there is.
+A device whose integration gives little still works: a fan on a smart plug turns while the plug is on, whatever power it draws, and a piece shows only what there is.
 
 ### Who is in bed
 

@@ -7,7 +7,7 @@
  * A list here is [{ id, d (its domain), k (its key), st (its state object), plat }]: `fireList` in devcard.js.
  */
 import { stateWord, topUnder } from './appliances.js';
-import { inChannel } from './relay.js';
+import { inChannel, caughtUp } from './relay.js';
 
 const num = (v, d) => (v == null || v === '' || isNaN(Number(v)) ? d : Number(v));
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -156,6 +156,8 @@ const live = e => e && !BADV.includes(e.st.state);
 const val = e => (live(e) && isNum(e.st.state) ? Number(e.st.state) : null);
 const on = e => live(e) && ['on', 'home', 'open', 'opening', 'true', 'heat', 'playing'].includes(stateWord(e.st.state));
 const watts = e => { const v = val(e); return v == null ? null : v * (unit(e.st) === 'kW' ? 1000 : 1); };
+// switched on, and drawing less than `min` W: it does nothing (once the reading has caught up with the switch)
+const idles = (sw, meter, min, now) => { const w = watts(meter); return w != null && w < min && caughtUp(sw.st, meter.st, now); };
 // a number from 0 to 1 within its own limits
 const part = e => { const v = val(e); if (v == null) return null; const a = e.st.attributes, lo = num(a.min, 0), hi = num(a.max, 100); return hi > lo ? clamp((v - lo) / (hi - lo)) : null; };
 // "low", "level 2", "3": how much, from 0 to 1, from a word or where it is in its list
@@ -165,11 +167,12 @@ export function wordLevel(v, list) {
   if (/^(off|none|stop)$/.test(w)) return 0; if (LOW.test(w)) return 0.33; if (MID.test(w)) return 0.6; if (HIGH.test(w)) return 1;
   const o = (list || []).filter(x => !/^(off|none|auto)$/i.test(x)), i = o.indexOf(v); return i >= 0 && o.length > 1 ? (i + 1) / o.length : null;
 }
-// how a fan runs: on, its speed (0–100), swinging. A switch or a plug that is on runs at a middle speed
+// how a fan runs: on, its speed (0–100), swinging. A switch or a plug that is on runs at a middle speed. Its switch alone says whether it
+// runs: the power it draws is reported seconds later
 function fanState(R) {
-  const f = R.fan, a = f?.st.attributes || {}, main = f || R.power, w = watts(R.meter);
-  const go = main ? on(main) && !(main === R.power && w != null && w < 1) : R.speedS ? live(R.speedS) && wordLevel(R.speedS.st.state, R.speedS.st.attributes.options) !== 0 : R.speedN ? (val(R.speedN) || 0) > 0 : (val(R.speedR) || 0) > 0;
-  const s = f && a.percentage != null ? Number(a.percentage) / 100 : wordLevel(a.preset_mode, a.preset_modes) ?? part(R.speedN) ?? (R.speedS ? wordLevel(R.speedS.st.state, R.speedS.st.attributes.options) : null) ?? (val(R.speedR) != null ? val(R.speedR) / 100 : null);
+  const f = R.fan, a = f?.st.attributes || {}, main = f || R.power;
+  const go = main ? on(main) : R.speedS ? live(R.speedS) && wordLevel(R.speedS.st.state, R.speedS.st.attributes.options) !== 0 : R.speedN ? (val(R.speedN) || 0) > 0 : (val(R.speedR) || 0) > 0;
+  const s = f && a.percentage != null && !(go && Number(a.percentage) === 0) ? Number(a.percentage) / 100 : wordLevel(a.preset_mode, a.preset_modes) ?? part(R.speedN) ?? (R.speedS ? wordLevel(R.speedS.st.state, R.speedS.st.attributes.options) : null) ?? (val(R.speedR) != null ? val(R.speedR) / 100 : null);
   return { on: !!go, speed: Math.round(100 * clamp(s ?? 0.6, 0.05)), known: s != null, osc: a.oscillating != null ? a.oscillating === true : R.swing ? on(R.swing) : false };
 }
 // PM2.5 in words, as the air quality index has them: up to 12 good, up to 35 fair
@@ -208,18 +211,18 @@ export function gadgetState(type, list, f = {}, now = Date.now()) {
     const C = R.climate && live(R.climate) ? climateState(R.climate) : null, a = R.climate?.st.attributes || {};
     let v = val(R.valveS) ?? (R.valveN ? (part(R.valveN) ?? 0) * 100 : null) ?? (R.valve && live(R.valve) ? num(R.valve.st.attributes.current_position, on(R.valve) ? 100 : 0) : null);
     for (const k of ['valve_position', 'pi_heating_demand', 'valve_open_degree']) if (v == null && isNum(a[k])) v = Number(a[k]);
-    const sw = R.water || R.power || R.heatB, w = watts(R.meter), plug = sw && (R.water ? !['off', 'idle'].includes(stateWord(sw.st.state)) && live(sw) : on(sw) && !(w != null && w < 5)), t = val(R.temp);
+    const sw = R.water || R.power || R.heatB, plug = sw && (R.water ? !['off', 'idle'].includes(stateWord(sw.st.state)) && live(sw) : on(sw) && !idles(sw, R.meter, 5, now)), t = val(R.temp);
     // the valve says how much; a thermostat only that it heats: more, the further there is to go
     const h = C?.mode === 'off' ? 0 : v != null ? v / 100 : C ? (C.action === 'heating' ? clamp(0.55 + 0.2 * ((C.set ?? C.low ?? 0) - (C.cur ?? C.set ?? 0)), 0.55, 1) : 0) : sw ? (plug ? 1 : 0) : t != null ? clamp((t - (t > 80 ? 95 : 28)) / (t > 80 ? 60 : 32)) : 0;
     return { ...S, C, valve: v == null ? null : Math.round(v), heat: clamp(h), on: h > 0.02 };
   }
   if (type === 'speaker') {
-    const p = R.player, a = p?.st.attributes || {}, w = stateWord(p?.st.state), go = p ? ['playing', 'buffering'].includes(w) : on(R.power) && !(watts(R.meter) != null && watts(R.meter) < 5);
+    const p = R.player, a = p?.st.attributes || {}, w = stateWord(p?.st.state), go = p ? ['playing', 'buffering'].includes(w) : on(R.power) && !idles(R.power, R.meter, 5, now);
     return { ...S, on: go, play: p && live(p) ? w : null, vol: a.is_volume_muted ? 0 : Math.round(100 * num(a.volume_level, 0.4)), title: a.media_title || '', who: a.media_artist || a.media_album_name || a.app_name || a.source || '', offline: S.offline || (!!p && !live(p)) };
   }
   if (['purifier', 'humidifier', 'dehumidifier', 'extractor', 'ventilation', 'pedestal', 'wallfan'].includes(type)) {
     const E = R.humE, a = E?.st.attributes || {}, F = fanState(R);
-    if (E && type !== 'purifier') { F.on = on(E) && !['idle', 'off'].includes(a.action); if (!F.known) { const m = wordLevel(a.mode, a.available_modes); if (m) { F.speed = Math.round(m * 100); F.known = true; } } }
+    if (E && type !== 'purifier') { F.on = on(E) && a.action !== 'idle'; if (!F.known) { const m = wordLevel(a.mode, a.available_modes); if (m) { F.speed = Math.round(m * 100); F.known = true; } } }
     else if (E && !R.fan) F.on = on(E);
     if (type === 'ventilation' && !R.fan && R.climate) { const ca = R.climate.st.attributes; F.on = live(R.climate) && R.climate.st.state !== 'off'; F.speed = Math.round(100 * (wordLevel(ca.fan_mode, ca.fan_modes) ?? wordLevel(ca.preset_mode, ca.preset_modes) ?? 0.6)); }
     const O = { ...S, ...F, power: E || R.fan || R.power || (type === 'ventilation' ? R.climate : null), set: E ? on(E) : F.on };

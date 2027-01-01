@@ -1,6 +1,6 @@
 // Sweet Home — the card's styles (one stylesheet in the card's shadow root)
 export const CSS = `
-:host{display:block;--ink:255,255,255;--s1:8,12,24;--s2:10,15,30;--s3:13,19,36;--hi:#fff;--sheet:#0f172a;--bg:#060a14;--panel:rgba(17,24,43,.58);--panel2:rgba(var(--ink),.04);--line:rgba(var(--ink),.08);--tx:#e7ecf6;--mu:#8b97b2;--teal:#2dd4bf;--amber:#fbbf24;--rose:#fb7185;--violet:#a78bfa;--blue:#60a5fa;--green:#34d399;
+:host{display:block;--sat:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--ink:255,255,255;--s1:8,12,24;--s2:10,15,30;--s3:13,19,36;--hi:#fff;--sheet:#0f172a;--bg:#060a14;--panel:rgba(17,24,43,.58);--panel2:rgba(var(--ink),.04);--line:rgba(var(--ink),.08);--tx:#e7ecf6;--mu:#8b97b2;--teal:#2dd4bf;--amber:#fbbf24;--rose:#fb7185;--violet:#a78bfa;--blue:#60a5fa;--green:#34d399;
   font-family:Inter,'Segoe UI',Roboto,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
@@ -41,7 +41,7 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 
 .app{container:app/inline-size}
 /* tabs */
-.tabs{position:sticky;top:8px;z-index:6;display:flex;gap:6px;padding:6px;margin:0 0 18px;border-radius:20px;background:rgba(var(--s3),.72);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow-x:auto;scrollbar-width:none;box-shadow:0 12px 30px -16px rgba(0,0,0,.7)}
+.tabs{position:sticky;top:calc(8px + var(--sat));z-index:6;display:flex;gap:6px;padding:6px;margin:0 0 18px;border-radius:20px;background:rgba(var(--s3),.72);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow-x:auto;scrollbar-width:none;box-shadow:0 12px 30px -16px rgba(0,0,0,.7)}
 .tabs::-webkit-scrollbar{display:none}
 .tb{position:relative;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:600;color:var(--mu);white-space:nowrap;transition:background .25s;flex:none}
 .tb ha-icon{--mdc-icon-size:19px}
@@ -75,7 +75,7 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 [dir=rtl] .tab.from-next{animation-name:tabprev}[dir=rtl] .tab.from-prev{animation-name:tabnext} /* right to left: the next tab slides in from the left */
 @keyframes tabnext{from{opacity:0;transform:translateX(40px)}}@keyframes tabprev{from{opacity:0;transform:translateX(-40px)}}
 /* safety alerts (panels/safety.js): under the tab bar on every tab, in sight while the page scrolls */
-.safety{position:sticky;top:calc(var(--tabh,58px) + 14px);z-index:5;display:flex;flex-direction:column;gap:6px;margin:0 0 18px}.safety:empty{display:none}
+.safety{position:sticky;top:calc(var(--tabh,58px) + 14px + var(--sat));z-index:5;display:flex;flex-direction:column;gap:6px;margin:0 0 18px}.safety:empty{display:none}
 .sfrow{--c:var(--rose);display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 10px 9px 14px;padding-inline:14px 10px;border-radius:16px;border:1px solid var(--c);background:linear-gradient(color-mix(in srgb,var(--c) 26%,transparent),color-mix(in srgb,var(--c) 26%,transparent)),rgb(var(--s2));box-shadow:0 12px 30px -16px rgba(0,0,0,.7);cursor:pointer;text-align:start}
 .sfrow.leak{--c:var(--blue)}.sfrow>ha-icon{--mdc-icon-size:24px;color:var(--c);flex:none;animation:sfpulse 1.2s ease-in-out infinite alternate}
 .sfrow .m2{flex:1;min-width:0}.sfrow b{display:block;font-size:14.5px;font-weight:700;color:var(--tx);overflow-wrap:anywhere}.sfrow small{display:block;font-size:12px;color:var(--tx);opacity:.8;margin:1px 0 0}
@@ -85,7 +85,10 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 :host([saver]) .tabs,:host([saver][theme=winter][theme]) .tabs,:host([saver][theme=carbon][theme]) .tabs{background-color:rgb(var(--s3))}:host([saver][saver][saver]) :is(.drawer,.drawer .dh){background-color:rgb(var(--s2))}:host([saver]) :is(.lvls,.rpbar,.blbl){background-color:rgba(var(--s1),.92)}
 :host([rest]) :is(.spin-fan_only,.spin-cool) ha-icon,:host([rest]) :is(.fl,.wave,.cbarf,.drops,.cport),:host([rest]) :is(.opens,.vbat,.cabin,.apsvg,.firesvg,.eq,.xsnow) *,:host([rest]) .xsnow::before,:host([rest]) .xsnow::after,:host([rest]) .card::after{animation-play-state:paused!important}
 @keyframes sfpulse{to{opacity:.45}}@media (prefers-reduced-motion:reduce){.sfrow>ha-icon{animation:none}}
-main{scroll-margin-top:84px}
+main{scroll-margin-top:calc(84px + var(--sat))}
+/* a phone's status bar (clock, battery) lies over the page in the Home Assistant app (--sat, its height, from Home Assistant): the tab bar
+   stops under it, and a strip in the page's color covers what scrolls by behind the clock (below Home Assistant's own header, when it shows) */
+.sbar{display:none}@supports (animation-timeline:scroll()){.sbar{display:block;position:fixed;top:0;left:0;right:0;z-index:3;height:calc(var(--sat) + min(8px,var(--sat)));pointer-events:none;background:var(--bg);opacity:0;animation:sbar linear both;animation-timeline:scroll(root);animation-range:10px 80px}}@keyframes sbar{to{opacity:1}}
 .home-grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) 340px;align-items:start}
 .tgrid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start}
 .alerts{grid-column:1/-1}.alerts:empty{display:none}

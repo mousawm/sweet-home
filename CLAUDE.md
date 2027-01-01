@@ -46,6 +46,7 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   `build.mjs`; the release attaches all of `dist/`): `editor`, `three` (`src/three.js`), `lang-<code>` (`src/lang/`), `theme-<name>` (`src/art/`: a theme's
   pictures, `none` in styles.js). Such a file must not import what the card changes while it runs (`core.js`): it would get its own copy. The card's
   `_waitFiles` waits for the language and the pictures before the first drawing.
+- A phone's status bar lies over the page in the Home Assistant app: whatever sticks to or is fixed at the top of the screen leaves it free with `var(--sat)` (styles.js, on `:host`).
 - `src/scene.js`: the Three.js scene (`HouseScene`). `src/styles.js`: the stylesheet. `src/core.js`: shared helpers
   and the current model (`MODEL`, `E`, `ROOMS`…, switched with `useModel`); change `FAHR` / `SHARED` / `SMART` only
   through `setFahr` / `setShared` / `setSmart`.
@@ -97,6 +98,9 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   (sheet `ap:<piece number>` / `dev:<device id>`). The brands' status words are `STAGE_WORDS` in `src/appliances.js`.
 - `src/relay.js`: a relay with several channels (a Shelly 2.5, a double plug): which of its power and energy readings are one channel's (`inChannel`; pure, unit-tested); used
   wherever a switch's power says whether something runs (devcard.js, gadgets.js, fireplace.js) and by the model's `powerOf`.
+  `caughtUp`: a plug's power reading comes seconds after its switch, so a low one counts only once it has had the time; a fan follows its switch alone.
+- `src/soon.js`: a tap shows at once: a light, switch, plug or fan switched with `call(…, true)` shows as asked until Home Assistant reports it, or for a few seconds (pure, unit-tested;
+  kept by `_flip` in card.js and laid over the states in `_withNames`). Only for a plain on / off: never for a lock, a gate, a pump or an alarm.
 - `src/fireplace.js`: a fireplace's entities → what each is for (flame switch, height, speed, color, embers, light, fan, front burner, pilot,
   thermostat, timer), which devices are fireplaces, and `fireState`: how the fire looks now (pure, unit-tested; `fireList` in `src/devcard.js` makes
   its list). `src/fireart.js` draws that state: the 3D piece (`buildFireplace`, moved each frame by `tendFire`: flames are a small shader) and the card's

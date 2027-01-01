@@ -6,8 +6,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+- The 3D home could freeze after “Refresh” on “Dashboard updated in another session”, or after coming back to it, until it was scrolled out of view and back. After a rename, Refresh is also lighter: the card being replaced no longer builds a second house in the background.
+- A fan on a smart plug or a relay could take up to 20 seconds to show as on or off after a tap: it waited for the power reading. It now follows its switch alone. Heaters, speakers, fireplaces, kettles and other appliances on a plug no longer wait for the reading either.
+- Home Assistant app: while scrolling, the tab bar no longer slides under the phone's status bar (clock, Wi-Fi, battery). It stops below it, and the clock stays easy to read.
+- A device's row in a room now follows all of that device's entities right away, not only the one its piece is linked to.
 
 ### Changed
+- Lights, switches, plugs and fans switched from the card now show on or off at once, in the panels and in 3D, without waiting for the device to answer. If it doesn't answer in a few seconds, or refuses, they go back to what they really are. Locks, gates and alarms still show only what is reported.
 
 ### Added
 

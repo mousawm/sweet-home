@@ -1105,7 +1105,7 @@ try {
     const R = card.shadowRoot, out = {}, c0 = card._config, h0 = window.hassObj, H = 3600e3, q = s => R.querySelector(s), txt = s => (q(s)?.textContent || '').replace(/\s+/g, ' ');
     const until = async f => { for (let i = 0; i < 60 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); };
     // 4 kWh in two hours, 2, 40 and 400 days ago
-    const h = Math.floor(Date.now() / H) * H, at = [2, 40, 400].flatMap(d => [h - d * 24 * H, h - d * 24 * H + H]), asked = [];
+    const h = Math.floor(Date.now() / H) * H, at = [400, 40, 2].flatMap(d => [h - d * 24 * H, h - d * 24 * H + H]), asked = []; // (oldest first, as Home Assistant sends them)
     const callWS = async m => {
       if (m.type === 'energy/get_prefs') return { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.g', number_energy_price: 0.5 }], flow_to: [] }], device_consumption: [] };
       if (m.type !== 'recorder/statistics_during_period') return h0.callWS(m);
@@ -1651,17 +1651,18 @@ try {
     const pr0 = card._eprefs, st0 = card._stats;
     card._eprefs = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.gi' }], flow_to: [{ stat_energy_to: 'sensor.go' }] },
       { type: 'solar', stat_energy_from: 'sensor.pv1', stat_rate: 'sensor.pv1_w' }, { type: 'solar', stat_energy_from: 'sensor.pv2', stat_rate: 'sensor.pv2_w' }, { type: 'solar', stat_energy_from: 'sensor.pv3', stat_rate: 'sensor.pv3_w' }] };
+    const hr = Math.max(0, Math.min(10, new Date().getHours() - 1)); // an hour of today that is over, whatever the time
     const day0 = new Date(); day0.setHours(0, 0, 0, 0); const asked = [];
     card._stats = async m => { asked.push(m.statistic_ids); const v = { 'sensor.gi': 0.5, 'sensor.go': 0.1, 'sensor.pv1': 0, 'sensor.pv2': 1, 'sensor.pv3': 0.5 };
-      return Object.fromEntries(m.statistic_ids.map(id => [id, [{ start: +day0 + 3600e3 * 10, change: m.period === '5minute' ? v[id] / 12 : v[id] }]])); };
+      return Object.fromEntries(m.statistic_ids.map(id => [id, [{ start: +day0 + 3600e3 * hr, change: m.period === '5minute' ? v[id] / 12 : v[id] }]])); };
     const R = { s: day0, e: new Date(+day0 + 864e5), n: 24, period: 'hour', idx: t => t.getHours() };
     await card._ehLoad('t1', R); const d = card._ehCache.t1;
-    out.hist = d?.so?.[10] === 1.5 && d.soTop === 'sensor.pv2' && asked[0].includes('sensor.pv3');
-    await card._loadHistory(); out.chart = Math.round(card._hist?.solar?.[120] ?? -1) === 1500;
+    out.hist = d?.so?.[hr] === 1.5 && d.soTop === 'sensor.pv2' && asked[0].includes('sensor.pv3');
+    await card._loadHistory(); out.chart = Math.round(card._hist?.solar?.[hr * 12] ?? -1) === 1500;
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { ...(cfg0.panels?.energy || {}), solar_energy: 'sensor.total' } } }); await settle();
     card._eprefs = { energy_sources: [{ type: 'solar', stat_energy_from: 'sensor.pv1' }] };
-    card._stats = async m => { asked.push(m.statistic_ids); return Object.fromEntries(m.statistic_ids.map(id => [id, [{ start: +day0 + 3600e3 * 10, change: id === 'sensor.total' ? 2 : 0 }]])); };
-    await card._ehLoad('t2', R); out.own = card._ehCache.t2?.so?.[10] === 2 && !asked.at(-1).includes('sensor.pv1');
+    card._stats = async m => { asked.push(m.statistic_ids); return Object.fromEntries(m.statistic_ids.map(id => [id, [{ start: +day0 + 3600e3 * hr, change: id === 'sensor.total' ? 2 : 0 }]])); };
+    await card._ehLoad('t2', R); out.own = card._ehCache.t2?.so?.[hr] === 2 && !asked.at(-1).includes('sensor.pv1');
     // live power: the solar power sensors added up
     const ws0 = h.callWS, prefs = { energy_sources: ['pv1', 'pv2', 'pv3'].map(k => ({ type: 'solar', stat_energy_from: `sensor.${k}`, stat_rate: `sensor.${k}_w` })) };
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await settle();
@@ -2030,7 +2031,52 @@ try {
     // cleared: back to what the row is without a name
     card.hass = mk(); card._setTab('home'); card.editMode = true; card._select('bath'); await settle(); pencil(); await settle(); set(`switch.${o}_fan`, ''); pencil(); await until(() => /Extractor fan/.test(D()?.textContent || '')); out.cleared = !card._config.house.rooms[0].names[`switch.${o}_fan`] && /Extractor fan/.test(row('ap:0')?.textContent || '');
     card.editMode = false; card._applyConfig = was; return Object.values(out).every(x => x === true) || JSON.stringify(out);
-  }); check('a fan on one channel of a relay: its own power says whether it runs; renamed, its row, card, badge and alerts show that name; so do a fridge and a dishwasher', r === true, r); }
+  }); check('a fan on one channel of a relay follows its own channel; renamed, its row, card, badge and alerts show that name; so do a fridge and a dishwasher', r === true, r); }
+  // a phone's status bar over the page (the Home Assistant app): the tab bar sticks under it, and a strip covers the cards behind the clock
+  { const r = await p.evaluate(async () => {
+    const R = card.shadowRoot, out = {}, D = document.documentElement, frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), top = () => Math.round(R.getElementById('tabs').getBoundingClientRect().top), bar = R.querySelector('.sbar'), see = () => Number(getComputedStyle(bar).opacity);
+    const app = R.querySelector('.app'); app.style.minHeight = '3000px'; // a page long enough to scroll
+    card._setTab('home'); window.scrollTo(0, 0); await frame(); out.clear = see() === 0 && bar.offsetHeight === 0;
+    window.scrollTo(0, 500); await frame(); out.plain = top() === 8;
+    D.style.setProperty('--safe-area-inset-top', '40px'); await frame(); out.under = top() === 48; out.fades = see() > 0.9 && bar.offsetHeight >= 40 && getComputedStyle(bar).pointerEvents === 'none';
+    window.scrollTo(0, 0); await frame(); out.atTop = see() === 0;
+    D.style.removeProperty('--safe-area-inset-top'); app.style.minHeight = ''; await frame();
+    return Object.values(out).every(x => x === true) || JSON.stringify({ ...out, top: top(), y: window.scrollY });
+  }); check('the tab bar stops under a phone\'s status bar, and a strip covers the page behind it', r === true, r); }
+  // switched from the card: it shows at once, and goes back when Home Assistant refuses; a piece's row follows its whole device
+  { const r = await p.evaluate(async () => {
+    const out = {}, c0 = JSON.parse(JSON.stringify(card._config)), h0 = window.hassObj, wait = ms => new Promise(r => setTimeout(r, ms)), R = card.shadowRoot, old = new Date(Date.now() - 6e5).toISOString();
+    const states = { ...h0.states, 'switch.vent_plug': { entity_id: 'switch.vent_plug', state: 'on', attributes: { friendly_name: 'Vent plug' }, last_changed: old, last_updated: old }, 'sensor.vent_plug_power': { entity_id: 'sensor.vent_plug_power', state: '11', attributes: { friendly_name: 'Vent plug power', device_class: 'power', unit_of_measurement: 'W' }, last_changed: old, last_updated: old } };
+    let H = { ...h0, states, entities: { ...h0.entities, 'switch.vent_plug': { entity_id: 'switch.vent_plug', device_id: 'vp' }, 'sensor.vent_plug_power': { entity_id: 'sensor.vent_plug_power', device_id: 'vp' } }, devices: { ...h0.devices, vp: { id: 'vp', name: 'Vent plug' } } };
+    const tell = state => { H = { ...H, states: { ...H.states, 'switch.vent_plug': { ...H.states['switch.vent_plug'], state, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() } } }; card.hass = H; };
+    const open = async entities => { const c = JSON.parse(JSON.stringify(c0)); c.house.rooms[0].furniture = [{ type: 'extractor', x: 1, z: 0.1, entities }]; card.hass = H; card.setConfig(c); await settle(); card._select(card._model.furniture.find(f => f.type === 'extractor').room); await until(() => row()); };
+    const row = () => R.querySelector('#drawer .aprow[data-k^="ap:"]'), on = () => row().classList.contains('on') && row().querySelector('.pow').classList.contains('on'), D3 = () => card._three.gads[0].S.on;
+    await open(['switch.vent_plug']); out.starts = on() && D3();
+    let answer; card._callNow = (...a) => { (out.sent ||= []).push(a[1]); return new Promise(r => { answer = r; }); };
+    const tap = () => row().querySelector('.pow').click();
+    tap(); await wait(100); out.offAtOnce = !on() && !D3() && H.states['switch.vent_plug'].state === 'on'; // (its last power reading still says 11 W)
+    answer(true); await wait(50); out.stays = !on(); tell('off'); await wait(500); out.reported = !on() && card._soon === null;
+    tap(); await wait(100); out.onAtOnce = on() && D3(); answer(false); await wait(150); out.refused = !on() && !D3(); tell('on'); await wait(500); out.sent = JSON.stringify(out.sent) === '["turn_off","turn_on"]' && on();
+    // linked to its power reading: the switch of the same device is followed too
+    card._select(null); await wait(300); await open(['sensor.vent_plug_power']); out.sibling = on(); tell('off'); await wait(600); out.siblingOff = !on();
+    card._select(null); delete card._callNow; card.hass = h0; card.setConfig(c0); await settle();
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('a switch tapped on the card shows at once in its row and in 3D, and goes back when Home Assistant refuses; a piece follows its whole device', r === true, r); }
+  // Home Assistant's Refresh after the dashboard was saved: the card is taken off the page and a new one takes its 3D view
+  { const r = await p.evaluate(async () => {
+    const out = {}, IO = window.IntersectionObserver, told = []; window.IntersectionObserver = class extends IO { constructor(f, o) { super(f, o); this.tell = f; told.push(this); } };
+    card.setConfig({ ...card._config, title: 'Refresh' }); card._rebuild(false); await settle(); window.IntersectionObserver = IO;
+    const a = card, sc = a._three, io = told.find(x => x === sc.io), says = (...l) => { io.tell(l.map(isIntersecting => ({ isIntersecting }))); return sc.visible; };
+    out.last = says(false, true) === true && says(true, false) === false; // off and on the page again, told at once: how it is now counts
+    // renamed (the card saves its config), then Refresh
+    const conf = JSON.parse(JSON.stringify({ ...a._config, title: 'Refreshed' })), host = a.parentNode, next = a.nextSibling, hass = window.hassObj; let houses = 0; const init = a._init3d; a._init3d = function () { houses++; return init.call(this); };
+    a.preview = true; a.setConfig(conf); a.remove(); const b = new a.constructor(); b.setConfig(conf); b.preview = true; host.insertBefore(b, next); b.hass = hass; window.card = b; await until(() => b._three);
+    out.moved = b._three === sc && a._three === null; out.draws = sc.visible && sc.running && !sc.held || JSON.stringify([sc.visible, sc.running, sc.held]);
+    await new Promise(r => setTimeout(r, 900)); out.noSecondHouse = houses === 0 && a._rbLate === true && b._three === sc || JSON.stringify([houses, a._rbLate]);
+    // the first card put back on the page: built then, with what changed
+    b.remove(); host.insertBefore(a, next); window.card = a; await until(() => a._three && !a._rbLate); await settle(); out.back = a._built && a._config.title === 'Refreshed' && !!a._three && a._three.visible; a.preview = false; delete a._init3d;
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('Refresh of the dashboard: the 3D view goes to the new card and keeps drawing; the old card builds no house off the page', r === true, r); }
   check('no page errors (new pieces)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 

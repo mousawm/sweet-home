@@ -103,7 +103,7 @@ export function kioskStore(K) {
 // the CSS that hides each part, by the shadow root it goes into (kept in line with the kiosk-mode plugin's own)
 const CSS_HEADER = `.header{display:none!important}
 :host{--header-height:0px!important}
-#view,hui-view-container{padding-top:env(safe-area-inset-top)!important;min-height:100vh!important;min-height:100dvh!important}`;
+#view,hui-view-container{padding-top:var(--safe-area-inset-top,env(safe-area-inset-top,0px))!important;min-height:100vh!important;min-height:100dvh!important}`;
 // home-assistant-main's shadow root: the drawer takes no room and the sidebar is gone (older and newer Home Assistant)
 const CSS_SIDEBAR = `ha-drawer{--mdc-drawer-width:0px!important;--ha-sidebar-width:0px!important;--app-drawer-width:0px!important;--mdc-top-app-bar-width:100%!important}
 ha-sidebar{display:none!important}`;

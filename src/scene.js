@@ -72,7 +72,8 @@ export class HouseScene {
     try { await this.renderer.compileAsync(this.scene, this.cam); } catch (e) { /* compiled on the first frame instead */ }
     await breathe();
     this.clock = new T.Clock(); this._meter = new GfxMeter(0); this._gfx();
-    this.io = new IntersectionObserver(es => { this.visible = es[0].isIntersecting; if (this.visible) { this.__dirty = true; this._wake?.(); } }, { threshold: 0 }); this.io.observe(this.vp);
+    // (several changes can come at once: taken off the page and put back in a new card. The last one is how it is now)
+    this.io = new IntersectionObserver(es => { this.visible = es[es.length - 1].isIntersecting; if (this.visible) { this.__dirty = true; this._wake?.(); } }, { threshold: 0 }); this.io.observe(this.vp);
     this.visible = true;
     this._visW = () => { if (!document.hidden) { this.__dirty = true; this._wake?.(); } }; document.addEventListener('visibilitychange', this._visW);
     // battery: full frame rate only while the camera / lights / doors are changing or the user is touching the view;
@@ -117,7 +118,8 @@ export class HouseScene {
   set lastInput(v) { this.__lastInput = v; this._wake?.(); }
   touch() { this._touchT = performance.now(); if (this._rest) this._wake?.(); } // the card was touched, anywhere
   pause() { this.running = false; }
-  resume() { this.running = true; this._wake?.(); }
+  // on the page again, maybe in another card: on screen, until the browser says otherwise (asked again)
+  resume() { this.running = true; if (this.io) { this.visible = true; this.io.unobserve(this.vp); this.io.observe(this.vp); } this.__dirty = true; this._wake?.(); }
   // held: a card on the dashboard behind Home Assistant's card editor popup stops drawing (the popup's preview draws)
   hold(v) { v = !!v; if (v === !!this.held) return; this.held = v; if (!v) { this.__dirty = true; this._wake?.(); } }
 
@@ -2081,7 +2083,9 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       A.pts.material.color.setHex(col); A.unit.material.emissive.setHex(col);
     }
     // washing machines turn their drum while they run (a plug that draws power, a status that is not idle); showers steam
-    const anyRuns = ids => (ids.some(id => runs(id, c.s(id))) ? 1 : 0);
+    // (linked to its plug first: with the plug off it is off, even while its power reading still says otherwise)
+    const offPlug = ids => /^(switch|input_boolean)\./.test(ids[0]) && !/led|indicator|lock|backlight/.test(ids[0]) && c.v(ids[0]) === 'off';
+    const anyRuns = ids => (ids.some(id => runs(id, c.s(id)) && !(id.startsWith('sensor.') && c.s(id).attributes?.device_class === 'power' && offPlug(ids))) ? 1 : 0);
     for (const W of this.washers || []) W.on = anyRuns(W.ents);
     for (const A of this.appls || []) { A.t = anyRuns(A.ents); A.openT = A.door && A.ents.some(id => doorOpen(id, c.s(id))) ? 1 : 0; }
     for (const F of this.fires || []) F.S = c._fireOf(F.f);

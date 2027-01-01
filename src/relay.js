@@ -25,3 +25,6 @@ export function inChannel(one, list) {
   const at = id => String(id).split('.')[1], a = byText(at(one.id), list.map(e => at(e.id))), b = byText(one.name, list.map(e => e.name));
   return (a.length && b.length ? a.filter(i => b.includes(i)) : a.length ? a : b).map(i => list[i]);
 }
+// A switch's power reading comes after the switch (some plugs report once a minute): until it has had the time, a low one says nothing,
+// and the switch is believed. True once the reading is newer than the switch's last change, or the switch changed over a minute ago
+export const caughtUp = (sw, meter, now = Date.now()) => { const t = Date.parse(sw?.last_changed), m = Date.parse(meter?.last_updated); return !(now - t < 60e3) || m > t; };

@@ -11,7 +11,7 @@
 import { stageOf, stateWord } from './appliances.js';
 import { fireState, isFireplace } from './fireplace.js';
 import { GADGETS, bedState, gadgetState } from './gadgets.js';
-import { inChannel } from './relay.js';
+import { inChannel, caughtUp } from './relay.js';
 
 // kind: [name, icon]
 export const DEV_KINDS = {
@@ -211,7 +211,8 @@ export function pieceLinks(H, a) {
   return l.length ? l : [[...R.temps, ...R.climate, ...R.targets, ...a.ids.filter(id => H.states?.[id])][0]].filter(Boolean);
 }
 // a device's outlets: its switches, lights and covers that are not one of its settings
-const outlets = (H, di) => di.filter(x => ['switch', 'light', 'cover'].includes(dom(x)) && !/led|indicator|child_?lock|lock|backlight/.test(keyOf(H, x))).length;
+const SETTING = /led|indicator|child_?lock|lock|backlight/;
+const outlets = (H, di) => di.filter(x => ['switch', 'light', 'cover'].includes(dom(x)) && !SETTING.test(keyOf(H, x))).length;
 
 /* ---------------- names given on this dashboard ---------------- */
 const CONTROL = ['switch', 'input_boolean', 'light', 'fan', 'climate', 'media_player', 'humidifier', 'water_heater', 'vacuum', 'lawn_mower', 'cover', 'valve'];
@@ -319,9 +320,12 @@ export function readDevice(H, { ids, kind = null, f = null }, now = Date.now()) 
       else if (['off', 'idle'].includes(v)) stage = 'off';
       else {
         stage = 'on';
-        if (p && d === 'switch') { const w = Number(S[p].state) * (unitOf(S[p]) === 'kW' ? 1000 : 1); stage = w > 5 ? 'run' : 'idle'; } // a plug left on: is it really working?
+        if (p && d === 'switch') { const w = Number(S[p].state) * (unitOf(S[p]) === 'kW' ? 1000 : 1); stage = w > 5 ? 'run' : caughtUp(S[m], S[p], now) ? 'idle' : 'on'; } // a plug left on: is it really working?
       }
-    } else if (p) { const w = Number(S[p].state) * (unitOf(S[p]) === 'kW' ? 1000 : 1); stage = w > 5 ? 'run' : 'idle'; }
+    } else if (p) { // on a plug: its power says whether it works, its switch whether it can (a reading left from before says nothing)
+      const w = Number(S[p].state) * (unitOf(S[p]) === 'kW' ? 1000 : 1), sw = ['switch', 'input_boolean'].includes(dom(ids[0])) && !SETTING.test(keyOf(H, ids[0])) && ['on', 'off'].includes(S[ids[0]]?.state) ? ids[0] : null;
+      stage = sw && S[sw].state === 'off' ? 'off' : w > 5 ? 'run' : sw && !caughtUp(S[sw], S[p], now) ? 'on' : 'idle';
+    }
   }
   const act = ['on', 'idle'].includes(stage) && up.find(id => dom(id) === 'binary_sensor' && S[id].attributes?.device_class === 'running' && S[id].state === 'on');
   if (act) { stage = 'run'; src = act; } // a coffee machine, brewing now
