@@ -85,6 +85,9 @@ The card editor (Look & access → Kiosk mode) says whether the kiosk-mode plugi
 different settings in YAML are kept as written; the editor then shows the rest of the fields only.
 Kiosk mode applies on the views that show the card: open another view or dashboard and the bars come back.
 
+In the Home Assistant app on a phone, the card then reaches up behind the phone's status bar: its icons (clock, Wi-Fi,
+battery) turn dark or white to suit the card's theme, and Home Assistant's own colors are back when you leave the view.
+
 **Don't lock yourself out.** When `entity` is an `input_boolean` or a `switch`, admins get it as a **Kiosk mode** tile in
 the Modes card on the Home tab: one tap brings the bars back, the next hides them again. Nobody else sees the tile,
 so it is no way out for them (`tile: false` removes it). In the card editor, **Create a Kiosk mode helper** makes

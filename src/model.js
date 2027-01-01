@@ -17,8 +17,11 @@ import { cameraSensors } from './cameras.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
+import { inChannel } from './relay.js';
 import { hangsOn } from './drapes.js';
-import { appliancesIn, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './devcard.js';
+import { bedSensors, onDesks, placeGadgets, wallBehind } from './gadgets.js';
+import { stairWell, turns } from './stairs.js';
+import { appliancesIn, deviceNames, pieceLinks, rootOf, CLOSED, PIECE_KINDS, keyOf } from './devcard.js';
 
 const BAD = ['unavailable', 'unknown', 'none', 'None', ''];
 // the modes of the 3D view, in their usual order (`view_modes` picks which show and the first is the one it opens on)
@@ -103,7 +106,8 @@ export function registry(hass, cards = true) {
   const powerOf = id => {
     if (!id) return null;
     const rank = e => !e.startsWith('sensor.') || /energy|kwh|_today|_total|voltage|current$/i.test(e) && dc(e) !== 'power' && !isW(e) ? 0 : dc(e) === 'power' ? 3 : isW(e) ? 2 : /power|watt/i.test(e) ? 1 : 0;
-    const best = list => list.map(e => [rank(e), e]).filter(([r]) => r).sort((a, b) => b[0] - a[0])[0]?.[1] || null;
+    const item = e => ({ id: e, dev: ents[e]?.device_id, name: states[e]?.attributes?.friendly_name });
+    const best = list => { const l = list.map(e => [rank(e), e]).filter(([r]) => r).sort((a, b) => b[0] - a[0]), top = l.filter(([r]) => r === l[0][0]).map(([, e]) => e); return inChannel(item(id), top.map(item))[0]?.id || top[0] || null; }; // a relay with several channels: its own
     const obj = String(id).split('.')[1] || '';
     return best(sameDevice(id, () => true)) || best(Object.keys(states).filter(e => e.startsWith(`sensor.${obj}_`) && (dc(e) === 'power' || isW(e))));
   };
@@ -196,6 +200,8 @@ export const FURN_TYPES = { bed: ['Bed', 'mdi:bed'], sofa: ['Sofa', 'mdi:sofa'],
   tv: ['TV', 'mdi:television'], lamp: ['Lamp', 'mdi:floor-lamp'], fan: ['Ceiling fan', 'mdi:ceiling-fan'], marker: ['Device', 'mdi:map-marker-radius'], plant: ['Plant', 'mdi:sprout'],
   rug: ['Rug', 'mdi:rug'], nightstand: ['Bedside table', 'mdi:table-furniture'], box: ['Cabinet', 'mdi:wardrobe'], block: ['Counter', 'mdi:countertop'], cylinder: ['Cylinder', 'mdi:cylinder'], ball: ['Ball', 'mdi:circle'],
   charger: ['Phone charger', 'mdi:cellphone-charging'], stairs: ['Stairs', 'mdi:stairs'], blinds: ['Blinds', 'mdi:blinds'], curtain: ['Curtains', 'mdi:curtains'], vacuum: ['Robot vacuum', 'mdi:robot-vacuum'],
+  radiator: ['Radiator', 'mdi:radiator'], thermostat: ['Thermostat', 'mdi:thermostat'], speaker: ['Speaker', 'mdi:speaker'], purifier: ['Air purifier', 'mdi:air-purifier'], humidifier: ['Humidifier', 'mdi:air-humidifier'], dehumidifier: ['Dehumidifier', 'mdi:air-humidifier-off'],
+  extractor: ['Extractor fan', 'mdi:fan-chevron-up'], ventilation: ['Ventilation unit', 'mdi:hvac'], pedestal: ['Pedestal fan', 'mdi:fan'], wallfan: ['Wall fan', 'mdi:fan'], desk: ['Standing desk', 'mdi:desk'], pc: ['PC', 'mdi:desktop-tower-monitor'], minipc: ['Mini PC', 'mdi:server'], printer: ['3D printer', 'mdi:printer-3d'], aquarium: ['Aquarium', 'mdi:fishbowl'],
   car: ['Car', 'mdi:car'], tree: ['Tree', 'mdi:tree'], hedge: ['Hedge', 'mdi:grass'], pool: ['Pool', 'mdi:pool'], sprinkler: ['Sprinkler', 'mdi:sprinkler-variant'], ac: ['AC', 'mdi:air-conditioner'],
   toilet: ['Toilet', 'mdi:toilet'], sink: ['Sink', 'mdi:faucet'], shower: ['Shower', 'mdi:shower-head'], bathtub: ['Bathtub', 'mdi:bathtub-outline'],
   washer: ['Washing machine', 'mdi:washing-machine'], towel: ['Towel warmer', 'mdi:radiator'],
@@ -316,7 +322,7 @@ export function stairsFor(room) {
   // `stairs: up | down | both` (or {mode, axis, steps}); by default both: one flight up, one down
   const chosen = { up: 'up', down: 'down', both: 'split', split: 'split' }[o.mode || room.stairs];
   // not chosen: set by the floors (see buildModel): up on the lowest floor, down on the top one, both in between
-  return { type: 'stairs', room: room.id, x0: x1 + 0.08, z0: z1 + 0.08, x1: x2 - 0.08, z1: z2 - 0.08, axis: alongX ? 'x' : 'z', mode: chosen || 'split', byFloors: !chosen, steps: o.steps || Math.max(4, Math.min(16, Math.round(len / 0.28))) };
+  return { type: 'stairs', room: room.id, x0: x1 + 0.08, z0: z1 + 0.08, x1: x2 - 0.08, z1: z2 - 0.08, axis: alongX ? 'x' : 'z', mode: chosen || 'split', byFloors: !chosen, steps: o.steps || (turns(o) ? 12 : Math.max(4, Math.min(16, Math.round(len / 0.28)))), ...(turns(o) ? { shape: o.shape, turn: o.turn, rail: o.rail, open: o.open } : {}) };
 }
 
 /* automatic furniture for automatic / furniture-less rooms, from the room's name */
@@ -870,6 +876,7 @@ const MODE_ICON = { scene: 'mdi:palette', script: 'mdi:script-text-play', automa
 export function buildModel(cfg = {}, hass) {
   cfg = cleanConfig(cfg);
   const R = registry(hass, cfg.device_cards !== false), ownNames = dashNames(cfg); // the names given on this dashboard (names.js)
+  const devNames = deviceNames({ states: R.states, entities: R.ents, devices: R.devs }, ownNames, hass?._raw?.states || R.states); // …and the devices they name (devcard.js)
   const house = cfg.house || {};
   const states = R.states;
   const first = (domain, pred = () => true) => Object.keys(states).find(id => id.startsWith(domain + '.') && R.visible(id) && pred(id)) || null;
@@ -1058,6 +1065,8 @@ export function buildModel(cfg = {}, hass) {
     if (!o.room) { const px = o.x ?? ((o.x0 + o.x1) / 2), pz = o.z ?? ((o.z0 + o.z1) / 2); o.room = roomAt(px, pz, f.level != null ? lvOf(f.level) : null); }
     for (const k of ['color', 'cushion', 'pillow', 'top', 'leg', 'frame', 'duvet', 'headboard', 'seat', 'emissive', 'shade', 'handle', 'phone_color', 'rod', 'roof', 'door', 'trunk']) if (o[k] != null) o[k] = toColor(o[k], undefined);
     o.entities = furnEntities(f);
+    if (o.type === 'bed') for (const id of [f.left, f.right]) if (typeof id === 'string' && id && !o.entities.includes(id)) o.entities.push(id); // who is in it, side by side
+    if (o.type === 'stairs' && turns(o)) o.steps = Math.max(4, num(o.steps, 12));
     // a charger plug's power sensor, from the plug's own device when it is not given
     if (o.plug && !o.power) o.power = R.powerOf(o.plug);
     return o;
@@ -1093,7 +1102,8 @@ export function buildModel(cfg = {}, hass) {
     const r = rooms.find(x => x.id === f.room); if (!r) continue;
     const x0 = num(f.x0, 0), z0 = num(f.z0, 0), x1 = num(f.x1, 2), z1 = num(f.z1, 1), alongX = (f.axis || 'x') === 'x';
     // split: the second half across the flight goes down
-    const well = f.mode === 'down' ? [x0, z0, x1, z1] : alongX ? [x0, (z0 + z1) / 2, x1, z1] : [(x0 + x1) / 2, z0, x1, z1];
+    const well = turns(f) ? stairWell(f) : f.mode === 'down' ? [x0, z0, x1, z1] : alongX ? [x0, (z0 + z1) / 2, x1, z1] : [(x0 + x1) / 2, z0, x1, z1];
+    if (!well) continue; // (an L or a spiral that goes both ways: only the flight up is seen)
     if (r.poly) (r.holes ||= []).push(well); // an outline: the 3D view cuts the hole out of it
     else r.floorRects = (r.floorRects || r.rects).flatMap(q => minus(q, well));
     f.well = well;
@@ -1137,11 +1147,18 @@ export function buildModel(cfg = {}, hass) {
   const lvOfRoom = Object.fromEntries(rooms.map(r => [r.id, r.level]));
   // a flight of stairs stays within the wall height (a cut-away house has low walls)
   const wallH = num(house.wall_height, 1.35);
-  for (const f of furniture) if (f.type === 'stairs' && f.rise == null) f.rise = Math.min(0.13, (wallH * 0.92) / num(f.steps, 10));
+  for (const f of furniture) if (f.type === 'stairs' && f.rise == null) f.rise = Math.min(0.13, (wallH * 0.92) / (num(f.steps, 10) * (f.shape === 'u' && f.mode === 'split' ? 0.5 : 1)));
   // AC pieces: a room with one has no automatic unit; one with no entity works with its room's climate entity
   for (const f of furniture) if (f.type === 'ac') {
     const r = rooms.find(x => x.id === f.room); if (r) delete r.ac;
     if (!furnEntities(f).length && r?.climate) f.entities = [r.climate];
+  }
+  // A thermostat or a radiator with no entity works with its room's climate entity, a speaker with its room's player (not a TV).
+  // A room whose climate only heats has no AC unit once one of them stands for it.
+  for (const f of furniture) if (['thermostat', 'radiator', 'speaker'].includes(f.type)) {
+    const r = rooms.find(x => x.id === f.room), st = id => R.states[id]; if (!r) continue;
+    if (!furnEntities(f).length) { const m = typeof r.media === 'string' ? r.media : null; if (f.type !== 'speaker') { if (r.climate) f.entities = [r.climate]; } else if (m && st(m) && st(m).attributes?.device_class !== 'tv' && !furniture.some(p => p.type === 'tv' && furnEntities(p).includes(m))) f.entities = [m]; }
+    if (r.ac && f.type !== 'speaker' && r.climate && furnEntities(f).includes(r.climate) && !(st(r.climate)?.attributes?.hvac_modes || ['cool']).some(m => ['cool', 'heat_cool', 'dry', 'fan_only'].includes(m))) delete r.ac;
   }
   // a plant put in a raised bed (no `y` of its own) sits on the bed's fill
   for (const f of furniture) if (f.type === 'plant' && f.y == null) { const b = furniture.find(p => p.type === 'planter' && p.room === f.room && f.x >= Math.min(p.x0, p.x1) && f.x <= Math.max(p.x0, p.x1) && f.z >= Math.min(p.z0, p.z1) && f.z <= Math.max(p.z0, p.z1)); if (b) f.y = num(b.h, 0.45) - 0.05; }
@@ -1151,8 +1168,12 @@ export function buildModel(cfg = {}, hass) {
     const list = type === 'vacuum' ? [] : furniture.filter(f => f.type === type && f.room === r.id && !furnEntities(f).length && f.lit !== true), found = list.length === 1 ? r.appliances.filter(a => PIECE_KINDS[type].includes(a.kind) && !taken.has(a.device)) : [];
     if (found.length === 1) { list[0].entities = pieceLinks({ states: R.states, entities: R.ents, devices: R.devs }, found[0]); taken.add(found[0].device); }
   }
+  placeGadgets(furniture); // a mini PC on its table, a smart speaker on the bedside table…
   placeAppliances(furniture); // a kettle on its counter, a range as high as the one it is in…
   furniture.forEach((f, i) => { f.idx = i; f.level = f.room ? lvOfRoom[f.room] ?? lvOf(f.level) : lvOf(f.level); if (!Array.isArray(f.entities)) f.entities = furnEntities(f); });
+  onDesks(furniture); // what goes up and down with a desk
+  for (const f of furniture) { const on = wallBehind(f, walls, (x, z) => rooms.find(r => r.level === f.level && inRoom(r.rects, r.poly, x, z))); if (on) f.mount = on; } // what hangs on a wall: that wall
+  for (const f of furniture) if (f.type === 'bed') f.occ = !!bedSensors(f, id => R.states[id]);
   // curtains and blinds: the window (its glass) and the wall they hang on, for their place and size
   for (const f of furniture) if (['curtain', 'blinds'].includes(f.type)) f.hang = hangsOn(walls, [num(f.x0, 0), num(f.z0, 0), num(f.x1, 1), num(f.z1, 0)], f.level, wallH);
   for (const r of rooms) r.furnEnts = furniture.filter(f => f.room === r.id).flatMap(f => f.entities);
@@ -1195,7 +1216,7 @@ export function buildModel(cfg = {}, hass) {
     const on = (pred) => (trk ? R.sameDevice(trk, pred)[0] || null : null);
     const pick = (k, found) => (own ? o[k] || null : o[k] === false ? null : found);
     phones[p] = {
-      name: o.name || (trk && (R.devs[R.ents[trk]?.device_id]?.name_by_user || R.devs[R.ents[trk]?.device_id]?.name || R.name(trk))) || R.name(p), tracker: trk || null,
+      name: o.name || (trk && (ownNames[trk] || devNames[R.ents[trk]?.device_id] || R.devs[R.ents[trk]?.device_id]?.name_by_user || R.devs[R.ents[trk]?.device_id]?.name || R.name(trk))) || R.name(p), tracker: trk || null,
       battery: pick('battery', on(e => /battery_level$/.test(e))), charging: pick('charging', on(e => /is_charging$/.test(e) || (e.startsWith('binary_sensor.') && R.dc(e) === 'battery_charging'))),
       location: pick('location', on(e => /geocoded_location$/.test(e))), ringer: pick('ringer', on(e => /ringer_mode$/.test(e))), wifi: pick('wifi', on(e => /wi_fi_connection$|wifi_connection$/.test(e))),
       entities: arr(o.entities).filter(e => typeof e === 'string'),
@@ -1394,7 +1415,7 @@ export function buildModel(cfg = {}, hass) {
     };
     const E2 = {
       device: dev, model: M, modelKey: M?.key || null, image: given('image'), cabinImage: given('cabin_image'),
-      name: CAR.name || (M ? M.model && M.brand ? `${M.brand} ${M.model}` : M.model : null) || D.name_by_user || D.name || null,
+      name: CAR.name || (M ? M.model && M.brand ? `${M.brand} ${M.model}` : M.model : null) || devNames[D.id] || D.name_by_user || D.name || null,
       brand: CAR.brand || M?.brand || D.manufacturer || '', kind: CAR.kind || carKind(M),
       color: hex(CAR.color) || M?.color || null, capacity: Number(CAR.capacity) > 0 ? Number(CAR.capacity) : null,
       rhd: CAR.drive === 'right' || (CAR.drive !== 'left' && RHD.includes(String(hass?.config?.country || '').toUpperCase())),
@@ -1445,7 +1466,7 @@ export function buildModel(cfg = {}, hass) {
     const ch = d.charging || d.charging_state ? null : R.sameDevice(id, e => /is_charging$|battery_state$|charger_type$/.test(e) || (e.startsWith('binary_sensor.') && R.dc(e) === 'battery_charging'))[0];
     // a name given on this dashboard (rename sheet of the Devices panel) is kept on the battery sensor and wins
     const renamed = hass?._raw && hass._raw.states?.[id] && states[id] !== hass._raw.states[id];
-    const dn = d.name || (renamed ? R.name(id) : null) || dev?.name_by_user || dev?.name || R.name(id).replace(/\s*battery( level)?$/i, '');
+    const dn = d.name || (renamed ? R.name(id) : null) || devNames[dev?.id] || dev?.name_by_user || dev?.name || R.name(id).replace(/\s*battery( level)?$/i, '');
     const kind = `${dn} ${dev?.model || ''}`.toLowerCase();
     const icon = d.icon || (/watch/.test(kind) ? 'mdi:watch' : /pad|tab/.test(kind) ? 'mdi:tablet' : /mac|book|laptop|pc\b/.test(kind) ? 'mdi:laptop' : /lock/.test(kind) ? 'mdi:lock' : /remote/.test(kind) ? 'mdi:remote' : R.platform(id) === 'mobile_app' || /phone|pixel|galaxy/.test(kind) ? 'mdi:cellphone' : 'mdi:battery');
     return { name: dn, icon, bat: id, chg: d.charging || (ch && ch.startsWith('binary_sensor.') ? ch : undefined), chgState: d.charging_state || (ch && ch.startsWith('sensor.') ? ch : undefined), trk: d.tracker || R.sameDevice(id, e => e.startsWith('device_tracker.'))[0] };
@@ -1605,7 +1626,7 @@ export function buildModel(cfg = {}, hass) {
     viewModes: cfg.view_modes == null ? [...VIEW_MODES] : arr(cfg.view_modes).filter(m => VIEW_MODES.includes(m)),
     cardOrder: cfg.card_order && typeof cfg.card_order === 'object' && !Array.isArray(cfg.card_order) ? cfg.card_order : {},
     startTab: cfg.start_tab || 'home', deviceCards: cfg.device_cards !== false,
-    names: ownNames, // the names given on this dashboard: shown as typed (core.js, tc)
+    devNames, names: ownNames, // the names given on this dashboard: shown as typed (core.js, tc)
   };
 }
 

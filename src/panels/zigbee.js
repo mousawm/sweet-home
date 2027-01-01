@@ -21,6 +21,7 @@ export class ZigbeePanels {
     const M = this._zbM, v = this._zbV || 0;
     if (M && M.h === h && M.v === v && M.z === Z) return M.m;
     const m = zigbeeModel(h, { source: Z.source }, this._zbLive || {});
+    for (const d of m.devices) { d.own = d.name; if (h.devices?.[d.id]) d.name = this._dvName(d.id) || d.name; } // (the name given on this dashboard)
     this._zbM = { h, v, z: Z, m };
     if (m.source) this._zbListen(m.source, Z.base);
     return m;
@@ -28,7 +29,7 @@ export class ZigbeePanels {
   // the entities the Zigbee cards and alerts follow
   _zbEnts() { const m = this._zb(); return m ? [...m.devices.flatMap(d => d.entities), m.bridge.entity].filter(Boolean) : []; }
   // the devices left out of Needs Attention (eye button / card editor): by device id or name
-  _zbHidden(d) { const l = E.alerts.excludeDevices; return l.includes(d.id) || l.includes(d.name); }
+  _zbHidden(d) { const l = E.alerts.excludeDevices; return l.includes(d.id) || l.includes(d.own ?? d.name); }
 
   // What only Zigbee2MQTT / ZHA know (router or end device, link quality as devices report it, availability, the
   // coordinator): asked once per card. Both need an admin; for anyone else the card goes by the entities alone.

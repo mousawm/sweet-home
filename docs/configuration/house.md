@@ -56,7 +56,8 @@ Each item of `house.rooms`:
                               # one, both ways in between (one up, one down into a stairwell). Or: both, up, down;
                               # false: none. Rooms named "Stairs" get them on their own. With one floor (a flat in a
                               # building) they go both ways. The flight going down shows only through its hole in the
-                              # floor, so nothing hangs below the house.
+                              # floor, so nothing hangs below the house. Or their shape: { mode, shape: u, turn: left,
+                              # rail: glass, open: true } (see `stairs` under Furniture)
   furniture: [...]            # or `false` for none
   # overrides for what was discovered:
   lights: [light.bedroom]
@@ -136,13 +137,13 @@ furniture:
 | `table` | `x z w d h top leg top_material material style facing`: `style: wall` is a table fixed to the wall, on one wide leg, with cut corners; it comes out of the wall towards `facing`; `top` and `leg` are colors; `top_material` and `material` (the legs) as for `box` |
 | `chair` | `x z face (n/s/e/w) color seat` |
 | `sofa` | `from to back (n/s/e/w) color cushion pillow arms (both/start/end/none)` |
-| `bed` | `x z width length head (n/s/e/w) frame duvet headboard pillow house_headboard` |
+| `bed` | `x z width length head (n/s/e/w) frame duvet headboard pillow house_headboard left right threshold`: `left` and `right` are bed sensors, one for each side as you see the bed from its foot: a sleeper shows under the duvet while one is on, see [Who is in bed](#who-is-in-bed) |
 | `nightstand` | `x z w d h facing (n/s/e/w: where the drawers look) drawers (1-4) lamp (false hides it) color top handle shade entity plug power charging_w`: a bedside table with a table lamp that glows with its light. With `plug` (a phone charger's smart plug), a phone lies on top while it charges: while the plug draws more than `charging_w` (1.5 W) on `power`. `power` is found from the plug's own device when left out; with no power sensor, plug on means charging. Automatic bedrooms get one each side of the bed. |
 | `plant` | `x z size kind y color stems`: `kind` is `pot` (a potted plant, the default), `palm` (a fan palm; `stems` above 1 makes a clump), `banana`, `fern`, `shrub` or `grass` (ornamental grass); `color` tints the leaves; `y` lifts it, and a plant in a raised bed (no `y`) sits on the bed's fill |
 | `cylinder`, `ball` | `x z radius h y color` |
 | `tv` | `x z w h y facing color entity`: the screen flickers while the player plays; `color`: its frame |
 | `charger` | `x z y plug power charging_w color phone_color`: a charging pad; the phone on it shows (and glows) only while it charges, as for `nightstand` |
-| `stairs` | `from to axis (x/z) reverse mode (up/down/split) steps motion`: a flight climbs along +x or +z (`axis`); `reverse: true` (or `from` past `to` along the climb) turns it round to climb toward -x or -z. In the card editor, Turn steps it round all four ways |
+| `stairs` | `from to axis (x/z) reverse mode (up/down/split) steps motion`: a flight climbs along +x or +z (`axis`); `reverse: true` (or `from` past `to` along the climb) turns it round to climb toward -x or -z. In the card editor, Turn steps it round all four ways. `shape`: `straight` (default), `l`, `u` or `spiral`; for these, `turn` is `right` (default) or `left` as you go up, `rail` is `metal` (default), `glass` or `none`, and `open: true` leaves the steps open below |
 | `lamp` | `x z h size color shade entity`: the shade glows in the light's color and brightness |
 | `fan` | `x z y radius color blade entity`: a ceiling fan whose blades turn at the fan's speed |
 | `marker` | `x z y color entity`: a device with no furniture (a sensor, a plug): a dot that lights up while it is on |
@@ -168,6 +169,18 @@ furniture:
 | `kettle` | `x z h y color entity`: a lit ring and steam while it heats |
 | `fireplace` | `x z w d h y facing style fuel color top lit entity`: `style` is `mantel` (a mantelpiece, the default; `top` is its shelf's color), `linear` (wide and modern, on the wall) or `stove`; `fuel` is `logs`, `crystals` or `stones`. Its flames and the light they throw follow its device's settings, see [Fireplaces](#fireplaces). `lit: true`: burns all the time, for a real fire with nothing to link |
 | `towel` | `x z w y facing color entity`: a towel warmer whose rails glow warm while it is on |
+| `radiator` | `x z w d h facing color entity`: warms from white to coral as its valve opens (a valve position, or a thermostat that heats) |
+| `thermostat` | `x z y facing color entity`: a round thermostat on the wall with the target on its face and a ring in the color of what it does |
+| `speaker` | `x z w d h y facing style color entity`: `style` is `tower` (floor-standing, the default) or `smart` (a small one, for a table); its cones and sound rings move with the volume while it plays |
+| `purifier` | `x z w d h color entity`: its ring shows the air in green, amber or red, and air rises from it while it runs |
+| `humidifier`, `dehumidifier` | `x z w d h y color entity` (a dehumidifier has a `facing`): mist, or drops, while it runs, and the water in its tank |
+| `extractor` | `x z y facing style color entity`: an extractor fan in the `wall` (default) or the `ceiling`; draws the air (and the steam) in while it runs, and blows it out on the other side: outside, for a fan in an outside wall (its vent shows there), or above, for one in the ceiling |
+| `ventilation` | `x z w d h y facing color entity`: a heat recovery unit; its two fans and the air through it move at its speed |
+| `pedestal`, `wallfan` | `x z h y facing color entity`: a fan on a stand or on the wall; its blades turn at its speed and its head swings while it oscillates |
+| `desk` | `x z w d h facing monitor color entity`: a standing desk whose top is at its real height (a height sensor, a number or a cover). What stands on it goes up and down with it; `monitor: false`: no screen. `h`: its height with nothing linked |
+| `pc`, `minipc` | `x z w d h y facing color entity`: lit while it is on; a PC's fans turn faster with its load. A PC in the room lights the desk's screen |
+| `printer` | `x z w d h y facing color entity`: a 3D printer whose print grows with its progress |
+| `aquarium` | `x z w d h y facing color entity`: lit in its light's color, with fish, and bubbles while its pump runs; the fish come up when they are fed |
 | `tree` | `x z size color trunk` |
 | `hedge` | `from to h color` |
 | `pool` | `from to color` |
@@ -184,7 +197,7 @@ furniture:
 placed near a wall sits flat against it and turns to face into the room. Automatic bathrooms get a toilet, a sink and a
 bathtub (or a shower when the room is small); laundries get a washing machine and a dryer.
 
-An appliance **runs** while a linked plug or switch is on, a power sensor reads above 5 W (or 0.005 kW), a sensor counts
+An appliance **runs** while a linked plug or switch is on, a power sensor reads above 5 W (or 0.005 kW; not while the plug it is linked to first is off), a sensor counts
 minutes left, or a status sensor says so (`running`, `Run`, `heating`, `brewing`…). Other readings (°C, %, kWh) show in its popup and change
 nothing in 3D. A cooktop, air fryer, coffee machine or kettle with no `y` sits on the counter, table or low appliance under it.
 
@@ -229,6 +242,39 @@ furniture:
   - { type: fireplace, x: 8, z: 0.3, facing: s, style: stove, color: '#7f1d1d', lit: true }
 ```
 
+### Heating, air, fans, speakers, computers
+
+These pieces follow their device in 3D, and a tap opens its card. Link any one entity of the device: the card reads the rest. With nothing linked,
+a thermostat or a radiator takes the room's thermostat and a speaker the room's player; the others follow the only device of their kind in the room's area.
+
+| Piece | Link | On its card |
+| --- | --- | --- |
+| Thermostat | its climate entity | a dial to drag (or − and +), heat below / cool above for a two-temperature mode, the mode, preset and fan, and the radiators of the room |
+| Radiator | its valve (climate or a number), its valve position, or a plug | how far the valve is open, the target, the battery |
+| Speaker | its media player | play, pause, next, volume, source |
+| Air purifier, humidifier, dehumidifier | its fan or humidifier | speed or target humidity, mode, the air, the tank and the filter |
+| Extractor, ventilation unit | its fan (or a plug) | speed, mode; the temperatures outside and coming in, CO₂, the filter |
+| Pedestal and wall fan | its fan (or a plug) | speed, mode, swing |
+| Standing desk | its height number, sensor or cover | Sit, Stand, its presets and the height |
+| PC, mini PC | what says it is on (a switch, a connectivity sensor, a tracker) | processor, graphics, memory, disk, temperature; Wake, Sleep, Restart, Shut down (the last two ask for a second tap) |
+| 3D printer | its progress or status | progress, time left, layer, temperatures, light, Pause, Resume and Stop (Stop asks for a second tap) |
+| Aquarium | its light | light and color, pump, heater, water readings, Feed |
+
+A device whose integration gives little still works: a fan on a smart plug turns while the plug is on, whatever power it draws, and a piece shows only what there is.
+
+### Who is in bed
+
+Give a bed its sensors: `left` and `right`, as you look at it from its foot, or link one sensor for the whole bed. A binary sensor counts while it is on;
+a number (a pressure mat) while it is above `threshold` (0). A sleeper shows on that side, and the bed's card says since when.
+
+```yaml
+furniture:
+  - { type: bed, x: 3, z: 1.2, width: 1.8, head: n, left: binary_sensor.bed_left, right: sensor.bed_right_pressure, threshold: 20 }
+  - { type: radiator, x: 1.5, z: 3.9, w: 1.4, facing: n, entity: climate.bedroom_trv }
+  - { type: desk, x: 4.5, z: 0.5, w: 1.6, facing: s, entity: number.desk_height }
+  - { type: stairs, from: [6, 0], to: [8, 3], axis: z, shape: u, turn: left, rail: glass }
+```
+
 ### Device cards
 
 An appliance has its own card: tap it in 3D, or its row under **Appliances** in the room's panel. The card is filled from what
@@ -241,7 +287,7 @@ the brand's integration gives Home Assistant, so it differs from one appliance t
 - energy, water, counters and care, then every other detail.
 
 Refrigerators, freezers, wine coolers, dishwashers, washing machines, dryers, ovens, microwaves, cooktops, hoods, air fryers,
-multicookers, coffee machines, kettles, robot vacuums, air purifiers, humidifiers, dehumidifiers and [fireplaces](#fireplaces) are recognised. Known by
+multicookers, coffee machines, kettles, robot vacuums, air purifiers, humidifiers, dehumidifiers and [fireplaces](#fireplaces) are recognised (and [the pieces above](#heating-air-fans-speakers-computers)). Known by
 their integration: Samsung SmartThings, Home Connect (Bosch, Siemens, Neff, Gaggenau), LG ThinQ, Miele, Electrolux / AEG,
 Whirlpool, VeSync (Cosori), Midea, Liebherr, La Marzocco, Tuya and Matter. Others (Xiaomi, Haier, GE…) are read from the names and
 readings of their entities. Which buttons there are depends on the integration and on the appliance: many only start from a

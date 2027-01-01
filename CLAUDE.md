@@ -46,6 +46,11 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   `build.mjs`; the release attaches all of `dist/`): `editor`, `three` (`src/three.js`), `lang-<code>` (`src/lang/`), `theme-<name>` (`src/art/`: a theme's
   pictures, `none` in styles.js). Such a file must not import what the card changes while it runs (`core.js`): it would get its own copy. The card's
   `_waitFiles` waits for the language and the pictures before the first drawing.
+- A phone's status bar lies over the page in the Home Assistant app: whatever sticks to or is fixed at the top of the screen leaves it free with `var(--sat)` (styles.js, on `:host`).
+  With Home Assistant's top bar hidden the card has the `bar` attribute (`src/panels/statusbar.js`): its page reaches up behind the clock, and the strip `.sbar` hides what scrolls by with
+  a moving copy of the page's background (`.sbpage`), so a theme's background rule names both `.app` and `.sbpage`. `src/statusbar.js`: the color the app is told, which
+  decides its dark or white icons (`barColor`; pure, unit-tested), put into and taken out of Home Assistant's page (`barTell`).
+- What scrolls the page to a card stops under `_stuckH()` (card.js), the measured bottom of the tab bar and a safety alert: never at a fixed distance, since a theme, the labels or a large text size change the bar's height.
 - `src/scene.js`: the Three.js scene (`HouseScene`). `src/styles.js`: the stylesheet. `src/core.js`: shared helpers
   and the current model (`MODEL`, `E`, `ROOMS`…, switched with `useModel`); change `FAHR` / `SHARED` / `SMART` only
   through `setFahr` / `setShared` / `setSmart`.
@@ -76,6 +81,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   unit-tested); `src/panels/safety.js`: the banner on every tab (`_safeSync` on each `_update`), also read by Needs Attention and the room labels in scene.js.
 - `src/names.js`: names given on this dashboard, one per entity (`names`, a room's `names`, or a panel row's `name`): read with `dashNames`,
   changed only with `setDashName` (the pencil sheets, the editor's `_nameForm` fields and its Names list); pure, unit-tested.
+  An appliance's row and a device follow them too: `standsFor` (the entity whose name is the row's) and `deviceNames` in `src/devcard.js` (→ `MODEL.devNames`); show a device's name
+  only with the card's `_dvName`, a piece's with `_pieceName`, and shorten a name only with `tcut` (core.js), which leaves a given one as typed.
 - `src/kiosk.js`: kiosk mode (Home Assistant's header / sidebar hidden): `kioskDecide` (pure, unit-tested) and the styles put into
   Home Assistant's page; `src/panels/kiosk.js` runs it on the card (and the held-title way back).
 - `src/zigbee.js`: Zigbee2MQTT / ZHA devices → one list (pure, unit-tested); `src/panels/zigbee.js` draws it.
@@ -93,10 +100,22 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   options, care), by the integration's `translation_key`, else the entity id (pure, unit-tested with `test/brands.mjs`, made-up devices of
   each brand); `src/devart.js` draws their pictures (SVG); `src/panels/device.js`: their rows in the room panel and their card
   (sheet `ap:<piece number>` / `dev:<device id>`). The brands' status words are `STAGE_WORDS` in `src/appliances.js`.
+- `src/relay.js`: a relay with several channels (a Shelly 2.5, a double plug): which of its power and energy readings are one channel's (`inChannel`; pure, unit-tested); used
+  wherever a switch's power says whether something runs (devcard.js, gadgets.js, fireplace.js) and by the model's `powerOf`.
+  `caughtUp`: a plug's power reading comes seconds after its switch, so a low one counts only once it has had the time; a fan follows its switch alone.
+- `src/soon.js`: a tap shows at once: a light, switch, plug or fan switched with `call(…, true)` shows as asked until Home Assistant reports it, or for a few seconds (pure, unit-tested;
+  kept by `_flip` in card.js and laid over the states in `_withNames`). Only for a plain on / off: never for a lock, a gate, a pump or an alarm.
 - `src/fireplace.js`: a fireplace's entities → what each is for (flame switch, height, speed, color, embers, light, fan, front burner, pilot,
   thermostat, timer), which devices are fireplaces, and `fireState`: how the fire looks now (pure, unit-tested; `fireList` in `src/devcard.js` makes
   its list). `src/fireart.js` draws that state: the 3D piece (`buildFireplace`, moved each frame by `tendFire`: flames are a small shader) and the card's
   picture (`fireArt`, SVG; it moves with `.firesvg` in styles.js). `src/panels/fireplace.js`: its part of the device card (`_fireBits`) and `_fireOf`, a piece's state.
+- `src/gadgets.js`: the home's other devices with a piece of their own (`radiator`, `thermostat`, `speaker`, `purifier`… `aquarium`, `desk`) and who is in a bed:
+  their sizes and places (on a wall: `wallBehind`, which wall it is, how thick, and what is on its other side; on a table, on a desk that moves), what each of their entities is for (`gadgetRoles`), and how each looks now
+  (`gadgetState`, `bedState`; pure, unit-tested). `src/gadgetart.js`: their 3D shapes, moved each frame by `step(state, t, dt)`, which says whether it still
+  moves (an idle piece must not); scene.js places them (`gads`). `src/panels/gadget.js`: their part of the device card (`_gadBits`, the thermostat's dial `_gadDial`),
+  their words (`_gadSay`) and their badge in 3D (`_gadTag`). Their pictures on the card are in `src/devart.js`.
+- `src/stairs.js`: L, U and spiral stairs (`shape`, `turn`, `rail`, `open`): where each step is, the hole in the floor above (`stairWell`), the lines on the editor's plan
+  (`stairLines`) and their 3D shape (`buildStairs`); a straight flight stays in scene.js (`_stairs`) (the plan is pure, unit-tested).
 - `src/palette.js`: the editor's furniture list: its groups, the group a room starts on and the search's other words for a piece
   (pure, unit-tested). A new piece needs a line in a group and in `WORDS`.
 - `src/christmas.js`: the optional Christmas decorations (`christmas`): when they show, the outside walls' string lights,

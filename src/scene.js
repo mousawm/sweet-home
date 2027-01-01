@@ -13,6 +13,9 @@ import { outerWalls, bulbsAlong, treeSpot, BULB_COLORS } from './christmas.js';
 import { MODEL, E, ROOMS, ROOM, WALLS, DOORS, FURN, BADGES, CX, CZ, PLAN_W, PLAN_D, WALL_H, SPAN, tc, esc, ic, clamp, BAD, tempRGB, rgb, COARSE, plugCharger, plugIcon, domIcon, furnName, furnIcon, acMode, acIcon, liteGL, lightsCss } from './core.js';
 import { buildFireplace, tendFire, FIRE_COLOR, FIRE_TOP } from './fireart.js';
 import { buildAppliance, APPLIANCE_COLOR, runs, doorOpen } from './appliances.js';
+import { gadgetArt } from './gadgetart.js';
+import { gadgetBox, gadgetColor, gadgetSig, gadgetY } from './gadgets.js';
+import { buildStairs, stairAngle, stairBox, turns } from './stairs.js';
 // a device set to show less movement: the flames stand still
 const REST_MS = 60e3; // at rest (Battery saver) the loop only looks once a minute
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -69,7 +72,8 @@ export class HouseScene {
     try { await this.renderer.compileAsync(this.scene, this.cam); } catch (e) { /* compiled on the first frame instead */ }
     await breathe();
     this.clock = new T.Clock(); this._meter = new GfxMeter(0); this._gfx();
-    this.io = new IntersectionObserver(es => { this.visible = es[0].isIntersecting; if (this.visible) { this.__dirty = true; this._wake?.(); } }, { threshold: 0 }); this.io.observe(this.vp);
+    // (several changes can come at once: taken off the page and put back in a new card. The last one is how it is now)
+    this.io = new IntersectionObserver(es => { this.visible = es[es.length - 1].isIntersecting; if (this.visible) { this.__dirty = true; this._wake?.(); } }, { threshold: 0 }); this.io.observe(this.vp);
     this.visible = true;
     this._visW = () => { if (!document.hidden) { this.__dirty = true; this._wake?.(); } }; document.addEventListener('visibilitychange', this._visW);
     // battery: full frame rate only while the camera / lights / doors are changing or the user is touching the view;
@@ -114,7 +118,8 @@ export class HouseScene {
   set lastInput(v) { this.__lastInput = v; this._wake?.(); }
   touch() { this._touchT = performance.now(); if (this._rest) this._wake?.(); } // the card was touched, anywhere
   pause() { this.running = false; }
-  resume() { this.running = true; this._wake?.(); }
+  // on the page again, maybe in another card: on screen, until the browser says otherwise (asked again)
+  resume() { this.running = true; if (this.io) { this.visible = true; this.io.unobserve(this.vp); this.io.observe(this.vp); } this.__dirty = true; this._wake?.(); }
   // held: a card on the dashboard behind Home Assistant's card editor popup stops drawing (the popup's preview draws)
   hold(v) { v = !!v; if (v === !!this.held) return; this.held = v; if (!v) { this.__dirty = true; this._wake?.(); } }
 
@@ -140,7 +145,7 @@ export class HouseScene {
   _batch() {
     if (this._batched) unbatch(this._batched);
     this._batched = this.arrange ? [] : batch(this.T, Object.values(this.lv), [this.doors, this.acs, this.stairDots, this.badges, this.rooms, this.fadeWalls, this.cutWalls, this.tvs, this.chargers, this.lamps, this.fans, this.markers,
-      this.blinds, this.vacuums, this.cars, this.pools, this.sprinklers, this.washers, this.steams, this.appls, this.fires]);
+      this.blinds, this.vacuums, this.cars, this.pools, this.sprinklers, this.washers, this.steams, this.appls, this.fires, this.gads]);
     if (this.rlU) this._rlPatch();
   }
 
@@ -942,11 +947,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const dx = head === 'w' ? off : head === 'e' ? -off : 0, dz = head === 'n' ? off : head === 's' ? -off : 0;
       box(room, x + dx, z + dz, alongX ? dl : wd + 0.04, alongX ? wd + 0.04 : dl, 0.1, duvet, 0.42, { r: 1 });
       // pillows
-      const np = wd > 1.4 ? 2 : 1; const ph = (ln / 2) - 0.25;
+      const np = wd > 1.4 || opts.two ? 2 : 1, pw = np === 2 ? Math.min(0.55, wd * 0.45) : 0.55; const ph = (ln / 2) - 0.25;
       for (let i = 0; i < np; i++) {
         const t = np === 1 ? 0 : (i ? 0.25 : -0.25) * wd;
         const px = alongX ? x + (head === 'w' ? -ph : ph) : x + t, pz = alongX ? z + t : z + (head === 'n' ? -ph : ph);
-        box(room, px, pz, alongX ? 0.32 : 0.55, alongX ? 0.55 : 0.32, 0.13, opts.pillow || 0xffffff, 0.5, { r: 1 });
+        box(room, px, pz, alongX ? 0.32 : pw, alongX ? pw : 0.32, 0.13, opts.pillow || 0xffffff, 0.5, { r: 1 });
       }
       // headboard
       const hx = alongX ? x + (head === 'w' ? -(ln / 2 + 0.06) : ln / 2 + 0.06) : x, hz = alongX ? z : z + (head === 'n' ? -(ln / 2 + 0.06) : ln / 2 + 0.06);
@@ -1005,13 +1010,20 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const surfMat = (kind, w, d) => { const base = surfTex[kind] ||= this._tex(kind), map = base.clone(), rep = SURF_REP[kind] || 2.5; map.needsUpdate = true; map.repeat.set(w / rep, d / rep); return new T.MeshStandardMaterial({ map, roughness: 0.95 }); };
 
     // pieces from the config (house.furniture / room.furniture, or the automatic set for automatic rooms)
-    this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = []; this.fires = [];
+    this.tvs = []; this.chargers = []; this.lamps = []; this.fans = []; this.markers = []; this.fpieces = []; this.blinds = []; this.vacuums = []; this.cars = []; this.pools = []; this.sprinklers = []; this.washers = []; this.steams = []; this.appls = []; this.fires = []; this.gads = [];
     const N = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
     const C = (v, d) => toColor(v, d);
     const opt = f => ({ r: N(f.roughness, 0.75), m: N(f.metalness, 0), op: f.opacity != null ? N(f.opacity, 1) : undefined, e: f.emissive, ei: f.emissive ? N(f.emissive_intensity, 0.6) : 0 });
     const floorGlow = (x, z, r, color, y = 0.01) => {
       const g = new T.Mesh(new T.CircleGeometry(r, 32), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
       const [gx, gz] = this.w(x, z); g.rotation.x = -Math.PI / 2; g.position.set(gx, y, gz); this._at().add(g); return g;
+    };
+    // the devices of gadgets.js (radiator, speakers, fans, a desk that goes up and down…) and who is in a bed
+    const TURN = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }, art = gadgetArt(T, { few: COARSE || !!this.lite, calm: CALM, say: tr });
+    const gadget = (f, rm, A, ang, y = 0) => {
+      const [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), p = f.mount?.push || 0; A.g.position.set(gx + Math.sin(ang) * p, y, gz + Math.cos(ang) * p); A.g.rotation.y = ang; this._at().add(A.g); // `push`: on its wall's face
+      for (const m of A.meshes) { m.userData.room = rm; this.pick.push(m); tag(m); }
+      this.gads.push({ f, A, y, S: this.card._gadOf(f) }); return A;
     };
     for (const f of FURN) {
       const rm = f.room || null;
@@ -1029,7 +1041,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
           case 'cylinder': cyl(rm, N(f.x, 0), N(f.z, 0), N(f.radius, 0.2), N(f.h, 0.5), C(f.color, 0xd6cfc4), N(f.y, 0), opt(f)); break;
           case 'ball': { const r = N(f.radius, 0.2); ball(rm, N(f.x, 0), N(f.z, 0), r, C(f.color, 0xf9a8d4), Math.max(r, N(f.y, r))); break; } // on the floor, never sunk into it
           case 'sofa': sofa(rm, N(f.x0, 0), N(f.z0, 0), N(f.x1, 2), N(f.z1, 1), f.back || 'n', C(f.color, 0x475569), C(f.cushion, 0x64748b), f.pillow === false ? null : C(f.pillow, 0xe2e8f0), f.arms || 'both', f.cornerBack, f.cushion != null && f.cushion !== ''); break;
-          case 'bed': bed(rm, N(f.x, 0), N(f.z, 0), N(f.width, 1.4), N(f.length, 2.0), f.head || 'n', C(f.frame, 0x7c5a3c), C(f.duvet, 0x93c5fd), C(f.headboard, 0xe8dcc8), { pillow: C(f.pillow, 0xffffff), house: !!f.house_headboard, hbH: f.headboard_height }); break;
+          case 'bed': bed(rm, N(f.x, 0), N(f.z, 0), N(f.width, 1.4), N(f.length, 2.0), f.head || 'n', C(f.frame, 0x7c5a3c), C(f.duvet, 0x93c5fd), C(f.headboard, 0xe8dcc8), { pillow: C(f.pillow, 0xffffff), house: !!f.house_headboard, hbH: f.headboard_height, two: !!(f.occ && f.left && f.right) });
+            if (f.occ) { // who is in it: a sensor for each side, or one for the whole bed
+              const S = this.card._gadOf(f), sides = S && !S.whole ? ['left', 'right'].filter(k => S[k]) : ['all'];
+              gadget(f, rm, art.sleepers({ W: N(f.width, 1.4), L: N(f.length, 2.0), duvet: C(f.duvet, 0x93c5fd), sides }), { w: 0, n: -Math.PI / 2, e: Math.PI, s: Math.PI / 2 }[f.head] ?? -Math.PI / 2);
+            } break;
           case 'chair': chair(rm, N(f.x, 0), N(f.z, 0), f.face || 'n', C(f.color, 0x334155), f.seat != null ? C(f.seat) : undefined); break;
           case 'table': (wallTable(f) ? tableOnWall : table)(rm, N(f.x, 0), N(f.z, 0), N(f.w, 1.2), N(f.d, 0.8), N(f.h, 0.76), f); break;
           case 'plant': plant(rm, N(f.x, 0), N(f.z, 0), N(f.size, 1), N(f.y, 0), f.color != null ? C(f.color, 0x2f6b3a) : undefined, f.kind || 'pot', N(f.stems, 1)); break;
@@ -1162,6 +1178,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
               this.appls.push({ type: f.type, glow: A.glow, door: A.door, pool, poolDoor: !!l?.door, ents: own.length ? own : ents, t: 0, a: 0, openT: 0, o: 0 });
             }
             break;
+          }
+          case 'radiator': case 'thermostat': case 'speaker': case 'purifier': case 'humidifier': case 'dehumidifier': case 'extractor': case 'ventilation': case 'pedestal': case 'wallfan':
+          case 'desk': case 'pc': case 'minipc': case 'printer': case 'aquarium': {
+            const ew = f.facing === 'e' || f.facing === 'w', [bw, bd] = gadgetBox(f), y = gadgetY(f, WALL_H);
+            gadget(f, rm, art.build(f, { wallH: WALL_H, y, color: C(f.color, gadgetColor(f)), box: ew ? [bd, bw] : [bw, bd] }), TURN[f.facing] ?? 0, y); break;
           }
           case 'fireplace': { // fireart.js: its flames, embers and light follow every setting of its device; `lit`: burns with nothing linked
             const [gx, gz] = this.w(N(f.x, 0), N(f.z, 0)), ang = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[f.facing] ?? 0;
@@ -1414,6 +1435,8 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
         this.fpieces.push({ ...cur, x: c.x, z: c.z, y: bb.max.y + 0.15, dyn: f.type === 'vacuum' ? this.vacuums[this.vacuums.length - 1]?.g : null });
       }
     }
+    // what stands on a desk goes up and down with it (its badge too)
+    for (const G of this.gads) if (G.f.type === 'desk') { G.ride = FURN.filter(f => f.onDesk === G.f.idx).flatMap(f => this.fmov[f.idx] || []).map(o => ({ o, y: o.position.y })); G.tags = this.fpieces.filter(P => P.idx === G.f.idx || P.f.onDesk === G.f.idx).map(P => ({ P, y: P.y })); }
     this._furnBadges();
   }
 
@@ -1428,12 +1451,10 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
   // stairs inside x0..x1 × z0..z1; axis = direction the steps climb; mode: up | down | split (one flight up, one down);
   // reverse: the flight climbs toward -x / -z instead of +x / +z
   _stairs(f) {
+    if (turns(f)) return this._stairsTurn(f);
     const T = this.T, N = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
     const stone = new T.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.7 }), edge = new T.MeshStandardMaterial({ color: 0x8b7f6e, roughness: 0.6 });
-    // Below the floor (a flight going down, its stairwell) is drawn only where you look into it through the hole in the
-    // floor: the hole writes 1 into the stencil buffer, and those parts draw only where the stencil is 1. From the side
-    // or from below nothing hangs out of the house.
-    const inWell = m => Object.assign(m, { stencilWrite: true, stencilRef: 1, stencilFunc: T.EqualStencilFunc, stencilFail: T.KeepStencilOp, stencilZFail: T.KeepStencilOp, stencilZPass: T.KeepStencilOp });
+    const inWell = this._inWell();
     const stoneDown = inWell(stone.clone()), edgeDown = inWell(edge.clone());
     const rail = new T.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 });
     const x0 = N(f.x0, 0), z0 = N(f.z0, 0), x1 = N(f.x1, 2), z1 = N(f.z1, 1), alongX = (f.axis || 'x') === 'x', mode = f.mode || 'up', rev = f.reverse === true;
@@ -1458,16 +1479,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const hr = new T.Mesh(alongX ? new T.BoxGeometry(len, 0.05, 0.05) : new T.BoxGeometry(0.05, 0.05, len), rail); hr.position.set(hx, 0.95, hz); this._at().add(hr);
       for (let i = 0; i <= 4; i++) { const q = s0 + len * i / 4; const [px, pz] = alongX ? this.w(q, mid) : this.w(mid, q); const pst = new T.Mesh(new T.BoxGeometry(0.04, 0.95, 0.04), rail); pst.position.set(px, 0.475, pz); this._at().add(pst); }
     }
-    // the stairwell of a flight going down: an open dark shaft under the hole in the floor
-    if (f.well) {
-      const [wx0, wz0, wx1, wz1] = f.well, depth = n * rise + 0.25;
-      const shaft = new T.Mesh(new T.BoxGeometry(wx1 - wx0, depth, wz1 - wz0), inWell(new T.MeshStandardMaterial({ color: 0x0b1020, roughness: 1, side: T.BackSide })));
-      const [sxw, szw] = this.w((wx0 + wx1) / 2, (wz0 + wz1) / 2); shaft.position.set(sxw, -depth / 2, szw); shaft.renderOrder = 2; shaft.userData.room = room; if (f.idx != null) shaft.userData.fi = f.idx;
-      this._at().add(shaft);
-      // the opening: invisible, it only marks the stencil where the hole in the floor is seen
-      const hole = new T.Mesh(new T.PlaneGeometry(wx1 - wx0, wz1 - wz0), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: T.AlwaysStencilFunc, stencilZPass: T.ReplaceStencilOp }));
-      hole.rotation.x = -Math.PI / 2; hole.position.set(sxw, 0.001, szw); hole.renderOrder = 1; this._at().add(hole);
-    }
+    if (f.well) this._well(f, n * rise + 0.25, inWell);
     // arrows on the flights: teal going up, amber going down
     const arrow = (across, y, up) => {
       const sh = new T.Shape(); sh.moveTo(0, 0.22); sh.lineTo(0.16, -0.06); sh.lineTo(0.06, -0.06); sh.lineTo(0.06, -0.22); sh.lineTo(-0.06, -0.22); sh.lineTo(-0.06, -0.06); sh.lineTo(-0.16, -0.06); sh.closePath();
@@ -1491,6 +1503,33 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       const [cx, cz] = alongX ? this.w(along, across) : this.w(across, along); m.position.set(cx, y + 0.3, cz); this._at().add(m);
       this.stairDots.push({ id, m });
     });
+  }
+
+  // Below the floor (a flight going down, its stairwell) is drawn only where you look into it through the hole in the
+  // floor: the hole writes 1 into the stencil buffer, and those parts draw only where the stencil is 1. From the side
+  // or from below nothing hangs out of the house.
+  _inWell() { const T = this.T; return m => Object.assign(m, { stencilWrite: true, stencilRef: 1, stencilFunc: T.EqualStencilFunc, stencilFail: T.KeepStencilOp, stencilZFail: T.KeepStencilOp, stencilZPass: T.KeepStencilOp }); }
+  // the stairwell of a flight going down: an open dark shaft under the hole in the floor
+  _well(f, depth, inWell) {
+    const T = this.T, room = f.room || null, [wx0, wz0, wx1, wz1] = f.well;
+    const shaft = new T.Mesh(new T.BoxGeometry(wx1 - wx0, depth, wz1 - wz0), inWell(new T.MeshStandardMaterial({ color: 0x0b1020, roughness: 1, side: T.BackSide })));
+    const [sxw, szw] = this.w((wx0 + wx1) / 2, (wz0 + wz1) / 2); shaft.position.set(sxw, -depth / 2, szw); shaft.renderOrder = 2; shaft.userData.room = room; if (f.idx != null) shaft.userData.fi = f.idx;
+    this._at().add(shaft);
+    // the opening: invisible, it only marks the stencil where the hole in the floor is seen
+    const hole = new T.Mesh(new T.PlaneGeometry(wx1 - wx0, wz1 - wz0), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: T.AlwaysStencilFunc, stencilZPass: T.ReplaceStencilOp }));
+    hole.rotation.x = -Math.PI / 2; hole.position.set(sxw, 0.001, szw); hole.renderOrder = 1; this._at().add(hole);
+  }
+  // stairs that turn: an L, a U or a spiral (stairs.js), in the same stone, with the same well, arrows and motion dots
+  _stairsTurn(f) {
+    const T = this.T, room = f.room || null, inWell = this._inWell(), B = stairBox(f), [cx, cz] = this.w(B.cx, B.cz), rise = N0(f.rise, 0.11);
+    const std = (c, r, m = 0) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), flat = c => new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false, side: T.DoubleSide });
+    const S = buildStairs(T, f, rise, { stone: std(f.color ?? 0xd6cfc2, 0.7), tread: std(f.color ?? 0x9a6b43, 0.6), edge: std(0x8b7f6e, 0.6), rail: std(0x1e293b, 0.3, 0.7), glass: new T.MeshStandardMaterial({ color: 0xa5d8ff, roughness: 0.05, transparent: true, opacity: 0.3, depthWrite: false, side: T.DoubleSide }), up1: flat(0x2dd4bf), down1: flat(0xfbbf24), down: inWell });
+    S.g.position.set(cx, 0, cz); S.g.rotation.y = stairAngle(f); this._at().add(S.g);
+    for (const m of S.meshes) { m.userData.room = room; if (f.idx != null) m.userData.fi = f.idx; this.pick.push(m); }
+    batch(T, [S.g], []); // its steps and rail: a few shapes
+    if (f.well) this._well(f, S.depth + 0.25, inWell);
+    const motion = f.motion ? [].concat(f.motion) : (ROOM[room]?.motion || []);
+    motion.forEach((id, i) => { const w = S.way[Math.min(S.way.length - 1, Math.floor((i + 0.5) / motion.length * S.way.length))], m = new T.Mesh(new T.SphereGeometry(0.1, 16, 16), new T.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.15 })); m.position.set(w.x, w.y + 0.3, w.z); S.g.add(m); this.stairDots.push({ id, m }); });
   }
 
   // a 3D file (.glb / .gltf) instead of the drawn walls and furniture; rooms (rectangles) still give the labels, lights and taps
@@ -2044,10 +2083,14 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       A.pts.material.color.setHex(col); A.unit.material.emissive.setHex(col);
     }
     // washing machines turn their drum while they run (a plug that draws power, a status that is not idle); showers steam
-    const anyRuns = ids => (ids.some(id => runs(id, c.s(id))) ? 1 : 0);
+    // (linked to its plug first: with the plug off it is off, even while its power reading still says otherwise)
+    const offPlug = ids => /^(switch|input_boolean)\./.test(ids[0]) && !/led|indicator|lock|backlight/.test(ids[0]) && c.v(ids[0]) === 'off';
+    const anyRuns = ids => (ids.some(id => runs(id, c.s(id)) && !(id.startsWith('sensor.') && c.s(id).attributes?.device_class === 'power' && offPlug(ids))) ? 1 : 0);
     for (const W of this.washers || []) W.on = anyRuns(W.ents);
     for (const A of this.appls || []) { A.t = anyRuns(A.ents); A.openT = A.door && A.ents.some(id => doorOpen(id, c.s(id))) ? 1 : 0; }
     for (const F of this.fires || []) F.S = c._fireOf(F.f);
+    for (const G of this.gads || []) G.S = c._gadOf(G.f);
+    for (const G of this.gads || []) if (G.f.type === 'desk') G.S.screen = this.gads.some(P => ['pc', 'minipc'].includes(P.f.type) && P.f.room === G.f.room && P.S.on); // the room's computer is on: so is its screen
     for (const S of this.steams || []) { if (S.ents) { S.t = anyRuns(S.ents); continue; } const n = c.n(S.entity); S.t = S.entity.startsWith('sensor.') ? (n != null && n > 70 ? 1 : 0) : S.entity.startsWith('water_heater.') ? (['off', 'idle'].includes(c.v(S.entity)) || BAD.includes(c.v(S.entity) ?? '') ? 0 : 1) : runs(S.entity, c.s(S.entity)) ? 1 : 0; }
     for (const tv of this.tvs || []) {
       const st = c.s(tv.entity || E.media.tv);
@@ -2078,15 +2121,17 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     for (const P of this.markers || []) { const v = c.v(P.entity); P.t = BAD.includes(v ?? '') ? -1 : c.on(P.entity) || (P.entity.startsWith('climate.') && c.climOn(P.entity)) ? 1 : 0; }
     const ids0 = P => P.f.entities[0];
     // furniture badges: a dot; the entity's icon while it is on, its room is open or the pointer is over it
+    const gadS = new Map((this.gads || []).map(G => [G.f.idx, G.S]));
     for (const P of this.fpieces || []) {
       if (!P.el) continue;
-      const car = P.f.type === 'car', parked = car && c.carParked(ids0(P), P.f.parked_state);
-      const ids = P.f.entities, act = car ? parked : ids.some(id => c.on(id) || (id.startsWith('climate.') && c.climOn(id))), na = ids.every(id => BAD.includes(c.v(id) ?? ''));
-      const big = act || this.sel === P.f.room || this.hoverF === P.idx;
-      const st = c.s(ids[0]), icon = P.f.icon || (car ? (parked ? 'mdi:car' : 'mdi:car-off') : st ? st.attributes.icon || domIcon(ids[0].split('.')[0], st.state, st.attributes) : furnIcon(P.f));
-      const lc = act && !car ? lightsCss(ids.filter(id => id.startsWith('light.')).map(id => c.s(id))) : null; // a lamp's badge in its light's colour
-      const sig = [act, na, big, icon, lc].join('|');
-      if (P.el._sig !== sig) { P.el._sig = sig; P.el.className = `fb ${act ? 'on' : ''} ${na ? 'na' : ''} ${big ? 'big' : ''} ${lc ? 'tint' : ''}`; if (lc) P.el.style.setProperty('--lc', lc); else P.el.style.removeProperty('--lc'); P.el.innerHTML = big ? ic(icon) : ''; }
+      const g = gadS.get(P.idx), car = P.f.type === 'car', parked = car && c.carParked(ids0(P), P.f.parked_state);
+      const ids = P.f.entities, act = g ? g.on : car ? parked : ids.some(id => c.on(id) || (id.startsWith('climate.') && c.climOn(id))), na = g ? g.offline : ids.every(id => BAD.includes(c.v(id) ?? '')), [gi, gl, gc, quiet] = g ? c._gadTag(P.f, g) : []; // a gadget: its own icon, a word (20.4°, 112 cm) and color
+      const big = (act && !quiet) || this.sel === P.f.room || this.hoverF === P.idx;
+      const st = c.s(ids[0]), icon = P.f.icon || gi || (car ? (parked ? 'mdi:car' : 'mdi:car-off') : st ? st.attributes.icon || domIcon(ids[0].split('.')[0], st.state, st.attributes) : furnIcon(P.f));
+      const lc = g ? (act ? gc : null) : act && !car ? lightsCss(ids.filter(id => id.startsWith('light.')).map(id => c.s(id))) : null; // a lamp's badge in its light's colour
+      const word = big && gl && (this.sel === P.f.room || this.hoverF === P.idx || (this.vp?.clientWidth || 999) > 600) ? gl : '', sig = [act, na, big, icon, lc, word].join('|');
+      if (P.names !== MODEL.names) { P.names = MODEL.names; P.el.title = this.card?._pieceName?.(P.f) || furnName(P.f); } // (renamed: the house is not built again)
+      if (P.el._sig !== sig) { P.el._sig = sig; P.el.className = `fb ${act ? 'on' : ''} ${na ? 'na' : ''} ${big ? 'big' : ''} ${lc ? 'tint' : ''} ${word ? 'val' : ''}`; if (lc) P.el.style.setProperty('--lc', lc); else P.el.style.removeProperty('--lc'); P.el.innerHTML = big ? ic(icon) + (word ? `<b>${esc(word)}</b>` : '') : ''; }
     }
     this.tvOn = (this.tvs || []).some(tv => tv.on) ? 1 : 0;
     for (const s of this.stairDots) s.on = c.v(s.id) === 'on';
@@ -2096,7 +2141,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     const dv = day.toFixed(2); if (this._dayV !== dv) { this._dayV = dv; this.vp.style.setProperty('--day', dv); }
     // battery: HA pushes state changes all the time; redraw only when something the scene shows changed
     const sg = [Object.values(this.rooms).map(R => [R.litT, R.stripT || 0, R.spotT || 0, R.tvT || 0, R.stripCol ? R.stripCol.getHex() : 0, R.tvCol ? R.tvCol.getHex() : 0, R.motion, R.anyLit, R.temp]),
-      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => [V.st, V.in, V.at]), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
+      this.lockT, this.phoneT, this.doors.map(D => D.openT), (this.lamps || []).map(L => [L.t, L.col.getHex()]), (this.fans || []).map(F => F.sp), (this.markers || []).map(P => P.t), (this.blinds || []).map(B => B.t), (this.vacuums || []).map(V => [V.st, V.in, V.at]), (this.cars || []).map(K => K.t), (this.sprinklers || []).map(S => S.onT), (this.washers || []).map(W => W.on), (this.steams || []).map(S => S.t), (this.appls || []).map(A => [A.t, A.openT]), (this.fires || []).map(({ S }) => JSON.stringify([S.on, S.h, S.speed, S.bright, S.colors, S.front, S.pilot, S.ember, S.light])), (this.gads || []).map(G => gadgetSig(G.S)), this.hoverF, this.acs.map(A => [A.onT, A.pts.material.color.getHex()]), this.tvOn, (this.tvs || []).map(tv => [tv.vis, tv.pic]), this.stairDots.map(x => x.on), dv, this.mode, this.sel].join();
     if (sg !== this._syncSig) { this._syncSig = sg; this._dirty = true; }
   }
 
@@ -2170,7 +2215,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
     if (this.spin && now - this.lastInput > 2500) this.goal.theta += dt * 0.12;
     const o = this.orbit, g = this.goal;
     let mv = Math.abs(g.theta - o.theta) + Math.abs(g.phi - o.phi) + Math.abs(g.radius - o.radius) * 0.05 + o.target.distanceTo(g.target) * 0.05;
-    let anim = false;
+    let anim = false, slow = false; // a looping effect; a gentle one, drawn fewer times a second
     o.theta += (g.theta - o.theta) * k; o.phi += (g.phi - o.phi) * k; o.radius += (g.radius - o.radius) * k; o.target.lerp(g.target, k);
     const sp = Math.sin(o.phi);
     this.cam.position.set(o.target.x + o.radius * sp * Math.sin(o.theta), o.target.y + o.radius * Math.cos(o.phi), o.target.z + o.radius * sp * Math.cos(o.theta));
@@ -2362,6 +2407,11 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       F.k = 0.45 + 0.55 * (1 - (this.day ?? 0.6)) + (this.mode === 'lights' ? 0.25 : 0);
       const r = tendFire(T, F, F.now ? dt : 0, CALM); mv += r.mv; if (r.alive && this._shown(F.rl)) anim = true; // not for one on another floor
     }
+    for (const G of this.gads || []) { // radiators, speakers, fans, a desk… (gadgetart.js); not those on another floor
+      if (!this._shown(G.A.g)) continue;
+      const r = G.A.step(G.S, tt, dt); mv += r.mv; if (r.alive) anim = true; if (r.slow) slow = true;
+      if (r.cast) { this.renderer.shadowMap.needsUpdate = true; for (const { o, y } of G.ride || []) o.position.y = y + G.A.now - N0(G.f.h, 0.72); for (const { P, y } of G.tags || []) P.y = y + G.A.now - N0(G.f.h, 0.72); }
+    }
     for (const K of this.cars || []) { // a car arriving drives into its bay from behind; one leaving drives off forwards
       if (K.c == null) { K.c = K.t; K.g.visible = !!K.t; K.slide = 0; } // the first state: no animation
       else if (K.t !== K.c) { K.c = K.t; K.slide = K.t ? 3.5 : 0; K.g.visible = true; }
@@ -2406,7 +2456,7 @@ vec4 rlAt( int i ) { return texelFetch( rlTex, ivec2( i % 256, i / 256 ), 0 ); }
       P.glow.material.opacity = P.t === 1 ? 0.25 : 0; if (P.t === 1) anim = true;
     }
     if (this.tvOn || this.stairDots.some(s => s.on) || this.mode === 'presence') anim = true;
-    const slow = this._xmasFrame(dt, tt); // Christmas: twinkling lights (a slow effect: see slowDt)
+    if (this._xmasFrame(dt, tt)) slow = true; // Christmas: twinkling lights (a slow effect: see slowDt)
     this._busy = mv > 0.002; this._anim = anim; this._animSlow = slow;
     for (const s of this.stairDots) { s.m.material.opacity = s.on ? 0.6 + 0.4 * Math.sin(tt * 6) : 0.12; s.m.scale.setScalar(s.on ? 1.6 : 1); }
 

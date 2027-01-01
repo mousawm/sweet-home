@@ -1105,7 +1105,7 @@ try {
     const R = card.shadowRoot, out = {}, c0 = card._config, h0 = window.hassObj, H = 3600e3, q = s => R.querySelector(s), txt = s => (q(s)?.textContent || '').replace(/\s+/g, ' ');
     const until = async f => { for (let i = 0; i < 60 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); };
     // 4 kWh in two hours, 2, 40 and 400 days ago
-    const h = Math.floor(Date.now() / H) * H, at = [2, 40, 400].flatMap(d => [h - d * 24 * H, h - d * 24 * H + H]), asked = [];
+    const h = Math.floor(Date.now() / H) * H, at = [400, 40, 2].flatMap(d => [h - d * 24 * H, h - d * 24 * H + H]), asked = []; // (oldest first, as Home Assistant sends them)
     const callWS = async m => {
       if (m.type === 'energy/get_prefs') return { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.g', number_energy_price: 0.5 }], flow_to: [] }], device_consumption: [] };
       if (m.type !== 'recorder/statistics_during_period') return h0.callWS(m);
@@ -1651,17 +1651,18 @@ try {
     const pr0 = card._eprefs, st0 = card._stats;
     card._eprefs = { energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.gi' }], flow_to: [{ stat_energy_to: 'sensor.go' }] },
       { type: 'solar', stat_energy_from: 'sensor.pv1', stat_rate: 'sensor.pv1_w' }, { type: 'solar', stat_energy_from: 'sensor.pv2', stat_rate: 'sensor.pv2_w' }, { type: 'solar', stat_energy_from: 'sensor.pv3', stat_rate: 'sensor.pv3_w' }] };
+    const hr = Math.max(0, Math.min(10, new Date().getHours() - 1)); // an hour of today that is over, whatever the time
     const day0 = new Date(); day0.setHours(0, 0, 0, 0); const asked = [];
     card._stats = async m => { asked.push(m.statistic_ids); const v = { 'sensor.gi': 0.5, 'sensor.go': 0.1, 'sensor.pv1': 0, 'sensor.pv2': 1, 'sensor.pv3': 0.5 };
-      return Object.fromEntries(m.statistic_ids.map(id => [id, [{ start: +day0 + 3600e3 * 10, change: m.period === '5minute' ? v[id] / 12 : v[id] }]])); };
+      return Object.fromEntries(m.statistic_ids.map(id => [id, [{ start: +day0 + 3600e3 * hr, change: m.period === '5minute' ? v[id] / 12 : v[id] }]])); };
     const R = { s: day0, e: new Date(+day0 + 864e5), n: 24, period: 'hour', idx: t => t.getHours() };
     await card._ehLoad('t1', R); const d = card._ehCache.t1;
-    out.hist = d?.so?.[10] === 1.5 && d.soTop === 'sensor.pv2' && asked[0].includes('sensor.pv3');
-    await card._loadHistory(); out.chart = Math.round(card._hist?.solar?.[120] ?? -1) === 1500;
+    out.hist = d?.so?.[hr] === 1.5 && d.soTop === 'sensor.pv2' && asked[0].includes('sensor.pv3');
+    await card._loadHistory(); out.chart = Math.round(card._hist?.solar?.[hr * 12] ?? -1) === 1500;
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: { ...(cfg0.panels?.energy || {}), solar_energy: 'sensor.total' } } }); await settle();
     card._eprefs = { energy_sources: [{ type: 'solar', stat_energy_from: 'sensor.pv1' }] };
-    card._stats = async m => { asked.push(m.statistic_ids); return Object.fromEntries(m.statistic_ids.map(id => [id, [{ start: +day0 + 3600e3 * 10, change: id === 'sensor.total' ? 2 : 0 }]])); };
-    await card._ehLoad('t2', R); out.own = card._ehCache.t2?.so?.[10] === 2 && !asked.at(-1).includes('sensor.pv1');
+    card._stats = async m => { asked.push(m.statistic_ids); return Object.fromEntries(m.statistic_ids.map(id => [id, [{ start: +day0 + 3600e3 * hr, change: id === 'sensor.total' ? 2 : 0 }]])); };
+    await card._ehLoad('t2', R); out.own = card._ehCache.t2?.so?.[hr] === 2 && !asked.at(-1).includes('sensor.pv1');
     // live power: the solar power sensors added up
     const ws0 = h.callWS, prefs = { energy_sources: ['pv1', 'pv2', 'pv3'].map(k => ({ type: 'solar', stat_energy_from: `sensor.${k}`, stat_rate: `sensor.${k}_w` })) };
     card.setConfig({ ...cfg0, panels: { ...(cfg0.panels || {}), energy: {} } }); await settle();
@@ -1962,6 +1963,154 @@ try {
     return Object.values(out).every(x => x === true) || JSON.stringify(out);
   }); check('fireplaces: flames, their light, colors, embers and lamp follow the settings in 3D and on the card; lighting one asks twice', r === true, r); }
   check('no page errors (fireplaces)', !p.errors.length, p.errors.join(' | '));
+  // radiators, fans, speakers, desks, computers…: the pieces follow their device in 3D and on their own card; idle ones move nothing
+  p = await open('?config=demo');
+  { const r = await p.evaluate(async () => {
+    const base = window.hassObj, out = {}, calls = (window.calls = []), dev = (id, name) => ({ id, name, area_id: 'den', manufacturer: 'Made-up', model: 'One' });
+    const S0 = { 'climate.den': ['heat', { friendly_name: 'Den Thermostat', hvac_modes: ['heat', 'off'], min_temp: 7, max_temp: 30, target_temp_step: 0.5, temperature: 22, current_temperature: 20.4 }, 'th'], 'climate.trv': ['heat', { friendly_name: 'Den Radiator', hvac_modes: ['heat', 'off'], temperature: 22, current_temperature: 20.4 }, 'trv'], 'sensor.trv_valve_position': ['60', { friendly_name: 'Valve', unit_of_measurement: '%' }, 'trv'],
+      'fan.stand': ['on', { friendly_name: 'Stand Fan', percentage: 50, percentage_step: 10, oscillating: false, supported_features: 3 }, 'fan'], 'media_player.tower': ['playing', { friendly_name: 'Tower', device_class: 'speaker', volume_level: 0.4, media_title: 'Evening Lights', supported_features: 16 | 32 }, 'sp'],
+      'number.desk_height': ['73', { friendly_name: 'Desk Height', min: 62, max: 128, step: 1, unit_of_measurement: 'cm' }, 'desk'], 'button.desk_stand': ['unknown', { friendly_name: 'Desk Stand' }, 'desk'], 'switch.pc': ['on', { friendly_name: 'PC' }, 'pc'], 'sensor.pc_cpu_usage': ['34', { friendly_name: 'PC CPU', unit_of_measurement: '%' }, 'pc'],
+      'sensor.printer_print_status': ['running', { friendly_name: 'Printer Status' }, 'pr'], 'sensor.printer_print_progress': ['64', { friendly_name: 'Printer Progress', unit_of_measurement: '%' }, 'pr'], 'button.printer_stop': ['unknown', { friendly_name: 'Printer Stop' }, 'pr'], 'button.printer_pause': ['unknown', { friendly_name: 'Printer Pause' }, 'pr'],
+      'binary_sensor.bed_l': ['on', { friendly_name: 'Bed Left', device_class: 'occupancy' }], 'binary_sensor.bed_r': ['off', { friendly_name: 'Bed Right', device_class: 'occupancy' }], 'fan.extractor': ['off', { friendly_name: 'Extractor', percentage: 0, supported_features: 1 }, 'ex'] };
+    const mk = (over = {}) => { const L = Object.entries(S0).map(([id, [state, attributes, d]]) => { const o = over[id], v = o == null ? {} : typeof o === 'object' ? o : { state: String(o) }; return [id, { entity_id: id, state: v.state ?? state, attributes: { ...attributes, ...v.attributes }, last_changed: '2026-01-01T00:00:00Z', last_updated: '' }, d]; });
+      return { ...base, states: { ...base.states, ...Object.fromEntries(L.map(([id, s]) => [id, s])) }, entities: { ...base.entities, ...Object.fromEntries(L.map(([id, , d]) => [id, { entity_id: id, area_id: 'den', device_id: d, platform: 'x' }])) }, devices: { ...base.devices, ...Object.fromEntries([['th', 'Den Thermostat'], ['trv', 'Den Radiator'], ['fan', 'Stand Fan'], ['sp', 'Tower'], ['desk', 'Standing Desk'], ['pc', 'Gaming PC'], ['pr', '3D Printer'], ['ex', 'Extractor']].map(([k, n]) => [k, dev(k, n)])) }, areas: { ...base.areas, den: { area_id: 'den', name: 'Den', floor_id: null } } }; };
+    const at = (type, x, z, entity, o) => ({ type, x, z, facing: 's', entity, ...o });
+    card.setConfig({ ...card._config, christmas: 'off', house: { rooms: [{ name: 'Den', area: 'den', rects: [[0, 0, 12, 5]], furniture: [at('thermostat', 1, 0.1, 'climate.den'), at('radiator', 2.5, 0.2, 'climate.trv'), at('pedestal', 4, 0.5, 'fan.stand'), at('speaker', 5, 0.3, 'media_player.tower'), at('desk', 7, 0.5, 'number.desk_height', { w: 1.6 }), at('pc', 8.3, 0.4, 'switch.pc'), at('printer', 9.5, 0.4, 'sensor.printer_print_progress'), at('extractor', 11, 0.1, 'fan.extractor'), { type: 'bed', x: 3, z: 3.4, width: 1.8, head: 'n', left: 'binary_sensor.bed_l', right: 'binary_sensor.bed_r' }] }] } });
+    card.hass = mk(); await settle();
+    const G = i => card._three.gads.find(g => g.f.idx === i), R = card.shadowRoot, sheet = () => R.querySelector('#sheet .sheet'), q = x => sheet()?.querySelector(x), txt = () => sheet()?.textContent || '', last = () => JSON.stringify(calls[calls.length - 1] || null), show = async i => { card._closeSheet(); card._selectFurn(i); await settle(); };
+    out.built = card._three.gads.length === 9 && G(0).S.action === 'heating' && G(1).S.valve === 60 && G(2).S.on && G(3).S.vol === 40 && G(5).S.load === 34 && G(6).S.p === 64 && !G(7).S.on && G(8).S.isLeft && !G(8).S.isRight;
+    // what is on moves; the same pieces switched off come to rest
+    const moves = i => { const g = G(i), a = g.A.step(g.S, performance.now() / 1000, 0.05); return !!(a.mv > 0.002 || a.alive || a.slow); }, rest = i => until(() => !moves(i));
+    out.moves = moves(2) && moves(3); 
+    card.hass = mk({ 'climate.den': 'off', 'climate.trv': 'off', 'sensor.trv_valve_position': 0, 'fan.stand': 'off', 'media_player.tower': 'idle', 'number.desk_height': 112, 'switch.pc': 'off', 'sensor.printer_print_status': 'idle', 'binary_sensor.bed_l': 'off' }); await settle();
+    out.followed = !G(1).S.on && !G(2).S.on && G(4).S.h === 1.12 && !G(5).S.on && G(6).S.p === 0 && !G(8).S.on;
+    for (const i of [0, 1, 2, 3, 4, 5, 6, 7]) { const ok = await rest(i); if (!ok) out['rest' + i] = G(i).f.type + ' still moves'; }
+    // an extractor in an outside wall: its blades turn on both sides, the air comes in from the room and leaves outside
+    { const g = G(7), pts = () => { const l = []; g.A.g.traverse(o => { if (o.isPoints) l.push(o); }); return l; }, run = on => { for (let i = 0; i < 40; i++) g.A.step({ ...g.S, on, speed: 60 }, i / 20, 0.05); }; run(true); const P = pts(), z = o => { const a = o.geometry.attributes.position; return a.getZ(0) + (o.parent === g.A.g ? 0 : o.parent.position.z); };
+      out.exhaust = g.f.mount?.out > 0.2 && P.length === 2 && P.every(o => o.visible) && z(P[0]) > -0.1 && z(P[1]) < -g.f.mount.out || JSON.stringify([g.f.mount, P.map(o => [o.visible, z(o)])]); run(false); run(false); out.exhaustOff = P.every(o => !o.visible); }
+    // the badges say their value on a wide view; on a phone only their icon, until their room is open
+    card.hass = mk(); await settle(); { const vp = R.querySelector('#viewport'), tag = i => card._three.fpieces.find(P => P.idx === i)?.el.textContent.trim(), wide = async w => { Object.defineProperty(vp, 'clientWidth', { configurable: true, get: () => w }); card._three.sync(); await settle(); };
+      await wide(1000); out.tagWide = [tag(0), tag(6), tag(8), tag(5)].join(); await wide(380); out.tagPhone = [tag(0), tag(6), tag(8)].join(); card._select('den'); await settle(); card._three.sync(); out.tagOpen = tag(6); delete vp.clientWidth; await settle(); out.tags = out.tagWide === '20.4°,64%,1 in bed,' && out.tagPhone === ',,' && out.tagOpen === '64%' || JSON.stringify([out.tagWide, out.tagPhone, out.tagOpen]); delete out.tagWide; delete out.tagPhone; delete out.tagOpen; }
+    // the thermostat's card: the dial, + and −, dragging the ring; one call each
+    card.hass = mk(); await settle(); await show(0); out.dial = !!q('svg.dial') && /Heating to/.test(txt()) && /22°/.test(txt()) && /Now 20\.4°/.test(txt()) && /Valve 60%/.test(txt());
+    let n = calls.length; q('.dialrow [data-d="1"]').click(); await settle(); out.plus = /22\.5°/.test(txt()) && await until(() => calls.length > n) && /"climate","set_temperature".*"temperature":22\.5/.test(last());
+    { const hit = q('[data-dial]'), b = q('svg.dial').getBoundingClientRect(), k = b.width / 260, ev = (t, x, y) => hit.dispatchEvent(new PointerEvent(t, { bubbles: true, composed: true, pointerId: 1, button: 0, clientX: b.left + x * k, clientY: b.top + y * k })); n = calls.length; ev('pointerdown', 130, 26); ev('pointermove', 130, 26); out.dragShows = /18\.5°/.test(q('svg.dial').textContent); const before = calls.length === n; q('svg.dial').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true, pointerId: 1 })); out.drag = before && await until(() => calls.length > n) && calls.length === n + 1 && /"temperature":18\.5/.test(last()); }
+    // a fan: speed, swing; a speaker: pause, volume; a desk: stand, height
+    await show(2); out.fan = /Speed 50%/.test(txt()) && !!q('[data-pct="fan.stand"]'); q('[data-op="osc"]').click(); out.swing = /"fan","oscillate".*"oscillating":true/.test(last());
+    await show(3); out.speaker = /Evening Lights/.test(txt()) && !!q('[data-svc="media_next_track"]'); q('[data-svc="media_play_pause"]').click(); out.pause = /"media_player","media_play_pause".*media_player\.tower/.test(last()); const v = q('[data-vol]'); v.value = 60; v.dispatchEvent(new Event('change', { bubbles: true })); out.vol = /"volume_set".*0\.6/.test(last());
+    await show(4); out.desk = /73 cm/.test(txt()) && /Sitting/.test(txt()); q('[data-id="button.desk_stand"]').click(); out.stand = /"button","press".*button\.desk_stand/.test(last()); const h = q('[data-num="number.desk_height"]'); h.value = 100; h.dispatchEvent(new Event('change', { bubbles: true })); out.height = /"number","set_value".*"value":100/.test(last());
+    // switching a PC off and stopping a print ask twice; pausing does not
+    await show(5); n = calls.length; const off = () => q('[data-op="power"][data-id="switch.pc"]'); off().click(); out.pcAsks = calls.length === n; off().click(); out.pcOff = calls.length === n + 1 && /turn_off/.test(last());
+    await show(6); out.printer = /Printing/.test(txt()) && /64%/.test(txt()); n = calls.length; q('[data-id="button.printer_stop"]').click(); out.stopAsks = calls.length === n; q('[data-id="button.printer_stop"]').click(); out.stop = /button\.printer_stop/.test(last()); n = calls.length; q('[data-id="button.printer_pause"]').click(); out.pausePrint = calls.length === n + 1;
+    await show(8); out.bed = /1 in bed/.test(txt()) && /Left sideOccupied/.test(txt()) && /Right sideEmpty/.test(txt()); card._closeSheet();
+    // in the room's panel each has one row, under Appliances: the fan not under Devices too
+    card._select('den'); await settle(); R.querySelector('#drawer [data-act="dfold"][data-k="dena"]').click(); await settle(); const rows = [...R.querySelectorAll('#drawer .aprow')].map(x => x.textContent); out.rows = rows.length === 9 && rows.some(x => /Printing/.test(x)) && !R.querySelector('#drawer .lrow[data-id="fan.stand"], #drawer .mrow[data-act="more"][data-id="media_player.tower"]');
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('radiator, thermostat, fans, speaker, desk, PC, 3D printer, bed: they follow their device in 3D and on their card, and rest when it is off', r === true, r); }
+  // one channel of a Shelly 2.5 switches the fan; it is renamed with the room's pencil: the name shows wherever the fan or its device does
+  { const r = await p.evaluate(async () => {
+    const { brands } = await import('/test/brands.mjs'), B = brands(), base = window.hassObj, out = {}, R = card.shadowRoot, N = 'Shelly 2.5 master room', o = 'shelly_25_master_room', P = { device_class: 'power', unit_of_measurement: 'W' }, J = { device_class: 'energy', unit_of_measurement: 'kWh' }, t = '2026-01-01T00:00:00Z';
+    const L = [[`switch.${o}_fan`, 'on', `${N} Fan`, { device_class: 'outlet' }], [`switch.${o}`, 'off', N], [`sensor.${o}_power`, '0', `${N} Power`, P], [`sensor.${o}_energy`, '0', `${N} Energy`, J], [`sensor.${o}_fan_power`, '11.2', `${N} Fan power`, P], [`sensor.${o}_fan_energy`, '0.17', `${N} Fan energy`, J], ['binary_sensor.bath_occupancy', 'on', 'Bath occupancy', { device_class: 'occupancy' }, null], ['lock.bath', 'locked', 'Bath lock', {}, 'lk'], ['sensor.bath_lock_battery', '4', 'Bath lock Battery', { device_class: 'battery', unit_of_measurement: '%' }, 'lk']];
+    const mk = (over = {}) => ({ ...base, states: { ...base.states, ...B.states, ...Object.fromEntries(L.map(([id, state, friendly_name, at]) => [id, { entity_id: id, state: over[id] ?? state, attributes: { friendly_name, ...at }, last_changed: t, last_updated: t }])) }, entities: { ...base.entities, ...B.entities, ...Object.fromEntries(L.map(([id, , , , d]) => [id, { entity_id: id, area_id: 'bath', device_id: d === undefined ? 'sh' : d, platform: 'x' }])) },
+      devices: { ...base.devices, ...B.devices, sh: { id: 'sh', name: N, area_id: 'bath' }, lk: { id: 'lk', name: 'Bath lock', area_id: 'bath' }, sam_fridge: { ...B.devices.sam_fridge, area_id: 'bath' }, bosch_dw: { ...B.devices.bosch_dw, area_id: 'bath' } }, areas: { ...base.areas, bath: { area_id: 'bath', name: 'Bath' } } });
+    card._closeSheet?.(); const was = card._applyConfig; card._applyConfig = async c => { card.setConfig(c); return true; };
+    card.setConfig({ ...card._config, names: undefined, christmas: 'off', house: { rooms: [{ name: 'Bath', area: 'bath', rects: [[0, 0, 5, 4]], plugs: [`switch.${o}_fan`], motion: ['binary_sensor.bath_occupancy'], furniture: [{ type: 'extractor', x: 2, z: 0.1, facing: 's', entity: `switch.${o}_fan` }] }] } });
+    card.hass = mk(); await settle(); await until(() => card._three?.gads?.length === 1); card.editMode = true; card._select('bath'); await settle();
+    const D = () => R.querySelector('#drawer'), row = k => D().querySelector(`.aprow[data-k="${k}"]`), inp = id => D().querySelector(`[data-rename="${id}"]`), pencil = () => D().querySelector('[data-act=names]').click(), set = (id, v) => { const i = inp(id); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); };
+    out.on = card._three.gads[0].S.on && /Extractor fan.*Drawing air out/.test(row('ap:0')?.textContent || '') || row('ap:0')?.textContent; out.once = !D().querySelector(`.lrow[data-id="switch.${o}_fan"]`);
+    pencil(); await settle(); out.sheet = inp(`switch.${o}_fan`)?.value === 'Extractor fan' && inp('sam_fridge')?.value === 'Family Hub' && inp('sensor.bosch_dw_betriebszustand')?.value === 'Geschirrspüler' || [...D().querySelectorAll('[data-rename]')].map(i => i.dataset.rename + '=' + i.value).join();
+    set(`switch.${o}_fan`, 'Fan'); set('sam_fridge', 'Big fridge'); set('sensor.bosch_dw_betriebszustand', 'Dishes'); set('binary_sensor.bath_occupancy', 'Shower occupancy'); set('lock.bath', 'Bath door'); pencil();
+    out.saved = JSON.stringify(card._config.house.rooms[0].names) === JSON.stringify({ [`switch.${o}_fan`]: 'Fan', sam_fridge: 'Big fridge', 'sensor.bosch_dw_betriebszustand': 'Dishes', 'binary_sensor.bath_occupancy': 'Shower occupancy', 'lock.bath': 'Bath door' }) || JSON.stringify(card._config.house.rooms[0].names);
+    await until(() => /Dishes/.test(D()?.textContent || '')); await settle(); const names = [...D().querySelectorAll('.aprow > span')].map(x => x.textContent); out.rows = names.join() === 'Fan,Big fridge,Dishes' || names.join(); out.typed = /Shower occupancy/.test(D().textContent);
+    card._three.sync(); out.badge = card._three.fpieces[0].el.title === 'Fan' || card._three.fpieces[0].el.title;
+    card._openInfo('ap:0'); await settle(); { const x = R.querySelector('#sheet').textContent; out.card = /^\s*Fan/.test(x) && /11\.2/.test(x) && !/Family|Extractor fan/.test(x) || x; } card._closeSheet();
+    // offline and low batteries: the fan alone by its name, the whole relay by its own; the lock by the name it was given
+    const att = async (over, re) => { card.hass = mk(over); card._setTab('system'); const x = () => R.querySelector('#alerts, #attention')?.textContent || R.textContent; return (await until(() => re.test(x()))) || x().slice(0, 900); };
+    out.offline = await att({ [`switch.${o}_fan`]: 'unavailable', 'lock.bath': 'unavailable' }, /Bath door.*Offline.*Fan(?=Shelly 2\.5 master room)/i);
+    out.relay = await att({ [`switch.${o}_fan`]: 'unavailable', [`switch.${o}`]: 'unavailable' }, /Shelly 2\.5 master room(?!.{0,9}Offline)(?=.{0,40}Fan)/i);
+    // cleared: back to what the row is without a name
+    card.hass = mk(); card._setTab('home'); card.editMode = true; card._select('bath'); await settle(); pencil(); await settle(); set(`switch.${o}_fan`, ''); pencil(); await until(() => /Extractor fan/.test(D()?.textContent || '')); out.cleared = !card._config.house.rooms[0].names[`switch.${o}_fan`] && /Extractor fan/.test(row('ap:0')?.textContent || '');
+    card.editMode = false; card._applyConfig = was; return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('a fan on one channel of a relay follows its own channel; renamed, its row, card, badge and alerts show that name; so do a fridge and a dishwasher', r === true, r); }
+  // a phone's status bar over the page (the Home Assistant app), in a made-up Home Assistant page whose top bar is hidden or shown: the tab bar sticks
+  // under it; the page reaches up behind it and hides what scrolls by; the app is told the card's color, and reads it here as the Android app does
+  { const r = await p.evaluate(async () => {
+    const out = {}, D = document.documentElement, H = card._hass._raw || card._hass, c0 = card._config, wait = ms => new Promise(r => setTimeout(r, ms)), frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const until = async (f, ms) => { for (const t = Date.now(); !f() && Date.now() - t < ms;) await wait(25); return !!f(); };
+    const mk = (tag, par, css = '') => { const e = document.createElement(tag); e.style.cssText = css; return par.appendChild(e); }, V = '--app-header-background-color', read = () => String(D.computedStyleMap().get(V)[0]).trim();
+    const meta = document.querySelector('meta[name=theme-color]') || Object.assign(document.head.appendChild(document.createElement('meta')), { name: 'theme-color', content: '#03a9f4' }), meta0 = meta.content;
+    D.style.setProperty(V, '#202126'); D.style.setProperty('--safe-area-inset-top', '40px');
+    const ha = mk('home-assistant', document.body), hS = ha.attachShadow({ mode: 'open' }), pan = mk('ha-panel-lovelace', mk('home-assistant-main', hS).attachShadow({ mode: 'open' })), root = mk('hui-root', pan.attachShadow({ mode: 'open' })), rS = root.attachShadow({ mode: 'open' });
+    rS.innerHTML = '<div class="header" style="position:fixed;top:0;left:0;right:0;height:96px;z-index:4"></div><div id="view" style="padding-top:96px"></div>'; const view = rS.getElementById('view');
+    const told = []; let app = null; const fireMessage = m => { if (m.type === 'theme-update') setTimeout(() => { told.push(app = read()); }, 0); };
+    const hass = { ...H, auth: { external: { fireMessage } } }, set = async o => { card.setConfig({ ...c0, appearance: 'dark', ...o }); card.hass = hass; await wait(60); };
+    view.appendChild(card); await set({}); const S = card.shadowRoot, tabs = () => Math.round(S.getElementById('tabs').getBoundingClientRect().top), sbar = () => S.querySelector('.sbar'), bar = () => card.hasAttribute('bar');
+    out.shown = !bar() && read() === '#202126' && !told.length && sbar().offsetHeight === 0; // Home Assistant's own top bar is there: all its own
+    await set({ kiosk: true }); await until(() => app, 3000); await frame();
+    out.dark = bar() && app === '#060a14' && meta.content === '#060a14'; out.reaches = Math.round(card.getBoundingClientRect().top) === 0 && Math.round(S.querySelector('.top').getBoundingClientRect().top) >= 54;
+    await settle(); S.querySelector('.app').style.minHeight = '3000px'; window.scrollTo(0, 600); await frame(); const b = sbar().getBoundingClientRect();
+    out.under = tabs() === 48; out.strip = Math.round(b.top) === 0 && b.height >= 40 && b.height <= 48 && getComputedStyle(sbar().parentNode).pointerEvents === 'none' && Math.round(S.querySelector('.sbpage').getBoundingClientRect().top) < -500;
+    let n = told.length; await set({ kiosk: true, appearance: 'light' }); await until(() => app === '#eef2f7', 3000); out.light = app === '#eef2f7' && told.length === n + 1;
+    // Home Assistant's theme changes: its color, then the card's again
+    D.style.setProperty(V, '#123456'); card.hass = { ...hass }; await until(() => told.length > n + 1, 3000); out.again = app === '#eef2f7' && read() === '#eef2f7';
+    // one of Home Assistant's dialogs: its color when it fills the screen, the card's under a dimmed backdrop and after it
+    const dlg = mk('div', hS, 'position:fixed;inset:0;z-index:9;background:#111111'), say = e => window.dispatchEvent(new Event(e));
+    say('show-dialog'); await until(() => app === '#111111', 3000); out.dialog = app === '#111111'; dlg.style.background = 'rgba(0,0,0,.4)'; say('show-dialog'); await until(() => app === '#eef2f7', 3000); out.backdrop = app === '#eef2f7'; dlg.remove(); say('dialog-closed');
+    // Refresh puts a new card in: no going back to Home Assistant's in between
+    n = told.length; const old = card, nu = new old.constructor(); nu.setConfig({ ...c0, appearance: 'light', kiosk: true }); nu.hass = hass; old.remove(); view.appendChild(nu); nu.hass = { ...hass }; await until(() => nu._built && nu.hasAttribute('bar'), 5000); await wait(600);
+    out.refresh = read() === '#eef2f7' && !told.slice(n).some(c => c !== '#eef2f7'); nu.remove(); await until(() => app === '#123456', 3000); out.gone = app === '#123456' && meta.content === meta0;
+    view.appendChild(old); await until(() => app === '#eef2f7', 3000); out.back = app === '#eef2f7'; await set({}); await until(() => app === '#123456', 3000); out.barBack = app === '#123456' && !bar();
+    window.scrollTo(0, 0); document.body.appendChild(old); ha.remove(); D.style.removeProperty(V); D.style.removeProperty('--safe-area-inset-top'); old.setConfig(c0); old.hass = H; await settle();
+    return Object.values(out).every(x => x === true) || JSON.stringify({ ...out, told, tabs: tabs() });
+  }); check('a phone\'s status bar: the tab bar stops under it, the page reaches up behind it, and the app draws its icons for the card\'s colors, a dialog\'s or Home Assistant\'s own', r === true, r); }
+  // a swipe (or a tap on a tab) from down the page: the next tab starts just under the tab bar, however tall the theme and the labels make it, and under a safety alert
+  { const r = await p.evaluate(async () => {
+    const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), app = R.querySelector('.app'), T = R.getElementById('tabs'), S = R.getElementById('safety'), was = ['theme', 'tablabels'].map(k => [k, card.getAttribute(k)]);
+    card._applyLook = () => {}; app.style.minHeight = '3000px'; // the looks are switched in place
+    const land = async () => { card._setTab('home'); window.scrollTo(0, 900); await wait(30); card._setTab('security', 'next'); await wait(520); return [...R.querySelectorAll('main .card')].find(x => x.offsetParent && x.offsetHeight > 20).getBoundingClientRect().top; };
+    for (const [theme, labels, pad] of [['carbon', 'auto', 0], ['frieren', 'stacked', 0], ['carbon', 'auto', 40]]) { // (pad: a taller bar, as with a large text size)
+      card.setAttribute('theme', theme); card.setAttribute('tablabels', labels); T.style.paddingBottom = pad ? `${pad}px` : ''; const top = await land(), gap = Math.round(top - T.getBoundingClientRect().bottom);
+      out[`${theme}${pad}`] = gap === 18 || `${gap} px under a bar of ${T.offsetHeight}`; }
+    T.style.paddingBottom = ''; const html = S.innerHTML; S.innerHTML = '<div style="height:50px">Smoke</div>'; const top = await land(), g = Math.round(top - S.getBoundingClientRect().bottom); out.alert = g >= 14 && g <= 24 || `${g} px under the alert`; S.innerHTML = html;
+    for (const [k, v] of was) if (v == null) card.removeAttribute(k); else card.setAttribute(k, v);
+    app.style.minHeight = ''; delete card._applyLook; card._setTab('home'); window.scrollTo(0, 0); await settle();
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('a swipe from down the page lands just under the tab bar, in a theme with a taller one too, and under a safety alert', r === true, r); }
+  // switched from the card: it shows at once, and goes back when Home Assistant refuses; a piece's row follows its whole device
+  { const r = await p.evaluate(async () => {
+    const out = {}, c0 = JSON.parse(JSON.stringify(card._config)), h0 = window.hassObj, wait = ms => new Promise(r => setTimeout(r, ms)), R = card.shadowRoot, old = new Date(Date.now() - 6e5).toISOString();
+    const states = { ...h0.states, 'switch.vent_plug': { entity_id: 'switch.vent_plug', state: 'on', attributes: { friendly_name: 'Vent plug' }, last_changed: old, last_updated: old }, 'sensor.vent_plug_power': { entity_id: 'sensor.vent_plug_power', state: '11', attributes: { friendly_name: 'Vent plug power', device_class: 'power', unit_of_measurement: 'W' }, last_changed: old, last_updated: old } };
+    let H = { ...h0, states, entities: { ...h0.entities, 'switch.vent_plug': { entity_id: 'switch.vent_plug', device_id: 'vp' }, 'sensor.vent_plug_power': { entity_id: 'sensor.vent_plug_power', device_id: 'vp' } }, devices: { ...h0.devices, vp: { id: 'vp', name: 'Vent plug' } } };
+    const tell = state => { H = { ...H, states: { ...H.states, 'switch.vent_plug': { ...H.states['switch.vent_plug'], state, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() } } }; card.hass = H; };
+    const open = async entities => { const c = JSON.parse(JSON.stringify(c0)); c.house.rooms[0].furniture = [{ type: 'extractor', x: 1, z: 0.1, entities }]; card.hass = H; card.setConfig(c); await settle(); card._select(card._model.furniture.find(f => f.type === 'extractor').room); await until(() => row()); };
+    const row = () => R.querySelector('#drawer .aprow[data-k^="ap:"]'), on = () => row().classList.contains('on') && row().querySelector('.pow').classList.contains('on'), D3 = () => card._three.gads[0].S.on;
+    await open(['switch.vent_plug']); out.starts = on() && D3();
+    let answer; card._callNow = (...a) => { (out.sent ||= []).push(a[1]); return new Promise(r => { answer = r; }); };
+    const tap = () => row().querySelector('.pow').click();
+    const t0 = performance.now(); tap(); await until(() => !on() && !D3(), 2000); out.offAtOnce = !on() && !D3() && H.states['switch.vent_plug'].state === 'on'; // (its last power reading still says 11 W)
+    answer(true); await wait(50); out.stays = !on(); out.soon = performance.now() - t0 < 2500 || Math.round(performance.now() - t0); tell('off'); await wait(500); out.reported = !on() && card._soon === null;
+    tap(); await until(() => on() && D3(), 2000); out.onAtOnce = on() && D3() && H.states['switch.vent_plug'].state === 'off'; answer(false); await until(() => !on() && !D3(), 2000); out.refused = !on() && !D3(); tell('on'); await wait(500); out.sent = JSON.stringify(out.sent) === '["turn_off","turn_on"]' && on();
+    // linked to its power reading: the switch of the same device is followed too
+    card._select(null); await wait(300); await open(['sensor.vent_plug_power']); out.sibling = on(); tell('off'); await wait(600); out.siblingOff = !on();
+    card._select(null); delete card._callNow; card.hass = h0; card.setConfig(c0); await settle();
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('a switch tapped on the card shows at once in its row and in 3D, and goes back when Home Assistant refuses; a piece follows its whole device', r === true, r); }
+  // Home Assistant's Refresh after the dashboard was saved: the card is taken off the page and a new one takes its 3D view
+  { const r = await p.evaluate(async () => {
+    const out = {}, IO = window.IntersectionObserver, told = []; window.IntersectionObserver = class extends IO { constructor(f, o) { super(f, o); this.tell = f; told.push(this); } };
+    card.setConfig({ ...card._config, title: 'Refresh' }); card._rebuild(false); await settle(); window.IntersectionObserver = IO;
+    const a = card, sc = a._three, io = told.find(x => x === sc.io), says = (...l) => { io.tell(l.map(isIntersecting => ({ isIntersecting }))); return sc.visible; };
+    out.last = says(false, true) === true && says(true, false) === false; // off and on the page again, told at once: how it is now counts
+    // renamed (the card saves its config), then Refresh
+    const conf = JSON.parse(JSON.stringify({ ...a._config, title: 'Refreshed' })), host = a.parentNode, next = a.nextSibling, hass = window.hassObj; let houses = 0; const init = a._init3d; a._init3d = function () { houses++; return init.call(this); };
+    a.preview = true; a.setConfig(conf); a.remove(); const b = new a.constructor(); b.setConfig(conf); b.preview = true; host.insertBefore(b, next); b.hass = hass; window.card = b; await until(() => b._three);
+    out.moved = b._three === sc && a._three === null; out.draws = sc.visible && sc.running && !sc.held || JSON.stringify([sc.visible, sc.running, sc.held]);
+    await new Promise(r => setTimeout(r, 900)); out.noSecondHouse = houses === 0 && a._rbLate === true && b._three === sc || JSON.stringify([houses, a._rbLate]);
+    // the first card put back on the page: built then, with what changed
+    b.remove(); host.insertBefore(a, next); window.card = a; await until(() => a._three && !a._rbLate); await settle(); out.back = a._built && a._config.title === 'Refreshed' && !!a._three && a._three.visible; a.preview = false; delete a._init3d;
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('Refresh of the dashboard: the 3D view goes to the new card and keeps drawing; the old card builds no house off the page', r === true, r); }
+  check('no page errors (new pieces)', !p.errors.length, p.errors.join(' | '));
   await p.close();
 
   // device cards: each brand's appliances (brands.mjs) in the room panel and in 3D, their cards and what is tapped on them
@@ -2334,7 +2483,7 @@ try {
   check('the furniture list opens on the room\'s group; a group and All (each piece once, under its group) can be picked', await p.evaluate(() => {
     const i = editor._config.house.rooms.findIndex(r => /kitchen/i.test(r.area || r.name || '')); if (i < 0) return 'no kitchen'; const was = editor._sel, q = s => [...editor.querySelectorAll(s)];
     editor._sel = i; editor._render(); const on = () => q('[data-palg].on').map(b => b.dataset.palg).join(), pals = () => q('[data-pal]').map(b => b.dataset.pal), out = { on: on(), first: pals().slice(0, 2).join() };
-    editor.querySelector('[data-palg=bath]').click(); out.bath = on() + ':' + pals()[0]; editor.querySelector('[data-palg=all]').click(); const all = pals(); out.all = all.length === new Set(all).size && all.length > 40 && q('.sh-pals .sh-esec').length === 5;
+    editor.querySelector('[data-palg=bath]').click(); out.bath = on() + ':' + pals()[0]; editor.querySelector('[data-palg=all]').click(); const all = pals(); out.all = all.length === new Set(all).size && all.length > 40 && q('.sh-pals .sh-esec').length === 6;
     editor._sel = was; editor._render(); out.back = on(); const ok = out.on === 'kitchen' && out.first === 'block,fridge' && out.bath === 'bath:toilet' && out.all && out.back === 'furniture'; return ok || JSON.stringify(out);
   }) === true);
   await p.evaluate(() => { const i = editor.querySelector('[data-palq]'); i.value = 'refrig'; i.dispatchEvent(new Event('input')); });
@@ -2449,6 +2598,17 @@ try {
     pick('fuel', 'stones'); pick('style', 'stove'); out.kept = f().fuel === 'stones' && f().w === 0.58; f().entity = 'switch.fire'; editor._render(); out.linked = !field('lit');
     editor._config = JSON.parse(keep); [editor._sel, editor._mode] = was; editor._fsel = null; editor._emit(); editor._render(); return Object.values(out).every(x => x === true) || JSON.stringify(out);
   }); check('a fireplace in the editor: its fields follow its type; what it burns is kept only when picked', r === true, r); }
+  // the new pieces in the editor: each can be put in a room and has its own fields; stairs change shape, a bed its sensors, a wall piece turns to the room
+  { const r = await p.evaluate(async () => {
+    const { GADGETS } = await import('/src/gadgets.js'), keep = JSON.stringify(editor._config), was = [editor._sel, editor._mode], out = {}; editor._sel = 0; editor._mode = 'furniture'; const room = () => editor._config.house.rooms[0], list = () => room().furniture; room().furniture = [];
+    const b = room().rects ? [Math.min(...room().rects.map(r => r[0])), Math.min(...room().rects.map(r => r[1])), Math.max(...room().rects.map(r => r[2])), Math.max(...room().rects.map(r => r[3]))] : [0, 0, 4, 4], cx = (b[0] + b[2]) / 2, field = n => editor.querySelector(`.sh-piece ha-form [name=${n}]`), pick = (n, v) => { const x = field(n); if (x.type === 'checkbox') x.checked = v; else x.value = v; x.dispatchEvent(new Event('change')); };
+    for (const t of GADGETS) { room().furniture = []; editor._fsel = null; editor._addPiece(0, t, cx, (b[1] + b[3]) / 2); editor._fsel = 0; editor._render(); const f = list()[0]; if (f?.type !== t || !editor.querySelector('.sh-piece ha-form') || !editor.querySelector('.sh-plan svg, svg.sh-plan, .sh-plan')) out[t] = 'not placed'; }
+    room().furniture = [{ type: 'speaker', x: cx, z: b[1] + 1 }]; editor._fsel = 0; editor._render(); out.tower = !!field('facing') && !field('y'); pick('style', 'smart'); out.smart = !field('facing') && !!field('y') && list()[0].style === 'smart';
+    room().furniture = [{ type: 'stairs', from: [b[0] + 0.2, b[1] + 0.2], to: [b[0] + 2.2, b[1] + 3.2], axis: 'z' }]; editor._fsel = 0; editor._render(); out.straight = !field('turn') && !!field('shape'); pick('shape', 'u'); out.u = list()[0].shape === 'u' && !!field('turn') && !!field('rail'); pick('turn', 'left'); pick('rail', 'glass'); out.left = list()[0].turn === 'left' && list()[0].rail === 'glass'; pick('shape', 'spiral'); out.spiral = list()[0].shape === 'spiral'; pick('shape', 'straight'); out.back = !['l', 'u', 'spiral'].includes(list()[0].shape) && !field('turn');
+    room().furniture = [{ type: 'bed', x: cx, z: b[1] + 1.2 }]; editor._fsel = 0; editor._render(); out.bed = !!field('left') && !!field('right') && !field('threshold');
+    room().furniture = [{ type: 'desk', x: cx, z: b[1] + 0.5 }]; editor._fsel = 0; editor._render(); out.desk = !!field('monitor') && !!field('h');
+    editor._config = JSON.parse(keep); [editor._sel, editor._mode] = was; editor._fsel = null; editor._emit(); editor._render(); return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('the new pieces in the editor: each is placed with its own fields; stairs change shape, a speaker its type', r === true, r); }
   { const r = await p.evaluate(async () => {
     // device cards: the option, and what a room's Devices and Furniture say about the appliances found
     const { brands } = await import('/test/brands.mjs'), B = brands(), h = window.hassObj, keep = JSON.stringify(editor._config), out = {};
@@ -4163,6 +4323,7 @@ try {
       const hass = attrs => ({ ...h, states: { ...h.states, [id]: { ...base, entity_id: id, attributes: { ...base.attributes, ...attrs } } },
         callWS: async m => m.type === 'update/release_notes' ? '## What is new\n- **Faster** start\n- <img src=x onerror=alert(1)>Fix\n[docs](https://example.com)' : h.callWS(m),
       });
+      const until = async f => { for (let i = 0; i < 80 && !f(); i++) await new Promise(r => setTimeout(r, 50)); };
       const origS = card._callNow; card._callNow = async (d, sv, data) => { calls.push([d, sv, data]); return true; };
       card._setTab('system'); card.hass = hass({}); card._rerender('alerts'); await new Promise(r => setTimeout(r, 300));
       card.shadowRoot.querySelector(`.acard [data-kind="upd:${id}"]`)?.click(); await new Promise(r => setTimeout(r, 300));
@@ -4177,12 +4338,12 @@ try {
         && sh().querySelector('.upmsg.warn span')?.textContent === 'Needs <b>firmware</b> 25.1';
       card._closeSheet(); card._updS = {}; card.hass = hass({});
       card.shadowRoot.querySelector(`.acard [data-kind="upd:${id}"]`)?.click(); await new Promise(r => setTimeout(r, 300));
-      sh().querySelector('.upgo').click(); await new Promise(r => setTimeout(r, 200));
+      sh().querySelector('.upgo').click(); await until(() => calls.length && sh()?.querySelector('.upprog .upbar.ind'));
       out.call = calls.some(c => c[0] === 'update' && c[1] === 'install' && c[2].entity_id === id);
       out.starting = !!sh()?.querySelector('.upprog .upbar.ind') && !sh()?.querySelector('.upgo');
-      card.hass = hass({ in_progress: true, update_percentage: 63 }); await new Promise(r => setTimeout(r, 300));
+      card.hass = hass({ in_progress: true, update_percentage: 63 }); await until(() => sh()?.querySelector('.upprog b')?.textContent.includes('63%'));
       out.pct = sh()?.querySelector('.upprog b')?.textContent.includes('63%') && sh()?.querySelector('.upprog .upbar>i')?.style.width === '63%';
-      card.hass = { ...hass({ installed_version: '1.1.0', in_progress: false }), states: { ...hass({}).states, [id]: { ...base, entity_id: id, state: 'off', attributes: { ...base.attributes, installed_version: '1.1.0', in_progress: false } } } }; await new Promise(r => setTimeout(r, 300));
+      card.hass = { ...hass({ installed_version: '1.1.0', in_progress: false }), states: { ...hass({}).states, [id]: { ...base, entity_id: id, state: 'off', attributes: { ...base.attributes, installed_version: '1.1.0', in_progress: false } } } }; await until(() => sh()?.querySelector('.upprog.ok'));
       out.done = !!sh()?.querySelector('.upprog.ok');
       card._closeSheet(); card._callNow = origS; card.hass = h; await new Promise(r => setTimeout(r, 300));
       return Object.values(out).every(Boolean) || JSON.stringify(out);

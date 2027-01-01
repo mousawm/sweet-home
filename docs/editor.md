@@ -75,7 +75,7 @@ The dashboard is generated for you until you take control of it:
         light, spots, LED strip, TV backlight), with or without colors. For an LED strip, pick the walls it runs along and
         whether it stops where a wall is missing. A list shows devices that are in no room yet.
       - **Furniture**: find a piece by name with the search box (other words work too: *fridge*, *couch*, *hob*), or in
-        its group: Furniture, Kitchen & appliances, Bathroom & laundry, Lights & devices, Garden & car. A room starts on its own
+        its group: Furniture, Kitchen & appliances, Bathroom & laundry, Heating & air, Lights & devices, Garden & car. A room starts on its own
         group. Pick the piece, then tap the plan to place it. Small appliances (a kettle, a coffee machine, a cooktop) put on a
         counter stand on it, and a dryer put over a washing machine stands on top of it. Drag to move, use the corner dot to resize, and
         **Turn** to rotate. Link a piece to one or more entities, such as a lamp to its light or a bed to the bedside

@@ -9,7 +9,7 @@ import INTER_TR from './fonts/inter-turkish-wght-normal.woff2'; // …and its Tu
 import { buildModel, cleanConfig, movePiece, tabLabels, tabBadge, ownCardIds, tabCards, cardsOff } from './model.js';
 import { t as tr, setLang, loadLang, lang, isRTL, uiLang } from './i18n.js';
 import { gfxOf, REST } from './gfx.js';
-import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
+import { VERSION, setLiteGL, MODEL, E, ROOMS, ROOM, DOOR_INFO, FURN, useModel, RN_SECS, TAB_SECS, CARD_ORDER, tc, tcut, ago, agoShort, esc, ic, clamp, BAD, FAHR, tempRGB, rgb, morph, COLORS, COARSE, pumpTime, WHITES, PICK, pretty, devType, devGet, devSet, SHARED, dropShared, SMART, btnIcon, cleanLabel, domIcon, ALL_TABS, wxName, WEATHER_ICON, acIcon, HVAC_ICON, setFahr, setShared, setSmart, bidi, lightCss } from './core.js';
 import { dashNames } from './names.js';
 import { HouseScene } from './scene.js';
 import { CSS } from './styles.js';
@@ -24,16 +24,19 @@ import { ZigbeePanels } from './panels/zigbee.js';
 import { AccessPanels } from './panels/access.js';
 import { TimelinePanels } from './panels/timeline.js';
 import { KioskPanels } from './panels/kiosk.js';
+import { StatusBarPanels } from './panels/statusbar.js';
 import { CalendarPanels } from './panels/calendar.js';
 import { CarPanels } from './panels/car.js';
 import { StartViewPanels } from './panels/startview.js';
 import { DevicePanels } from './panels/device.js';
 import { FirePanels } from './panels/fireplace.js';
+import { GadgetPanels } from './panels/gadget.js';
 import { tabsHiddenFor } from './usertabs.js';
 import { SafetyPanels } from './panels/safety.js';
 import { ReplayPanels } from './panels/replay.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
+import { asked, toCome, soonState, WAIT } from './soon.js';
 import { xmasOn, xmasCss } from './christmas.js';
 import { pickDay, pickedRange, pickMonth, stepMonth, parseYmd } from './daterange.js';
 import { HA_THEME, HA_COLORS, HA_RAW, HA_OUT, haTheme, haThemeCss, cardModCss, haInline } from './hatheme.js';
@@ -83,8 +86,14 @@ export class SweetHomeCard extends HTMLElement {
     loadThree().catch(() => {}); loadLang(this._config.language || document.documentElement.lang); // asked for early: both are needed as soon as Home Assistant's states are here
     if (!this._built || prev === this._cfgJSON) return;
     this._softNext = (this._softNext ?? true) && prevHouse === this._houseJSON; // soft only if no change in the batch touched the house
-    clearTimeout(this._rbT);
-    this._rbT = setTimeout(() => { this._rbT = null; const soft = this._softNext; this._softNext = null; this._rebuild(soft); }, this._softNext ? 250 : 600);
+    clearTimeout(this._rbT); this._rbLate = false;
+    this._rbT = setTimeout(() => this._rbRun(), this._softNext ? 250 : 600);
+  }
+  // …unless the card was taken off the page meanwhile (Home Assistant's Refresh puts a new one in its place): a house built for it
+  // would never be seen, and would slow down the new one. If it does come back, it is built then
+  _rbRun() {
+    this._rbT = null; if (!this.isConnected) { this._rbLate = true; return; }
+    const soft = this._softNext; this._softNext = null; this._rebuild(soft);
   }
   getCardSize() { return 20; }
   // Renaming devices and moving furniture are for editing the dashboard: their buttons show only while it is in edit
@@ -162,7 +171,7 @@ export class SweetHomeCard extends HTMLElement {
   }
   // a new config (card editor): throw the old house away and build again
   _rebuild(soft = false) {
-    clearTimeout(this._rbT); this._rbT = null;
+    clearTimeout(this._rbT); this._rbT = null; this._rbLate = false;
     const T3 = this._three;
     if (soft && T3 && this.$('viewport')) this._keep3d = { scene: T3, vp: this.$('viewport') }; // moved into the new page as it is
     else {
@@ -201,7 +210,11 @@ export class SweetHomeCard extends HTMLElement {
       this._nameCfg = this._config; this._nameCache = new WeakMap();
       this._nameMap = dashNames(this._config);
     }
-    const map = this._nameMap, ids = Object.keys(map); if (!h || !ids.length) return h;
+    if (h && this._soon) { // what was just switched from the card, and isn't reported yet
+      for (const id of Object.keys(this._soon)) if (!toCome(this._soon[id], h.states?.[id], Date.now())) delete this._soon[id];
+      if (!Object.keys(this._soon).length) this._soon = null;
+    }
+    const map = this._nameMap, ids = Object.keys(map), soon = Object.entries(this._soon || {}); if (!h || (!ids.length && !soon.length)) return h;
     // the states with these names in: a copy of every state in Home Assistant (thousands in a big home), so it is made only when
     // the card reads them. Home Assistant sends many changes between two redraws, and most of these are never read
     const cache = this._nameCache; let states = null;
@@ -213,6 +226,7 @@ export class SweetHomeCard extends HTMLElement {
         if (!c) { c = { ...st, attributes: { ...st.attributes, friendly_name: map[id] } }; cache.set(st, c); }
         all[id] = c;
       }
+      for (const [id, S] of soon) { const st = all[id]; if (!st) continue; if (S.of !== st) { S.of = st; S.st = soonState(st, S); } all[id] = S.st; }
       return all;
     };
     return Object.create(h, { _raw: { value: h, writable: true, enumerable: true, configurable: true }, states: { get: () => (states ||= named()), set: v => { states = v; }, enumerable: true, configurable: true } });
@@ -228,6 +242,7 @@ export class SweetHomeCard extends HTMLElement {
     this._applyLook();
     this._syncEditing();
     this._kiosk(); // kiosk mode (an entity can turn it on or off; another user can sign in on this tablet)
+    this._barSync(); // the phone's status bar in the card's colors
     this._syncUserViews(h); // My view's copy in Home Assistant (this person's), read once
     setLang(this._lang()); this._lng = lang();
     if (this._waitFiles()) return;
@@ -271,6 +286,7 @@ export class SweetHomeCard extends HTMLElement {
   connectedCallback() {
     this._syncEditing(); setTimeout(() => this._syncEditing(), 300); // the edit-mode wrappers can arrive just after
     this._kioskTries = 0; this._kiosk(); setTimeout(() => this._kiosk(), 300); // kiosk mode: Home Assistant's bars
+    this._barOn(); // the phone's status bar
     if (this._config?.theme === HA_THEME) this._applyLook(); // the Home Assistant theme: its colours, read now that the card is on the page
     this._clockT = setInterval(() => this._tick(), 1000);
     this._camT = setInterval(() => this._refreshCams(), 4000);
@@ -289,10 +305,12 @@ export class SweetHomeCard extends HTMLElement {
     if (this._three) { this._three.resume(); this._glCheck(); }
     else if (this._gaveAway && SHARED?.owner === this) { this._gaveAway = false; this._adoptShared(); }
     else if (this._gaveAway && this._built) { this._gaveAway = false; this._rebuild(false); } // its 3D view was handed over and is gone: build it again
+    if (this._rbLate) { this._rbLate = false; this._rbT = setTimeout(() => this._rbRun(), 0); } // changed while it was off the page
   }
   disconnectedCallback() {
     this._rpStop();
     this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
+    this._barOff(); // and its colors behind the phone's status bar
     if (this._edH) window.removeEventListener('sweet-home-editor', this._edH);
     this._three?.hold?.(false);
     if (this._popKey) { window.removeEventListener('keydown', this._popKey); this._popKey = null; }
@@ -360,10 +378,25 @@ export class SweetHomeCard extends HTMLElement {
 
   // resolves true on success, false on failure (and shows the error)
   // every control of the card goes through here: a view-only user (panels/access.js) is asked for the PIN, or told no
-  call(domain, service, data) {
+  // `flip`: a tap that switches it on or off, shown at once (see _flip)
+  call(domain, service, data, flip) {
     const k = this._viewKind(domain, service, data), ids = [].concat(data?.entity_id || []);
-    if (!this._mayAct(k, ids)) return this._gate(k, () => this._callNow(domain, service, data), ids).then(r => { if (r === false) this._rerender(); return r; }); // a slider moved back
-    return this._callNow(domain, service, data);
+    const go = () => (flip ? this._flip(domain, service, data, ids) : this._callNow(domain, service, data));
+    if (!this._mayAct(k, ids)) return this._gate(k, go, ids).then(r => { if (r === false) this._rerender(); return r; }); // a slider moved back
+    return go();
+  }
+  // Switched on or off from the card: it shows so at once, until Home Assistant reports it, or for a few seconds (soon.js)
+  _flip(domain, service, data, ids) {
+    const raw = (this._hass._raw || this._hass).states, at = Date.now(), mine = {};
+    for (const [id, want] of asked(service, ids, this._hass.states)) mine[id] = { want, was: raw[id].state, at: new Date(at).toISOString(), until: at + WAIT.call };
+    Object.assign(this._soon ||= {}, mine);
+    const r = this._callNow(domain, service, data); this._soonShow();
+    return r.then(ok => { for (const S of Object.values(mine)) S.until = ok === false ? 0 : Math.min(S.until, Date.now() + WAIT.after); this._soonShow(); return ok; });
+  }
+  _soonShow() {
+    clearTimeout(this._soonT); if (!this._hass) return;
+    clearTimeout(this._updT); this._updT = null; this._updAt = 0; this.hass = this._hass; // drawn on the next frame, not with the next batch of changes
+    const l = Object.values(this._soon || {}).map(S => S.until); if (l.length) this._soonT = setTimeout(() => this._soonShow(), Math.max(20, Math.min(...l) - Date.now() + 20));
   }
   _callNow(domain, service, data) {
     return this._hass.callService(domain, service, data).then(() => true, e => { this.haptic('failure'); this._toast(e?.message || 'That action failed', true); return false; });
@@ -502,6 +535,7 @@ export class SweetHomeCard extends HTMLElement {
       <footer class="foot">Sweet Home · v${VERSION}</footer>
     </div>${this._solo ? '</ha-card>' : ''}
     ${this._solo ? `<div class="rpop" id="rpop" data-act="roomclose" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}"><aside class="drawer" id="drawer" role="dialog" aria-modal="true"></aside></div>` : ''}
+    ${this._solo ? '' : '<div class="sbw" aria-hidden="true"><div class="sbar"><div class="sbpage"><div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div></div></div></div>'}
     <div class="sheet-bg" id="sheet" data-act="sheetclose" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}"></div>
     <div class="toast" id="toast" role="status" aria-live="polite" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}"></div>`;
     if (this._solo) { // Sweet Home 3D: only the 3D view; `height` sets it outside a sections grid
@@ -524,7 +558,7 @@ export class SweetHomeCard extends HTMLElement {
     if (!this._wired) {
     this._wired = true;
     this._longPress();
-    this._spkInput();
+    this._spkInput(); this._gadInput();
     this.shadowRoot.addEventListener('click', e => this._onClick(e));
     this.shadowRoot.addEventListener('pointerdown', e => { this._viewSrc(e.target); this._voTouch(); this._svTouch(); }, true); // view only: where the tap was; each tap keeps it unlocked
     this.shadowRoot.addEventListener('keydown', e => this._viewSrc(e.target), true);
@@ -566,7 +600,7 @@ export class SweetHomeCard extends HTMLElement {
       { el: $('security'), deps: all(E.alarm, E.locks.map(l => l.id), E.doors.map(d => d.id), E.entrances.flatMap(g => [g.id, ...(g.sensors || [])])), render: () => this._rSecurity() },
       { el: $('climate'), deps: all(acEnts, roomEnts), render: () => this._rClimate() },
       { el: $('modes'), deps: all(E.modes.map(m => m[0]), kioskTile(this._config?.kiosk)), render: () => this._rModes() },
-      { el: $('drawer'), deps: all(roomEnts, acEnts, E.media.tv), render: () => this._rDrawer() },
+      { el: $('drawer'), deps: all(roomEnts, acEnts, E.media.tv, this._apDeps()), render: () => this._rDrawer() },
       { el: $('tvlight'), deps: all(E.tvLight.light, E.tvLight.selects.map(s => s[0]), E.media.echoes), render: () => this._rTvLight() },
       { el: $('energy'), deps: all(E.energy.grid, E.energy.solar, E.energy.current, E.energy.daily, E.energy.monthly, E.energy.yearly, E.energy.imported, E.energy.exported, E.energy.produced, E.energy.dad, E.energy.stored, E.energy.solars, E.energy.batteries, E.energy.batteryLevel, E.energy.consumers.map(c => c[0]), Object.values(E.forecast)), render: () => this._rEnergy(), after: el => this._afterEnergy(el) },
       { el: $('ehist'), deps: [], render: () => this._rEHist() },
@@ -665,6 +699,7 @@ export class SweetHomeCard extends HTMLElement {
     const wl = th === 'winter' && light, look = light && !wl ? 'light' : 'dark';
     if (this.getAttribute('look') !== look) this.setAttribute('look', look);
     if (this.hasAttribute('wtone') !== wl) this.toggleAttribute('wtone', wl);
+    { const k = [th, look, wl, this._haSet?.['--bg']].join(); if (k !== this._barLook) { this._barLook = k; this._barSync(true); } } // the phone's status bar: the new colors
     const tl = tabLabels(this._config?.tab_labels); if (this.getAttribute('tablabels') !== tl) this.setAttribute('tablabels', tl); // the tab bar's labels
     const tb = tabBadge(this._config?.tab_badge); if (this.getAttribute('tabbadge') !== tb) this.setAttribute('tabbadge', tb); // its counters: top or bottom corner
     // the theme's pictures (src/art/): put in once they are here, taken out with the theme
@@ -775,24 +810,28 @@ export class SweetHomeCard extends HTMLElement {
   // after a swipe to another tab: back to the top of the cards. A smooth scroll here was sometimes dropped (still-running
   // fling from the swipe, or the tab bar's own smooth scroll cancelling it), so jump, and re-check briefly
   // unless a finger is down again
-  // Lands with the first card just under the sticky tab bar (main's scroll-margin-top), the header scrolled away
+  // Lands with the first card just under the sticky tab bar (as far below it as at the top of the page), the header scrolled away
   //. Only scrolls up: anywhere past that point, even a little (card top hidden under the tab bar),
   // counts; at the very top of the page it stays put.
   _scrollUp() {
     const m = this.shadowRoot.querySelector('main'); if (!m) return;
     const go = () => {
       if (this._touchDown) return;
-      const mt = parseFloat(getComputedStyle(m).scrollMarginTop) || 0;
+      const mt = this._stuckH() + 18; // (18: the tab bar's margin)
+      m.style.scrollMarginTop = `${mt}px`;
       if (m.getBoundingClientRect().top < mt - 1) m.scrollIntoView({ block: 'start', behavior: 'instant' });
     };
     go(); requestAnimationFrame(go); setTimeout(go, 150); setTimeout(go, 450);
+  }
+  // px at the top of the screen under what sticks there: the tab bar, whose height depends on the theme, its labels and the text size, and a safety alert
+  _stuckH() {
+    return ['tabs', 'safety'].reduce((h, id) => { const el = this.$(id); return el?.offsetHeight ? Math.max(h, (parseFloat(getComputedStyle(el).top) || 0) + el.offsetHeight) : h; }, 0);
   }
   // scroll a card into view just below the sticky tab bar and flash it (At a glance tiles)
   _goCard(id) {
     setTimeout(() => { // after the tab is shown
       const el = this.$(id); if (!el || !el.offsetParent) return;
-      const bar = this.$('tabs'), off = (bar ? bar.getBoundingClientRect().height + 8 : 0) + 14;
-      el.style.scrollMarginTop = off + 'px';
+      el.style.scrollMarginTop = `${this._stuckH() + 14}px`;
       el.scrollIntoView({ block: 'start', behavior: 'smooth' });
       el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
       setTimeout(() => el.classList.remove('flash'), 1600);
@@ -820,7 +859,7 @@ export class SweetHomeCard extends HTMLElement {
     // opened from an info sheet (a screen time's Limits): that sheet stops redrawing (it would cover the options at the next
     // update) and comes back once an option is picked
     if (this._info) { this._pickBack = this._info; this._info = null; }
-    const name = tc((st.attributes.friendly_name || id).replace(/^Shelly\s*/i, ''));
+    const name = tcut(st.attributes.friendly_name || id, /^Shelly\s*/i);
     const sh = this.$('sheet');
     sh.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(P.title)}">
       <div class="sh-h"><div><b>${esc(tr(P.title))}</b><span>${esc(name)}</span></div><button class="ibtn" data-act="sheetclose" aria-label="Close">${ic('mdi:close')}</button></div>
@@ -870,7 +909,7 @@ export class SweetHomeCard extends HTMLElement {
           const st = this.s(l), isOn = st.state === 'on', fx = r.lightFx?.[l];
           const lv = isOn && st.attributes.brightness ? Math.round(st.attributes.brightness / 2.55) + '%' : isOn ? tr('On') : st.state === 'off' ? tr("Off") : pretty(st.state);
           const icon = fx === 'strip' ? 'mdi:led-strip-variant' : fx === 'tv' ? 'mdi:television-ambient-light' : fx === 'spots' ? 'mdi:light-recessed' : fx === 'pendant' ? (isOn ? 'mdi:ceiling-light-multiple' : 'mdi:ceiling-light-multiple-outline') : isOn ? 'mdi:ceiling-light' : 'mdi:ceiling-light-outline';
-          const nm = r.lightNames?.[l] || tc((st.attributes.friendly_name || l).replace(/^Shelly\s*/i, ''));
+          const nm = r.lightNames?.[l] || tcut(st.attributes.friendly_name || l, /^Shelly\s*/i);
           const lc = lightCss(st); // tinted in the bulb's real colour
           return `<button class="lrow ${isOn ? 'on' : ''}${lc ? ` tint" style="--lc:${lc}` : ''}" data-act="toggle" data-id="${l}">${ic(icon)}<span>${esc(nm)}</span><b>${esc(lv)}</b></button>`;
         }).join('');
@@ -929,7 +968,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._ha) html = haInline(html); // the Home Assistant theme: inline colours in its colours
     if (box._html === html) return; box._html = html;
     const tpl = document.createElement('template'); tpl.innerHTML = html;
-    if (!box.firstChild) box.replaceChildren(tpl.content); else morph(box, tpl.content, /^(rename:|rnbadge:|rprange)/.test(this._info) ? this._dragging : null); // keeps the name being typed
+    if (!box.firstChild) box.replaceChildren(tpl.content); else morph(box, tpl.content, /^(rename:|rnbadge:|rprange)/.test(this._info) || this._dragging?.matches?.('.dial') ? this._dragging : null); // keeps the name being typed, the dial being turned
   }
   // While a popup sheet is open the page behind it must not scroll: a drag / wheel on the
   // dimmed backdrop does nothing, and one inside the sheet only scrolls the sheet (overscroll-behavior:contain
@@ -1169,11 +1208,11 @@ export class SweetHomeCard extends HTMLElement {
     if (t.dataset.confirm && ['toggle', 'press', 'run'].includes(a) && !(a === 'toggle' && this.on(id))
       && !this._armConfirm(t, id, a === 'press' ? 'Tap again to press' : 'Tap again to start')) return;
     switch (a) {
-      case 'toggle': this.call('homeassistant', 'toggle', { entity_id: id }); break;
+      case 'toggle': this.call('homeassistant', 'toggle', { entity_id: id }, true); break;
       case 'rlhide': this._allLightsToggle(t.dataset.room); break;
       case 'roomlights': { // the whole room's lights at once
         const r = ROOM[t.dataset.room], ids = (r?.lights || []).filter(l => this.s(l) && !['unavailable', 'unknown'].includes(this.v(l)));
-        if (ids.length) this.call('homeassistant', t.dataset.on === '1' ? 'turn_off' : 'turn_on', { entity_id: ids });
+        if (ids.length) this.call('homeassistant', t.dataset.on === '1' ? 'turn_off' : 'turn_on', { entity_id: ids }, true);
         break;
       }
       case 'posstop': { const d = id.split('.')[0]; this.call(d, `stop_${d}`, { entity_id: id }); break; } // a cover or valve stops where it is
@@ -1632,7 +1671,7 @@ export class SweetHomeCard extends HTMLElement {
 }
 
 // the panels and tools, kept in src/panels/: their methods become the card's own
-for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, SafetyPanels, ReplayPanels])
+for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, StatusBarPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, GadgetPanels, SafetyPanels, ReplayPanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
 // every method of the card and the scene works on its own instance's model, and in its language (several cards / the editor preview:

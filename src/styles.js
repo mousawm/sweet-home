@@ -1,12 +1,13 @@
 // Sweet Home — the card's styles (one stylesheet in the card's shadow root)
 export const CSS = `
-:host{display:block;--ink:255,255,255;--s1:8,12,24;--s2:10,15,30;--s3:13,19,36;--hi:#fff;--sheet:#0f172a;--bg:#060a14;--panel:rgba(17,24,43,.58);--panel2:rgba(var(--ink),.04);--line:rgba(var(--ink),.08);--tx:#e7ecf6;--mu:#8b97b2;--teal:#2dd4bf;--amber:#fbbf24;--rose:#fb7185;--violet:#a78bfa;--blue:#60a5fa;--green:#34d399;
+:host{display:block;--sat:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--ink:255,255,255;--s1:8,12,24;--s2:10,15,30;--s3:13,19,36;--hi:#fff;--sheet:#0f172a;--bg:#060a14;--panel:rgba(17,24,43,.58);--panel2:rgba(var(--ink),.04);--line:rgba(var(--ink),.08);--tx:#e7ecf6;--mu:#8b97b2;--teal:#2dd4bf;--amber:#fbbf24;--rose:#fb7185;--violet:#a78bfa;--blue:#60a5fa;--green:#34d399;
   font-family:Inter,'Segoe UI',Roboto,system-ui,sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 ha-icon{--mdc-icon-size:20px;display:inline-flex}
 small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* units (kW, °C): never under 9 px (beside small numbers they were 6.5 px, unreadable) */
-.app{position:relative;min-height:100vh;background:radial-gradient(1200px 700px at 15% -10%,#17305e 0%,transparent 60%),radial-gradient(900px 600px at 100% 10%,#3b1b52 0%,transparent 55%),radial-gradient(900px 700px at 50% 120%,#0d3b44 0%,transparent 60%),var(--bg);overflow:clip;padding:22px 26px 10px}
+.app,.sbpage{background:radial-gradient(1200px 700px at 15% -10%,#17305e 0%,transparent 60%),radial-gradient(900px 600px at 100% 10%,#3b1b52 0%,transparent 55%),radial-gradient(900px 700px at 50% 120%,#0d3b44 0%,transparent 60%),var(--bg)}
+.app{position:relative;min-height:100vh;overflow:clip;padding:calc(22px + var(--bar,0px)) 26px 10px}
 /* the aurora stays still on every device: drifting, it made the page redraw every frame, forever, and with it the
    frosted glass of every card above it (most of a PC's graphics work while the dashboard was just open) */
 .aurora{position:absolute;border-radius:50%;filter:blur(90px);opacity:.35;pointer-events:none}
@@ -41,7 +42,7 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 
 .app{container:app/inline-size}
 /* tabs */
-.tabs{position:sticky;top:8px;z-index:6;display:flex;gap:6px;padding:6px;margin:0 0 18px;border-radius:20px;background:rgba(var(--s3),.72);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow-x:auto;scrollbar-width:none;box-shadow:0 12px 30px -16px rgba(0,0,0,.7)}
+.tabs{position:sticky;top:calc(8px + var(--sat));z-index:6;display:flex;gap:6px;padding:6px;margin:0 0 18px;border-radius:20px;background:rgba(var(--s3),.72);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow-x:auto;scrollbar-width:none;box-shadow:0 12px 30px -16px rgba(0,0,0,.7)}
 .tabs::-webkit-scrollbar{display:none}
 .tb{position:relative;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:600;color:var(--mu);white-space:nowrap;transition:background .25s;flex:none}
 .tb ha-icon{--mdc-icon-size:19px}
@@ -75,7 +76,7 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 [dir=rtl] .tab.from-next{animation-name:tabprev}[dir=rtl] .tab.from-prev{animation-name:tabnext} /* right to left: the next tab slides in from the left */
 @keyframes tabnext{from{opacity:0;transform:translateX(40px)}}@keyframes tabprev{from{opacity:0;transform:translateX(-40px)}}
 /* safety alerts (panels/safety.js): under the tab bar on every tab, in sight while the page scrolls */
-.safety{position:sticky;top:calc(var(--tabh,58px) + 14px);z-index:5;display:flex;flex-direction:column;gap:6px;margin:0 0 18px}.safety:empty{display:none}
+.safety{position:sticky;top:calc(var(--tabh,58px) + 14px + var(--sat));z-index:5;display:flex;flex-direction:column;gap:6px;margin:0 0 18px}.safety:empty{display:none}
 .sfrow{--c:var(--rose);display:flex;align-items:center;gap:12px;min-height:44px;padding:9px 10px 9px 14px;padding-inline:14px 10px;border-radius:16px;border:1px solid var(--c);background:linear-gradient(color-mix(in srgb,var(--c) 26%,transparent),color-mix(in srgb,var(--c) 26%,transparent)),rgb(var(--s2));box-shadow:0 12px 30px -16px rgba(0,0,0,.7);cursor:pointer;text-align:start}
 .sfrow.leak{--c:var(--blue)}.sfrow>ha-icon{--mdc-icon-size:24px;color:var(--c);flex:none;animation:sfpulse 1.2s ease-in-out infinite alternate}
 .sfrow .m2{flex:1;min-width:0}.sfrow b{display:block;font-size:14.5px;font-weight:700;color:var(--tx);overflow-wrap:anywhere}.sfrow small{display:block;font-size:12px;color:var(--tx);opacity:.8;margin:1px 0 0}
@@ -85,7 +86,13 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 :host([saver]) .tabs,:host([saver][theme=winter][theme]) .tabs,:host([saver][theme=carbon][theme]) .tabs{background-color:rgb(var(--s3))}:host([saver][saver][saver]) :is(.drawer,.drawer .dh){background-color:rgb(var(--s2))}:host([saver]) :is(.lvls,.rpbar,.blbl){background-color:rgba(var(--s1),.92)}
 :host([rest]) :is(.spin-fan_only,.spin-cool) ha-icon,:host([rest]) :is(.fl,.wave,.cbarf,.drops,.cport),:host([rest]) :is(.opens,.vbat,.cabin,.apsvg,.firesvg,.eq,.xsnow) *,:host([rest]) .xsnow::before,:host([rest]) .xsnow::after,:host([rest]) .card::after{animation-play-state:paused!important}
 @keyframes sfpulse{to{opacity:.45}}@media (prefers-reduced-motion:reduce){.sfrow>ha-icon{animation:none}}
-main{scroll-margin-top:84px}
+/* a phone's status bar (clock, battery) lies over the page in the Home Assistant app (--sat: its height, from Home Assistant): the tab bar stops under it.
+   With Home Assistant's own top bar hidden (the bar attribute, src/panels/statusbar.js) the card's page reaches up behind the clock (--up: how far down it
+   starts), and a strip there (.sbar) hides the cards that scroll by: it shows the page's own background (.sbpage), which moves with the page */
+:host([bar]){--bar:var(--sat);position:relative;margin-top:calc(-1*var(--up,0px))}
+.sbw{display:none;position:absolute;inset:0;z-index:50;pointer-events:none;container-type:size;color:var(--bg)}:host([bar]) .sbw{display:block}
+.sbar{position:sticky;top:0;height:calc(var(--sat) + min(8px,var(--sat)));overflow:clip;-webkit-mask-image:linear-gradient(#000 var(--sat),transparent);mask-image:linear-gradient(#000 var(--sat),transparent)}
+.sbpage{position:relative;height:100cqh;overflow:clip}@supports (animation-timeline:scroll()){.sbpage{animation:sbpage linear both;animation-timeline:scroll(root)}:host([bar=fixed]) .sbpage,:host([theme=frieren][look=light]) .sbpage{animation:none}} /* (Frieren's bright clouds would pass behind white icons: the top of its sky stays) */@keyframes sbpage{to{transform:translateY(calc(100vh - 100cqh))}}
 .home-grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) 340px;align-items:start}
 .tgrid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start}
 .alerts{grid-column:1/-1}.alerts:empty{display:none}
@@ -735,6 +742,7 @@ main{scroll-margin-top:84px}
 .fb.big{width:26px;height:26px;background:rgba(var(--s1),.8);border:1px solid rgba(var(--ink),.18)}.fb ha-icon{--mdc-icon-size:15px;color:var(--mu)}
 .fb.on{background:var(--amber);box-shadow:0 0 12px -2px var(--amber)}.fb.on.big{background:rgba(251,191,36,.22);border-color:rgba(251,191,36,.7)}.fb.on ha-icon{color:var(--amber)}
 .fb.on.tint{background:var(--lc);box-shadow:0 0 12px -2px var(--lc)}.fb.on.tint.big{background:color-mix(in srgb,var(--lc) 26%,transparent);border-color:color-mix(in srgb,var(--lc) 70%,transparent)}.fb.on.tint ha-icon{color:color-mix(in srgb,var(--lc) 80%,#fff)}
+.fb.big.val,.fb.on.tint.big.val{background:rgba(var(--s1),.86)}.fb.val{width:auto;height:26px;padding:0 9px 0 6px;border-radius:13px;display:flex;align-items:center;gap:4px;white-space:nowrap}.fb.val b{font-size:12px;font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums}
 .fb.na{background:var(--rose)}.fb.na.big{background:rgba(244,63,94,.18);border-color:rgba(251,113,133,.6)}.fb.na ha-icon{color:var(--rose)}
 [dir=rtl] .drawer{right:auto;left:12px;transform:translateX(calc(-100% - 20px));box-shadow:20px 0 50px -20px rgba(0,0,0,.6)}[dir=rtl] .drawer.open{transform:none}
 [dir=rtl] .lvls{right:auto;left:12px}[dir=rtl] .legend{left:auto;right:12px}[dir=rtl] .lrow,[dir=rtl] .mrow{text-align:right}
@@ -1087,7 +1095,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
   .home-grid>.col{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
   .tgrid.sec,.tgrid.wide1{grid-template-columns:minmax(0,1fr)}
 }
-@media (max-width:860px){ .app{padding:14px 12px 8px} .sheet-bg{align-items:flex-end}.sheet{width:100%;max-width:none;border-radius:22px 22px 0 0;max-height:75vh} }
+@media (max-width:860px){ .app{padding:calc(14px + var(--bar,0px)) 12px 8px} .sheet-bg{align-items:flex-end}.sheet{width:100%;max-width:none;border-radius:22px 22px 0 0;max-height:75vh} }
 @container app (max-width:820px){
   .tgrid{gap:14px}.home-grid{gap:14px}
   .tb{padding:9px 12px;font-size:12px}
@@ -1173,7 +1181,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 /* Light look (appearance: light, or auto with a light Home Assistant theme). The overlays (--ink), surfaces (--s1..3)
    and accents switch to light-background values; the 3D view and the room panel over it keep the dark ones. */
 :host([look=light]){--bg:#eef2f7;--panel:rgba(255,255,255,.82);--panel2:rgba(15,23,42,.035);--line:rgba(15,23,42,.1);--tx:#0f172a;--mu:#5b6478;--ink:15,23,42;--s1:255,255,255;--s2:255,255,255;--s3:255,255,255;--hi:#0f172a;--sheet:#ffffff;--teal:#0d9488;--amber:#b45309;--rose:#e11d48;--violet:#7c3aed;--blue:#2563eb;--green:#059669}
-:host([look=light]) .app:not(.solo){background:radial-gradient(1200px 700px at 15% -10%,#dbeafe 0%,transparent 60%),radial-gradient(900px 600px at 100% 10%,#ede9fe 0%,transparent 55%),radial-gradient(900px 700px at 50% 120%,#ccfbf1 0%,transparent 60%),var(--bg)}
+:host([look=light]) .app:not(.solo),:host([look=light]) .sbpage{background:radial-gradient(1200px 700px at 15% -10%,#dbeafe 0%,transparent 60%),radial-gradient(900px 600px at 100% 10%,#ede9fe 0%,transparent 55%),radial-gradient(900px 700px at 50% 120%,#ccfbf1 0%,transparent 60%),var(--bg)}
 :host([look=light]) .aurora{opacity:.12}
 :host([look=light]) .card{box-shadow:0 10px 30px -18px rgba(15,23,42,.35),inset 0 1px 0 rgba(255,255,255,.6)}
 :host([look=light]) .viewport,:host([look=light]) .cam{--ink:255,255,255;--s1:8,12,24;--s2:10,15,30;--s3:13,19,36;--hi:#fff;--tx:#e7ecf6;--mu:#8b97b2;--line:rgba(255,255,255,.08);--panel2:rgba(255,255,255,.04);--teal:#2dd4bf;--amber:#fbbf24;--rose:#fb7185;--violet:#a78bfa;--blue:#60a5fa;--green:#34d399;color:var(--tx)}
@@ -1372,6 +1380,12 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .firesvg .glo{opacity:var(--go,.5);animation:fpglow calc(var(--fd,1.4s)*1.7) ease-in-out infinite}.firesvg.on .bed{animation:fpbed 3.6s ease-in-out infinite}.firesvg .pil{transform-box:fill-box;transform-origin:50% 100%;animation:fpflick 1.1s ease-in-out infinite}
 @keyframes fpflick{0%,100%{transform:scale(1,.86) skewX(2deg)}35%{transform:scale(.93,1.06) skewX(-3deg)}65%{transform:scale(1.05,.93) skewX(3deg)}}@keyframes fpsway{0%,100%{transform:scale(1,1.04) skewX(-3deg)}40%{transform:scale(1.06,.84) skewX(3deg)}75%{transform:scale(.94,1) skewX(-1deg)}}@keyframes fpglow{50%{opacity:calc(var(--go,.5)*.78)}}@keyframes fpbed{50%{filter:brightness(.82)}}
 .sws.fsw{flex:1 0 100%;padding:4px 0 2px}.fsw .sw{width:32px;height:32px}.fsw .sw.swcur{border-color:var(--sheet);box-shadow:0 0 0 2.5px var(--hi)}@media (prefers-reduced-motion:reduce){.firesvg *{animation:none!important}}
+.apsvg .hotl{fill:none;stroke:#fb923c;stroke-width:2.4;stroke-linecap:round;opacity:.25}.apsvg.run .hotl{opacity:1}.apsvg .fan{transform-origin:var(--fx,60px) var(--fy,60px)}.apsvg.run .fan{animation:apspin 1.4s linear infinite}.apsvg .fish{fill:#fb923c;stroke:none}.apsvg .fill{fill:color-mix(in srgb,var(--amber) 80%,transparent);stroke:none}.apsvg .who{fill:color-mix(in srgb,var(--teal) 70%,var(--sheet));stroke:none}
+/* the thermostat's dial, and a speaker's buttons (panels/gadget.js) */
+.apart.dialbox{flex-direction:column;align-items:center;gap:6px;padding:14px;--ac:var(--dc)}.apart.dialbox.run{background:radial-gradient(90% 80% at 50% 40%,color-mix(in srgb,var(--dc) 20%,transparent),transparent 75%),var(--panel2);border-color:color-mix(in srgb,var(--dc) 42%,transparent)}
+.dial{width:min(260px,100%);display:block;overflow:visible}.dial text{fill:var(--hi);text-anchor:middle;font-family:inherit;font-variant-numeric:tabular-nums;pointer-events:none}.dial .s{fill:var(--mu)}.dial .dhit{fill:none;stroke:transparent;stroke-width:44;stroke-linecap:round;pointer-events:stroke;cursor:pointer;touch-action:none}
+.dialrow{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:-34px;direction:ltr}.dialrow .ibtn.round{width:52px;height:52px;background:color-mix(in srgb,var(--sheet) 82%,var(--mu))}
+.mbar{grid-column:1/-1;display:flex;gap:8px}.mbar .cbtn{flex:1}.mbar .cbtn:not(.soft){flex:2}[dir=rtl] .mbar{direction:ltr}.apcard .mrow+.modes,.apcard .vtgt+.modes{margin-top:8px}.apcard .dsec+.modes,.apcard .modes+.picks{margin-top:0}.apcard .modes+.picks{margin-top:10px}
 @media (prefers-reduced-motion:reduce){.apsvg.run *{animation:none!important}.apsvg.run :is(.steam,.air){opacity:.7}}
 .apchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.apchip{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;font-size:12px;color:var(--mu);background:var(--panel2);border:1px solid var(--line)}.apchip ha-icon{--mdc-icon-size:15px}.apchip.bad{color:var(--rose);border-color:color-mix(in srgb,var(--rose) 50%,transparent);background:color-mix(in srgb,var(--rose) 12%,transparent)}
 .apchip.warn{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
@@ -1469,7 +1483,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
   --t-clay:#f0c4ae;--t-rust:#f2d3c2;--t-sage:#d5e5d2;--t-mustard:#f3dcae;--t-slate:#d6e0ea;
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .24 0 0 0 0 .15 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --weave:repeating-linear-gradient(90deg,rgba(92,62,40,.022) 0 1px,transparent 1px 4px),repeating-linear-gradient(0deg,rgba(255,255,255,.18) 0 1px,transparent 1px 5px)}
-:host([theme=terracotta]) .app:not(.solo){background:var(--grain),var(--weave),radial-gradient(900px 600px at 0% -10%,rgba(201,87,62,.14),transparent 60%),radial-gradient(800px 600px at 100% 100%,rgba(95,138,105,.12),transparent 60%),var(--bg)}
+:host([theme=terracotta]) .app:not(.solo),:host([theme=terracotta]) .sbpage{background:var(--grain),var(--weave),radial-gradient(900px 600px at 0% -10%,rgba(201,87,62,.14),transparent 60%),radial-gradient(800px 600px at 100% 100%,rgba(95,138,105,.12),transparent 60%),var(--bg)}
 :host([theme=terracotta]) .aurora{display:none}
 /* the cards: paper, not glass */
 :host([theme=terracotta]) .card{background:var(--grain),var(--weave),var(--card);border:1px solid var(--line);border-radius:22px;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 1px 0 rgba(255,240,220,.06) inset,0 14px 30px -18px rgba(0,0,0,.75),0 0 0 4px rgba(0,0,0,.08)}
@@ -1537,7 +1551,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
   --c-raise:#eeeff2;--c-edge:rgba(255,255,255,.95);--c-track:#e1e3e7;
   --c-card-sh:inset 0 1px 0 rgba(255,255,255,.9),0 10px 22px -14px rgba(20,22,28,.4),0 1px 3px rgba(20,22,28,.08);
   --c-raise-sh:inset 0 1px 0 rgba(255,255,255,.95),0 4px 10px -6px rgba(20,22,28,.35),0 1px 2px rgba(20,22,28,.08)}
-:host([theme=carbon]) .app:not(.solo){background:repeating-linear-gradient(90deg,rgba(var(--ink),.008) 0 1px,transparent 1px 3px),var(--bg)} /* a faint brushed grain */
+:host([theme=carbon]) .app:not(.solo),:host([theme=carbon]) .sbpage{background:repeating-linear-gradient(90deg,rgba(var(--ink),.008) 0 1px,transparent 1px 3px),var(--bg)} /* a faint brushed grain */
 :host([theme=carbon]) .aurora{display:none}
 /* the cards: matte, not glass */
 :host([theme=carbon]) .card{background:var(--card);border:1px solid transparent;border-radius:20px;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:var(--c-card-sh)}
@@ -1638,8 +1652,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
   --zb-ok:#86f0f4;--zb-ok2:#cfc6ff;--zb-warn:#fde047;--zb-bad:#ff6b85;--bt-ok:#5eea9a;--bt-mid:#facc15;--bt-low:#f43f5e;
   --w-rim:rgba(255,255,255,.38)}
 /* the page: a night sky with a faint aurora and snow (dark), frosted blue-grey haze (light) */
-:host([theme=winter]) .app:not(.solo){background:var(--w-snow) 0 0/260px 260px,radial-gradient(900px 520px at 50% -12%,rgba(56,189,248,.2),transparent 62%),radial-gradient(700px 520px at 100% 35%,rgba(45,212,191,.1),transparent 60%),radial-gradient(800px 620px at 0% 100%,rgba(37,78,140,.34),transparent 62%),var(--bg)}
-:host([theme=winter][wtone]) .app:not(.solo){background:var(--w-snow) 0 0/260px 260px,radial-gradient(520px 360px at 100% 0%,rgba(190,222,242,.32),transparent 70%),radial-gradient(700px 520px at 0% 40%,rgba(18,40,62,.35),transparent 65%),radial-gradient(600px 300px at 20% 0%,rgba(200,228,246,.16),transparent 70%),radial-gradient(900px 600px at 100% 100%,rgba(160,196,220,.24),transparent 65%),linear-gradient(180deg,#44627c 0%,#3b5870 45%,#557590 100%)}
+:host([theme=winter]) .app:not(.solo),:host([theme=winter]) .sbpage{background:var(--w-snow) 0 0/260px 260px,radial-gradient(900px 520px at 50% -12%,rgba(56,189,248,.2),transparent 62%),radial-gradient(700px 520px at 100% 35%,rgba(45,212,191,.1),transparent 60%),radial-gradient(800px 620px at 0% 100%,rgba(37,78,140,.34),transparent 62%),var(--bg)}
+:host([theme=winter][wtone]) .app:not(.solo),:host([theme=winter][wtone]) .sbpage{background:var(--w-snow) 0 0/260px 260px,radial-gradient(520px 360px at 100% 0%,rgba(190,222,242,.32),transparent 70%),radial-gradient(700px 520px at 0% 40%,rgba(18,40,62,.35),transparent 65%),radial-gradient(600px 300px at 20% 0%,rgba(200,228,246,.16),transparent 70%),radial-gradient(900px 600px at 100% 100%,rgba(160,196,220,.24),transparent 65%),linear-gradient(180deg,#44627c 0%,#3b5870 45%,#557590 100%)}
 :host([theme=winter]) .a1{background:#0ea5e9}:host([theme=winter]) .a2{background:#14b8a6}:host([theme=winter]) .a3{background:#1e40af}
 :host([theme=winter]) .aurora{opacity:.2}:host([theme=winter][wtone]) .aurora{display:none}
 /* the header: plain white clock; white on the frosted sky in the light version too */
@@ -1740,8 +1754,8 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 :host([theme=frieren][look=light]) :is(.zbfact,.zbgo,.seg button.on){--tx:#3a2e22;--mu:#7b6b56;--ink:70,52,30;--hi:#2d2318;--teal:#2b8a7c;--amber:#a9791f;--rose:#a3404f;--line:rgba(150,118,70,.36);color:var(--tx)}
 /* the page: the painted sky at the top, the night below it; the dark version darkens it and adds stars */
 /* the owner's night sky: constellations and clouds at the top, the Milky Way below, fading into deep navy */
-:host([theme=frieren]) .app:not(.solo){background:var(--fz-night) top center/max(100%,560px) auto no-repeat,#0e1124}
-:host([theme=frieren][look=light]) .app:not(.solo){background:var(--fz-sky) top center/max(100%,560px) auto no-repeat,radial-gradient(700px 400px at 10% 55%,rgba(220,235,225,.22),transparent 65%),radial-gradient(700px 420px at 95% 80%,rgba(220,235,225,.18),transparent 65%),linear-gradient(180deg,#6f939a 0,#5f8590 min(900px,45%),#4a6d7d 75%,#3f6274 100%)}
+:host([theme=frieren]) .app:not(.solo),:host([theme=frieren]) .sbpage{background:var(--fz-night) top center/max(100%,560px) auto no-repeat,#0e1124}
+:host([theme=frieren][look=light]) .app:not(.solo),:host([theme=frieren][look=light]) .sbpage{background:var(--fz-sky) top center/max(100%,560px) auto no-repeat,radial-gradient(700px 400px at 10% 55%,rgba(220,235,225,.22),transparent 65%),radial-gradient(700px 420px at 95% 80%,rgba(220,235,225,.18),transparent 65%),linear-gradient(180deg,#6f939a 0,#5f8590 min(900px,45%),#4a6d7d 75%,#3f6274 100%)}
 :host([theme=frieren]) .aurora{display:none}
 /* the header: serif clock, cream words, chips of dark glass */
 :host([theme=frieren]) .clock #time{font-family:var(--fz-serif);font-weight:400;letter-spacing:-.5px;background:none;color:#f6ecd6;-webkit-text-fill-color:currentColor;text-shadow:0 2px 12px rgba(5,10,25,.45)}
@@ -1856,7 +1870,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
    --card, --teal…), light or dark as that theme is; the theme's card corners, shadow, border, blur and dashboard background
    come in as --sh-ha-*, with its font. The stylesheet's fixed colors and drop shadows are repainted as the theme has them
    by the #hacss rules (hatheme.js), and a card-mod theme's ha-card rules are put on the cards by #hacm. */
-:host([theme=home-assistant]) .app:not(.solo){background:var(--sh-ha-page,var(--bg))}
+:host([theme=home-assistant]) .app:not(.solo),:host([theme=home-assistant]) .sbpage{background:var(--sh-ha-page,var(--bg))}
 :host([theme=home-assistant]){font-family:var(--sh-ha-font,Inter),'Segoe UI',Roboto,system-ui,sans-serif} /* the theme's font (Arabic keeps the device's Arabic font: [dir=rtl]) */
 /* a tab's signal (an AC running, the car charging, something playing; the Calendar's counter) in a color of the theme's
    that is clearly not its accent (hatheme.js picks it), so a signalling tab never looks selected */
