@@ -6,11 +6,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
-- Home Assistant app, with Home Assistant's own top bar hidden: the phone's status bar now goes with the card, in every theme, light or dark. Its icons (clock, Wi-Fi, battery) are dark on a light page and white on a dark one; they could be white on white. The page reaches up behind them instead of leaving a band in Home Assistant's color, and what scrolls by no longer shows through the clock.
 
 ### Changed
 
 ### Added
+
+## v0.6.97-beta.4 — 2027-01-01
+
+### Fixed
+- Home Assistant app, with Home Assistant's own top bar hidden: the phone's status bar now goes with the card, in every theme, light or dark. Its icons (clock, Wi-Fi, battery) are dark on a light page and white on a dark one; they could be white on white. The page reaches up behind them instead of leaving a band in Home Assistant's color, and what scrolls by no longer shows through the clock.
 
 ## v0.6.97-beta.3 — 2027-01-01
 
