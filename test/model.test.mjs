@@ -42,6 +42,7 @@ import { pickMonths, pickYears, pickDay, pickedRange, pickGrid, pickMonth, stepM
 import { parseColor, apart, haTheme, haThemeCss, recolour, shadowFor, cardModCss, haInline, HA_OUT } from '../src/hatheme.js';
 import { tlEvents, tlStats, tlWindows, tlSpans, tlIsOff, tlIsPulse } from '../src/panels/timeline.js';
 import { buildModel, discoverRoom, roleOf, registry, roomWords, autoFurnitureConfig, furnEntities, floorLevels, roomOutline, polyRects, extraWalls, cleanConfig, lightRegions, lightPlaces, zonesClash, placesClash, placePts, FURN_TYPES } from '../src/model.js';
+import { rgbOf, barColor } from '../src/statusbar.js';
 // is there a wall running beside the middle part of segment g (within 0.3 m, roughly its direction)?
 const wallBeside = (walls, [x1, z1, x2, z2], lvl = 0) => { const gx = x2 - x1, gz = z2 - z1, gl = Math.hypot(gx, gz); return [0.4, 0.5, 0.6].some(f => { const px = x1 + gx * f, pz = z1 + gz * f; return walls.some(w => { if ((w[5] ?? 0) !== lvl) return false; const dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz); if (!L || Math.abs(dx * gx + dz * gz) / (L * gl) < 0.5) return false; const t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (pz - w[1]) * dz) / (L * L))); return Math.hypot(w[0] + t * dx - px, w[1] + t * dz - pz) < 0.2; }); }); };
 
@@ -2548,6 +2549,20 @@ test('names given on this dashboard: the entity that stands for a row, and the d
   const h = { states: S, devices: { sh: { name: 'Shelly' }, lk: { name: 'Front lock' }, ph: { name: 'Pixel' } }, entities: { 'switch.sh': { device_id: 'sh' }, 'switch.sh_fan': { device_id: 'sh' }, 'lock.door': { device_id: 'lk' }, 'sensor.lk': { device_id: 'lk' }, 'sensor.ph': { device_id: 'ph' } } };
   assert.deepEqual(deviceNames(h, { 'switch.sh': 'Light', 'switch.sh_fan': 'Fan', 'sensor.lk': 'Door battery', 'lock.door': 'Main door', 'sensor.ph': 'Phone' }), { lk: 'Main door', ph: 'Phone' }); assert.deepEqual(deviceNames(h, {}), {});
   const M = buildModel({ names: { 'lock.door': 'Main door' } }, h); assert.equal(M.devNames.lk, 'Main door');
+});
+test('the phone\'s status bar: the color the app is told makes it draw readable icons, on Android and on iPhone', () => {
+  const lin = v => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const L = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const android = h => L(rgb(h)) >= 0.5, iphone = h => { const [r, g, b] = rgb(h); return (r * 299 + g * 587 + b * 114) / 255000 > 0.875; }; // dark icons? (each app's own rule)
+  assert.deepEqual(rgbOf('rgb(238, 242, 247)'), [238, 242, 247]); assert.equal(rgbOf('rgba(0, 0, 0, 0.4)'), null, 'a dimmed backdrop'); assert.equal(rgbOf(''), null); assert.equal(barColor(null), null);
+  // the themes: dark, then light looks
+  for (const h of ['#060a14', '#19212d', '#08182a', '#3d5a73', '#0b1429', '#4a6b7c', '#131418']) { assert.equal(barColor(rgb(h)), h); assert.ok(!android(h) && !iphone(h), h); }
+  for (const h of ['#eef2f7', '#efe4d3', '#e9eaed', '#ffffff']) { assert.equal(barColor(rgb(h)), h); assert.ok(android(h) && iphone(h), h); }
+  // any color of a Home Assistant theme: both apps pick the same icons, and these read well
+  for (let r = 0; r < 256; r += 15) for (let g = 0; g < 256; g += 15) for (let b = 0; b < 256; b += 15) {
+    const h = barColor([r, g, b]), dark = android(h), l = L([r, g, b]); assert.equal(iphone(h), dark, `${[r, g, b]} told as ${h}`);
+    assert.ok((dark ? (l + 0.05) / 0.05 : 1.05 / (l + 0.05)) >= 4.2, `${[r, g, b]}: ${dark ? 'dark' : 'white'} icons`);
+  }
 });
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');

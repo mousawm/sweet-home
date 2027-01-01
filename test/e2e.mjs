@@ -2032,17 +2032,37 @@ try {
     card.hass = mk(); card._setTab('home'); card.editMode = true; card._select('bath'); await settle(); pencil(); await settle(); set(`switch.${o}_fan`, ''); pencil(); await until(() => /Extractor fan/.test(D()?.textContent || '')); out.cleared = !card._config.house.rooms[0].names[`switch.${o}_fan`] && /Extractor fan/.test(row('ap:0')?.textContent || '');
     card.editMode = false; card._applyConfig = was; return Object.values(out).every(x => x === true) || JSON.stringify(out);
   }); check('a fan on one channel of a relay follows its own channel; renamed, its row, card, badge and alerts show that name; so do a fridge and a dishwasher', r === true, r); }
-  // a phone's status bar over the page (the Home Assistant app): the tab bar sticks under it, and a strip covers the cards behind the clock
+  // a phone's status bar over the page (the Home Assistant app), in a made-up Home Assistant page whose top bar is hidden or shown: the tab bar sticks
+  // under it; the page reaches up behind it and hides what scrolls by; the app is told the card's color, and reads it here as the Android app does
   { const r = await p.evaluate(async () => {
-    const R = card.shadowRoot, out = {}, D = document.documentElement, frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), top = () => Math.round(R.getElementById('tabs').getBoundingClientRect().top), bar = R.querySelector('.sbar'), see = () => Number(getComputedStyle(bar).opacity);
-    const app = R.querySelector('.app'); app.style.minHeight = '3000px'; // a page long enough to scroll
-    card._setTab('home'); window.scrollTo(0, 0); await frame(); out.clear = see() === 0 && bar.offsetHeight === 0;
-    window.scrollTo(0, 500); await frame(); out.plain = top() === 8;
-    D.style.setProperty('--safe-area-inset-top', '40px'); await frame(); out.under = top() === 48; out.fades = see() > 0.9 && bar.offsetHeight >= 40 && getComputedStyle(bar).pointerEvents === 'none';
-    window.scrollTo(0, 0); await frame(); out.atTop = see() === 0;
-    D.style.removeProperty('--safe-area-inset-top'); app.style.minHeight = ''; await frame();
-    return Object.values(out).every(x => x === true) || JSON.stringify({ ...out, top: top(), y: window.scrollY });
-  }); check('the tab bar stops under a phone\'s status bar, and a strip covers the page behind it', r === true, r); }
+    const out = {}, D = document.documentElement, H = card._hass._raw || card._hass, c0 = card._config, wait = ms => new Promise(r => setTimeout(r, ms)), frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const until = async (f, ms) => { for (const t = Date.now(); !f() && Date.now() - t < ms;) await wait(25); return !!f(); };
+    const mk = (tag, par, css = '') => { const e = document.createElement(tag); e.style.cssText = css; return par.appendChild(e); }, V = '--app-header-background-color', read = () => String(D.computedStyleMap().get(V)[0]).trim();
+    const meta = document.querySelector('meta[name=theme-color]') || Object.assign(document.head.appendChild(document.createElement('meta')), { name: 'theme-color', content: '#03a9f4' }), meta0 = meta.content;
+    D.style.setProperty(V, '#202126'); D.style.setProperty('--safe-area-inset-top', '40px');
+    const ha = mk('home-assistant', document.body), hS = ha.attachShadow({ mode: 'open' }), pan = mk('ha-panel-lovelace', mk('home-assistant-main', hS).attachShadow({ mode: 'open' })), root = mk('hui-root', pan.attachShadow({ mode: 'open' })), rS = root.attachShadow({ mode: 'open' });
+    rS.innerHTML = '<div class="header" style="position:fixed;top:0;left:0;right:0;height:96px;z-index:4"></div><div id="view" style="padding-top:96px"></div>'; const view = rS.getElementById('view');
+    const told = []; let app = null; const fireMessage = m => { if (m.type === 'theme-update') setTimeout(() => { told.push(app = read()); }, 0); };
+    const hass = { ...H, auth: { external: { fireMessage } } }, set = async o => { card.setConfig({ ...c0, appearance: 'dark', ...o }); card.hass = hass; await wait(60); };
+    view.appendChild(card); await set({}); const S = card.shadowRoot, tabs = () => Math.round(S.getElementById('tabs').getBoundingClientRect().top), sbar = () => S.querySelector('.sbar'), bar = () => card.hasAttribute('bar');
+    out.shown = !bar() && read() === '#202126' && !told.length && sbar().offsetHeight === 0; // Home Assistant's own top bar is there: all its own
+    await set({ kiosk: true }); await until(() => app, 3000); await frame();
+    out.dark = bar() && app === '#060a14' && meta.content === '#060a14'; out.reaches = Math.round(card.getBoundingClientRect().top) === 0 && Math.round(S.querySelector('.top').getBoundingClientRect().top) >= 54;
+    await settle(); S.querySelector('.app').style.minHeight = '3000px'; window.scrollTo(0, 600); await frame(); const b = sbar().getBoundingClientRect();
+    out.under = tabs() === 48; out.strip = Math.round(b.top) === 0 && b.height >= 40 && b.height <= 48 && getComputedStyle(sbar().parentNode).pointerEvents === 'none' && Math.round(S.querySelector('.sbpage').getBoundingClientRect().top) < -500;
+    let n = told.length; await set({ kiosk: true, appearance: 'light' }); await until(() => app === '#eef2f7', 3000); out.light = app === '#eef2f7' && told.length === n + 1;
+    // Home Assistant's theme changes: its color, then the card's again
+    D.style.setProperty(V, '#123456'); card.hass = { ...hass }; await until(() => told.length > n + 1, 3000); out.again = app === '#eef2f7' && read() === '#eef2f7';
+    // one of Home Assistant's dialogs: its color when it fills the screen, the card's under a dimmed backdrop and after it
+    const dlg = mk('div', hS, 'position:fixed;inset:0;z-index:9;background:#111111'), say = e => window.dispatchEvent(new Event(e));
+    say('show-dialog'); await until(() => app === '#111111', 3000); out.dialog = app === '#111111'; dlg.style.background = 'rgba(0,0,0,.4)'; say('show-dialog'); await until(() => app === '#eef2f7', 3000); out.backdrop = app === '#eef2f7'; dlg.remove(); say('dialog-closed');
+    // Refresh puts a new card in: no going back to Home Assistant's in between
+    n = told.length; const old = card, nu = new old.constructor(); nu.setConfig({ ...c0, appearance: 'light', kiosk: true }); nu.hass = hass; old.remove(); view.appendChild(nu); nu.hass = { ...hass }; await until(() => nu._built && nu.hasAttribute('bar'), 5000); await wait(600);
+    out.refresh = read() === '#eef2f7' && !told.slice(n).some(c => c !== '#eef2f7'); nu.remove(); await until(() => app === '#123456', 3000); out.gone = app === '#123456' && meta.content === meta0;
+    view.appendChild(old); await until(() => app === '#eef2f7', 3000); out.back = app === '#eef2f7'; await set({}); await until(() => app === '#123456', 3000); out.barBack = app === '#123456' && !bar();
+    window.scrollTo(0, 0); document.body.appendChild(old); ha.remove(); D.style.removeProperty(V); D.style.removeProperty('--safe-area-inset-top'); old.setConfig(c0); old.hass = H; await settle();
+    return Object.values(out).every(x => x === true) || JSON.stringify({ ...out, told, tabs: tabs() });
+  }); check('a phone\'s status bar: the tab bar stops under it, the page reaches up behind it, and the app draws its icons for the card\'s colors, a dialog\'s or Home Assistant\'s own', r === true, r); }
   // switched from the card: it shows at once, and goes back when Home Assistant refuses; a piece's row follows its whole device
   { const r = await p.evaluate(async () => {
     const out = {}, c0 = JSON.parse(JSON.stringify(card._config)), h0 = window.hassObj, wait = ms => new Promise(r => setTimeout(r, ms)), R = card.shadowRoot, old = new Date(Date.now() - 6e5).toISOString();

@@ -24,6 +24,7 @@ import { ZigbeePanels } from './panels/zigbee.js';
 import { AccessPanels } from './panels/access.js';
 import { TimelinePanels } from './panels/timeline.js';
 import { KioskPanels } from './panels/kiosk.js';
+import { StatusBarPanels } from './panels/statusbar.js';
 import { CalendarPanels } from './panels/calendar.js';
 import { CarPanels } from './panels/car.js';
 import { StartViewPanels } from './panels/startview.js';
@@ -241,6 +242,7 @@ export class SweetHomeCard extends HTMLElement {
     this._applyLook();
     this._syncEditing();
     this._kiosk(); // kiosk mode (an entity can turn it on or off; another user can sign in on this tablet)
+    this._barSync(); // the phone's status bar in the card's colors
     this._syncUserViews(h); // My view's copy in Home Assistant (this person's), read once
     setLang(this._lang()); this._lng = lang();
     if (this._waitFiles()) return;
@@ -284,6 +286,7 @@ export class SweetHomeCard extends HTMLElement {
   connectedCallback() {
     this._syncEditing(); setTimeout(() => this._syncEditing(), 300); // the edit-mode wrappers can arrive just after
     this._kioskTries = 0; this._kiosk(); setTimeout(() => this._kiosk(), 300); // kiosk mode: Home Assistant's bars
+    this._barOn(); // the phone's status bar
     if (this._config?.theme === HA_THEME) this._applyLook(); // the Home Assistant theme: its colours, read now that the card is on the page
     this._clockT = setInterval(() => this._tick(), 1000);
     this._camT = setInterval(() => this._refreshCams(), 4000);
@@ -307,6 +310,7 @@ export class SweetHomeCard extends HTMLElement {
   disconnectedCallback() {
     this._rpStop();
     this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
+    this._barOff(); // and its colors behind the phone's status bar
     if (this._edH) window.removeEventListener('sweet-home-editor', this._edH);
     this._three?.hold?.(false);
     if (this._popKey) { window.removeEventListener('keydown', this._popKey); this._popKey = null; }
@@ -531,7 +535,7 @@ export class SweetHomeCard extends HTMLElement {
       <footer class="foot">Sweet Home · v${VERSION}</footer>
     </div>${this._solo ? '</ha-card>' : ''}
     ${this._solo ? `<div class="rpop" id="rpop" data-act="roomclose" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}"><aside class="drawer" id="drawer" role="dialog" aria-modal="true"></aside></div>` : ''}
-    ${this._solo ? '' : '<i class="sbar" aria-hidden="true"></i>'}
+    ${this._solo ? '' : '<div class="sbw" aria-hidden="true"><div class="sbar"><div class="sbpage"><div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div></div></div></div>'}
     <div class="sheet-bg" id="sheet" data-act="sheetclose" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}"></div>
     <div class="toast" id="toast" role="status" aria-live="polite" dir="${isRTL() ? 'rtl' : 'ltr'}" lang="${esc(uiLang())}"></div>`;
     if (this._solo) { // Sweet Home 3D: only the 3D view; `height` sets it outside a sections grid
@@ -695,6 +699,7 @@ export class SweetHomeCard extends HTMLElement {
     const wl = th === 'winter' && light, look = light && !wl ? 'light' : 'dark';
     if (this.getAttribute('look') !== look) this.setAttribute('look', look);
     if (this.hasAttribute('wtone') !== wl) this.toggleAttribute('wtone', wl);
+    { const k = [th, look, wl, this._haSet?.['--bg']].join(); if (k !== this._barLook) { this._barLook = k; this._barSync(true); } } // the phone's status bar: the new colors
     const tl = tabLabels(this._config?.tab_labels); if (this.getAttribute('tablabels') !== tl) this.setAttribute('tablabels', tl); // the tab bar's labels
     const tb = tabBadge(this._config?.tab_badge); if (this.getAttribute('tabbadge') !== tb) this.setAttribute('tabbadge', tb); // its counters: top or bottom corner
     // the theme's pictures (src/art/): put in once they are here, taken out with the theme
@@ -1662,7 +1667,7 @@ export class SweetHomeCard extends HTMLElement {
 }
 
 // the panels and tools, kept in src/panels/: their methods become the card's own
-for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, GadgetPanels, SafetyPanels, ReplayPanels])
+for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, StatusBarPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, GadgetPanels, SafetyPanels, ReplayPanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
 // every method of the card and the scene works on its own instance's model, and in its language (several cards / the editor preview:

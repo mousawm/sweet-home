@@ -29,7 +29,7 @@ export class KioskPanels {
     // nothing asked and nothing hidden: nothing to do
     if (!this._config?.kiosk && !this._kioskNow?.header && !this._kioskNow?.sidebar && !/[?&](kiosk|hide_header|hide_sidebar)\b/.test(location.search)) return;
     const d = this._kioskDecision(); this._kioskNow = d;
-    kioskApply(this, d);
+    if (kioskApply(this, d)) this._barSync(true); // the card is (or is no longer) what lies behind the phone's status bar
     // Home Assistant's page can arrive after the card: try again a few times until its header is found
     if ((d.header || d.sidebar) && !kioskHosts(this).root && (this._kioskTries = (this._kioskTries || 0) + 1) < 10) {
       clearTimeout(this._kioskT); this._kioskT = setTimeout(() => this._kiosk(), 500);

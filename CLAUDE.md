@@ -47,6 +47,9 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   pictures, `none` in styles.js). Such a file must not import what the card changes while it runs (`core.js`): it would get its own copy. The card's
   `_waitFiles` waits for the language and the pictures before the first drawing.
 - A phone's status bar lies over the page in the Home Assistant app: whatever sticks to or is fixed at the top of the screen leaves it free with `var(--sat)` (styles.js, on `:host`).
+  With Home Assistant's top bar hidden the card has the `bar` attribute (`src/panels/statusbar.js`): its page reaches up behind the clock, and the strip `.sbar` hides what scrolls by with
+  a moving copy of the page's background (`.sbpage`), so a theme's background rule names both `.app` and `.sbpage`. `src/statusbar.js`: the color the app is told, which
+  decides its dark or white icons (`barColor`; pure, unit-tested), put into and taken out of Home Assistant's page (`barTell`).
 - `src/scene.js`: the Three.js scene (`HouseScene`). `src/styles.js`: the stylesheet. `src/core.js`: shared helpers
   and the current model (`MODEL`, `E`, `ROOMS`…, switched with `useModel`); change `FAHR` / `SHARED` / `SMART` only
   through `setFahr` / `setShared` / `setSmart`.
