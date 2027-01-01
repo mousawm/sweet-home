@@ -11,6 +11,35 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.97 — 2027-01-01
+
+**Please help test the new furniture.** Not all of the new devices below have been tried with a real one yet. If you have any of them at home, add it from the card editor's furniture list and [tell us how it goes](https://github.com/mousawm/sweet-home/issues/new?title=New%20furniture%3A%20): what works, what doesn't, and its brand, model and integration. A screenshot helps too.
+
+To try: radiator, thermostat, speaker, air purifier, humidifier, dehumidifier, extractor fan, ventilation unit, pedestal or wall fan, PC, mini PC, 3D printer, aquarium, standing desk, and a bed with bed sensors.
+
+### Fixed
+- The 3D home could freeze after “Refresh” on “Dashboard updated in another session”, or after coming back to it, until it was scrolled out of view and back. After a rename, Refresh is also lighter: the card being replaced no longer builds a second house in the background.
+- Home Assistant app, with Home Assistant's own top bar hidden: the phone's status bar now goes with the card, in every theme, light or dark. Its icons (clock, Wi-Fi, battery) are dark on a light page and white on a dark one; they could be white on white. The page reaches up behind them, the tab bar stops below them, and what scrolls by no longer shows through the clock.
+- Swiping to another tab, or tapping one, from down the page: the new tab's first card no longer starts behind the tab bar where this is taller (the Frieren theme, above all with labels under the icons), or behind a safety alert.
+- A fan on a smart plug or a relay could take up to 20 seconds to show as on or off after a tap: it waited for the power reading. It now follows its switch alone. Fireplaces, kettles and other appliances on a plug no longer wait for the reading either.
+- A relay with two channels (such as a Shelly 2.5): a fan, fireplace, kettle or coffee machine on one channel now follows its own power. It could show off while it was running, because the other channel was read. Its card shows that channel's power and energy only, and a room's plug its own power.
+- A name given on this dashboard is now used everywhere. An appliance or device row (a fan, a kettle, a washing machine…) kept its device's name, such as “Shelly 2.5”, after its switch was renamed; its card, Needs Attention, the online / offline timeline, the Zigbee list and the Devices panel now show the new name too, and names you type are no longer shortened (“Shelly”, “occupancy”).
+- A room's rename sheet lists its appliances by the name they show, also those with no entity of their own to rename, such as a fridge.
+- A device's row in a room now follows all of that device's entities right away, not only the one its piece is linked to.
+- A fan's switch is listed once in its room, not under Plugs as well.
+- Device cards: a reading with a decimal and no unit (a pH of 7.2) is no longer split in two.
+
+### Changed
+- **Taps show at once**: lights, switches, plugs and fans switched from the card show on or off right away, in the panels and in 3D, without waiting for the device to answer. If it doesn't answer in a few seconds, or refuses, they go back to what they really are. Locks, gates and alarms still show only what is reported.
+
+### Added
+- **New furniture that follows its device**, each piece with a badge that says what matters (20.4°, 64%, 1 in bed): radiator (warms up as its valve opens), thermostat, speakers (floor-standing and smart), air purifier, humidifier, dehumidifier, ventilation unit, pedestal and wall fans, PC, mini PC, 3D printer (the print grows with its progress) and aquarium. They are in the card editor's furniture list, with a new group, *Heating & air*.
+- **Extractor fan**, in a wall or the ceiling: its blades turn while it runs, and in an outside wall it blows the air out of a vent on the other side.
+- **Standing desk** whose top is at its real height, with its screen and whatever stands on it.
+- **Bed occupancy**: a bed shows who is in it, on each side, from bed sensors.
+- **L-shaped, U-shaped and spiral stairs**, turning left or right, with a railing, a glass side or none, and open steps.
+- **Device cards** for all of these: a round dial for a thermostat, playback and volume for a speaker, swing for a fan, Sit / Stand and the height for a desk, Pause / Stop for a 3D printer, and more.
+
 ## v0.6.97-beta.5 — 2027-01-01
 
 ### Fixed
