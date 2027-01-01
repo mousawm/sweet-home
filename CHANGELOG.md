@@ -11,6 +11,47 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.98 — 2027-01-01
+
+**Please test your devices and tell us how it goes.** These fixes were checked against the integrations' code and test data, not with every real device.
+
+1. Find your device in the [list of devices and brands](https://github.com/mousawm/sweet-home/blob/main/README.md#devices-and-brands).
+2. Open its card in Sweet Home and compare it with the device: its state, program, time left, temperatures and buttons.
+3. [Send a short report](https://github.com/mousawm/sweet-home/issues/new?title=Device%20report%3A%20&body=Device%3A%20%0ABrand%20and%20model%3A%20%0AIntegration%20%28built%20in%20or%20HACS%29%3A%20%0AWhat%20is%20right%3A%20%0AWhat%20is%20wrong%20or%20missing%3A%20%0AScreenshot%20%28optional%29%3A%20): what is right, what isn't, and its brand, model and integration. A screenshot helps, and “everything works” is useful too.
+
+### Fixed
+- Double ovens (Electrolux / AEG, Whirlpool, GE) and air fryers with two baskets (Cosori): the card now shows the state, program, time left and buttons of the one that is running, and both temperatures. Most of it was missing.
+- Fridges whose compartments share one name in Home Assistant (Matter, LG): each temperature is under its own compartment, fridge or freezer. Miele fridge-freezers no longer list their temperatures twice.
+- GE Home and Haier hOn washing machines, dryers and dishwashers, and Roborock vacuums: whether they are running, their program, phase and time left are read correctly.
+- Ovens show the oven's own temperature, not the food probe's (Miele) or the second oven's (Samsung).
+- More devices get their card: Miele freezers, LG kimchi fridges, Tuya kettles, Bosch Cookit. A Volvo is no longer taken for a washing machine, nor a Comelit thermostat for a dehumidifier.
+- Dehumidifiers with a separate fan (Tuya) show as on or off by the dehumidifier, not by its fan.
+- PC and mini PC: a server is online by its own status, not by its backup, charger or keep-awake entities (Proxmox VE, System Bridge), and its processor is its own, not its containers' (Glances) or only part of its load (Synology).
+- 3D printers: the nozzle, the bed and the print's state are read correctly for Dremel and Moonraker (Klipper), and a print that is starting or transferring counts as printing (OctoPrint).
+- Aquariums with an EHEIM heater show the water's temperature, and ventilation units show fresh air only, never the heating's water temperature (Viessmann).
+
+### Added
+- The README lists [every device in the furniture list with the brands it works with](https://github.com/mousawm/sweet-home/blob/main/README.md#devices-and-brands), linked from “What you get”.
+
+## v0.6.98-beta.1 — 2027-01-01
+
+**Please help test your appliances.** The fixes below were checked against the integrations' code and test data, not with the real devices. If you have one of them, open its card
+and [tell us how it goes](https://github.com/mousawm/sweet-home/issues/new?title=Device%20card%3A%20): what is right, what isn't, and its brand, model and integration.
+
+### Fixed
+- Double ovens (Electrolux / AEG, Whirlpool, GE) and air fryers with two baskets (Cosori): the card now shows the state, program, time left and buttons of the one that is running, and both temperatures. Most of it was missing.
+- Fridges whose compartments share one name in Home Assistant (Matter, LG): each temperature is under its own compartment, fridge or freezer. Miele fridge-freezers no longer list their temperatures twice.
+- GE Home and Haier hOn washing machines, dryers and dishwashers, and Roborock vacuums: whether they are running, their program, phase and time left are read correctly.
+- Ovens show the oven's own temperature, not the food probe's (Miele) or the second oven's (Samsung).
+- More devices get their card: Miele freezers, LG kimchi fridges, Tuya kettles, Bosch Cookit. A Volvo is no longer taken for a washing machine, nor a Comelit thermostat for a dehumidifier.
+- Dehumidifiers with a separate fan (Tuya) show as on or off by the dehumidifier, not by its fan.
+- PC and mini PC: a server is online by its own status, not by its backup, charger or keep-awake entities (Proxmox VE, System Bridge), and its processor is its own, not its containers' (Glances) or only part of its load (Synology).
+- 3D printers: the nozzle, the bed and the print's state are read correctly for Dremel and Moonraker (Klipper), and a print that is starting or transferring counts as printing (OctoPrint).
+- Aquariums with an EHEIM heater show the water's temperature, and ventilation units show fresh air only, never the heating's water temperature (Viessmann).
+
+### Added
+- The README lists [every device in the furniture list with the brands it works with](https://github.com/mousawm/sweet-home/blob/v0.6.98-beta.1/README.md#devices-and-brands).
+
 ## v0.6.97 — 2027-01-01
 
 **Please help test the new furniture.** Not all of the new devices below have been tried with a real one yet. If you have any of them at home, add it from the card editor's furniture list and [tell us how it goes](https://github.com/mousawm/sweet-home/issues/new?title=New%20furniture%3A%20): what works, what doesn't, and its brand, model and integration. A screenshot helps too.

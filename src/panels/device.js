@@ -107,7 +107,7 @@ export class DevicePanels {
     const H = this._apH(), d = readDevice(H, a), [say, cls] = this._apSay(a, d), open = d.doors.filter(x => x.open), bad = d.alerts.filter(x => x.level === 'bad');
     const left = open.length && (COLD.includes(a.kind) || d.stage === 'run'); // a washing machine left ajar when it is done is as it should be
     const temps = COLD.includes(a.kind) ? d.temps.map(z => { const x = this._apZone(z); return this._apDeg(x.cur ?? x.goal); }).filter(Boolean).join(' · ') : '';
-    const busy = ['run', 'pause', 'wait'].includes(d.stage), hot = !COLD.includes(a.kind) && busy && d.temps.length ? this._apDeg(this._apZone(d.temps[0]).cur) : '';
+    const busy = ['run', 'pause', 'wait'].includes(d.stage), hot = !COLD.includes(a.kind) && busy && d.temps.length ? this._apDeg(this._apZone(d.lead).cur) : '';
     const ph = d.phase && d.stage === 'run' ? this._apTxt(d.phase) : say;
     const txt = d.offline ? tr('Offline') : bad.length ? this._apLabel(bad[0].id, a) : open.length && (left || d.stage !== 'done') ? tr('Door open') + (temps ? ` · ${temps}` : '')
       : temps || (d.stage === 'run' && a.kind === 'printer' ? '' : this._gadLine(a, d)) || [ph, d.left ? tr('{0} left', this._apDur(d.left)) : hot].filter(Boolean).join(' · ') || tr('Ready');
@@ -127,7 +127,7 @@ export class DevicePanels {
     const T = d.temps.map(z => ({ zone: z.zone, z, ...this._apZone(z) })), by = z => T.find(x => x.zone === z), show = x => (x ? this._apDeg(x.cur ?? x.goal) : '');
     const openIds = d.doors.filter(x => x.open).map(x => x.id), frz = openIds.some(id => /freez|frost/.test(keyOf(H, id))), oth = openIds.some(id => !/freez|frost/.test(keyOf(H, id)));
     const running = d.stage === 'run' || (d.stage === 'on' && ['hood', 'kettle', 'purifier', 'humidifier', 'dehumidifier', 'cooktop', 'oven'].includes(a.kind));
-    const art = devArt(a.kind, { run: running, off: d.offline || d.stage === 'off', open: oth, freezerOpen: frz, lit: R.lights.some(id => this.on(id)), top: show(by('fridge') || by('') || by('wine') || (a.kind !== 'fridge' && by('freezer'))), bottom: show(by('freezer')) });
+    const art = devArt(a.kind, { run: running, off: d.offline || d.stage === 'off', open: oth, freezerOpen: frz, lit: R.lights.some(id => this.on(id)), top: show(by('fridge') || by('') || (!COLD.includes(a.kind) && T.find(x => x.z === d.lead)) || by('wine') || (a.kind !== 'fridge' && by('freezer'))), bottom: show(by('freezer')) });
 
     /* a fireplace, or a piece of gadgets.js: its own picture and settings (panels/fireplace.js, panels/gadget.js) */
     const cb = (icon, label, attrs, cl = '') => `<button class="cbtn ${cl}" ${attrs}>${ic(icon)}<span>${tr(label)}</span></button>`;

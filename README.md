@@ -13,7 +13,7 @@
 
 **[▶ Try the live demo](https://mousawm.github.io/sweet-home/)** in your browser: a made-up home, nothing to install.
 
-[What you get](#what-you-get) · [Install](#install) · [Gallery of themes](#themes-and-looks) · [Card editor](docs/editor.md) · [YAML configuration](docs/configuration/README.md) · [Changelog](CHANGELOG.md)
+[What you get](#what-you-get) · [Devices and brands](#devices-and-brands) · [Install](#install) · [Gallery of themes](#themes-and-looks) · [Card editor](docs/editor.md) · [YAML configuration](docs/configuration/README.md) · [Changelog](CHANGELOG.md)
 
 [![Open your Home Assistant instance and open Sweet Home in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mousawm&repository=sweet-home&category=plugin)
 
@@ -38,6 +38,7 @@
 |---|---|
 | [**3D house**](#3d-house) | See lights, temperatures, motion, doors and Zigbee on a live model. Tap a room to control it. |
 | [**Home**](#home) | The state of the house at a glance, today's events and one-tap modes. |
+| [**Devices and brands**](#devices-and-brands) | The appliances, heating, air and other devices it shows, and the brands each one works with. |
 | [**Calendar & To-do**](#calendar-and-to-do) | Family calendars, bin days and shopping lists in one place. |
 | [**Security**](#security) | Alarm, locks, gates, live cameras and each door's last 24 hours. |
 | [**Climate**](#climate) | Every room's temperature and every AC on one page. |
@@ -375,6 +376,77 @@ Everything here is optional. The dashboard uses what your Home Assistant already
 | Media server | Jellyfin, JellyHA, Plex, Sonarr, Radarr, qBittorrent |
 | Screen time | AdGuard Home, Pi-hole 6, Node-RED |
 | System | Proxmox VE, Device Pulse, Cloudflare tunnels, Spook, the Home Assistant Companion app |
+
+### Devices and brands
+
+Every device in the card editor's furniture list, the brands it works with, and what its card shows. Link one entity of the device to
+the piece (or let it follow the only one of its kind in the room) and the card reads the rest.
+
+- **Built in**: comes with Home Assistant. The appliances, air, heating, fireplace, printer and computer rows were checked against the integrations'
+  code and test data in Home Assistant 2026.12.4, not with every brand's real device.
+- **HACS**: a community integration you install yourself. † means it is read from the names of its entities only, and its current version was not checked.
+- What you see depends on what your model reports, and many appliances only start from a distance once *remote start* is on.
+- **Any other brand** still works when its entities have clear names, and any plain device works on a **smart plug** that measures power.
+
+**Please help test these devices.** Open your device's card, compare it with the device itself, and [send us a short report](https://github.com/mousawm/sweet-home/issues/new?title=Device%20report%3A%20&body=Device%3A%20%0ABrand%20and%20model%3A%20%0AIntegration%20%28built%20in%20or%20HACS%29%3A%20%0AWhat%20is%20right%3A%20%0AWhat%20is%20wrong%20or%20missing%3A%20%0AScreenshot%20%28optional%29%3A%20): what is right, what isn't, and its
+brand, model and integration. Reports that everything works help too.
+
+#### Kitchen
+
+| Device | Built in | HACS | On its card |
+|---|---|---|---|
+| Fridge, freezer | Samsung (SmartThings), LG ThinQ, Home Connect¹, Miele, Liebherr, Electrolux², Whirlpool³, Midea⁴, Matter | LG SmartThinQ, GE Home | Each compartment's temperature (set it where allowed), doors, fast cooling, alarms |
+| Oven | Home Connect¹, Samsung, LG, Miele, Electrolux² (also double), Whirlpool³ (also double), Midea⁴, Sauter (Overkiz), Matter | LG SmartThinQ, GE Home (also double) | State, program, temperature and target of each oven, time left, Start / Stop, door |
+| Cooktop | Home Connect¹, Samsung, LG, Miele, Electrolux², Matter | GE Home | On or off, power levels where given |
+| Hood | Home Connect¹, Samsung, LG, Miele, Electrolux², Midea⁴, Fjäråskupan, Novy, Matter | LG SmartThinQ, GE Home | Fan and speed, light, filter |
+| Dishwasher | Home Connect¹, Samsung, LG, Miele, Electrolux², Midea⁴, Matter | LG SmartThinQ, GE Home, Haier hOn⁵ | Program, phase, time left, Start / Stop, door, salt and rinse aid |
+| Air fryer | Cosori (VeSync), also with two baskets | Dreo ChefMaker | State, time left, temperature, Pause / Stop |
+| Coffee machine | Home Connect¹, Miele, La Marzocco | – | State, drink or boiler temperatures, water tank, cups |
+| Kettle | Tuya / Smart Life | Xiaomi Miot† | Heating or not, temperature, target |
+
+#### Laundry and cleaning
+
+| Device | Built in | HACS | On its card |
+|---|---|---|---|
+| Washing machine | Samsung, LG, Home Connect¹, Miele, Electrolux², Whirlpool³, Midea⁴, Matter | LG SmartThinQ, GE Home, Haier hOn⁵ | Program, phase, time left, Start / Pause / Stop, door, energy and water |
+| Dryer | Samsung, LG, Home Connect¹, Miele, Electrolux², Whirlpool³, Midea⁴, Matter | LG SmartThinQ, GE Home, Haier hOn⁵ | The same |
+| Robot vacuum | Roborock, iRobot Roomba, Ecovacs, Xiaomi, Shark, Samsung, LG, Miele, Electrolux, TP-Link Tapo, SwitchBot, ROMY, Neato, Tuya, Matter, MQTT (Valetudo) | Dyson | State, battery, Start / Pause / Dock, parts to change |
+
+#### Heating, cooling and air
+
+| Device | Built in | HACS | On its card |
+|---|---|---|---|
+| Air conditioner, thermostat | Any `climate` entity (about 150 integrations): Daikin, Mitsubishi (MELCloud), LG, Samsung, Gree, Midea, Fujitsu, Hisense, Toshiba (Midea), Sensibo, Nest, ecobee, Honeywell, tado, Netatmo, Tuya, Zigbee, Z-Wave, Matter | Any `climate` entity | Target and current temperature, mode, preset, fan |
+| Radiator, towel warmer | Any thermostatic valve: tado, Netatmo, Bosch Smart Home, Homematic IP, FRITZ!, Eurotronic, eQ-3, Shelly, Tuya, Zigbee, Z-Wave, Matter; or a smart plug | Any `climate` entity | How far the valve is open, target, battery |
+| Ceiling, pedestal or wall fan | Any `fan` entity: Dyson (infrared), Xiaomi, Levoit (VeSync), Big Ass Fans, Bond, Modern Forms, Lutron, SwitchBot, Tuya, Zigbee, Z-Wave, Matter; or a smart plug | Dreo, Dyson | Speed, mode, swing |
+| Air purifier | Levoit (VeSync), Xiaomi, Samsung, LG, Electrolux, Midea⁴, Rabbit Air, SwitchBot, IKEA, Tuya, Matter | Philips, Dyson, Dreo, LG SmartThinQ | Air quality, speed, mode, filter |
+| Humidifier | Levoit (VeSync), Xiaomi, SwitchBot, LG, Midea⁴, Tuya, AprilAire, ecobee, Honeywell, Z-Wave | Dreo, Dyson, Philips | Target and current humidity, mist level, water tank |
+| Dehumidifier | Midea⁴, Electrolux / Frigidaire, LG, Tuya, AprilAire, Honeywell, Z-Wave | Dreo, LG SmartThinQ, GE Home | Target and current humidity, speed, tank full |
+| Extractor fan | Any `fan` entity, or a switch | Any `fan` entity | Speed, humidity |
+| Ventilation unit | Zehnder ComfoAir, Vallox, Viessmann ViCare, Flexit, Duco, Renson, Salda Smarty, Helty, IntelliClima, Prana, Compit, Flow-it (AriaQ), Netatmo, aerosmart | Any `fan` entity | Speed, mode, outside and supply air, CO₂, filter |
+| Fireplace, stove | IntelliFire (Quadra-Fire, Monessen, Vermont Castings), Escea, Palazzetti (Jøtul, Godin, Invicta…), Fumis (Austroflamm, HAAS+SOHN, HETA…), Ecoforest, Hase iQ | Proflame 2†, Flame Connect (Dimplex, Faber)† | Flame on or off, height, color, heat, fan, pellets |
+
+#### Living room, desk and garden
+
+| Device | Built in | HACS | On its card |
+|---|---|---|---|
+| Lamp | Any `light` or switch: Philips Hue, IKEA, LIFX, WiZ, Shelly, Govee, Tuya, Zigbee, Z-Wave, Matter… | Any `light` entity | On or off, brightness, color |
+| TV | Any `media_player` (113 integrations): LG webOS, Samsung, Sony Bravia, Philips, Panasonic, VIZIO, Xiaomi, Roku, Apple TV, Android TV / Fire TV, Google Cast | Any `media_player` | Power, source, volume, what is playing |
+| Speaker | Any `media_player`: Sonos, Google Cast, HomePod (Apple TV), Alexa, Bose, Bang & Olufsen, Bluesound, Denon HEOS, Yamaha MusicCast, LinkPlay / WiiM, Music Assistant | Any `media_player` | Play, pause, next, volume, source |
+| Blinds, curtains | Any `cover`: Somfy (Overkiz), IKEA, Motionblinds, Hunter Douglas / Luxaflex, Velux, Lutron, SwitchBot, Shelly, Tuya, Zigbee, Z-Wave, Matter | Any `cover` entity | Open, stop, close, position |
+| Standing desk | IKEA Idasen / LINAK, Tuya | – | Height, Sit and Stand, presets |
+| PC, mini PC, server | System Bridge, System monitor, Glances, Synology, QNAP, Proxmox VE, Portainer, Ping, Wake on LAN | – | On or off, processor, memory, disk, temperature, Wake, Restart, Shut down |
+| 3D printer | PrusaLink, OctoPrint, Dremel | Moonraker (Klipper), Bambu Lab† | Progress, time left, temperatures, layer, Pause / Stop |
+| Aquarium | EHEIM Digital; or a smart light and plugs | – | Light, pump, heater, water temperature, Feed |
+| Bed | SleepIQ, Withings; or any occupancy or pressure sensor | – | Who is in bed, on each side |
+| Phone charger | Any smart plug that measures power | Any smart plug | Charging or not |
+| Sprinkler | Any `valve` or `switch`: Hunter Hydrawise, Rachio, Rain Bird, RainMachine, Gardena, Melnor, Shelly, Tuya, Zigbee | Any `valve` or `switch` | Watering or not |
+| Car | Any car integration: Tesla (Fleet, Teslemetry, Tessie), Volvo, Renault, Škoda, Subaru, Mazda, Nissan Leaf | Any car integration | [The Car tab](docs/configuration/panels.md): battery, range, charging, doors, climate |
+
+¹ Bosch, Siemens, Neff, Gaggenau, Thermador, Balay, Constructa, Pitsos, Profilo. ² Electrolux, AEG, Frigidaire. ³ Whirlpool, Maytag, KitchenAid, Consul,
+Bauknecht. ⁴ Midea, Comfee, Toshiba, Carrier, Inventor, Pro Breeze and others. ⁵ Haier, Candy, Hoover.
+
+Not yet possible: Tuya's built-in integration has no fridges, washing machines or air fryers, and gives a coffee maker's settings but not whether it is brewing.
 
 ---
 
