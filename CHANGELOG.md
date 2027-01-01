@@ -6,6 +6,17 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
+
+### Changed
+
+### Added
+
+## v0.6.98-beta.1 — 2027-01-01
+
+**Please help test your appliances.** The fixes below were checked against the integrations' code and test data, not with the real devices. If you have one of them, open its card
+and [tell us how it goes](https://github.com/mousawm/sweet-home/issues/new?title=Device%20card%3A%20): what is right, what isn't, and its brand, model and integration.
+
+### Fixed
 - Double ovens (Electrolux / AEG, Whirlpool, GE) and air fryers with two baskets (Cosori): the card now shows the state, program, time left and buttons of the one that is running, and both temperatures. Most of it was missing.
 - Fridges whose compartments share one name in Home Assistant (Matter, LG): each temperature is under its own compartment, fridge or freezer. Miele fridge-freezers no longer list their temperatures twice.
 - GE Home and Haier hOn washing machines, dryers and dishwashers, and Roborock vacuums: whether they are running, their program, phase and time left are read correctly.
@@ -16,10 +27,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 - 3D printers: the nozzle, the bed and the print's state are read correctly for Dremel and Moonraker (Klipper), and a print that is starting or transferring counts as printing (OctoPrint).
 - Aquariums with an EHEIM heater show the water's temperature, and ventilation units show fresh air only, never the heating's water temperature (Viessmann).
 
-### Changed
-
 ### Added
-- The README lists [every device in the furniture list with the brands it works with](README.md#devices-and-brands).
+- The README lists [every device in the furniture list with the brands it works with](https://github.com/mousawm/sweet-home/blob/v0.6.98-beta.1/README.md#devices-and-brands).
 
 ## v0.6.97 — 2027-01-01
 
