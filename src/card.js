@@ -810,24 +810,28 @@ export class SweetHomeCard extends HTMLElement {
   // after a swipe to another tab: back to the top of the cards. A smooth scroll here was sometimes dropped (still-running
   // fling from the swipe, or the tab bar's own smooth scroll cancelling it), so jump, and re-check briefly
   // unless a finger is down again
-  // Lands with the first card just under the sticky tab bar (main's scroll-margin-top), the header scrolled away
+  // Lands with the first card just under the sticky tab bar (as far below it as at the top of the page), the header scrolled away
   //. Only scrolls up: anywhere past that point, even a little (card top hidden under the tab bar),
   // counts; at the very top of the page it stays put.
   _scrollUp() {
     const m = this.shadowRoot.querySelector('main'); if (!m) return;
     const go = () => {
       if (this._touchDown) return;
-      const mt = parseFloat(getComputedStyle(m).scrollMarginTop) || 0;
+      const mt = this._stuckH() + 18; // (18: the tab bar's margin)
+      m.style.scrollMarginTop = `${mt}px`;
       if (m.getBoundingClientRect().top < mt - 1) m.scrollIntoView({ block: 'start', behavior: 'instant' });
     };
     go(); requestAnimationFrame(go); setTimeout(go, 150); setTimeout(go, 450);
+  }
+  // px at the top of the screen under what sticks there: the tab bar, whose height depends on the theme, its labels and the text size, and a safety alert
+  _stuckH() {
+    return ['tabs', 'safety'].reduce((h, id) => { const el = this.$(id); return el?.offsetHeight ? Math.max(h, (parseFloat(getComputedStyle(el).top) || 0) + el.offsetHeight) : h; }, 0);
   }
   // scroll a card into view just below the sticky tab bar and flash it (At a glance tiles)
   _goCard(id) {
     setTimeout(() => { // after the tab is shown
       const el = this.$(id); if (!el || !el.offsetParent) return;
-      const bar = this.$('tabs'), off = (bar ? bar.getBoundingClientRect().height + (parseFloat(getComputedStyle(bar).top) || 8) : 0) + 14;
-      el.style.scrollMarginTop = off + 'px';
+      el.style.scrollMarginTop = `${this._stuckH() + 14}px`;
       el.scrollIntoView({ block: 'start', behavior: 'smooth' });
       el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
       setTimeout(() => el.classList.remove('flash'), 1600);

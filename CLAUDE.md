@@ -50,6 +50,7 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   With Home Assistant's top bar hidden the card has the `bar` attribute (`src/panels/statusbar.js`): its page reaches up behind the clock, and the strip `.sbar` hides what scrolls by with
   a moving copy of the page's background (`.sbpage`), so a theme's background rule names both `.app` and `.sbpage`. `src/statusbar.js`: the color the app is told, which
   decides its dark or white icons (`barColor`; pure, unit-tested), put into and taken out of Home Assistant's page (`barTell`).
+- What scrolls the page to a card stops under `_stuckH()` (card.js), the measured bottom of the tab bar and a safety alert: never at a fixed distance, since a theme, the labels or a large text size change the bar's height.
 - `src/scene.js`: the Three.js scene (`HouseScene`). `src/styles.js`: the stylesheet. `src/core.js`: shared helpers
   and the current model (`MODEL`, `E`, `ROOMS`…, switched with `useModel`); change `FAHR` / `SHARED` / `SMART` only
   through `setFahr` / `setShared` / `setSmart`.

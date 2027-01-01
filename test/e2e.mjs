@@ -2063,6 +2063,19 @@ try {
     window.scrollTo(0, 0); document.body.appendChild(old); ha.remove(); D.style.removeProperty(V); D.style.removeProperty('--safe-area-inset-top'); old.setConfig(c0); old.hass = H; await settle();
     return Object.values(out).every(x => x === true) || JSON.stringify({ ...out, told, tabs: tabs() });
   }); check('a phone\'s status bar: the tab bar stops under it, the page reaches up behind it, and the app draws its icons for the card\'s colors, a dialog\'s or Home Assistant\'s own', r === true, r); }
+  // a swipe (or a tap on a tab) from down the page: the next tab starts just under the tab bar, however tall the theme and the labels make it, and under a safety alert
+  { const r = await p.evaluate(async () => {
+    const R = card.shadowRoot, out = {}, wait = ms => new Promise(r => setTimeout(r, ms)), app = R.querySelector('.app'), T = R.getElementById('tabs'), S = R.getElementById('safety'), was = ['theme', 'tablabels'].map(k => [k, card.getAttribute(k)]);
+    card._applyLook = () => {}; app.style.minHeight = '3000px'; // the looks are switched in place
+    const land = async () => { card._setTab('home'); window.scrollTo(0, 900); await wait(30); card._setTab('security', 'next'); await wait(520); return [...R.querySelectorAll('main .card')].find(x => x.offsetParent && x.offsetHeight > 20).getBoundingClientRect().top; };
+    for (const [theme, labels, pad] of [['carbon', 'auto', 0], ['frieren', 'stacked', 0], ['carbon', 'auto', 40]]) { // (pad: a taller bar, as with a large text size)
+      card.setAttribute('theme', theme); card.setAttribute('tablabels', labels); T.style.paddingBottom = pad ? `${pad}px` : ''; const top = await land(), gap = Math.round(top - T.getBoundingClientRect().bottom);
+      out[`${theme}${pad}`] = gap === 18 || `${gap} px under a bar of ${T.offsetHeight}`; }
+    T.style.paddingBottom = ''; const html = S.innerHTML; S.innerHTML = '<div style="height:50px">Smoke</div>'; const top = await land(), g = Math.round(top - S.getBoundingClientRect().bottom); out.alert = g >= 14 && g <= 24 || `${g} px under the alert`; S.innerHTML = html;
+    for (const [k, v] of was) if (v == null) card.removeAttribute(k); else card.setAttribute(k, v);
+    app.style.minHeight = ''; delete card._applyLook; card._setTab('home'); window.scrollTo(0, 0); await settle();
+    return Object.values(out).every(x => x === true) || JSON.stringify(out);
+  }); check('a swipe from down the page lands just under the tab bar, in a theme with a taller one too, and under a safety alert', r === true, r); }
   // switched from the card: it shows at once, and goes back when Home Assistant refuses; a piece's row follows its whole device
   { const r = await p.evaluate(async () => {
     const out = {}, c0 = JSON.parse(JSON.stringify(card._config)), h0 = window.hassObj, wait = ms => new Promise(r => setTimeout(r, ms)), R = card.shadowRoot, old = new Date(Date.now() - 6e5).toISOString();
@@ -4310,6 +4323,7 @@ try {
       const hass = attrs => ({ ...h, states: { ...h.states, [id]: { ...base, entity_id: id, attributes: { ...base.attributes, ...attrs } } },
         callWS: async m => m.type === 'update/release_notes' ? '## What is new\n- **Faster** start\n- <img src=x onerror=alert(1)>Fix\n[docs](https://example.com)' : h.callWS(m),
       });
+      const until = async f => { for (let i = 0; i < 80 && !f(); i++) await new Promise(r => setTimeout(r, 50)); };
       const origS = card._callNow; card._callNow = async (d, sv, data) => { calls.push([d, sv, data]); return true; };
       card._setTab('system'); card.hass = hass({}); card._rerender('alerts'); await new Promise(r => setTimeout(r, 300));
       card.shadowRoot.querySelector(`.acard [data-kind="upd:${id}"]`)?.click(); await new Promise(r => setTimeout(r, 300));
@@ -4324,12 +4338,12 @@ try {
         && sh().querySelector('.upmsg.warn span')?.textContent === 'Needs <b>firmware</b> 25.1';
       card._closeSheet(); card._updS = {}; card.hass = hass({});
       card.shadowRoot.querySelector(`.acard [data-kind="upd:${id}"]`)?.click(); await new Promise(r => setTimeout(r, 300));
-      sh().querySelector('.upgo').click(); await new Promise(r => setTimeout(r, 200));
+      sh().querySelector('.upgo').click(); await until(() => calls.length && sh()?.querySelector('.upprog .upbar.ind'));
       out.call = calls.some(c => c[0] === 'update' && c[1] === 'install' && c[2].entity_id === id);
       out.starting = !!sh()?.querySelector('.upprog .upbar.ind') && !sh()?.querySelector('.upgo');
-      card.hass = hass({ in_progress: true, update_percentage: 63 }); await new Promise(r => setTimeout(r, 300));
+      card.hass = hass({ in_progress: true, update_percentage: 63 }); await until(() => sh()?.querySelector('.upprog b')?.textContent.includes('63%'));
       out.pct = sh()?.querySelector('.upprog b')?.textContent.includes('63%') && sh()?.querySelector('.upprog .upbar>i')?.style.width === '63%';
-      card.hass = { ...hass({ installed_version: '1.1.0', in_progress: false }), states: { ...hass({}).states, [id]: { ...base, entity_id: id, state: 'off', attributes: { ...base.attributes, installed_version: '1.1.0', in_progress: false } } } }; await new Promise(r => setTimeout(r, 300));
+      card.hass = { ...hass({ installed_version: '1.1.0', in_progress: false }), states: { ...hass({}).states, [id]: { ...base, entity_id: id, state: 'off', attributes: { ...base.attributes, installed_version: '1.1.0', in_progress: false } } } }; await until(() => sh()?.querySelector('.upprog.ok'));
       out.done = !!sh()?.querySelector('.upprog.ok');
       card._closeSheet(); card._callNow = origS; card.hass = h; await new Promise(r => setTimeout(r, 300));
       return Object.values(out).every(Boolean) || JSON.stringify(out);

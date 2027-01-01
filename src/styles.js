@@ -86,7 +86,6 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 :host([saver]) .tabs,:host([saver][theme=winter][theme]) .tabs,:host([saver][theme=carbon][theme]) .tabs{background-color:rgb(var(--s3))}:host([saver][saver][saver]) :is(.drawer,.drawer .dh){background-color:rgb(var(--s2))}:host([saver]) :is(.lvls,.rpbar,.blbl){background-color:rgba(var(--s1),.92)}
 :host([rest]) :is(.spin-fan_only,.spin-cool) ha-icon,:host([rest]) :is(.fl,.wave,.cbarf,.drops,.cport),:host([rest]) :is(.opens,.vbat,.cabin,.apsvg,.firesvg,.eq,.xsnow) *,:host([rest]) .xsnow::before,:host([rest]) .xsnow::after,:host([rest]) .card::after{animation-play-state:paused!important}
 @keyframes sfpulse{to{opacity:.45}}@media (prefers-reduced-motion:reduce){.sfrow>ha-icon{animation:none}}
-main{scroll-margin-top:calc(84px + var(--sat))}
 /* a phone's status bar (clock, battery) lies over the page in the Home Assistant app (--sat: its height, from Home Assistant): the tab bar stops under it.
    With Home Assistant's own top bar hidden (the bar attribute, src/panels/statusbar.js) the card's page reaches up behind the clock (--up: how far down it
    starts), and a strip there (.sbar) hides the cards that scroll by: it shows the page's own background (.sbpage), which moves with the page */
