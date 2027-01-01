@@ -6,11 +6,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ## Unreleased
 
 ### Fixed
-- Swiping to another tab, or tapping one, from down the page: the new tab's first card no longer starts behind the tab bar where this is taller (the Frieren theme, above all with labels under the icons), or behind a safety alert.
 
 ### Changed
 
 ### Added
+
+## v0.6.97-beta.5 — 2027-01-01
+
+### Fixed
+- Swiping to another tab, or tapping one, from down the page: the new tab's first card no longer starts behind the tab bar where this is taller (the Frieren theme, above all with labels under the icons), or behind a safety alert.
 
 ## v0.6.97-beta.4 — 2027-01-01
 
