@@ -13,7 +13,7 @@
 
 **[▶ Try the live demo](https://mousawm.github.io/sweet-home/)** in your browser: a made-up home, nothing to install.
 
-[What you get](#what-you-get) · [Install](#install) · [Gallery of themes](#themes-and-looks) · [Card editor](docs/editor.md) · [YAML configuration](docs/configuration/README.md) · [Changelog](CHANGELOG.md)
+[What you get](#what-you-get) · [Devices and brands](#devices-and-brands) · [Install](#install) · [Gallery of themes](#themes-and-looks) · [Card editor](docs/editor.md) · [YAML configuration](docs/configuration/README.md) · [Changelog](CHANGELOG.md)
 
 [![Open your Home Assistant instance and open Sweet Home in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mousawm&repository=sweet-home&category=plugin)
 
@@ -38,6 +38,7 @@
 |---|---|
 | [**3D house**](#3d-house) | See lights, temperatures, motion, doors and Zigbee on a live model. Tap a room to control it. |
 | [**Home**](#home) | The state of the house at a glance, today's events and one-tap modes. |
+| [**Devices and brands**](#devices-and-brands) | The appliances, heating, air and other devices it shows, and the brands each one works with. |
 | [**Calendar & To-do**](#calendar-and-to-do) | Family calendars, bin days and shopping lists in one place. |
 | [**Security**](#security) | Alarm, locks, gates, live cameras and each door's last 24 hours. |
 | [**Climate**](#climate) | Every room's temperature and every AC on one page. |
@@ -387,7 +388,8 @@ the piece (or let it follow the only one of its kind in the room) and the card r
 - What you see depends on what your model reports, and many appliances only start from a distance once *remote start* is on.
 - **Any other brand** still works when its entities have clear names, and any plain device works on a **smart plug** that measures power.
 
-Something missing or read wrongly? [Tell us](https://github.com/mousawm/sweet-home/issues/new) its brand, model and integration.
+**Please help test these devices.** Open your device's card, compare it with the device itself, and [send us a short report](https://github.com/mousawm/sweet-home/issues/new?title=Device%20report%3A%20&body=Device%3A%20%0ABrand%20and%20model%3A%20%0AIntegration%20%28built%20in%20or%20HACS%29%3A%20%0AWhat%20is%20right%3A%20%0AWhat%20is%20wrong%20or%20missing%3A%20%0AScreenshot%20%28optional%29%3A%20): what is right, what isn't, and its
+brand, model and integration. Reports that everything works help too.
 
 #### Kitchen
 
