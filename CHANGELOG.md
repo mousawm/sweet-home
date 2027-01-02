@@ -11,6 +11,10 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.99-beta.2 — 2027-01-02
+
+### Added
+
 - **Security: a full player for the recordings.** Tap a camera in Playback, or a door's clip: speed up to 8×, 10 seconds back and forward, the event before and after, sound and full screen; a timeline with its own line for people, cars and animals, over 1, 6 or 24 hours; any day; and another camera at the same moment.
 - **Security: the day's events beside the recording** (a tab on a phone), with their picture, zone and score: filter them by people, cars, animals, zone or kept, and mark them as seen in Frigate.
 - **Security: keep an event in Frigate, save its clip or take a photo** of the picture shown.
