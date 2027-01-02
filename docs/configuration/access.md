@@ -3,7 +3,7 @@
 # Access and kiosk mode
 
 - [View only](#view-only): let people look without controlling
-- [Hidden tabs](#hidden-tabs): a simpler dashboard for some people
+- [Hidden tabs and cards](#hidden-tabs-and-cards): a simpler dashboard for some people
 - [Kiosk mode](#kiosk-mode): hide Home Assistant's own bars on a wall tablet
 
 ## View only

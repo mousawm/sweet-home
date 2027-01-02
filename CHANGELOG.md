@@ -11,6 +11,27 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.99 — 2027-01-02
+
+### Fixed
+
+- Replay the day: on computers and tablets the time bar keeps its width while the time beside it changes.
+
+### Changed
+
+- Card editor: the choice between **Simple view** and **All settings** is now a clear switch in its own box at the top, which says what is shown.
+
+### Added
+
+- **Security: play back your Frigate recordings.** The Cameras card has a Live / Playback switch (icons only on a phone): every camera shows the same moment, with one time bar for all of them, marks for people, cars and animals, and a day and time to jump to. Drag the bar and the pictures follow your finger.
+- **Security: a full player for the recordings.** Tap a camera in Playback, or a door's clip: speed up to 8×, 10 seconds back and forward, the event before and after, sound, and full screen (on its side on a phone); a timeline with its own line for people, cars and animals, over 1, 6 or 24 hours; any day; and another camera at the same moment.
+- **Security: the day's events beside the recording** (a tab on a phone), with their picture, zone and score: filter them by people, cars, animals, zone or kept. A green dot marks the ones not seen yet; it goes once you play them, in Frigate too.
+- **Security: keep an event in Frigate, save its clip or take a photo** of the picture shown.
+- **Security: see who opened the door.** Each opening in the Doors list has its clip from the camera that sees the door, found by its name or picked in the card editor (Tabs & panels → Security → *Camera recordings* and *Door cameras*).
+- **View only** can lock the camera recordings on their own, behind the PIN: Look & access → View only → *Lock whole cards* → *Camera recordings*.
+- **Access: hide whole cards from some people**, not only tabs (`hide_cards`; Look & access → Access → Hidden cards).
+- [Online demo](https://mousawm.github.io/sweet-home/?show=playback): play the made-up home's recordings, from the button at the top.
+
 ## v0.6.99-beta.7 — 2027-01-02
 
 ### Fixed

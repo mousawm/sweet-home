@@ -141,4 +141,12 @@ card._callNow = async (...a) => { act(...a); follow(); setTimeout(push, 150); re
 const leak = document.getElementById('leak'), LEAK = 'binary_sensor.kitchen_leak';
 leak.onclick = () => { const on = states[LEAK].state !== 'on'; put(LEAK, on ? 'on' : 'off'); push(); leak.textContent = on ? 'Stop the leak alert' : 'Try a leak alert'; };
 leak.disabled = false;
+// the banner, or ?show=playback (linked from the README): the Security tab with the cameras' recordings playing
+const recs = document.getElementById('recs'), wait = ms => new Promise(r => setTimeout(r, ms));
+recs.onclick = async () => {
+  card._closeSheet?.(); card._setTab('security'); let b; for (let i = 0; i < 40 && !(b = card.shadowRoot.querySelector('#cams [data-act=pbmode][data-v=past]')); i++) await wait(50);
+  if (b && !card._pb) b.click(); await wait(100); card._goCard('cams');
+};
+recs.disabled = false;
 push(); await card._loadEPrefs?.(); card._loadHistory?.();
+if (new URLSearchParams(location.search).get('show') === 'playback') recs.click();

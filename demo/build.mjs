@@ -27,7 +27,7 @@ body.ed{align-items:start;gap:0 12px!important}body.ed .demo{margin-bottom:0}swe
 `;
 swap('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n', head);
 page = page.replace(/<body[^>]*>/, b => `${b}
-<div class="demo"><span>Live demo<i> with a made-up home</i>. Tap anything: nothing real is switched.</span><button id="leak" type="button" disabled>Try a leak alert</button><a id="edlink" href="?editor=1">Card editor</a><a href="https://github.com/mousawm/sweet-home#install">Get Sweet Home</a></div>
+<div class="demo"><span>Live demo<i> with a made-up home</i>. Tap anything: nothing real is switched.</span><button id="recs" type="button" disabled>Play the recordings</button><button id="leak" type="button" disabled>Try a leak alert</button><a id="edlink" href="?editor=1">Card editor</a><a href="https://github.com/mousawm/sweet-home#install">Get Sweet Home</a></div>
 <script>if (new URLSearchParams(location.search).get('editor')) { document.body.classList.add('ed'); const a = document.getElementById('edlink'); a.href = './'; a.textContent = 'Close the editor'; }</script>
 <script type="module" src="icons.js"></script><script type="module" src="forms.js"></script>`);
 await writeFile(new URL('index.html', out), page + '\n<script type="module" src="demo.js"></script>\n');
