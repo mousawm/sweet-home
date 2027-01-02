@@ -1,6 +1,6 @@
-// Tabs hidden from some people (`hide_tabs`): everyone who is not an admin, or people by name or id. The person's own list wins.
+// Tabs and cards hidden from some people (`hide_tabs`, `hide_cards`: the same shape): everyone who is not an admin, or people by name or id. The person's own list wins.
 // It tidies the dashboard for them; it is no lock (they may still reach the devices elsewhere): that is View only.
-// Pure, unit-tested; the card's _tabOn asks it.
+// Pure, unit-tested; the card's _tabHidden and _cardHidden ask it.
 const list = x => (Array.isArray(x) ? x : x ? [x] : []).map(String).filter(k => k && k !== 'home'); // the Home tab always shows
 export const OTHERS = 'non_admins';
 // the setting in one shape: { who: [tabs] }; a plain list is for everyone who is not an admin

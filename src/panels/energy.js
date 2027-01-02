@@ -224,7 +224,7 @@ export class EnergyPanels {
     const on = this._config?.panels?.energy !== false && !!(E.energy.grid || E.energy.solar || S.gridIn || S.batRates.length || S.gas.length || S.water.length);
     if (ok) try { if (on) localStorage.setItem('sweet-home-energy-tab', '1'); else localStorage.removeItem('sweet-home-energy-tab'); } catch (e) { /* storage blocked */ }
     for (const sec of this._sections || []) {
-      if (['energy', 'ehist'].includes(sec.el.id)) { sec.off = !on; sec.el.style.display = on ? '' : 'none'; }
+      if (['energy', 'ehist'].includes(sec.el.id)) { sec.off = !on || this._cardHidden(sec.el.id); sec.el.style.display = sec.off ? 'none' : ''; }
       if (['energy', 'hdr', 'glance', 'tabs'].includes(sec.el.id)) sec.deps.push(...[E.energy.grid, E.energy.solar, ...(E.energy.solars || []), ...(E.energy.batteries || []), this._batLevelId()].filter(Boolean));
     }
     this._ehCache = {}; this._loadETotals(); this._loadForecast(true); this._rerender('energy', 'ehist', 'car', 'tabs'); // the tab bar: Energy in or out; the car's cost takes its price

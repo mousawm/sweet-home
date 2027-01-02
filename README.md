@@ -40,7 +40,7 @@
 | [**Home**](#home) | The state of the house at a glance, today's events and one-tap modes. |
 | [**Devices and brands**](#devices-and-brands) | The appliances, heating, air and other devices it shows, and the brands each one works with. |
 | [**Calendar & To-do**](#calendar-and-to-do) | Family calendars, bin days and shopping lists in one place. |
-| [**Security**](#security) | Alarm, locks, gates, live cameras and each door's last 24 hours. |
+| [**Security**](#security) | Alarm, locks, gates, live cameras, their Frigate recordings, and who opened each door. |
 | [**Climate**](#climate) | Every room's temperature and every AC on one page. |
 | [**Energy**](#energy) | Live power flow, history, costs, solar, battery, gas and water. |
 | [**Car**](#car) | Your own car model with its battery, tyres, doors, charging and comfort. |
@@ -48,7 +48,7 @@
 | [**Media**](#media) | TVs, screen time, music and your media server. |
 | [**System**](#system) | What needs attention, what went offline, your Zigbee network and home lab. |
 | [**Themes and looks**](#themes-and-looks) | Six styles, each dark or light, plus Christmas decorations. |
-| [**Family, guests and wall tablets**](#family-guests-and-wall-tablets) | View only, PIN and kiosk mode. |
+| [**Family, guests and wall tablets**](#family-guests-and-wall-tablets) | View only, PIN, hidden tabs and cards, and kiosk mode. |
 | [**Phones and languages**](#phones-and-languages) | A layout made for phones, and full right-to-left Arabic. |
 | [**Sweet Home 3D card**](#sweet-home-3d-card) | Only the 3D house, for a dashboard you already have. |
 | [**Card editor**](#card-editor) | Draw the house, place furniture and set up every tab. |
@@ -126,7 +126,7 @@ brightness, ACs blow air, the robot vacuum drives around, and the car leaves its
 ## Security
 
 <p align="center">
-<img src="docs/screenshots/security.webp" alt="The Security tab: alarm modes, locks, garage door and gate, the doors' last 24 hours and three cameras" width="100%">
+<img src="docs/screenshots/security.webp" alt="The Security tab: alarm modes, locks, garage door and gate, the doors' last 24 hours, and three cameras with a Live and Playback switch" width="100%">
 <br><b>Security</b>
 <br><sub>Alarm, locks and gates next to your live cameras. An open gate stands out in red.</sub>
 </p>
@@ -143,7 +143,31 @@ brightness, ACs blow air, the robot vacuum drives around, and the car leaves its
 </tr>
 </table>
 
-[Security options →](docs/configuration/panels.md#security)
+### Camera recordings
+
+Play back what your [Frigate](https://frigate.video/) cameras recorded, without leaving the dashboard.
+**[▶ Try it in the live demo](https://mousawm.github.io/sweet-home/?show=playback)**
+
+<p align="center">
+<img src="docs/screenshots/recordings-player.webp" alt="The recordings player: the driveway camera, play and speed buttons, a timeline with a line each for people, cars and animals, and the day's events beside it" width="100%">
+<br><b>The player</b>
+<br><sub>One camera, any day, with everything it saw beside it.</sub>
+</p>
+
+<table>
+<tr>
+<td width="62%" align="center" valign="top"><img src="docs/screenshots/recordings.webp" alt="The Cameras card in Playback: three cameras at the same moment above one time bar with colored marks"><br><b>Every camera at the same moment</b><br><sub>Switch from Live to Playback. One time bar moves them all.</sub></td>
+<td width="38%" align="center" valign="top"><img src="docs/screenshots/door-clips.webp" alt="The list of door openings, with a clip beside each opening of the front door"><br><b>See who opened the door</b><br><sub>Each opening has its clip from the camera that sees the door.</sub></td>
+</tr>
+</table>
+
+- **Drag the time bar** and the picture follows your finger. Marks show people, cars and animals.
+- **Play** at up to 8× speed, step 10 seconds, or jump to the event before or after. On a phone, full screen turns on its side.
+- **The day's events**, filtered by people, cars, animals, zone or kept. A green dot marks the ones you haven't seen.
+- **Keep** an event in Frigate, save its clip or take a photo.
+- **Private when you want it**: lock the recordings behind a PIN, or hide them from some people.
+
+[Recording options →](docs/configuration/panels.md#camera-recordings-frigate) · [Security options →](docs/configuration/panels.md#security)
 
 ## Climate
 
@@ -298,6 +322,7 @@ Change single colors or parts with card-mod, or let the card follow your Home As
 
 - **View only**: choose who can look without controlling. Lock whole tabs, single cards or single devices, and leave the rest free.
 - **PIN**: unlocks the controls for a moment, then locks them again.
+- **Hidden tabs and cards**: a simpler dashboard for the people you pick, without the tabs and cards they don't need.
 
 ### Kiosk mode
 
@@ -370,7 +395,7 @@ Everything here is optional. The dashboard uses what your Home Assistant already
 |---|---|
 | Energy | Home Assistant Energy settings, Forecast.Solar, Electricity Maps (CO2 Signal) |
 | Calendars and lists | Local Calendar, Google, CalDAV (iCloud, Nextcloud) and any `calendar` or `todo` entity |
-| Cameras | Any Home Assistant camera, with extra detail from Frigate |
+| Cameras | Any Home Assistant camera, with extra detail and recordings (Playback, door clips) from Frigate |
 | Zigbee | Zigbee2MQTT, ZHA |
 | Music | Music Assistant, Spotify, Sonos, Cast, HomePod, Squeezebox, Bluesound, Linkplay, Yamaha, Denon / HEOS |
 | Media server | Jellyfin, JellyHA, Plex, Sonarr, Radarr, qBittorrent |
@@ -519,7 +544,7 @@ Almost everything is set in the card editor. The YAML reference has its own page
 | [House, rooms and furniture](docs/configuration/house.md) | Floor plan, walls, doors, windows, furniture, garden |
 | [Panels](docs/configuration/panels.md) | Every tab and card, and how each finds its devices |
 | [Styling](docs/configuration/styling.md) | Themes, light and dark, card-mod |
-| [Access and kiosk mode](docs/configuration/access.md) | View only, PIN, hiding Home Assistant's bars |
+| [Access and kiosk mode](docs/configuration/access.md) | View only, PIN, hidden tabs and cards, hiding Home Assistant's bars |
 | [Examples](examples) | Ready-made configurations to copy |
 
 ## Help and ideas

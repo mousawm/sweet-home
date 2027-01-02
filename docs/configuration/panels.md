@@ -104,6 +104,48 @@ Show details), `timeline` or `list`; the bars with `doors_timeline` (*Timeline b
 `aligned`; and how far back the timeline goes with `doors_hours` (*Timeline span*): `6`, `12`, `18` or `24` (default)
 hours. The counts and the list of openings follow the same span.
 
+### Camera recordings (Frigate)
+
+With [Frigate](https://docs.frigate.video/integrations/home-assistant/) and its Home Assistant integration, the cameras'
+recordings play inside the card. Nothing to set up: it shows once one of your cameras is Frigate's (or another
+integration's picture of a camera with the same name in Frigate) and records.
+
+- **Live / Playback** on the Cameras card (icons only on a phone, beside the last recognised face). In Playback every
+  camera shows the same moment, and one bar under them moves them all: play and pause, the event before or after, the day
+  and time to jump to, and the last 24 hours with marks for people (amber), vehicles (blue) and animals (green). A tap near
+  a mark starts 3 seconds before it. Time that no camera recorded is skipped. Tap a camera to open it in the player. Left paused
+  for 3 minutes, or when you leave the tab, the card goes back to Live.
+- **Door clips**: each row in the list of openings (tap the openings in the Doors block) has the clip of that opening,
+  from 8 seconds before it until the door closed (2 minutes at most). *All cameras at this time* shows the same moment on
+  every camera.
+- **The player** opens for both. Under the picture: speed (1×, 2×, 4×, 8×), the event before or after, 10 seconds back or
+  forward, play, and full screen (on a phone held upright the picture lies on its side to fill the screen; a button turns it back); the sound is off until you turn it on. Its timeline has a line each for people, cars and
+  animals: drag over it, or show 1, 6 or 24 hours at a time; the bar below is the whole day. The arrows and the date go to
+  another day (at midnight it plays on into the next one by itself), and the camera's name (buttons on a wide screen) to another camera at the same moment.
+  - **Dragging a time bar** (this one, the whole day's, or the one under all the cameras) moves the picture with your finger,
+    as in Frigate: its small previews show until you let go, then the full recording plays. Frigate makes a preview when an
+    hour is over, so in the current hour the recording itself follows, a little slower. It needs Frigate's Home Assistant
+    integration 5.14 or newer; with an older one, every hour works like the current one.
+  - *Keep* asks Frigate never to delete the event shown, *Save clip* downloads it as a video (with no event there: 30
+    seconds around that moment), and *Photo* saves the picture shown.
+  - **Events** (beside the picture on a wide screen, in a tab on a phone): what the camera saw that day, with its picture,
+    zone and score. Filter by people, cars, animals, zone or *Kept* (the number beside Events follows); the star keeps one; a dot is one nobody has looked at
+    in Frigate yet (it goes once the event has played, here and in Frigate), and *Mark seen* marks the day's as reviewed there. The dots need a Frigate and integration with review
+    items (Frigate 0.14 or newer).
+
+```yaml
+panels:
+  security:
+    playback: both                       # both (default), switch (only Live / Playback), doors (only the door clips) or false
+    door_cameras:                        # only for a door whose camera isn't found by itself
+      binary_sensor.terrace_door: camera.garden
+      binary_sensor.shed_door: false     # no clip for this one
+```
+
+A door's camera is the one that names it as its `door`, else the one whose name shares a word with the door's, else the only
+camera in its area. In the card editor: Tabs & panels → Security → *Camera recordings* and *Door cameras*. Who may
+watch them: [View only](access.md#view-only) can lock the recordings with `view_lock_cards: [playback]`.
+
 ## Climate
 
 `panels.climate`

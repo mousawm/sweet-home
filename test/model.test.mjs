@@ -19,6 +19,7 @@ import { carSide } from '../src/carart.js';
 import { faceName, faceSensors, lastFace } from '../src/faces.js';
 import { isPeopleCount, peopleSensors, peopleIn } from '../src/people.js';
 import { appOf, appKey, isNoise, appTimes, appList, historyRows } from '../src/appuse.js';
+import { recordOf, rowsOf, kindOf as seenKind, eventsOf, seenAt, marks, nextEvent, snap, pieces, toVideo, toTime, windowOf, saveRange, unseenOf, nextPiece, hourOf, hourKey, hoursOf, nextHour, vodPath, mp4Path, picPath, previewDir, previewPath, previewsOf, previewAt, clipOf, doorCamera, playbackMode, LEAD } from '../src/playback.js';
 import { camBase, cameraSensors, plateText } from '../src/cameras.js';
 import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
 import { brands, moreBrands } from './brands.mjs';
@@ -1632,6 +1633,10 @@ test("christmas: the cards' pictures (garland, hat, wreath, pine and holly corne
     assert.equal(may('lights', ['Light.Kitchen'], 'home', null), true, 'entity ids in any case');
     assert.equal(may('system', [], undefined, undefined), false, 'no tap recorded: only the kind counts');
     assert.equal(viewMay({ kind: 'lights', ids: ['light.a'], allow: ['lights'] }), true, 'the older view_allow: as before');
+    // the cameras' recordings: locked on their own, wherever they are opened from; the live picture's card stays as it is
+    assert.equal(viewMay({ kind: 'playback', ids: ['camera.door'], tab: 'security', card: 'cams', lockCards: ['playback'] }), false, 'the recordings locked');
+    assert.equal(viewMay({ kind: 'playback', ids: ['camera.door'], tab: 'security', card: 'cams', lockCards: ['playback'], allowIds: ['camera.door'] }), true, '…but not this camera’s');
+    assert.equal(viewMay({ kind: 'locks', ids: ['lock.a'], tab: 'security', card: 'security', lockCards: ['playback'] }), true, '…and nothing else');
     const L = { lockTabs: ['security'], lockCards: ['modes'], lockIds: ['lock.front_door'] }; // no view_allow: what isn't locked works
     assert.equal(viewMay({ kind: 'switches', ids: ['switch.coffee'], tab: 'home', card: 'glance', ...L }), true, 'not locked: any kind');
     assert.equal(viewMay({ kind: 'system', ids: [], ...L }), true, 'nothing locked, no tap');
@@ -2593,6 +2598,74 @@ test('the phone\'s status bar: the color the app is told makes it draw readable 
     const h = barColor([r, g, b]), dark = android(h), l = L([r, g, b]); assert.equal(iphone(h), dark, `${[r, g, b]} told as ${h}`);
     assert.ok((dark ? (l + 0.05) / 0.05 : 1.05 / (l + 0.05)) >= 4.2, `${[r, g, b]}: ${dark ? 'dark' : 'white'} icons`);
   }
+});
+/* ---------- the cameras' recordings (Frigate) ---------- */
+test('recordings: which cameras have some, and Frigate’s answers as text or as a list', () => {
+  const S = { 'camera.front_door': { attributes: { client_id: 'frigate', camera_name: 'front_door' } }, 'camera.front_door_fluent': { attributes: {} }, 'camera.yard': { attributes: {} } };
+  assert.deepEqual(recordOf('camera.front_door', S), { inst: 'frigate', cam: 'front_door' });
+  assert.deepEqual(recordOf('camera.front_door_fluent', S), { inst: 'frigate', cam: 'front_door' }, 'another integration’s picture of the same camera');
+  assert.equal(recordOf('camera.yard', S), null); assert.equal(recordOf('camera.gone', S), null);
+  assert.deepEqual(rowsOf('[1,2]'), [1, 2]); assert.deepEqual(rowsOf([3]), [3]); assert.deepEqual(rowsOf('oops'), []); assert.deepEqual(rowsOf('{"message":"no"}'), []);
+  assert.deepEqual(['person', 'Car', 'license_plate', 'dog', 'package', null].map(seenKind), ['p', 'c', 'c', 'a', null, null]);
+});
+test('recordings: events, what was seen at a moment, the marks on the bar, the event before and after, a tap near one', () => {
+  const ev = eventsOf(JSON.stringify([{ id: 'b', camera: 'gate', label: 'car', start_time: 200, end_time: null }, { id: 'a', camera: 'door', label: 'person', sub_label: ['Alex', 0.9], start_time: 100, end_time: 130 }, { id: 'x' }]));
+  assert.deepEqual(ev.map(e => [e.id, e.kind, e.name, e.s, e.e]), [['a', 'p', 'Alex', 1e5, 1.3e5], ['b', 'c', null, 2e5, null]]);
+  assert.deepEqual(seenAt(ev, 'door', 11e4).map(e => e.id), ['a']); assert.deepEqual(seenAt(ev, 'gate', 11e4), []); assert.equal(seenAt(ev, 'gate', 9e5, 9e5).length, 1, 'one that goes on');
+  const M = marks(ev, 0, 1e6); assert.deepEqual(M.map(m => [m.kind, m.x, m.w]), [['c', 20, 80], ['p', 10, 3]], 'people are drawn last');
+  const near = marks(eventsOf([{ id: '1', camera: 'c', label: 'person', start_time: 10, end_time: 11 }, { id: '2', camera: 'd', label: 'person', start_time: 12, end_time: 13 }]), 0, 1e6); assert.equal(near.length, 1, 'two that touch are one');
+  assert.ok(marks(eventsOf([{ id: '1', camera: 'c', label: 'person', start_time: 999, end_time: 1000 }]), 0, 1e6).every(m => m.x + m.w <= 100), 'inside the bar'); assert.deepEqual(marks(ev, 5, 5), []);
+  assert.equal(nextEvent(ev, 0, 1), 1e5 - LEAD); assert.equal(nextEvent(ev, 1e5 - LEAD, 1), 2e5 - LEAD, 'not the one it is at'); assert.equal(nextEvent(ev, 2e5, 1), null); assert.equal(nextEvent(ev, 2e5 - LEAD, -1), 1e5 - LEAD); assert.equal(nextEvent(ev, 5, -1), null);
+  assert.equal(snap(ev, 9e4, 2e4), 1e5 - LEAD, 'just before it'); assert.equal(snap(ev, 5e4, 2e4), 5e4, 'nothing near'); assert.equal(snap(ev, 9e5, 2e4), 9e5, 'inside a long one: as tapped');
+});
+test('recordings: a moment’s place in the video, which leaves out what was not recorded', () => {
+  const P = pieces([{ start_time: 110, end_time: 120 }, { start_time: 95, end_time: 110 }, { start_time: 119, end_time: 130 }, { start_time: 200, end_time: 210 }], 1e5, 2.05e5);
+  assert.deepEqual(P, [{ s: 1e5, e: 1.1e5, o: 0 }, { s: 1.1e5, e: 1.2e5, o: 1e4 }, { s: 1.2e5, e: 1.3e5, o: 2.1e4 }, { s: 2e5, e: 2.05e5, o: 3.1e4 }], 'the second that overlaps is in the video twice');
+  assert.equal(toVideo(P, 1.05e5), 5e3); assert.equal(toVideo(P, 2.02e5), 3.3e4, 'after the gap'); assert.equal(toVideo(P, 1.6e5), null, 'in the gap'); assert.equal(toVideo(P, 1.99e5), 3.1e4, 'a seam'); assert.equal(toVideo(P, 9e5), null); assert.equal(toVideo([], 5), null);
+  { // as Frigate records: pieces of 10.02 s that start on whole seconds. The end of the hour is the end of the video, not 8 seconds before it
+    const R = []; for (let t = 0; t < 3600; t += 10.02) R.push({ start_time: Math.floor(t), end_time: Math.floor(t) + 10.02 }); const sum = R.reduce((n, r) => n + Math.min(r.end_time, 3600) - r.start_time, 0) * 1000, Q = pieces(R, 0, 36e5);
+    assert.ok(Math.abs(toVideo(Q, 3599e3) - (sum - 1000)) < 1100); assert.ok(Math.abs(toTime(Q, toVideo(Q, 1234567)) - 1234567) < 50); }
+  assert.equal(nextPiece(P, 1.6e5), 2e5); assert.equal(nextPiece(P, 2.01e5), null);
+});
+test('recordings: the hours recorded, the hour asked for, and Frigate’s addresses', () => {
+  const t = +new Date(2026, 4, 3, 14, 20), h = hourOf(t, t + 6e5); assert.equal(new Date(h.a).getMinutes(), 0); assert.equal(h.b, t + 6e5, 'not past now');
+  const H = hoursOf([{ day: '2026-05-03', hours: [{ hour: '14', duration: 3600 }, { hour: '17', duration: 20 }, { hour: '18', duration: 0 }] }]); assert.equal(hourKey(t), '2026-05-03 14'); assert.ok(H.has(hourKey(t)) && !H.has('2026-05-03 18'));
+  { // Frigate's previews: the page that lists a camera's folder
+    const L = previewsOf('<a href="../">../</a>\n<a href="1767343200.2-1767346800.1.mp4">1767343200.2-1767346800.1.mp4</a> 02-Jan\n<a href="1767339600.123-1767343200.2.mp4">1767339600.123-1767343200..&gt;</a>\n<a href="old.mp4">');
+    assert.deepEqual(L.map(f => f.n), ['1767339600.123-1767343200.2.mp4', '1767343200.2-1767346800.1.mp4']); assert.equal(L[0].a, 1767339600123);
+    assert.equal(previewAt(L, 1767340000e3), L[0]); assert.equal(previewAt(L, 1767343201e3), L[1]); assert.equal(previewAt(L, 1767339597e3), L[0], 'a few seconds before its first picture'); assert.equal(previewAt(L, 1767350000e3), null); assert.equal(previewAt([{ ...L[0], bad: true }], 1767340000e3), null); assert.equal(previewAt(null, 1), null); assert.deepEqual(previewsOf(''), []);
+    assert.equal(previewPath({ inst: 'fri gate', cam: 'front' }, L[0]), '/api/frigate/fri%20gate/clips/previews/front/1767339600.123-1767343200.2.mp4'); assert.equal(previewDir({ inst: 'f', cam: 'front' }), '/api/frigate/f/clips/previews/front/');
+  }
+  assert.equal(nextHour([H], t, t + 864e5), +new Date(2026, 4, 3, 17)); assert.equal(nextHour([H], t, t + 36e5), null); assert.equal(nextHour([H, null], t, t + 864e5), +new Date(2026, 4, 3, 15), 'a camera whose hours are not known');
+  const r = { inst: 'frigate', cam: 'front door' };
+  assert.equal(vodPath(r, 1000, 9000), '/api/frigate/frigate/vod/front%20door/start/1/end/9/index.m3u8'); assert.equal(mp4Path(r, 1000, 9000), '/api/frigate/frigate/recording/front%20door/start/1/end/9'); assert.equal(picPath(r, { id: '1.2-a' }), '/api/frigate/frigate/thumbnail/1.2-a');
+  assert.deepEqual(clipOf(1e6, 1.02e6, 9e9), { a: 992e3, b: 1028e3 }); assert.equal(clipOf(1e6, 9e6, 9e9).b, 1128e3, 'two minutes of a door left open'); assert.equal(clipOf(1e6, null, 1.01e6).b, 1.01e6, 'not past now');
+});
+test('recordings: the camera that sees a door', () => {
+  const C = [{ id: 'camera.front_door', name: 'Front Door' }, { id: 'camera.driveway', name: 'Driveway' }, { id: 'camera.hall', name: 'Hall', door: 'binary_sensor.safe' }], d = (id, name) => ({ id, name });
+  const on = (...x) => doorCamera(...x)?.id ?? null;
+  assert.equal(on(d('binary_sensor.front_door_contact', 'Front door'), C), 'camera.front_door'); assert.equal(on(d('binary_sensor.terrace', 'Terrace door'), C), null, '“door” alone is no match');
+  assert.equal(on(d('binary_sensor.safe', 'Safe'), C), 'camera.hall', 'the camera names it'); assert.equal(on(d('binary_sensor.terrace', 'Terrace'), C, { 'binary_sensor.terrace': 'camera.driveway' }), 'camera.driveway', 'picked');
+  assert.equal(on(d('binary_sensor.front_door', 'Front door'), C, { 'binary_sensor.front_door': false }), null, 'none, as asked');
+  const area = id => ({ 'binary_sensor.b1': 'garage', 'camera.driveway': 'garage' })[id] || null; assert.equal(on(d('binary_sensor.b1', 'Side'), C, {}, area), 'camera.driveway', 'the only one in its area');
+  assert.equal(on(d('binary_sensor.g', 'Garden gate'), [{ id: 'camera.garden_a', name: 'Garden A' }, { id: 'camera.garden_b', name: 'Garden B' }]), null, 'two that fit as well: none');
+  assert.equal(on(d('binary_sensor.x', 'باب المطبخ'), [{ id: 'camera.cam1', name: 'كاميرا المطبخ' }, { id: 'camera.cam2', name: 'باب الحديقة' }]), 'camera.cam1');
+});
+test('recordings: the option, and the model carries it', () => {
+  // one that goes on ends now, not at the end of the day; what stays for long is faint and under the rest
+  assert.deepEqual(marks([{ kind: 'p', s: 1e6, e: null }], 0, 1e7, 0.35, 1.5e6), [{ kind: 'p', x: 10, w: 5 }]);
+  assert.deepEqual(marks([{ kind: 'c', s: 0, e: 6e6 }, { kind: 'c', s: 2e6, e: 2.1e6 }], 0, 1e7, 0.35, 9e6), [{ kind: 'c', x: 0, w: 60, st: true }, { kind: 'c', x: 20, w: 1 }]);
+  // the player: a place in the video back to its moment, the part of the day shown, what Save clip saves, what nobody has looked at
+  { const P = [{ s: 1000, e: 5000, o: 0 }, { s: 9000, e: 12000, o: 4000 }];
+    assert.deepEqual([0, 3999, 4000, 6500, 9999].map(o => toTime(P, o)), [1000, 4999, 9000, 11500, 12000]); assert.equal(toTime([], 5), null);
+    const H = 36e5; assert.deepEqual([[2.5, 1], [2.5, 6], [7, 6], [23.99, 24], [24.5, 1], [-1, 6]].map(([h, z]) => windowOf(h * H, 0, z).map(x => x / H).join('–')), ['2–3', '0–6', '6–12', '0–24', '23–24', '0–6']);
+    const now = 1e9, e = { s: 5e8, e: 5e8 + 2e4 };
+    assert.deepEqual(saveRange(5e8 + 1000, e, null, now), [5e8 - 5000, 5e8 + 25e3], 'the event, with a little around it');
+    assert.deepEqual(saveRange(5e8 + 7e5, { s: 5e8, e: 5e8 + 9e5 }, null, now), [5e8 + 7e5 - 15e3, 5e8 + 7e5 + 15e3], 'far into a long one: the moment shown');
+    assert.deepEqual(saveRange(150, null, { a: 100, b: 200 }, now), [100, 200], 'the door’s clip'); assert.deepEqual(saveRange(now - 5000, null, null, now), [now - 20e3, now], 'never past now');
+    assert.deepEqual([...unseenOf([{ id: 'r1', has_been_reviewed: false, data: { detections: ['a', 'b'] } }, { id: 'r2', has_been_reviewed: true, data: { detections: ['c'] } }, { id: 'r3' }])], [['a', 'r1'], ['b', 'r1']]);
+    const [x] = eventsOf([{ id: 'z', camera: 'c', label: 'car', start_time: 1, end_time: 2, zones: ['street'], data: { top_score: 0.9 }, retain_indefinitely: true }]); assert.deepEqual([x.zones, x.score, x.keep], [['street'], 0.9, true]); }
+  assert.deepEqual([undefined, 'switch', 'doors', false, 'off'].map(v => Object.values(playbackMode(v)).map(Number).join('')), ['11', '10', '01', '00', '00']);
 });
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 console.log('\nall model tests passed');

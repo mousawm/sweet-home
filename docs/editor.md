@@ -112,8 +112,8 @@ The dashboard is generated for you until you take control of it:
       Home Assistant Repairs). The search box opens the section that holds a setting (try "PIN" or "wall").
       **Names on this dashboard** lists every entity renamed here (in a room or on a panel). Change or clear a name,
       or rename any other entity.
-   **Simple view** (the button at the top of steps 2 and 3) shows only the main settings and the panels with something to show; a setting
-   you changed always shows, and the search finds the rest. A new card starts with it. **Show all settings** brings everything back.
+   **Simple view** (the switch at the top of steps 2 and 3) shows only the main settings and the panels with something to show; a setting
+   you changed always shows, and the search finds the rest. A new card starts with it. **All settings** brings everything back.
 5. Click **Save**, then **Done**.
 
 Everything the editor doesn't cover can be added in YAML (**Show code editor**, or the dashboard's **⋮ → Raw

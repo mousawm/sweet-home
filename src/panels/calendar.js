@@ -96,7 +96,7 @@ export class CalendarPanels {
   }
   // the At a glance tiles: the next event (one due today / tomorrow lit), and the to-do lists
   _calTile() {
-    let out = '';
+    let out = ''; if (this._cardHidden('agenda')) return out; // hidden from this person: not here either
     if (this._calOn() && this._secOff('agenda')) { // the Today & tomorrow card shows it instead
       const items = this._calItems();
       if (items) {

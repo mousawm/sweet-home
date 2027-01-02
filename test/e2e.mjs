@@ -1331,6 +1331,103 @@ try {
     const c = card.shadowRoot.querySelector('#cams .cam'), out = [c.querySelector('.live').textContent, ...[...c.querySelectorAll('.tag')].map(x => x.textContent), c.querySelector('.cam-bot span')?.textContent, card.shadowRoot.querySelectorAll('#cams .ch .pill').length].join(' | ');
     card._sn = null; card._snLive = {}; card.hass = H; card.setConfig(c0); card.hass = H; card._setTab('home'); await settle(); return out;
   }); check('Cameras: another brand’s person, car and motion show, and the last number plate stays with how long ago', r === 'MOTION | Person | Car | 12-34567·20 min | 0', r); }
+  // the cameras' recordings (Frigate): Live / Playback on the Cameras card, and the clip of each door opening; locked with View only
+  { const vp0 = p.viewportSize(); await p.exposeFunction('pbView', async (w, h) => { await p.setViewportSize(w ? { width: w, height: h } : vp0); await p.waitForTimeout(150); });
+    await p.exposeFunction('pbWheel', async (x, y, dy) => { await p.mouse.move(x, y); await p.mouse.wheel(0, dy); await p.waitForTimeout(350); }); const r = await p.evaluate(async () => {
+    const R = card.shadowRoot, wait = ms => new Promise(r => setTimeout(r, ms)), till = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(50)) if (f()) return true; return false; }, $ = s => R.querySelector(s), out = {};
+    const c0 = card._config, H = card._hass._raw || card._hass, now = Date.now(), { frigate } = await import('/demo/frigate.js'), open = now - 5 * 36e5;
+    const F = frigate({ cams: { driveway: 'data:,', front_door: 'data:,' }, walks: [['front_door', open - 5000, 40, 'person', 'Alex'], ['driveway', now - 2 * 36e5, 30, 'car']], preview: URL.createObjectURL(await (await fetch('/test/preview.webm')).blob()) });
+    const cam = (k, a) => ({ entity_id: `camera.${k}`, state: 'idle', attributes: { friendly_name: k.replace('_', ' '), ...a }, last_changed: new Date(now).toISOString() });
+    const hass = extra => ({ ...H, states: { ...H.states, 'camera.driveway': cam('driveway', { client_id: 'frigate', camera_name: 'driveway' }), 'camera.front_door': cam('front_door', { client_id: 'frigate', camera_name: 'front_door' }), 'camera.attic': cam('attic') }, ...extra,
+      callWS: async m => F.answer(m) ?? (m.type === 'history/history_during_period' ? Object.fromEntries(m.entity_ids.map(id => [id, id === 'binary_sensor.front_door' ? [{ s: 'off', lu: now / 1000 - 9e4 }, { s: 'on', lu: open / 1000 }, { s: 'off', lu: open / 1000 + 60 }] : []])) : H.callWS(m)) });
+    const security = { cameras: ['camera.driveway', 'camera.front_door', 'camera.attic'], doors: ['binary_sensor.front_door', 'binary_sensor.balcony_door'] };
+    const set = async (sec = {}, cfg = {}, extra = {}) => { card._dh = card._dhT = null; card.setConfig({ ...c0, ...cfg, panels: { ...(c0.panels || {}), security: { ...security, ...sec } } }); card.hass = hass(extra); await settle(); card.hass = hass(extra); card._setTab('security'); await settle(); };
+    const seg = v => $(`.camseg [data-v=${v}]`);
+    await set(); await till(() => seg('past')); out.live = seg('live')?.classList.contains('on') && !$('.pbbar');
+    seg('past').click(); out.started = await till(() => card._pb?.ready === 2);
+    out.newest = Math.abs(card._pb.at - (now - 2 * 36e5 - 3000)) < 15e3; // starts at the last thing seen
+    out.tiles = [...R.querySelectorAll('#cams .cam')].map(x => x.querySelector('.camno span')?.textContent || 'video').join() === 'video,video,No recordings' || [...R.querySelectorAll('#cams .cam')].map(x => x.textContent.trim()).join('|');
+    out.together = new Set([...R.querySelectorAll('#cams ha-hls-player')].map(v => Math.round(v.videoElement.currentTime))).size <= 2 && R.querySelectorAll('#cams ha-hls-player').length === 2;
+    out.car = await till(() => $('#cams .tag.c')); out.noLive = !$('#cams .camlive hui-picture-entity-card');
+    const prev = async () => { $('[data-act=pbstep][data-d="-1"]').click(); await wait(200); }; card._pbGo(now - 2 * 36e5); await wait(100); await prev(); out.again = Math.abs(card._pb.at - (now - 2 * 36e5 - 3000)) < 1500; await prev(); await wait(400); out.before = Math.abs(card._pb.at - (open - 8000)) < 4000; out.name = await till(() => /Alex/.test($('#cams .tag.p')?.textContent));
+    $('[data-act=pbplay]').click(); await wait(300); const at = card._pb.at; await wait(600); out.paused = card._pb.at === at && [...R.querySelectorAll('#cams ha-hls-player')].every(v => v.videoElement.paused);
+    { const P = card._pb, at = P.at, W = new Set(), N = new Set(); for (let t = P.from + 6e4; t < P.to; t += 47 * 6e4) { card._pbSlide((t - P.from) / 1000, false); W.add($('.pbbar .pbtrk').offsetWidth); N.add($('.pbbar .rpt b').textContent.length); } out.barWidth = (W.size === 1 && N.size > 1) || `${[...W]} / ${[...N]}`; card._pbGo(at); await wait(100); } // the time beside the bar never moves it
+    const x = $('.pbbar input'); x.value = String(Math.round((now - 2 * 36e5 - card._pb.from) / 1000) - 60); x.dispatchEvent(new Event('change', { bubbles: true, composed: true })); await wait(400); out.snapped = Math.abs(card._pb.at - (now - 2 * 36e5 - 3000)) < 1500 || card._pb.at - now;
+    // the bar dragged: every camera's preview shows the moment under the finger at once (the test's preview is brighter the later in its hour), then the recording again
+    const H1 = Math.floor(now / 36e5) * 36e5, drag = (r, t, a, ev = 'input') => { r.value = String(Math.round((t - a) / 1000)); r.dispatchEvent(new Event(ev, { bubbles: true, composed: true })); };
+    const shown = host => { const v = host?.querySelector('video'); if (!host?.classList.contains('on') || !v || v.classList.contains('w')) return null; const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(v, 0, 0, 1, 1); return g.getImageData(0, 0, 1, 1).data[0]; };
+    const mins = host => { const l = shown(host); return l == null ? null : (((l * 219 / 255 + 16) - 20) / 200) * 60; }, near5 = (host, m) => { const k = mins(host); return k != null && Math.abs(k - m) < 5; };
+    { const B = [...R.querySelectorAll('#cams .pbscr')].slice(0, 2), P = card._pb; await till(() => Object.values(card._psBy || {}).some(z => z.L.length)); out.psIdle = B.every(b => !b.classList.contains('on'));
+      for (const [i, [h, m]] of [[3, 10], [3, 50], [6, 30]].entries()) { const t = H1 - h * 36e5 + m * 6e4; drag(x, t, P.from); out[`psGrid${i}`] = await till(() => B.every(b => near5(b, m)), 4000) && Math.abs(P.at - t) < 6000 && await till(() => !$('#cams .camno ha-icon[icon="mdi:loading"]'), 1000) || `${B.map(mins)} ${B.map(b => b.className)}`; }
+      drag(x, H1 - 6 * 36e5 + 30 * 6e4, P.from, 'change'); out.psGridOff = await till(() => !P.scrub && P.ready === 2 && B.every(b => !b.classList.contains('on')), 5000) && B.every(b => !b.querySelector('video').getAttribute('src')) || `${P.scrub} ${P.ready} ${B.map(b => b.className)}`; card._pbGo(now - 2 * 36e5); await wait(300); }
+    $('[data-act=pbpick]').click(); await wait(200); out.pick = !!$('#sheet .drpcal, #sheet .rpq') && !!$('#sheet input[type=time]'); card._closeSheet();
+    $('.cam[data-act=pbcam]').click(); out.tile = await till(() => $('#sheet .pbvid ha-hls-player') && card._pp?.ev);
+    { // the player: everything its buttons do
+      const X = card._pp, E0 = now - 2 * 36e5, K = (k, v) => $(`#sheet [data-act=pp][data-k=${k}]${v != null ? `[data-v="${v}"]` : ''}`), vid = () => $('#sheet ha-hls-player')?.videoElement, near = (t, d = 2500) => Math.abs(X.at - t) < d;
+      out.at = near(E0 - 3000, 5000) || X.at - E0; await till(() => X.ready); out.plays1 = !vid().paused;
+      { const rev = () => JSON.parse(F.answer({ type: 'frigate/reviews/get', cameras: ['driveway'], after: 0, before: 1e11 })); out.watched = await till(() => !X.unseen.size) && rev().every(r => r.has_been_reviewed) || [...X.unseen].join(); } // what was played is seen, in Frigate too
+      K('play').click(); await wait(300); const a = X.at; out.pp = vid().paused; K('fwd').click(); out.fwd = Math.abs(X.at - a - 1e4) < 5; K('back').click(); K('back').click(); out.back10 = Math.abs(X.at - a + 1e4) < 5;
+      K('speed').click(); K('speed').click(); await wait(300); out.speed = vid().playbackRate === 4 && K('speed').textContent === '4×'; K('play').click(); await till(() => X.ready && !vid().paused); const t1 = X.at; await wait(1000); out.fast = X.at - t1 > 2500 || X.at - t1; K('play').click();
+      card._pbGo(E0 - 6e4, X); card._ppDo('next'); out.next = near(E0 - 3000, 2500) || X.at - E0; X.at = E0 + 5000; card._pbSync(X); card._ppDraw(); out.tag = !!$('#sheet .pbvid .tag.c');
+      K('zoom', 6).click(); out.zoom = K('zoom', 6).classList.contains('on') && $('#sheet input[data-pp=win]').max === String(6 * 3600); K('zoom', 24).click(); out.noDayBar = $('#sheet .ppdaybar').hidden;
+      K('zoom', 1).click(); const day = X.from, r = $('#sheet input[data-pp=day]'); r.value = '60'; r.dispatchEvent(new Event('input', { bubbles: true, composed: true })); r.dispatchEvent(new Event('change', { bubbles: true, composed: true })); out.scrub = X.at >= day && X.at < day + 3e5 && X.from === day;
+      K('day', $('#sheet [data-k=day]').dataset.v).click(); await till(() => X.ev); out.dayBack = X.from < day && X.at < day; $('#sheet .ppday [data-k=day]:last-child').click(); await till(() => X.ev); out.dayOn = X.from === day;
+      // both bars of the player: the preview, also over the end of an hour; the hour still going on has none: the recording follows
+      { const there = () => till(() => X.ok?.['camera.driveway'] && X.part); await card._ppDay(H1 - 2 * 36e5 + 6e4); await there(); X.play = false; const b = $('#sheet .pbscr'), w = $('#sheet input[data-pp=win]'), d = $('#sheet input[data-pp=day]'), a = H1 - 2 * 36e5;
+        drag(w, a + 40 * 6e4, a); out.psWin = await till(() => near5(b, 40)) || `${mins(b)} ${b.className} scrub ${X.scrub} ${JSON.stringify(Object.values(X.sv || {}).map(z => [!!z.f, z.t, z.busy && Date.now() - z.busy, z.seen, z.v?.readyState, z.v?.currentTime]))}`; drag(w, a + 15 * 6e4, a); out.psWin2 = await till(() => near5(b, 15)) || `${mins(b)}`; out.psClock = $('#sheet .ppclock b').textContent === card._ppClock(a + 15 * 6e4);
+        drag(w, a + 15 * 6e4, a, 'change'); out.psWinOff = await till(() => !X.scrub && !b.classList.contains('on') && Math.abs(vid().currentTime - 900) < 2) && X.at === a + 15 * 6e4 || `${X.scrub} ${vid()?.currentTime}`;
+        const noon = X.from + 9 * 36e5; if (noon < H1 - 36e5) { drag(d, noon + 20 * 6e4, X.from); out.psDay = await till(() => near5(b, 20)) || `${mins(b)}`; drag(d, noon + 20 * 6e4, X.from, 'change'); await till(() => !X.scrub); }
+        if (now - H1 > 2 * 6e4 && Date.now() - H1 < 36e5) { await card._ppDay(H1 + 1000); await there(); X.play = false; const t = H1 + Math.floor((now - H1) / 2000) * 1000, w2 = $('#sheet input[data-pp=win]'); drag(w2, t, H1); out.psNow = !b.classList.contains('on') && Math.abs(vid().currentTime - (t - H1) / 1000) < 1 && vid().paused || `${vid().currentTime} ${(t - H1) / 1000}`; drag(w2, t, H1, 'change'); await till(() => X.ready); }
+        // a preview that cannot be played: the recording as before
+        { const L = Object.values(card._psBy).flatMap(z => z.L); for (const f of L) f.bad = true; await card._ppDay(H1 - 2 * 36e5 + 6e4); await there(); X.play = false; drag($('#sheet input[data-pp=win]'), a + 30 * 6e4, a); out.psNone = !b.classList.contains('on') && Math.abs(vid().currentTime - 1800) < 1 || vid().currentTime; drag($('#sheet input[data-pp=win]'), a + 30 * 6e4, a, 'change'); for (const f of L) delete f.bad; }
+        await card._ppDay(day + 6e4); await till(() => X.ev); }
+      // over midnight: it plays on into the next day, and 10 seconds go over it both ways
+      { const noon = X.from; await card._ppDay(noon - 1500); const d0 = X.from; X.play = true; out.midnight = d0 < noon && await till(() => X.from === noon && X.ev && X.ready && X.at > noon, 9000) && X.play && !vid().paused && X.at < noon + 9000 || `${X.from - noon} ${X.at - noon} ${X.play}`;
+        X.play = false; X.at = noon + 4000; card._ppDo('back'); await till(() => X.ev); out.backOver = X.from === d0 && Math.abs(X.at - noon + 6000) < 50; card._ppDo('fwd'); await till(() => X.ev); out.fwdOver = X.from === noon && Math.abs(X.at - noon - 4000) < 50;
+        await card._ppDay(noon - 500); X.at = noon - 1000; X.play = false; card._ppDo('play'); out.playOver = X.from === noon && X.play; await till(() => X.ev); X.play = false; }
+      { const st = () => $('#sheet .ppstage').classList.contains('turn'), k = Object.keys(localStorage).filter(x => /ppturn/.test(x)); const was = st(); card._ppDo('turn'); out.turned = st() !== was; card._ppDo('turn'); out.turnedBack = st() === was; if (!k.length) for (const x of Object.keys(localStorage)) if (/ppturn/.test(x)) localStorage.removeItem(x); } // full screen on its side, and upright
+      // the events: kind, zone, kept, seen
+      await card._ppDay(E0); await till(() => X.ev); K('tab', 'ev').click(); const rows = () => R.querySelectorAll('#sheet .ppe').length, n = rows(); out.rows = n === X.ev.length && /Parking/.test($('#sheet .ppe').textContent) && /%/.test($('#sheet .ppe').textContent) || n;
+      const num = () => [...R.querySelectorAll('#sheet :is(.pptabs, .ppevh) em')].map(e => e.textContent).join(), both = x => `${x},${x}`;
+      out.numAll = num() === both(n) || num(); K('kind', 'p').click(); out.none = rows() === 0 && !!$('#sheet .ppev .mempty') && num() === '0,0' || num(); K('kind', 'c').click(); out.cars = rows() >= 1 && num() === both(rows()) || num();
+      { const z = $('#sheet select[data-ppsel=zone]'); z.value = 'parking'; z.dispatchEvent(new Event('change', { bubbles: true, composed: true })); out.numZone = num() === both(X.ev.filter(e => e.kind === 'c' && e.zones.includes('parking')).length) || num(); z.value = ''; z.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } K('kind', '').click();
+      const id = X.ev.at(-1).id; K('star', id).click(); await wait(50); out.kept = F.events.find(e => e.id === id).retain_indefinitely === true; K('kept').click(); out.keptOnly = rows() === 1 && num() === '1,1' || num(); K('kept').click(); K('star', id).click(); await wait(50); out.unkept = F.events.find(e => e.id === id).retain_indefinitely === false;
+      // not seen while paused; several events of one review item go together when it plays
+      { X.play = false; X.unseen = new Map([[id, `rev-${id}`], ['x', `rev-${id}`], ['y', 'rev-y']]); X.key = null; card._ppDraw(); X.at = E0 + 2000; await wait(600); out.pausedUnseen = X.unseen.size === 3 || X.unseen.size; }
+      out.unseen = !!$('#sheet .ppe-t u') && !!K('seen'); K('seen').click(); await wait(50); out.seen = !$('#sheet .ppe-t u') && !K('seen');
+      // many events: the list scrolls and goes on, on a phone (the whole sheet) and beside the picture on a wide screen (its own column)
+      { const ev0 = X.ev; X.ev = Array.from({ length: 90 }, (_, i) => ({ ...ev0.at(-1), id: `m${i}`, s: E0 - (90 - i) * 6e4, e: E0 - (90 - i) * 6e4 + 9000 })); card._ppDraw();
+        const roll = async () => { const b = $('#sheet .ppe').getBoundingClientRect(), y0 = b.top; await window.pbWheel(b.left + 60, b.top + 20, 300); return y0 - $('#sheet .ppe').getBoundingClientRect().top; };
+        await window.pbView(390, 640); out.scrollPhone = await roll() > 200; $('#sheet .pbp').scrollTop = 1e6; await wait(200); out.goesOn = rows() > 30 || rows(); $('#sheet .pbp').scrollTop = 0;
+        await window.pbView(1280, 1000); const col = $('#sheet .ppev'); col.scrollTop = 0; await wait(100); out.scrollWide = await roll() > 200 && col.scrollTop > 200; X.ev = ev0; X.n = 30; card._ppDraw(); await window.pbView(0); }
+      { const rowsOfDay = Array.from({ length: 2300 }, (_, i) => ({ id: `b${i}`, camera: 'driveway', label: 'car', start_time: 1000 + i, end_time: 1000.5 + i })), ask = card._pbWs; card._pbWs = async (t, r, m) => rowsOfDay.filter(e => e.start_time < m.before).reverse().slice(0, m.limit);
+        out.busy = (await card._pbAllEvents('frigate', ['driveway'], 0, 1e7)).length; out.busy = out.busy === 2300 || out.busy; delete card._pbWs; if (card._pbWs !== ask) card._pbWs = ask; }
+      { const go = $('#sheet .pptrans .ibtn.go'), was = card.getAttribute('theme'); out.playSeen = ['carbon', 'winter', 'terracotta', 'frieren'].filter(t => { card.setAttribute('theme', t); const c = getComputedStyle(go); return c.backgroundColor === getComputedStyle($('#sheet .pbp')).getPropertyValue('--teal') || /rgba\(.*, 0(\.\d+)?\)|transparent/.test(c.backgroundColor) || c.backgroundColor === getComputedStyle($('#sheet [data-act=sheetclose]')).backgroundColor; }).join() === ''; if (was) card.setAttribute('theme', was); else card.removeAttribute('theme'); }
+      X.unseen = new Map([[id, `rev-${id}`], ['x', `rev-${id}`], ['y', 'rev-y']]); card._ppDraw(); K('ev', id).click(); out.evPlays = X.tab === 'rec' && X.play && near(E0 - 3000, 2500); out.evSeen = await till(() => X.unseen.size === 1 && !$('#sheet .ppe-t u'), 5000) && X.unseen.has('y') || [...X.unseen.keys()].join();
+      // saved: the clip and the photo; another camera at the same moment
+      const got = [], link = card._ppLink; card._ppLink = (h, f) => got.push([h, f]); await till(() => X.ready); card._ppDo('save'); await till(() => got.length); out.save = /\/recording\/driveway\/start\/\d+\/end\/\d+/.test(got[0][0]) && /\.mp4$/.test(got[0][1]) || got.join();
+      card._ppDo('photo'); await till(() => got.length > 1); out.photo = /^blob:/.test(got[1]?.[0]) && /\.jpg$/.test(got[1][1]); delete card._ppLink; out.link = card._ppLink === link;
+      const t2 = X.at, s = $('#sheet select[data-ppsel=cam]'); s.value = 'camera.front_door'; s.dispatchEvent(new Event('change', { bubbles: true, composed: true })); await till(() => X.ev && X.ready); out.cam = X.cams[0].id === 'camera.front_door' && Math.abs(X.at - t2) < 8000 && /front_door/.test($('#sheet ha-hls-player').url);
+      card._closeSheet(); await wait(400); out.stopped = !card._pp; }
+    seg('live').click(); await wait(200); out.back = !card._pb && !$('.pbbar') && !$('#cams ha-hls-player');
+    // the doors: the front door's opening has a clip, from the camera with its name
+    await till(() => card._dD?.some(d => d.evs?.length)); card._doorLog(24); out.clip = await till(() => $('#sheet button.dclip')); out.thumb = await till(() => $('#sheet .dclip img'));
+    $('#sheet button.dclip')?.click(); out.plays = await till(() => $('#sheet .pbvid ha-hls-player')) && Math.abs(card._pp.at - (open - 8000)) < 5000 && /front_door/.test($('#sheet .pbvid ha-hls-player').url); { const s = $('#sheet .pbp').getBoundingClientRect(), v = $('#sheet .pbvid').getBoundingClientRect(); out.doorLook = (v.width > s.width * .5 && v.top > s.top + 60 && v.bottom < s.bottom) || `${s.width}x${s.height} ${v.width}x${v.height}`; }
+    $('#sheet [data-act=pbback]')?.click(); out.list = !!$('#sheet .dlogs .dlog');
+    card._doorLog(24); $('#sheet button.dclip')?.click(); await wait(200); $('#sheet [data-act=pball]').click(); out.all = await till(() => card._pb?.at && Math.abs(card._pb.at - open) < 15e3 && !$('#sheet').classList.contains('open')); card._setTab('home'); await wait(100); out.leave = !card._pb;
+    // the option
+    await set({ playback: 'doors' }); out.onlyDoors = !seg('past'); card._doorLog(24); await till(() => $('#sheet button.dclip'), 2000); out.doorsToo = !!$('#sheet button.dclip'); card._closeSheet();
+    await set({ playback: 'switch', door_cameras: {} }); out.onlySwitch = !!seg('past'); card._doorLog(24); await wait(200); out.noClips = !$('#sheet .dclip'); card._closeSheet();
+    await set({ playback: false }); out.off = !seg('past'); await set({}, { hide_cards: { non_admins: ['playback'] } }, { user: { id: 'u1', name: 'Kids', is_admin: false } }); out.hiddenCard = !seg('past') && !!$('#cams .cam'); card._doorLog(24); await wait(200); out.hiddenClips = !$('#sheet .dclip'); card._closeSheet();
+    await set({ door_cameras: { 'binary_sensor.front_door': false } }); card._doorLog(24); await wait(200); out.noneForDoor = !$('#sheet button.dclip'); card._closeSheet();
+    // View only: locked without a PIN, they are not offered; with one, the PIN opens them
+    const kid = { user: { id: 'u1', name: 'Kids', is_admin: false } };
+    await set({}, { view_only: 'non_admins', view_lock_cards: ['playback'] }, kid); out.hidden = !seg('past'); card._doorLog(24); await wait(200); out.hiddenClip = !$('#sheet .dclip'); card._closeSheet();
+    await set({}, { view_only: 'non_admins', view_pin: '1234', view_lock_cards: ['playback'] }, kid); seg('past')?.click(); await wait(150); out.pin = !card._pb && !!$('#sheet .keypad');
+    for (const k of '1234') card._pinKey ? $(`#sheet [data-act=pin][data-k="${k}"], #sheet [data-k="${k}"]`)?.click() : 0; await wait(100); $('#sheet [data-k=ok]')?.click(); out.unlocked = await till(() => card._pb?.ready === 2);
+    card._pbStop(); card._dh = card._dhT = null; card._pbDe = card._pbHrs = null; card.setConfig(c0); card.hass = H; card._setTab('home'); await settle();
+    return Object.entries(out).filter(([, v]) => v !== true).map(([k, v]) => `${k}: ${v}`).join('; ') || true;
+  }); check('Cameras: Live / Playback shows every camera at the same moment, door openings have their clip, and View only can lock both', r === true, r); }
   // Doors: a 24-hour timeline from Home Assistant's history; Show details opens more in the same rows (doors_view: both /
   // timeline / list; doors_timeline: fill / aligned)
   {
@@ -3578,6 +3675,20 @@ try {
   await openPanels();
   await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=cameras]'); i.value = 'camera.driveway,camera.yard'; i.dispatchEvent(new Event('change')); });
   check('…and stays when another camera is added', await p.evaluate(() => { const c = JSON.stringify(editor._config.panels.security.cameras); return c === '[{"entity":"camera.driveway","relay":"switch.gate_relay","plate":"sensor.gate_plate"},"camera.yard"]' || c; }));
+  // the cameras' recordings in the editor: offered once a camera is Frigate's; the defaults are not stored, a door's camera is
+  { const r = await p.evaluate(async () => {
+    const out = {}, H = editor._hass, c0 = editor._config, wait = () => new Promise(r => setTimeout(r, 350)), $ = n => editor.querySelector(`ha-form [name=${n}]`), put = async (n, v) => { const i = $(n); i.value = v; i.dispatchEvent(new Event('change')); await wait(); };
+    const sec = () => JSON.stringify(editor._config.panels.security), S = { cameras: ['camera.driveway'], doors: ['binary_sensor.front_door'] };
+    const show = async () => { editor._config = { ...c0, panels: { ...c0.panels, security: { ...S } } }; editor._step = 'panels'; editor._render(); await wait(); };
+    await show(); out.notFrigate = !$('playback') && !$('door_cam_0');
+    const cam = H.states['camera.driveway']; editor._hass = { ...H, states: { ...H.states, 'camera.driveway': { ...cam, attributes: { ...cam.attributes, client_id: 'frigate', camera_name: 'driveway' } } } };
+    await show(); out.offered = $('playback')?.value === 'both' && !!$('door_cam_0');
+    await put('door_cam_0', 'camera.driveway'); out.picked = sec().includes('"door_cameras":{"binary_sensor.front_door":"camera.driveway"}') || sec();
+    await put('door_cam_0', 'none'); out.none = sec().includes('"door_cameras":{"binary_sensor.front_door":false}') || sec(); await put('door_cam_0', ''); out.auto = !sec().includes('door_cameras');
+    await put('playback', 'switch'); out.only = sec().includes('"playback":"switch"') && !$('door_cam_0'); await put('playback', 'off'); out.off = sec().includes('"playback":false'); await put('playback', 'both'); out.both = !sec().includes('playback') && !!$('door_cam_0');
+    editor._hass = H; editor._config = c0; editor._render(); await wait();
+    return Object.entries(out).filter(([, v]) => v !== true).map(([k, v]) => `${k}: ${v}`).join('; ') || true;
+  }); check('Security: the recordings option and each door’s camera, offered with Frigate’s cameras; defaults are not stored', r === true, r); }
   // gate sensors in the editor: a picker per gate, with the Frigate sensor suggested by name
   await p.evaluate(() => { editor._config.panels = { ...editor._config.panels, security: { entrances: ['switch.gate_relay'] } }; editor._step = 'panels'; editor._render(); });
   await openPanels();
@@ -4739,20 +4850,21 @@ try {
       const on = editor._simpleOn; editor._simpleOn = null; localStorage.removeItem('sweet-home-editor-simple'); out.mine = editor._simple === false; // a card set up already: every setting
       (editor._lookOpen ||= new Set()).add('house').add('access').add('tabs'); editor._step = 'look'; editor._render(); await wait(50);
       const f = n => q(`details.sh-sec ha-form [name=${n}]`), seg = (n, v) => [...editor.querySelectorAll(`[data-seg=${n}] button`)].find(b => b.textContent.trim() === v);
-      delete C().house.wall_height; q('[data-simple]').click(); await wait(50);
+      out.switch = q('.sh-simple b').textContent === 'All settings' && q('.sh-simple .on').dataset.simple === '0'; delete C().house.wall_height; q('[data-simple="1"]').click(); await wait(50);
       out.simple = localStorage.getItem('sweet-home-editor-simple') === '1' && !seen(f('wall_height')) && !seen(q('details[data-sec=advanced]')) && seen(q('[data-seg=graphics]')) && seen(q('[data-seg=view_only]'));
       const s = q('.sh-search input'); s.value = 'wall height'; s.dispatchEvent(new Event('input')); await wait(20); out.found = seen(f('wall_height')); s.value = ''; s.dispatchEvent(new Event('input')); await wait(20); out.again = !seen(f('wall_height'));
       C().house.wall_height = 2; editor._render(); await wait(20); out.set = seen(f('wall_height')); // set: it shows
       editor._step = 'panels'; editor._render(); await wait(50);
       const badge = d => d.querySelector('.sh-badge')?.textContent, ds = [...editor.querySelectorAll('.sh-tgb > details.sh-panel')];
       out.panels = ds.some(d => badge(d) === 'Found' && seen(d)) && ds.filter(d => badge(d) === 'Nothing found' && !/Calendar|To-do/.test(d.textContent)).every(d => !seen(d) || C().panels) && !seen(q('details.sh-cobox'));
-      q('[data-simple]').click(); await wait(50); out.all = !q('.sh-ed').classList.contains('simple') && seen(q('details.sh-cobox'));
+      out.named = q('.sh-simple b').textContent === 'Simple view'; q('[data-simple="0"]').click(); await wait(50); out.all = !q('.sh-ed').classList.contains('simple') && seen(q('details.sh-cobox'));
       editor._step = 'look'; editor._render(); await wait(50);
       seg('graphics', 'Battery saver').click(); await wait(50); out.saver = JSON.stringify(C().graphics) === '{"phone":"saver","tablet":"saver"}' && !!q('[data-seg=graphics_devices], [data-chips=graphics_devices]');
       seg('graphics', 'Auto').click(); await wait(50); out.auto = C().graphics === undefined;
       seg('hide_for', 'Everyone but admins').click(); await wait(50); out.hide = JSON.stringify(C().hide_tabs) === '{"non_admins":[]}';
       const chip = [...editor.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Energy' && b.closest('[data-chips=hide_tabs],[data-seg=hide_tabs]'))[0]; chip?.click(); await wait(50); out.tab = JSON.stringify(C().hide_tabs) === '{"non_admins":["energy"]}';
-      seg('hide_for', 'Nobody').click(); await wait(50); out.nobody = C().hide_tabs === undefined;
+      { const q = v => editor.querySelector(`[data-chips=hide_cards] [data-v=${v}], [data-seg=hide_cards] [data-v=${v}]`); out.cardList = !!q('cams') && !!q('playback') && !q('stage') && !q('climate'); q('cams')?.click(); await wait(50); out.card = JSON.stringify([C().hide_tabs, C().hide_cards]) === '[{"non_admins":["energy"]},{"non_admins":["cams"]}]' || JSON.stringify(C().hide_cards); }
+      seg('hide_for', 'Nobody').click(); await wait(50); out.nobody = C().hide_tabs === undefined && C().hide_cards === undefined;
       const g = f('room_graphs'); g.checked = false; g.dispatchEvent(new Event('change')); out.graphs = C().room_graphs === false;
       editor._config = JSON.parse(j0); editor._simpleOn = on; localStorage.removeItem('sweet-home-editor-simple'); editor._emit(); editor._render(); await wait(50);
       return Object.values(out).every(Boolean) || JSON.stringify(out);
@@ -5027,6 +5139,12 @@ try {
       await as(kid, { hide_tabs: { non_admins: ['climate', 'media'] }, start_tab: 'climate' });
       out.kid = all.includes('climate') && tabs() === all.split(',').filter(x => !['climate', 'media'].includes(x)).join() && card._tab === 'home' && !R.querySelector('#glance [data-tab=climate]');
       await as(kid, { hide_tabs: { non_admins: ['climate'], Kids: ['car'] } }); out.own = tabs() === all.split(',').filter(x => x !== 'car').join();
+      // hidden cards: gone with their tile and badge, a tab with none left too; an admin keeps them
+      const sees = id => { const e = R.querySelector(`#${id}`); return !!e && e.style.display !== 'none'; }, had = ['glance', 'modes', 'security', 'cams', 'energy', 'ehist', 'alerts', 'water', 'irrigation'].filter(sees);
+      await as(kid, { hide_cards: { non_admins: ['modes', 'security', 'water', 'irrigation', 'alerts', 'ehist'] } }); card.setConfig({ ...c0, hide_cards: { non_admins: ['modes', 'security', 'water', 'irrigation', 'alerts', 'ehist'] } }); await settle();
+      out.cards = had.length > 5 && had.filter(sees).join() === had.filter(x => !['modes', 'security', 'water', 'irrigation', 'alerts', 'ehist'].includes(x)).join() || `${had} > ${had.filter(sees)}`;
+      out.noTab = !tabs().split(',').includes('water') && tabs().split(',').includes('security'); out.noBadge = !R.querySelector('#tabs [data-tab=security] .bd');
+      await as(admin, {}); card.setConfig({ ...c0, hide_cards: { non_admins: ['modes', 'security'] } }); await settle(); out.adminCards = had.filter(sees).join() === had.join() || had.filter(sees).join();
       card.setConfig(c0); card.hass = h0; await settle(); out.back = tabs() === all;
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('rooms: 24-hour graphs, Clean this room, tabs hidden from some people', r === true, r); }

@@ -118,17 +118,17 @@ export class HomePanels {
     // screen readers and in its tooltip (the label is hidden on phones).
     const badge = {}, glow = {}, say = {};
     const open = E.doors.filter(d => this.doorOpen(d)).length + E.locks.filter(l => this.v(l.id) === 'unlocked').length + E.entrances.filter(g => this.entState(g) === 'open').length;
-    if (open) { badge.security = open; say.security = tr('{0} open / unlocked', open); }
+    if (open && !this._cardHidden('security')) { badge.security = open; say.security = tr('{0} open / unlocked', open); }
     const acOn = E.acs.filter(a => this.climOn(a.id)).length; if (acOn) { glow.climate = '#22d3ee'; say.climate = tr('{0} AC running', acOn); }
     if (this.carCharging()) { glow.car = '#34d399'; say.car = tr('Charging'); }
     { const C = E.car, n = (this.v(C.lock) === 'unlocked' ? 1 : 0) + this._carOpen().list.length; if (n && !this._secOff('vehicle')) { badge.car = n; say.car = tr('{0} open / unlocked', n); } }
-    const tank = this.n(E.water.tank); if (tank != null && tank < 25) { badge.water = '!'; say.water = tr('Water tank low'); }
+    const tank = this.n(E.water.tank); if (tank != null && tank < 25 && !this._cardHidden('water')) { badge.water = '!'; say.water = tr('Water tank low'); }
     { const tvs = (E.media.tvs || []).filter(x => this.v(x.id) === 'playing').length; // every TV counts, and how many play
       if (tvs || E.music.players.some(id => this.v(id) === 'playing')) { glow.media = '#f472b6'; say.media = tvs > 1 ? tr('{0} TVs playing', tvs) : tr('Playing'); if (tvs > 1) badge.media = tvs; } }
     const today = this._calToday(); if (today) { badge.calendar = today; say.calendar = tr(today === 1 ? '1 event today' : '{0} events today', today); } // a calm counter: something is on today
     if (this._alertCount == null) this._alertCount = this._alertSections().reduce((n, x) => n + x[3].length, 0);
-    if (E.lab.status && this.s(E.lab.status) && !this.on(E.lab.status)) { badge.system = '!'; say.system = tr('Offline'); }
-    else if (this._alertCount) { badge.system = this._alertCount; say.system = tr('{0} alerts', this._alertCount); }
+    if (E.lab.status && this.s(E.lab.status) && !this.on(E.lab.status) && !this._cardHidden('lab')) { badge.system = '!'; say.system = tr('Offline'); }
+    else if (this._alertCount && !this._cardHidden('alerts')) { badge.system = this._alertCount; say.system = tr('{0} alerts', this._alertCount); }
     return this._tabList().map(([k, n, i]) => {
       const name = esc(tr(n) + (say[k] ? ' · ' + say[k] : ''));
       return `<button class="tb${this._tab === k ? ' on' : ''}${glow[k] ? ' glow' : ''}" data-act="tab" data-tab="${k}" role="tab" aria-selected="${this._tab === k}" aria-label="${name}" title="${name}"${glow[k] ? ` style="--g:${glow[k]}"` : ''}>

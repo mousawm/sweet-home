@@ -11,6 +11,90 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.99 — 2027-01-02
+
+### Fixed
+
+- Replay the day: on computers and tablets the time bar keeps its width while the time beside it changes.
+
+### Changed
+
+- Card editor: the choice between **Simple view** and **All settings** is now a clear switch in its own box at the top, which says what is shown.
+
+### Added
+
+- **Security: play back your Frigate recordings.** The Cameras card has a Live / Playback switch (icons only on a phone): every camera shows the same moment, with one time bar for all of them, marks for people, cars and animals, and a day and time to jump to. Drag the bar and the pictures follow your finger.
+- **Security: a full player for the recordings.** Tap a camera in Playback, or a door's clip: speed up to 8×, 10 seconds back and forward, the event before and after, sound, and full screen (on its side on a phone); a timeline with its own line for people, cars and animals, over 1, 6 or 24 hours; any day; and another camera at the same moment.
+- **Security: the day's events beside the recording** (a tab on a phone), with their picture, zone and score: filter them by people, cars, animals, zone or kept. A green dot marks the ones not seen yet; it goes once you play them, in Frigate too.
+- **Security: keep an event in Frigate, save its clip or take a photo** of the picture shown.
+- **Security: see who opened the door.** Each opening in the Doors list has its clip from the camera that sees the door, found by its name or picked in the card editor (Tabs & panels → Security → *Camera recordings* and *Door cameras*).
+- **View only** can lock the camera recordings on their own, behind the PIN: Look & access → View only → *Lock whole cards* → *Camera recordings*.
+- **Access: hide whole cards from some people**, not only tabs (`hide_cards`; Look & access → Access → Hidden cards).
+- [Online demo](https://mousawm.github.io/sweet-home/?show=playback): play the made-up home's recordings, from the button at the top.
+
+## v0.6.99-beta.7 — 2027-01-02
+
+### Fixed
+
+- Security: on computers and tablets the recordings' time bar keeps its width while the time beside it changes, and so does Replay the day's.
+
+## v0.6.99-beta.6 — 2027-01-02
+
+### Fixed
+
+- Security: an event's green dot (not seen yet) goes once its recording has played, in Frigate too.
+- Security: a recording's clock no longer runs ahead of its picture, by up to some seconds late in each hour.
+
+### Added
+
+- Access: hide whole cards from some people, not only tabs (`hide_cards`; Look & access → Access → Hidden cards).
+- Security: a recording in full screen on a phone held upright shows on its side and fills the screen; a button turns it back.
+
+## v0.6.99-beta.5 — 2027-01-02
+
+### Changed
+
+- Security: drag a recordings' time bar and the picture follows your finger at once, with Frigate's small previews, on every camera; the full recording takes over when you let go.
+
+## v0.6.99-beta.4 — 2027-01-02
+
+### Changed
+
+- Security: the number beside the recordings' Events follows what you pick: people, cars, animals, a zone or kept.
+- Security: a recording plays on past midnight into the next day, and 10 seconds back or forward go over it too.
+
+## v0.6.99-beta.3 — 2027-01-02
+
+### Fixed
+
+- Security: the recordings' events list scrolls on phones and wall tablets.
+- Security: the recordings' play button is a clear colored circle in every theme (it was almost invisible in Carbon).
+- Security: the day's timeline stops at the current time, and on busy cameras shows all of the day's events instead of the newest 1,000.
+
+### Changed
+
+- Security: a car that stays parked is drawn faint on the timeline, so the other cars that day stand out.
+
+## v0.6.99-beta.2 — 2027-01-02
+
+### Added
+
+- **Security: a full player for the recordings.** Tap a camera in Playback, or a door's clip: speed up to 8×, 10 seconds back and forward, the event before and after, sound and full screen; a timeline with its own line for people, cars and animals, over 1, 6 or 24 hours; any day; and another camera at the same moment.
+- **Security: the day's events beside the recording** (a tab on a phone), with their picture, zone and score: filter them by people, cars, animals, zone or kept, and mark them as seen in Frigate.
+- **Security: keep an event in Frigate, save its clip or take a photo** of the picture shown.
+
+## v0.6.99-beta.1 — 2027-01-02
+
+### Changed
+
+- Card editor: the choice between **Simple view** and **All settings** is now a clear switch in its own box at the top, which says what is shown.
+
+### Added
+
+- **Security: play back your Frigate recordings.** The Cameras card has a Live / Playback switch (icons only on a phone): every camera shows the same moment, with one time bar for all of them, marks for people, cars and animals, and a day and time to jump to.
+- **Security: see who opened the door.** Each opening in the Doors list has its clip from the camera that sees the door, found by its name or picked in the card editor (Tabs & panels → Security → *Camera recordings* and *Door cameras*).
+- **View only** can lock the camera recordings on their own, behind the PIN: Look & access → View only → *Lock whole cards* → *Camera recordings*.
+
 ## v0.6.98 — 2027-01-01
 
 **Please test your devices and tell us how it goes.** These fixes were checked against the integrations' code and test data, not with every real device.

@@ -66,7 +66,7 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/minigraph.js`: the rooms' 24-hour graphs (`room_graphs`): readings → a line (pure, unit-tested); loaded and drawn by `_rg…` in `src/panels/home.js`.
 - `src/vacmap.js`: where a robot vacuum is: its map lined up with the house by room names, or only its room; `src/vacroom.js`: which vacuums can
   Clean this room (both pure, unit-tested).
-- `src/usertabs.js`: tabs hidden from some people (`hide_tabs`; pure, unit-tested), asked by the card's `_tabHidden`.
+- `src/usertabs.js`: tabs and cards hidden from some people (`hide_tabs`, `hide_cards`; pure, unit-tested), asked by the card's `_tabHidden` and `_cardHidden` (what draws a card's numbers elsewhere, such as a badge, asks it too).
 - `src/planphoto.js`: the floor plan photo traced in the editor (kept in the browser only); `_photo…` in `src/editor.js` draws it.
 - The editor's Simple view: `SIMPLE` in `src/editor.js` lists the settings it shows (the class `sh-adv` hides the others): a new main setting goes there.
 - `demo/`: the online demo (`npm run demo` → `site/`, not committed): the test page with a house of its own (`demo/house.js`), a pretend Home Assistant
@@ -130,6 +130,11 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   Charging card's three numbers and the charging history popup (sheet `carhist:charge` / `month` / `year`).
 - `src/cameras.js`: a camera's person, car, motion, face and number plate sensors, found by its name or on its device for any brand (pure, unit-tested);
   used by the model and the editor's `_cameraOptions`. Their last 7 days are read by `_loadSeen` / `_lastSeen` in `src/panels/security.js`.
+- `src/playback.js`: the cameras' recordings (Frigate): which cameras have some, its events and recordings → marks, a moment's place in a video, the addresses, and which camera
+  sees a door (pure, unit-tested); `src/panels/playback.js`: the Cameras card's Live / Playback switch and bar (`this._pb` while it is on: the live views stay unmounted), and the
+  clips in the Openings list (`_pbClipCell`). `src/panels/camplayer.js`: the player both open (sheet `.pbp`, state `this._pp`, taps `data-act="pp"` → `_ppDo`): its timeline, days,
+  events, Keep, Save clip and Photo; it plays with the same engine (`_pbLoad`, `_pbTick`, `_pbSync`… take the state as an argument). Every way in goes through `_gate('playback')`. `src/panels/scrub.js`: the picture while a
+  time bar is dragged: Frigate's hourly preview videos (`.pbscr` over the recording; `P.scrub`), or the recording itself for an hour without one. `demo/frigate.js` is a pretend Frigate and player, for the demo and the browser test.
 - `src/faces.js`: face recognition sensors (Frigate, any NVR): the name in a state, the sensors to suggest, and the last face recognised from their history
   (pure, unit-tested); `_faceBadge` in `src/panels/security.js` shows it, `_faceSuggest` in `src/editor.js` suggests them.
 - `src/screentime.js`: screen time's numbers: a timer, a duration sensor (History Stats) or a number helper → seconds, a limit

@@ -17,6 +17,7 @@ export const VIEW_KINDS = {
   // zones and the gates / garage doors (often a switch or a relay) stay locked even when their domain's kind
   // (switches, locks, covers, climate…) is allowed
   car: [], water: [], gates: [],
+  playback: [], // the cameras' recordings (panels/playback.js)
   vacuums: ['vacuum', 'lawn_mower'], calendar: ['calendar', 'todo'],
   selectors: ['select', 'input_select', 'number', 'input_number', 'text', 'input_text', 'input_datetime', 'date', 'time', 'datetime'],
 };

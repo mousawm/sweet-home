@@ -34,6 +34,9 @@ import { GadgetPanels } from './panels/gadget.js';
 import { tabsHiddenFor } from './usertabs.js';
 import { SafetyPanels } from './panels/safety.js';
 import { ReplayPanels } from './panels/replay.js';
+import { PlaybackPanels } from './panels/playback.js';
+import { CamPlayerPanels } from './panels/camplayer.js';
+import { ScrubPanels } from './panels/scrub.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
 import { asked, toCome, soonState, WAIT } from './soon.js';
@@ -180,14 +183,15 @@ export class SweetHomeCard extends HTMLElement {
       try { T3?.pause(); T3?.renderer?.dispose(); T3?.ro?.disconnect(); T3?.io?.disconnect(); } catch (e) { /* gone */ }
     }
     if (this._sel) this._reselect = this._sel; // the open room stays open
-    const tab = this._tab; this._keepTab = tab;
+    const tab = this._tab; this._keepTab = tab; clearInterval(this._pb?.timer); this._pb = null;
     this._three = null; this._model = null; this._built = false; this._sections = []; this._prev = new Map();
     this._eprefsReq = false; this._histReq = false; this._hist = null; this._ehCache = {}; this._mcal = null; this._mmeta = null; this._rWanted = null; this._sel = null;
     if (this._hass) this.hass = this._hass;
   }
   // which tabs have at least one card to show
-  _secOff(id) { if (this._config?.hide_tabs && this._tabHidden(Object.keys(TAB_SECS).find(k => TAB_SECS[k].includes(id)))) return true; const sec = this._sections?.find(x => x.el.id === id); return !sec || !!sec.off; }
+  _secOff(id) { if (this._config?.hide_tabs && this._tabHidden(Object.keys(TAB_SECS).find(k => TAB_SECS[k].includes(id)))) return true; if (this._cardHidden(id)) return true; const sec = this._sections?.find(x => x.el.id === id); return !sec || !!sec.off; }
   _tabHidden(k) { return k !== 'home' && !!this._config?.hide_tabs && tabsHiddenFor(this._config.hide_tabs, this._hass?.user).includes(k); } // for the person signed in
+  _cardHidden(id) { return !!this._config?.hide_cards && tabsHiddenFor(this._config.hide_cards, this._hass?.user).includes(id); } // one card; 'playback': the cameras' recordings
   _tabOn(k) { return k === 'home' || (!this._tabHidden(k) && (TAB_SECS[k] || []).some(id => !this._secOff(id)) || (!this._solo && this._config?.panels?.cards !== false && ownCardIds(this._config, k).length > 0)); } // a tab with only your own cards shows too
   // in the order picked (`tab_order`: the tabs it names first, then the rest as usual). The Water tab is named after what
   // it holds: "Water & Garden" (both cards), "Water" (no irrigation) or "Garden" (irrigation only); the Calendar tab too:
@@ -308,7 +312,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._rbLate) { this._rbLate = false; this._rbT = setTimeout(() => this._rbRun(), 0); } // changed while it was off the page
   }
   disconnectedCallback() {
-    this._rpStop();
+    this._rpStop(); this._pbStop();
     this._kioskOff(); // another view or dashboard: Home Assistant's bars come back
     this._barOff(); // and its colors behind the phone's status bar
     if (this._edH) window.removeEventListener('sweet-home-editor', this._edH);
@@ -628,7 +632,7 @@ export class SweetHomeCard extends HTMLElement {
     ];
     const off = cardsOff(this._config, MODEL, { kioskTile: !!this._kioskTile(), energy: this._eOnSoon(), zigbee: !!this._zb()?.source });
     if (this._solo) for (const sec of this._sections) if (!['drawer', 'safety'].includes(sec.el.id)) off[sec.el.id] = true; // Sweet Home 3D: the room pop-up and safety alerts only
-    for (const sec of this._sections) if (off[sec.el.id]) { sec.off = true; sec.el.style.display = 'none'; }
+    for (const sec of this._sections) if (off[sec.el.id] || this._cardHidden(sec.el.id)) { sec.off = true; sec.el.style.display = 'none'; }
     // the cards' order on each tab (card_order): the named ones first, in that order, then the rest as they were
     // your own cards on another tab than Home: their boxes move into that tab's grid (the tab itself when it has none)
     for (const tab of ALL_TABS.map(x => x[0])) {
@@ -803,7 +807,7 @@ export class SweetHomeCard extends HTMLElement {
     if (bar && btn && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: btn.offsetLeft - (bar.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
     if (this._sections) this._update(); // render the cards of the tab being opened
     if (dir) this._scrollUp();
-    if (t === 'security') this._refreshCams(true); else this._unmountCams();
+    if (t === 'security') this._refreshCams(true); else { this._pbStop(); this._unmountCams(); }
     if (t !== 'home' && this._sel) this._select(null);
     this._closeSheet();
   }
@@ -840,8 +844,11 @@ export class SweetHomeCard extends HTMLElement {
   _onSlide(e, commit) {
     const el = e.target;
     if (commit && el.dataset?.color) { const v = el.value; this.call('light', 'turn_on', { entity_id: el.dataset.color, rgb_color: [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)) }); return; }
+    if (commit && el.dataset?.ppsel) { this._ppPick(el.dataset.ppsel, el.value); if (COARSE && el.tagName === 'SELECT') el.blur(); return; } // (on a phone its focus ring would stay)
     if (!el.matches?.('input[type=range]')) return;
+    if (el.dataset.pp) { this._ppSlide(el.dataset.pp, Number(el.value), commit); return; }
     if (el.dataset.replay != null) { this._rpSlide(el.value); return; }
+    if (el.dataset.pb != null) { this._pbSlide(Number(el.value), commit); return; }
     const v = Number(el.value); el.style.setProperty('--p', `${(v - el.min) / (el.max - el.min) * 100}%`);
     const lbl = el.dataset.lbl && this.shadowRoot.getElementById(el.dataset.lbl); if (lbl) lbl.textContent = `${v}${el.dataset.unit ?? '%'}`;
     if (!commit) return;
@@ -871,7 +878,7 @@ export class SweetHomeCard extends HTMLElement {
   _openInfo(kind) {
     this._closeSheet();
     this._info = kind;
-    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'rprange' ? tr('Replay the day') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind.startsWith('mlib:') ? tr('Library') : kind === 'carclim' ? tr('Climate & comfort') : kind.startsWith('carhist') ? tr('Charging history') : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind === 'startview' ? tr('Start view') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : kind.startsWith('st:') ? tr('Screen time') : kind.startsWith('apps:') ? tr('Apps used today') : /^(ap|dev):/.test(kind) ? esc(this._apGet(kind)?.name || tr('Device')) : tr("Phone")}"></div>`;
+    const sh = this.$('sheet'); sh.innerHTML = `<div class="sheet${kind === 'zigbee' ? ' wide' : ''}" role="dialog" aria-label="${kind.startsWith('rename:') ? tr('Rename devices') : kind === 'rprange' ? tr('Replay the day') : kind === 'pbpick' ? tr('Playback') : kind === 'lights' ? tr("Lights") : kind === 'temps' ? tr("Temperatures") : kind === 'weather' ? tr("Weather") : kind === 'power' ? tr("Power") : kind.startsWith('jf') ? tr("Jellyfin library") : kind.startsWith('mup:') ? tr("Coming up") : kind.startsWith('mlib:') ? tr('Library') : kind === 'carclim' ? tr('Climate & comfort') : kind.startsWith('carhist') ? tr('Charging history') : kind === 'calev' ? tr('Event') : kind === 'caladd' ? tr('New event') : kind === 'swap' ? tr("Swap usage") : kind === 'zigbee' ? tr('Zigbee') : kind === 'startview' ? tr('Start view') : kind.startsWith('ro:') ? tr('View only') : kind.startsWith('wanted') ? tr("Wanted") : kind.startsWith('queue') ? tr('Download queue') : kind.startsWith('upd:') ? tr('Update') : kind === 'torrents' ? tr('Torrents') : kind.startsWith('st:') ? tr('Screen time') : kind.startsWith('apps:') ? tr('Apps used today') : /^(ap|dev):/.test(kind) ? esc(this._apGet(kind)?.name || tr('Device')) : tr("Phone")}"></div>`;
     sh.classList.add('open');
     if (kind === 'weather') this._wxSub();
     if (kind.startsWith('apps:')) this._apuMore = false;
@@ -900,6 +907,7 @@ export class SweetHomeCard extends HTMLElement {
     else if (this._info === 'calev') html = this._calEvSheet(head);
     else if (this._info === 'caladd') html = this._calAddSheet(head);
     else if (this._info === 'rprange') html = this._rpPickSheet(head); // Replay the day's day and time (panels/replay.js)
+    else if (this._info === 'pbpick') html = this._pbPickSheet(head); // Playback's day and time (panels/playback.js)
     else if (this._info === 'ehrange') html = this._ehPickSheet(head); // Energy History's date range picker (panels/energy.js)
     else if (this._info === 'lights') {
       const rooms = ROOMS.filter(r => (r.lights || []).some(l => this.s(l)));
@@ -968,7 +976,7 @@ export class SweetHomeCard extends HTMLElement {
     if (this._ha) html = haInline(html); // the Home Assistant theme: inline colours in its colours
     if (box._html === html) return; box._html = html;
     const tpl = document.createElement('template'); tpl.innerHTML = html;
-    if (!box.firstChild) box.replaceChildren(tpl.content); else morph(box, tpl.content, /^(rename:|rnbadge:|rprange)/.test(this._info) || this._dragging?.matches?.('.dial') ? this._dragging : null); // keeps the name being typed, the dial being turned
+    if (!box.firstChild) box.replaceChildren(tpl.content); else morph(box, tpl.content, /^(rename:|rnbadge:|rprange|pbpick)/.test(this._info) || this._dragging?.matches?.('.dial') ? this._dragging : null); // keeps the name being typed, the dial being turned
   }
   // While a popup sheet is open the page behind it must not scroll: a drag / wheel on the
   // dimmed backdrop does nothing, and one inside the sheet only scrolls the sheet (overscroll-behavior:contain
@@ -980,6 +988,9 @@ export class SweetHomeCard extends HTMLElement {
       const sh = e.target.closest?.('.sheet');
       if (!sh) return e.cancelable && e.preventDefault();
       if (Math.abs(dx) > Math.abs(dy)) return; // sideways rows inside the sheet (colour swatches …) still scroll
+      for (let el = e.target; el && el !== sh; el = el.parentElement) { // a list inside the sheet that scrolls by itself (the player's events on a wide screen)
+        if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY) && (dy < 0 ? el.scrollTop > 0 : el.scrollTop < el.scrollHeight - el.clientHeight - 1)) return;
+      }
       const max = sh.scrollHeight - sh.clientHeight;
       if (max <= 1 || (dy < 0 && sh.scrollTop <= 0) || (dy > 0 && sh.scrollTop >= max - 1)) { if (e.cancelable) e.preventDefault(); }
     };
@@ -1230,6 +1241,18 @@ export class SweetHomeCard extends HTMLElement {
       case 'rprange': this._rpPickOpen(); break; // the day and time to play: its sheet, a quick pick, Play
       case 'rpq': this._rpQuick(t.dataset.k); break;
       case 'rpok': this._rpPickOk(); break;
+      // the cameras' recordings (panels/playback.js): Live / Playback, play, the event before or after, its day and time, one camera's or a door's clip
+      case 'pbmode': this._pbMode(t.dataset.v === 'past'); break;
+      case 'pbplay': this._pbPlay(); break;
+      case 'pbstep': this._pbEvent(Number(t.dataset.d)); break;
+      case 'pbpick': this._pbPickOpen(); break;
+      case 'pbq': this._pbQuick(t.dataset.k); break;
+      case 'pbok': this._pbPickOk(); break;
+      case 'pbcam': this._pbTile(id); break;
+      case 'pp': this._ppDo(t.dataset.k, t.dataset.v ?? ''); break; // the recordings' player (panels/camplayer.js)
+      case 'dclip': this._pbDoor(Number(t.dataset.i)); break;
+      case 'pbback': this._pbBack(); break;
+      case 'pball': this._pbAll(); break;
       case 'spin': { const on = this._three?.toggleSpin(); t.classList.toggle('on', !!on); break; }
       case 'room':
         // the click that follows a tap on the 3D canvas can land on the bubble that tap just made visible: ignore it
@@ -1370,7 +1393,7 @@ export class SweetHomeCard extends HTMLElement {
       // Energy History → Custom: the range picker (daterange.js): open it on the range shown, a day tapped, a month, Select;
       // and ‹ › beside the range: the same length before / after it
       case 'ehrange': { const P = { s: this._eh?.cs || null, e: this._eh?.ce || null }; this._ehPick = { ...P, m: pickMonth(P) }; this._openInfo('ehrange'); break; }
-      case 'ehday': { const T = this._ymdToday(); const P = this._ehPick; this._ehPick = { ...P, ...(P.last ? { last: false, from: '00:00', to: '00:00' } : {}), ...pickDay(P, t.dataset.d, T) }; this._renderInfo(); break; }
+      case 'ehday': { const T = this._ymdToday(); const P = this._ehPick; this._ehPick = { ...P, ...(P.last ? { last: false, from: '00:00', to: '00:00' } : {}), ...(P.one ? { s: t.dataset.d, e: t.dataset.d } : pickDay(P, t.dataset.d, T)) }; this._renderInfo(); break; }
       case 'ehmon': { // ‹ › by a month, a year or 12 years (what the picker shows); the calendar icon: this month's days
         const d = Number(t.dataset.d), P = this._ehPick, v = P.v || 'days';
         if (!d) { P.m = pickMonth({ s: this._ymdToday() }); P.v = 'days'; }
@@ -1671,7 +1694,7 @@ export class SweetHomeCard extends HTMLElement {
 }
 
 // the panels and tools, kept in src/panels/: their methods become the card's own
-for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, StatusBarPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, GadgetPanels, SafetyPanels, ReplayPanels])
+for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, StatusBarPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, GadgetPanels, SafetyPanels, ReplayPanels, PlaybackPanels, CamPlayerPanels, ScrubPanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
 // every method of the card and the scene works on its own instance's model, and in its language (several cards / the editor preview:

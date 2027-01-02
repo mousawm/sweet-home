@@ -27,11 +27,11 @@ body.ed{align-items:start;gap:0 12px!important}body.ed .demo{margin-bottom:0}swe
 `;
 swap('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n', head);
 page = page.replace(/<body[^>]*>/, b => `${b}
-<div class="demo"><span>Live demo<i> with a made-up home</i>. Tap anything: nothing real is switched.</span><button id="leak" type="button" disabled>Try a leak alert</button><a id="edlink" href="?editor=1">Card editor</a><a href="https://github.com/mousawm/sweet-home#install">Get Sweet Home</a></div>
+<div class="demo"><span>Live demo<i> with a made-up home</i>. Tap anything: nothing real is switched.</span><button id="recs" type="button" disabled>Play the recordings</button><button id="leak" type="button" disabled>Try a leak alert</button><a id="edlink" href="?editor=1">Card editor</a><a href="https://github.com/mousawm/sweet-home#install">Get Sweet Home</a></div>
 <script>if (new URLSearchParams(location.search).get('editor')) { document.body.classList.add('ed'); const a = document.getElementById('edlink'); a.href = './'; a.textContent = 'Close the editor'; }</script>
 <script type="module" src="icons.js"></script><script type="module" src="forms.js"></script>`);
 await writeFile(new URL('index.html', out), page + '\n<script type="module" src="demo.js"></script>\n');
-for (const f of ['demo.js', 'forms.js', 'house.js', 'tabs.js']) await cp(at(`demo/${f}`), new URL(f, out));
+for (const f of ['demo.js', 'forms.js', 'frigate.js', 'house.js', 'tabs.js']) await cp(at(`demo/${f}`), new URL(f, out));
 // only the icons the card names, from Material Design Icons
 const names = new Set(), scan = async dir => { for (const e of await readdir(dir, { withFileTypes: true })) { const u = new URL(e.name + (e.isDirectory() ? '/' : ''), dir); if (e.isDirectory()) await scan(u); else if (/\.js$/.test(e.name)) for (const m of (await readFile(u, 'utf8')).matchAll(/mdi:([a-z0-9-]+)/g)) names.add(m[1]); } };
 await scan(at('src/')); await scan(at('demo/')); for (const m of page.matchAll(/mdi:([a-z0-9-]+)/g)) names.add(m[1]);

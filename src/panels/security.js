@@ -175,21 +175,30 @@ export class SecurityPanels {
     if (f === 'night') list = list.filter(x => new Date(x.e.t).getHours() < 5);
     if (f === 'door') list = list.filter(x => x.d.id === door);
     list.sort((a, b) => b.e.t - a.e.t);
+    // the clip of each opening, from the camera that sees the door (panels/playback.js)
+    const cams = this._pbDoors(D); this._dl = { f, door, list };
+    if (cams.size && (!this._pbDe || now - this._pbDe.at > 5 * 60e3)) setTimeout(() => this._pbDoorLoad([...new Map([...cams.values()].map(c => [c.id, c])).values()], now - 864e5));
+    const clips = list.some(x => cams.has(x.d.id));
     const d0 = new Date(); d0.setHours(0, 0, 0, 0);
     const dayOf = t => (t >= +d0 ? tr('Today') : t >= +d0 - 864e5 ? tr('Yesterday') : new Date(t).toLocaleDateString(lang, { weekday: 'long' }));
     const title = f === 'door' ? D.find(d => d.id === door)?.name || tr('Openings') : f === 'night' ? tr('At night') : tr('Openings');
     const sub = `${list.length === 1 ? tr('1 opening') : tr('{0} openings', list.length)} · ${tr('last {0} h', E.doorsHours || 24)}`;
     let day = null;
-    const rows = list.map(({ d, e }) => {
+    const rows = list.map(({ d, e }, i) => {
       const k = dayOf(e.t), hd = k !== day ? `<div class="dsec">${esc(k)}</div>` : ''; day = k;
       const open = e.end == null, nightTag = new Date(e.t).getHours() < 5 && f !== 'night';
-      return `${hd}<div class="dlog ${open ? 'open' : ''}"><span class="dlog-ic">${ic(open ? d.icons[1] : d.icons[0])}</span><b>${esc(d.name)}</b>${nightTag ? ic('mdi:weather-night', 'dlog-n') : ''}<span class="dlog-t">${hm(e.t)}</span><span class="dlog-d">${open ? `${tr('open now')} · ${this._dmDur(now - e.t)}` : this._dmDur(e.end - e.t)}</span></div>`;
+      return `${hd}<div class="dlog ${open ? 'open' : ''}"><span class="dlog-ic">${ic(open ? d.icons[1] : d.icons[0])}</span><b>${esc(d.name)}</b>${nightTag ? ic('mdi:weather-night', 'dlog-n') : ''}<span class="dlog-t">${hm(e.t)}</span><span class="dlog-d">${open ? `${tr('open now')} · ${this._dmDur(now - e.t)}` : this._dmDur(e.end - e.t)}</span>${clips ? this._pbClipCell(list, i, cams) : ''}</div>`;
     }).join('');
     const sh = this.$('sheet'); if (!sh) return;
-    sh.innerHTML = `<div class="sheet dlogs" role="dialog" aria-label="${esc(title)}">
+    sh.innerHTML = `<div class="sheet dlogs${clips ? ' clips' : ''}" role="dialog" aria-label="${esc(title)}">
       <div class="sh-h">${ic(f === 'night' ? 'mdi:weather-night' : 'mdi:door-open')}<div><b>${esc(title)}</b><span>${esc(sub)}</span></div><button class="ibtn" data-act="sheetclose" aria-label="Close">${ic('mdi:close')}</button></div>
       ${rows || `<div class="sk-empty">${tr('No openings in {0} h', E.doorsHours || 24)}</div>`}</div>`;
     sh.classList.add('open');
+  }
+  // its clips' pictures came meanwhile: the same list again, where it was scrolled to
+  _doorLogAgain() {
+    const box = this.$?.('sheet')?.querySelector('.dlogs'), L = this._dl; if (!box || !L) return; const y = box.scrollTop;
+    this._doorLog(L.f, L.door); const b = this.$('sheet').querySelector('.dlogs'); if (b) { b.style.animation = 'none'; b.scrollTop = y; }
   }
   // every minute, the Doors strips are drawn again so they move with the clock; not while a bubble is showing (the
   // redraw would take it away just after a tap): they catch up at the next minute
@@ -288,6 +297,7 @@ export class SecurityPanels {
   _rCams() {
     const faces = this._faceIds(), plates = E.cameras.map(c => c.plate).filter(id => id && this.s(id)), S = this._lastSeen([...new Set([...faces, ...plates])]);
     const tiles = E.cameras.map(c => {
+      if (this._pb) return this._pbTileHTML(c); // Playback: the same moment on every camera (panels/playback.js)
       const person = this.on(c.person), car = this.on(c.car), mo = this.on(c.motion), dOpen = c.door && /^open$/i.test(this.v(c.door) || '');
       const face = faceName(this.v(c.face)), plate = plates.includes(c.plate) ? S.last([c.plate], plateText) : null; // the last plate, kept with how long ago
       return `<div class="cam" data-act="cam" data-id="${c.id}"${(c.faceSet && c.face) || c.person ? ` data-id2="${(c.faceSet && c.face) || c.person}"` : ''}>
@@ -301,11 +311,12 @@ export class SecurityPanels {
             ${c.relay && this.s(c.relay) ? `<button class="relay" data-act="relay" data-id="${c.relay}">${ic('mdi:gate-open')}${c.relay === E.gate.relay ? tr("Open Gate") : tr("Open")}</button>` : ''}</div>
         </div></div>`;
     }).join('');
-    return `<div class="ch">${ic('mdi:cctv')}<h3>${tr("Cameras")}</h3>${this._faceBadge(faces, S)}</div><div class="camgrid">${tiles}</div>`;
+    return `<div class="ch camh">${ic('mdi:cctv')}<h3>${tr("Cameras")}</h3>${this._faceBadge(faces, S)}${this._pbSeg()}</div><div class="camgrid">${tiles}</div>${this._pb ? this._pbBarHTML() : ''}`;
   }
   // Live view: HA's own picture-entity card in live mode (WebRTC / HLS, whatever the camera offers) inside each tile.
   // Only while the Security tab is open and the page is visible; snapshots stay underneath as a placeholder.
   async _mountCams() {
+    if (this._pb) return; // Playback has its own videos there
     if (!this._hass || !this.$ || this._tab !== 'security' || document.hidden) return this._unmountCams();
     for (const box of this.shadowRoot.querySelectorAll('.camlive')) {
       if (box.firstChild || box._pending) continue;
@@ -320,13 +331,13 @@ export class SecurityPanels {
           const tok = this.s(id)?.attributes.access_token; if (!tok) continue;
           el = document.createElement('img'); el.src = `/api/camera_proxy_stream/${id}?token=${tok}`;
         }
-        if (this._tab === 'security' && !document.hidden && !box.firstChild && box.isConnected) box.appendChild(el);
+        if (this._tab === 'security' && !document.hidden && !this._pb && !box.firstChild && box.isConnected) box.appendChild(el);
       } catch (err) { console.warn('sweet-home live camera', id, err); } finally { box._pending = false; }
     }
   }
-  _unmountCams() { this.shadowRoot?.querySelectorAll('.camlive').forEach(b => b.replaceChildren()); }
+  _unmountCams() { if (!this._pb) this.shadowRoot?.querySelectorAll('.camlive').forEach(b => b.replaceChildren()); }
   _refreshCams(force) {
-    if (!this._hass || !this.$ || this._tab !== 'security' || (document.hidden && !force)) return;
+    if (!this._hass || !this.$ || this._tab !== 'security' || (document.hidden && !force) || this._pb) return;
     this._mountCams();
     this.shadowRoot.querySelectorAll('img[data-cam]').forEach(img => {
       const pic = this.s(img.dataset.cam)?.attributes.entity_picture; if (!pic) return;
