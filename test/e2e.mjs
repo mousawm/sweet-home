@@ -1352,11 +1352,31 @@ try {
     $('[data-act=pbplay]').click(); await wait(300); const at = card._pb.at; await wait(600); out.paused = card._pb.at === at && [...R.querySelectorAll('#cams ha-hls-player')].every(v => v.videoElement.paused);
     const x = $('.pbbar input'); x.value = String(Math.round((now - 2 * 36e5 - card._pb.from) / 1000) - 60); x.dispatchEvent(new Event('change', { bubbles: true, composed: true })); await wait(400); out.snapped = Math.abs(card._pb.at - (now - 2 * 36e5 - 3000)) < 1500 || card._pb.at - now;
     $('[data-act=pbpick]').click(); await wait(200); out.pick = !!$('#sheet .drpcal, #sheet .rpq') && !!$('#sheet input[type=time]'); card._closeSheet();
-    $('.cam[data-act=pbcam]').click(); out.tile = await till(() => $('#sheet .pbvid ha-hls-player')); card._closeSheet();
+    $('.cam[data-act=pbcam]').click(); out.tile = await till(() => $('#sheet .pbvid ha-hls-player') && card._pp?.ev);
+    { // the player: everything its buttons do
+      const X = card._pp, E0 = now - 2 * 36e5, K = (k, v) => $(`#sheet [data-act=pp][data-k=${k}]${v != null ? `[data-v="${v}"]` : ''}`), vid = () => $('#sheet ha-hls-player')?.videoElement, near = (t, d = 2500) => Math.abs(X.at - t) < d;
+      out.at = near(E0 - 3000, 5000) || X.at - E0; await till(() => X.ready); out.plays1 = !vid().paused;
+      K('play').click(); await wait(300); const a = X.at; out.pp = vid().paused; K('fwd').click(); out.fwd = Math.abs(X.at - a - 1e4) < 5; K('back').click(); K('back').click(); out.back10 = Math.abs(X.at - a + 1e4) < 5;
+      K('speed').click(); K('speed').click(); await wait(300); out.speed = vid().playbackRate === 4 && K('speed').textContent === '4×'; K('play').click(); await till(() => X.ready && !vid().paused); const t1 = X.at; await wait(1000); out.fast = X.at - t1 > 2500 || X.at - t1; K('play').click();
+      card._pbGo(E0 - 6e4, X); card._ppDo('next'); out.next = near(E0 - 3000, 2500) || X.at - E0; X.at = E0 + 5000; card._pbSync(X); card._ppDraw(); out.tag = !!$('#sheet .pbvid .tag.c');
+      K('zoom', 6).click(); out.zoom = K('zoom', 6).classList.contains('on') && $('#sheet input[data-pp=win]').max === String(6 * 3600); K('zoom', 24).click(); out.noDayBar = $('#sheet .ppdaybar').hidden;
+      K('zoom', 1).click(); const day = X.from, r = $('#sheet input[data-pp=day]'); r.value = '60'; r.dispatchEvent(new Event('input', { bubbles: true, composed: true })); r.dispatchEvent(new Event('change', { bubbles: true, composed: true })); out.scrub = X.at >= day && X.at < day + 3e5 && X.from === day;
+      K('day', $('#sheet [data-k=day]').dataset.v).click(); await till(() => X.ev); out.dayBack = X.from < day && X.at < day; $('#sheet .ppday [data-k=day]:last-child').click(); await till(() => X.ev); out.dayOn = X.from === day;
+      // the events: kind, zone, kept, seen
+      await card._ppDay(E0); await till(() => X.ev); K('tab', 'ev').click(); const rows = () => R.querySelectorAll('#sheet .ppe').length, n = rows(); out.rows = n === X.ev.length && /Parking/.test($('#sheet .ppe').textContent) && /%/.test($('#sheet .ppe').textContent) || n;
+      K('kind', 'p').click(); out.none = rows() === 0 && !!$('#sheet .ppev .mempty'); K('kind', 'c').click(); out.cars = rows() >= 1; K('kind', '').click();
+      const id = X.ev.at(-1).id; K('star', id).click(); await wait(50); out.kept = F.events.find(e => e.id === id).retain_indefinitely === true; K('kept').click(); out.keptOnly = rows() === 1; K('kept').click(); K('star', id).click(); await wait(50); out.unkept = F.events.find(e => e.id === id).retain_indefinitely === false;
+      out.unseen = !!$('#sheet .ppe-t u') && !!K('seen'); K('seen').click(); await wait(50); out.seen = !$('#sheet .ppe-t u') && !K('seen');
+      K('ev', id).click(); out.evPlays = X.tab === 'rec' && X.play && near(E0 - 3000, 2500);
+      // saved: the clip and the photo; another camera at the same moment
+      const got = [], link = card._ppLink; card._ppLink = (h, f) => got.push([h, f]); await till(() => X.ready); card._ppDo('save'); await till(() => got.length); out.save = /\/recording\/driveway\/start\/\d+\/end\/\d+/.test(got[0][0]) && /\.mp4$/.test(got[0][1]) || got.join();
+      card._ppDo('photo'); await till(() => got.length > 1); out.photo = /^blob:/.test(got[1]?.[0]) && /\.jpg$/.test(got[1][1]); delete card._ppLink; out.link = card._ppLink === link;
+      const t2 = X.at, s = $('#sheet select[data-ppsel=cam]'); s.value = 'camera.front_door'; s.dispatchEvent(new Event('change', { bubbles: true, composed: true })); await till(() => X.ev && X.ready); out.cam = X.cams[0].id === 'camera.front_door' && Math.abs(X.at - t2) < 8000 && /front_door/.test($('#sheet ha-hls-player').url);
+      card._closeSheet(); await wait(400); out.stopped = !card._pp; }
     seg('live').click(); await wait(200); out.back = !card._pb && !$('.pbbar') && !$('#cams ha-hls-player');
     // the doors: the front door's opening has a clip, from the camera with its name
     await till(() => card._dD?.some(d => d.evs?.length)); card._doorLog(24); out.clip = await till(() => $('#sheet button.dclip')); out.thumb = await till(() => $('#sheet .dclip img'));
-    $('#sheet button.dclip')?.click(); out.plays = await till(() => $('#sheet .pbvid ha-hls-player')) && Math.abs(Number(/start\/(\d+)/.exec($('#sheet .pbvid ha-hls-player').url)[1]) * 1000 - (open - 8000)) < 2000;
+    $('#sheet button.dclip')?.click(); out.plays = await till(() => $('#sheet .pbvid ha-hls-player')) && Math.abs(card._pp.at - (open - 8000)) < 5000 && /front_door/.test($('#sheet .pbvid ha-hls-player').url); { const s = $('#sheet .pbp').getBoundingClientRect(), v = $('#sheet .pbvid').getBoundingClientRect(); out.doorLook = (v.width > s.width * .5 && v.top > s.top + 60 && v.bottom < s.bottom) || `${s.width}x${s.height} ${v.width}x${v.height}`; }
     $('#sheet [data-act=pbback]')?.click(); out.list = !!$('#sheet .dlogs .dlog');
     card._doorLog(24); $('#sheet button.dclip')?.click(); await wait(200); $('#sheet [data-act=pball]').click(); out.all = await till(() => card._pb?.at && Math.abs(card._pb.at - open) < 15e3 && !$('#sheet').classList.contains('open')); card._setTab('home'); await wait(100); out.leave = !card._pb;
     // the option

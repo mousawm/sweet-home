@@ -35,6 +35,7 @@ import { tabsHiddenFor } from './usertabs.js';
 import { SafetyPanels } from './panels/safety.js';
 import { ReplayPanels } from './panels/replay.js';
 import { PlaybackPanels } from './panels/playback.js';
+import { CamPlayerPanels } from './panels/camplayer.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
 import { asked, toCome, soonState, WAIT } from './soon.js';
@@ -841,7 +842,9 @@ export class SweetHomeCard extends HTMLElement {
   _onSlide(e, commit) {
     const el = e.target;
     if (commit && el.dataset?.color) { const v = el.value; this.call('light', 'turn_on', { entity_id: el.dataset.color, rgb_color: [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)) }); return; }
+    if (commit && el.dataset?.ppsel) { this._ppPick(el.dataset.ppsel, el.value); return; }
     if (!el.matches?.('input[type=range]')) return;
+    if (el.dataset.pp) { this._ppSlide(el.dataset.pp, Number(el.value), commit); return; }
     if (el.dataset.replay != null) { this._rpSlide(el.value); return; }
     if (el.dataset.pb != null) { this._pbSlide(Number(el.value), commit); return; }
     const v = Number(el.value); el.style.setProperty('--p', `${(v - el.min) / (el.max - el.min) * 100}%`);
@@ -1241,6 +1244,7 @@ export class SweetHomeCard extends HTMLElement {
       case 'pbq': this._pbQuick(t.dataset.k); break;
       case 'pbok': this._pbPickOk(); break;
       case 'pbcam': this._pbTile(id); break;
+      case 'pp': this._ppDo(t.dataset.k, t.dataset.v ?? ''); break; // the recordings' player (panels/camplayer.js)
       case 'dclip': this._pbDoor(Number(t.dataset.i)); break;
       case 'pbback': this._pbBack(); break;
       case 'pball': this._pbAll(); break;
@@ -1685,7 +1689,7 @@ export class SweetHomeCard extends HTMLElement {
 }
 
 // the panels and tools, kept in src/panels/: their methods become the card's own
-for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, StatusBarPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, GadgetPanels, SafetyPanels, ReplayPanels, PlaybackPanels])
+for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, StatusBarPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, GadgetPanels, SafetyPanels, ReplayPanels, PlaybackPanels, CamPlayerPanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
 // every method of the card and the scene works on its own instance's model, and in its language (several cards / the editor preview:

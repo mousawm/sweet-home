@@ -19,7 +19,7 @@ import { carSide } from '../src/carart.js';
 import { faceName, faceSensors, lastFace } from '../src/faces.js';
 import { isPeopleCount, peopleSensors, peopleIn } from '../src/people.js';
 import { appOf, appKey, isNoise, appTimes, appList, historyRows } from '../src/appuse.js';
-import { recordOf, rowsOf, kindOf as seenKind, eventsOf, seenAt, marks, nextEvent, snap, pieces, toVideo, nextPiece, hourOf, hourKey, hoursOf, nextHour, vodPath, mp4Path, picPath, clipOf, doorCamera, playbackMode, LEAD } from '../src/playback.js';
+import { recordOf, rowsOf, kindOf as seenKind, eventsOf, seenAt, marks, nextEvent, snap, pieces, toVideo, toTime, windowOf, saveRange, unseenOf, nextPiece, hourOf, hourKey, hoursOf, nextHour, vodPath, mp4Path, picPath, clipOf, doorCamera, playbackMode, LEAD } from '../src/playback.js';
 import { camBase, cameraSensors, plateText } from '../src/cameras.js';
 import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
 import { brands, moreBrands } from './brands.mjs';
@@ -2643,6 +2643,16 @@ test('recordings: the camera that sees a door', () => {
   assert.equal(on(d('binary_sensor.x', 'باب المطبخ'), [{ id: 'camera.cam1', name: 'كاميرا المطبخ' }, { id: 'camera.cam2', name: 'باب الحديقة' }]), 'camera.cam1');
 });
 test('recordings: the option, and the model carries it', () => {
+  // the player: a place in the video back to its moment, the part of the day shown, what Save clip saves, what nobody has looked at
+  { const P = [{ s: 1000, e: 5000, o: 0 }, { s: 9000, e: 12000, o: 4000 }];
+    assert.deepEqual([0, 3999, 4000, 6500, 9999].map(o => toTime(P, o)), [1000, 4999, 9000, 11500, 12000]); assert.equal(toTime([], 5), null);
+    const H = 36e5; assert.deepEqual([[2.5, 1], [2.5, 6], [7, 6], [23.99, 24], [24.5, 1], [-1, 6]].map(([h, z]) => windowOf(h * H, 0, z).map(x => x / H).join('–')), ['2–3', '0–6', '6–12', '0–24', '23–24', '0–6']);
+    const now = 1e9, e = { s: 5e8, e: 5e8 + 2e4 };
+    assert.deepEqual(saveRange(5e8 + 1000, e, null, now), [5e8 - 5000, 5e8 + 25e3], 'the event, with a little around it');
+    assert.deepEqual(saveRange(5e8 + 7e5, { s: 5e8, e: 5e8 + 9e5 }, null, now), [5e8 + 7e5 - 15e3, 5e8 + 7e5 + 15e3], 'far into a long one: the moment shown');
+    assert.deepEqual(saveRange(150, null, { a: 100, b: 200 }, now), [100, 200], 'the door’s clip'); assert.deepEqual(saveRange(now - 5000, null, null, now), [now - 20e3, now], 'never past now');
+    assert.deepEqual([...unseenOf([{ id: 'r1', has_been_reviewed: false, data: { detections: ['a', 'b'] } }, { id: 'r2', has_been_reviewed: true, data: { detections: ['c'] } }, { id: 'r3' }])], [['a', 'r1'], ['b', 'r1']]);
+    const [x] = eventsOf([{ id: 'z', camera: 'c', label: 'car', start_time: 1, end_time: 2, zones: ['street'], data: { top_score: 0.9 }, retain_indefinitely: true }]); assert.deepEqual([x.zones, x.score, x.keep], [['street'], 0.9, true]); }
   assert.deepEqual([undefined, 'switch', 'doors', false, 'off'].map(v => Object.values(playbackMode(v)).map(Number).join('')), ['11', '10', '01', '00', '00']);
 });
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

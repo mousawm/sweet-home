@@ -113,11 +113,21 @@ integration's picture of a camera with the same name in Frigate) and records.
 - **Live / Playback** on the Cameras card (icons only on a phone, beside the last recognised face). In Playback every
   camera shows the same moment, and one bar under them moves them all: play and pause, the event before or after, the day
   and time to jump to, and the last 24 hours with marks for people (amber), vehicles (blue) and animals (green). A tap near
-  a mark starts 3 seconds before it. Time that no camera recorded is skipped. Tap a camera to see it larger. Left paused
+  a mark starts 3 seconds before it. Time that no camera recorded is skipped. Tap a camera to open it in the player. Left paused
   for 3 minutes, or when you leave the tab, the card goes back to Live.
 - **Door clips**: each row in the list of openings (tap the openings in the Doors block) has the clip of that opening,
   from 8 seconds before it until the door closed (2 minutes at most). *All cameras at this time* shows the same moment on
   every camera.
+- **The player** opens for both. Under the picture: speed (1×, 2×, 4×, 8×), the event before or after, 10 seconds back or
+  forward, play, and full screen; the sound is off until you turn it on. Its timeline has a line each for people, cars and
+  animals: drag over it, or show 1, 6 or 24 hours at a time; the bar below is the whole day. The arrows and the date go to
+  another day, and the camera's name (buttons on a wide screen) to another camera at the same moment.
+  - *Keep* asks Frigate never to delete the event shown, *Save clip* downloads it as a video (with no event there: 30
+    seconds around that moment), and *Photo* saves the picture shown.
+  - **Events** (beside the picture on a wide screen, in a tab on a phone): what the camera saw that day, with its picture,
+    zone and score. Filter by people, cars, animals, zone or *Kept*; the star keeps one; a dot is one nobody has looked at
+    in Frigate yet, and *Mark seen* marks the day's as reviewed there. The dots need a Frigate and integration with review
+    items (Frigate 0.14 or newer).
 
 ```yaml
 panels:

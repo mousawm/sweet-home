@@ -19,11 +19,13 @@ export function recordOf(id, states) {
 // what Frigate saw → person (p), vehicle (c), animal (a), anything else (null)
 const KIND = { p: ['person', 'face'], c: ['car', 'license_plate', 'motorcycle', 'bicycle', 'bus', 'truck', 'boat', 'train', 'vehicle'], a: ['dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'bear', 'animal', 'deer', 'fox', 'rabbit', 'raccoon', 'squirrel'] };
 export const kindOf = label => Object.keys(KIND).find(k => KIND[k].includes(String(label || '').toLowerCase())) || null;
-// Frigate's events → { id, cam, kind, label, name (the face or the plate it recognised), s, e }, oldest first; e: null while it goes on
+// Frigate's events → { id, cam, kind, label, name (the face or the plate it recognised), s, e, zones, score (0–1), keep }, oldest first;
+// e: null while it goes on, keep: Frigate never deletes it
 export function eventsOf(rows) {
   return rowsOf(rows).filter(x => x?.id && x.camera && x.start_time).map(x => {
     const sub = Array.isArray(x.sub_label) ? x.sub_label[0] : x.sub_label;
-    return { id: String(x.id), cam: x.camera, kind: kindOf(x.label), label: x.label, name: sub ? String(sub) : null, s: x.start_time * 1000, e: x.end_time ? x.end_time * 1000 : null };
+    return { id: String(x.id), cam: x.camera, kind: kindOf(x.label), label: x.label, name: sub ? String(sub) : null, s: x.start_time * 1000, e: x.end_time ? x.end_time * 1000 : null,
+      zones: Array.isArray(x.zones) ? x.zones : [], score: x.data?.top_score ?? x.top_score ?? x.data?.score ?? null, keep: !!x.retain_indefinitely };
   }).sort((a, b) => a.s - b.s);
 }
 // what a camera saw at a moment
@@ -69,10 +71,24 @@ export function toVideo(P, t) {
   for (const p of P || []) { if (t < p.s) return p.s - t <= SEAM ? p.o : null; if (t < p.e) return p.o + t - p.s; }
   const z = P?.at(-1); return z && t - z.e <= SEAM ? z.o + z.e - z.s - 100 : null;
 }
+// …and back: a place in the video (ms) → the moment
+export function toTime(P, o) { let r = null; for (const p of P || []) { if (o >= p.o) r = Math.min(p.e, p.s + o - p.o); } return r ?? P?.[0]?.s ?? null; }
 // the next moment that was recorded after t, or null
 export const nextPiece = (P, t) => P?.find(p => p.s > t)?.s ?? null;
 // the hour a moment is in, up to now: what is asked for at once
 export function hourOf(t, now = Date.now()) { const d = new Date(t); d.setMinutes(0, 0, 0); return { a: +d, b: Math.min(+d + HOUR, now) }; }
+
+/* the player's timeline: one day, seen an hour, 6 hours or all of it at a time */
+// the part of the day (from its midnight) a moment is in, `hours` long: [from, to]
+export function windowOf(t, day, hours) { const w = hours * HOUR, i = Math.min(24 / hours - 1, Math.max(0, Math.floor((t - day) / w))); return [day + i * w, day + (i + 1) * w]; }
+// what Save clip saves at a moment: the event then with 5 seconds around it (5 minutes at most), the door's clip, else 15 seconds each way
+export function saveRange(t, ev, clip, now = Date.now()) {
+  const r = ev ? [ev.s - 5000, Math.min(ev.e ?? t + 15e3, ev.s + 3e5) + 5000] : clip && t >= clip.a && t <= clip.b ? [clip.a, clip.b] : [t - 15e3, t + 15e3];
+  if (ev && t > r[1]) return [t - 15e3, Math.min(t + 15e3, now)];
+  return [r[0], Math.min(r[1], now)];
+}
+// Frigate's review items nobody has looked at yet → the events in them: Map(event id → the item's id)
+export const unseenOf = rows => new Map(rowsOf(rows).filter(r => r?.id && !r.has_been_reviewed).flatMap(r => (r.data?.detections || []).map(d => [String(d), String(r.id)])));
 
 // Frigate's summary (days with their hours, in the browser's time zone) → the hours with a recording
 const pad = n => String(n).padStart(2, '0');

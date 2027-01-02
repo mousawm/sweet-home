@@ -66,7 +66,7 @@ function history(m) {
 // the cameras' recordings (Frigate): somebody walks past the front door whenever it is opened, a car comes and goes, a cat at night
 let FRIG; const frig = () => (FRIG ||= (() => {
   const now = Date.now(), id = 'binary_sensor.front_door', rows = history({ entity_ids: [id], start_time: new Date(now - 864e5).toISOString() })[id] || [], opens = rows.filter((r, i) => i && r.s === 'on').map(r => r.lu * 1000);
-  return frigate({ cams: CAM_PICS, gaps: { garden: [2, 5] }, walks: [...opens.map((t, i) => ['front_door', t - 9000, 42, 'person', i % 2 ? 'Sam' : 'Alex']), ...[2.2, 7.4, 13.1, 19.6].map(h => ['driveway', now - h * HOUR, 55, 'car']), ...[1.1, 9.2].map(h => ['driveway', now - h * HOUR, 30, 'person']), ...[4.3, 16.8].map(h => ['garden', now - h * HOUR, 48, 'cat']), ['garden', now - 6.5 * HOUR, 300, 'person']] });
+  return frigate({ cams: CAM_PICS, gaps: { garden: [2, 5] }, walks: [...opens.map((t, i) => ['front_door', t - 9000, 42, 'person', i % 2 ? 'Sam' : 'Alex']), ...[2.2, 7.4, 13.1, 19.6].map(h => ['driveway', now - h * HOUR, 55, 'car']), ...[1.1, 2.45, 9.2].map(h => ['driveway', now - h * HOUR, 90, 'person']), ...[1.75, 2.7, 5.2].map(h => ['driveway', now - h * HOUR, 140, 'car', null, 'street']), ['driveway', now - 2.33 * HOUR, 40, 'cat'], ...[4.3, 16.8].map(h => ['garden', now - h * HOUR, 48, 'cat']), ['garden', now - 6.5 * HOUR, 300, 'person']] });
 })());
 const hassNow = () => ({ ...base, entities, user: { ...base.user, id: 'guest' }, states: { ...states }, config: { ...base.config, latitude: 48.2, longitude: 16.4, currency: 'EUR' }, callWS: async m => {
   const rec = /^(frigate\/|auth\/sign_path)/.test(m.type) ? frig().answer(m) : undefined; if (rec !== undefined) return rec;
