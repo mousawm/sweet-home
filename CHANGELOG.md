@@ -7,9 +7,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
-- Screen time, **Which apps** and **Limit for one app only**: an app used for less than a minute, or read from the TV's history while you were already tapping in the card editor, was missing from the list.
-
 ### Changed
+
+### Added
+
+## v0.6.100-beta.1 — 2027-01-02
+
+### Fixed
+
+- Screen time, **Which apps** and **Limit for one app only**: an app used for less than a minute, or read from the TV's history while you were already tapping in the card editor, was missing from the list.
 
 ### Added
 
