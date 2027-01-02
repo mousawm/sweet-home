@@ -152,15 +152,15 @@ export class PlaybackPanels {
       P.lag = P.ready < P.need ? P.lag + dt : 0; // wait for a slow camera, 4 seconds at most
       if (P.ready && (!P.lag || P.lag > 4000)) P.at += dt * (P.sp || 1);
       else if (!P.need && P.cams.every(c => P.got[c.id])) this._pbSkip(P);
-      if (P.at >= P.to) { P.at = P.to - 1000; P.play = false; P.last = Date.now(); }
+      if (P.at >= P.to && !(P === this._pp && this._ppOn())) { P.at = P.to - 1000; P.play = false; P.last = Date.now(); }
       if (P.at >= P.part.b || P.at < P.part.a) this._pbLoad(P);
     }
     this._pbSync(P);
   }
   _pbSkip(P) {
     const L = P.cams.map(c => nextPiece(P.got[c.id]?.P, P.at)).filter(Boolean);
-    const t = L.length ? Math.min(...L) : nextHour(P.cams.map(c => P.hours[c.id] || null), P.at, P.to);
-    if (t != null && t < P.to) P.at = t; else { P.play = false; P.last = Date.now(); }
+    const t = L.length ? Math.min(...L) : nextHour(P.cams.map(c => P.hours[c.id] || null), P.at, P === this._pp ? Date.now() : P.to);
+    if (t != null && t < P.to) P.at = t; else if (t != null && P === this._pp) this._ppDay(t); else { P.play = false; P.last = Date.now(); }
   }
   _pbTime(t) { const d = new Date(t); return `${this._rpDay(d)} ${this._rpHour(d)}`; }
   // the moment shown: the time and the bar at every step, the card itself only when a minute or a camera's state changed

@@ -41,6 +41,8 @@ export class CamPlayerPanels {
   }
   // the list goes on by itself as its end comes near
   _ppMore(box) { const X = this._pp, b = box.querySelector('.ppmore'); if (X && b?.offsetParent && b.getBoundingClientRect().top < box.getBoundingClientRect().bottom + 500) { X.n += PAGE; this._ppDraw(); } }
+  // the end of what is loaded: on into the next day, or what was recorded meanwhile today; false: there is nothing later yet
+  _ppOn() { const X = this._pp; if (Date.now() - X.to < 6e4) return false; this._ppDay(X.to); return true; }
   _ppStop() { const X = this._pp; if (!X) return; clearInterval(X.timer); this._pp = null; }
   _ppStep() {
     const X = this._pp, box = this._ppBox(); if (!X) return; const t = performance.now(), dt = Math.min(1000, t - X.t0); X.t0 = t;
@@ -70,13 +72,13 @@ export class CamPlayerPanels {
   _ppTick(t) { return X1(new Date(t), this._loc(), this._pp.zoom === 1); }
   _ppHTML() {
     const X = this._pp, c = X.cams[0], st = this._pbStateOf(c.id, X), now = Date.now(), ev = this._ppEvent(), K = (k, icon, n, extra = '', dis = false, cls = 'ibtn bare') => `<button class="${cls}" data-act="pp" data-k="${k}"${extra}${dis ? ' disabled' : ''} title="${tr(n)}" aria-label="${tr(n)}">${ic(icon)}</button>`;
-    const no = { none: tr('No recording at {0}', this._rpHour(new Date(X.at))), error: tr('The recordings could not be loaded') }[st], can = d => !!X.ev && nextEvent(X.ev, X.at, d) != null, n = X.ev?.length;
+    const no = { none: tr('No recording at {0}', this._rpHour(new Date(X.at))), error: tr('The recordings could not be loaded') }[st], can = d => !!X.ev && nextEvent(X.ev, X.at, d) != null, n = X.ev && this._ppFound().length;
     const camSel = X.all.length > 1 ? `<select data-ppsel="cam" aria-label="${tr('Cameras')}">${X.all.map(x => `<option value="${x.id}"${x.id === c.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : '';
     return `${X.door ? `<button class="mlback" data-act="pbback">${ic('mdi:chevron-left')}<span>${tr('Openings')}</span></button>` : ''}
       <div class="sh-h">${ic('mdi:cctv')}<div><b class="ppcam">${esc(c.name)}${camSel ? ic('mdi:chevron-down') : ''}${camSel}</b><span>${esc(this._pbTime(X.at))}${X.door && X.door !== c.name ? ` · ${esc(X.door)}` : ''}</span></div>
         ${X.all.length > 1 && X.all.length < 5 ? `<div class="seg ppcams">${X.all.map(x => `<button class="${x.id === c.id ? 'on' : ''}" aria-pressed="${x.id === c.id}" data-act="pp" data-k="cam" data-v="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : '<div class="seg ppcams" hidden></div>'}
         <button class="ibtn" data-act="sheetclose" aria-label="${tr('Close')}">${ic('mdi:close')}</button></div>
-      <div class="seg pptabs">${[['rec', 'mdi:filmstrip', 'Recordings'], ['ev', 'mdi:motion-sensor', 'Events']].map(([v, icon, l]) => `<button class="${X.tab === v ? 'on' : ''}" aria-pressed="${X.tab === v}" data-act="pp" data-k="tab" data-v="${v}">${ic(icon)}${tr(l)}${v === 'ev' && n ? ` <em>${n}</em>` : ''}</button>`).join('')}</div>
+      <div class="seg pptabs">${[['rec', 'mdi:filmstrip', 'Recordings'], ['ev', 'mdi:motion-sensor', 'Events']].map(([v, icon, l]) => `<button class="${X.tab === v ? 'on' : ''}" aria-pressed="${X.tab === v}" data-act="pp" data-k="tab" data-v="${v}">${ic(icon)}${tr(l)}${v === 'ev' && n != null ? ` <em>${n}</em>` : ''}</button>`).join('')}</div>
       <div class="ppgrid"><div class="ppmain">
         <div class="ppstage"><div class="pbvid" data-act="pp" data-k="play"><div class="ppbox" data-live="pp:${c.id}"></div>
             <div class="cam-top"><span class="live ppclock">${ic('mdi:history')}<b>${esc(this._ppClock(X.at))}</b></span><span class="tags">${no ? '' : this._pbTags(seenAt(X.ev || [], c.r.cam, X.at))}</span></div>
@@ -106,11 +108,13 @@ export class CamPlayerPanels {
     return X.pics[p];
   }
   _ppLabel(e) { const n = tc(pretty(e.label)); return e.name || tr(n); }
+  // the day's events the filters leave: the list, and the number beside Events
+  _ppFound() { const X = this._pp; return X.ev.filter(e => (!X.kind || e.kind === X.kind) && (!X.zone || e.zones.includes(X.zone)) && (!X.kept || e.keep)); }
   _ppList() {
     const X = this._pp; if (!X.ev) return `<div class="mempty">${tr('Loading the recordings…')}</div>`;
     const zones = [...new Set(X.ev.flatMap(e => e.zones))].sort(), zn = z => tc(pretty(z)), chip = (on, k, v, icon, n) => `<button class="fbtn${on ? ' on' : ''}" aria-pressed="${on}" data-act="pp" data-k="${k}" data-v="${v}">${icon ? ic(icon) : ''}${tr(n)}</button>`;
-    const L = X.ev.filter(e => (!X.kind || e.kind === X.kind) && (!X.zone || e.zones.includes(X.zone)) && (!X.kept || e.keep)).reverse(), cur = this._ppEvent()?.id;
-    return `<div class="ppevh"><b>${tr('Events')} <em>${X.ev.length}</em></b></div>
+    const L = this._ppFound().reverse(), cur = this._ppEvent()?.id;
+    return `<div class="ppevh"><b>${tr('Events')} <em>${L.length}</em></b></div>
       <div class="ppchips">${chip(!X.kind, 'kind', '', '', 'All')}${LANES.map(([k, icon, n]) => chip(X.kind === k, 'kind', k, icon, n)).join('')}</div>
       <div class="ppchips">${zones.length ? `<label class="fbtn${X.zone ? ' on' : ''}">${ic('mdi:map-marker-outline')}${esc(X.zone ? zn(X.zone) : tr('Any zone'))}${ic('mdi:chevron-down')}<select data-ppsel="zone" aria-label="${tr('Any zone')}"><option value="">${tr('Any zone')}</option>${zones.map(z => `<option value="${esc(z)}"${z === X.zone ? ' selected' : ''}>${esc(zn(z))}</option>`).join('')}</select></label>` : ''}${chip(X.kept, 'kept', '', 'mdi:star-outline', 'Kept')}${X.unseen?.size ? `<button class="fbtn seen" data-act="pp" data-k="seen">${ic('mdi:check-all')}${tr('Mark seen')}</button>` : ''}</div>
       ${L.slice(0, X.n).map(e => { const pic = this._ppPic(e), z = [e.zones.map(zn).join(', '), e.score ? `${Math.round(e.score * 100)}%` : ''].filter(Boolean).join(' · '), n = this._ppLabel(e), tm = this._rpHour(new Date(e.s));
@@ -123,9 +127,9 @@ export class CamPlayerPanels {
   /* ---------- what a tap does ---------- */
   _ppDo(k, v) {
     const X = this._pp; if (!X) return; X.last = Date.now(); const go = t => this._pbGo(t, X), redraw = () => { X.key = null; this._ppDraw(); };
-    if (k === 'play') { if (!X.play && X.at >= X.to - 1500) go(X.to - 6e4); X.play = !X.play; this._pbSync(X); }
+    if (k === 'play') { if (!X.play && X.at >= X.to - 1500 && !this._ppOn()) go(X.to - 6e4); X.play = !X.play; this._pbSync(X); }
     else if (k === 'speed') { X.sp = SPEEDS[(SPEEDS.indexOf(X.sp) + 1) % SPEEDS.length]; redraw(); this._pbSync(X); }
-    else if (k === 'back' || k === 'fwd') go(X.at + (k === 'fwd' ? 1e4 : -1e4));
+    else if (k === 'back' || k === 'fwd') { const t = X.at + (k === 'fwd' ? 1e4 : -1e4); if (t < X.from || (t >= X.to && Date.now() - X.to > 6e4)) this._ppDay(t); else go(t); } // over midnight too
     else if (k === 'prev' || k === 'next') { const t = X.ev && nextEvent(X.ev, X.at, k === 'next' ? 1 : -1); if (t != null) go(t); }
     else if (k === 'mute') { X.mute = !X.mute; this._pbMute(this._ppBox()?.querySelector('.ppbox')?.firstChild, X.mute); redraw(); }
     else if (k === 'full') this._ppFull();

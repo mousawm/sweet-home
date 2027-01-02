@@ -842,7 +842,7 @@ export class SweetHomeCard extends HTMLElement {
   _onSlide(e, commit) {
     const el = e.target;
     if (commit && el.dataset?.color) { const v = el.value; this.call('light', 'turn_on', { entity_id: el.dataset.color, rgb_color: [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)) }); return; }
-    if (commit && el.dataset?.ppsel) { this._ppPick(el.dataset.ppsel, el.value); return; }
+    if (commit && el.dataset?.ppsel) { this._ppPick(el.dataset.ppsel, el.value); if (COARSE && el.tagName === 'SELECT') el.blur(); return; } // (on a phone its focus ring would stay)
     if (!el.matches?.('input[type=range]')) return;
     if (el.dataset.pp) { this._ppSlide(el.dataset.pp, Number(el.value), commit); return; }
     if (el.dataset.replay != null) { this._rpSlide(el.value); return; }

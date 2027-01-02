@@ -121,11 +121,11 @@ integration's picture of a camera with the same name in Frigate) and records.
 - **The player** opens for both. Under the picture: speed (1×, 2×, 4×, 8×), the event before or after, 10 seconds back or
   forward, play, and full screen; the sound is off until you turn it on. Its timeline has a line each for people, cars and
   animals: drag over it, or show 1, 6 or 24 hours at a time; the bar below is the whole day. The arrows and the date go to
-  another day, and the camera's name (buttons on a wide screen) to another camera at the same moment.
+  another day (at midnight it plays on into the next one by itself), and the camera's name (buttons on a wide screen) to another camera at the same moment.
   - *Keep* asks Frigate never to delete the event shown, *Save clip* downloads it as a video (with no event there: 30
     seconds around that moment), and *Photo* saves the picture shown.
   - **Events** (beside the picture on a wide screen, in a tab on a phone): what the camera saw that day, with its picture,
-    zone and score. Filter by people, cars, animals, zone or *Kept*; the star keeps one; a dot is one nobody has looked at
+    zone and score. Filter by people, cars, animals, zone or *Kept* (the number beside Events follows); the star keeps one; a dot is one nobody has looked at
     in Frigate yet, and *Mark seen* marks the day's as reviewed there. The dots need a Frigate and integration with review
     items (Frigate 0.14 or newer).
 

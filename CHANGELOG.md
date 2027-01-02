@@ -9,6 +9,9 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
+- Security: the number beside the recordings' Events follows what you pick: people, cars, animals, a zone or kept.
+- Security: a recording plays on past midnight into the next day, and 10 seconds back or forward go over it too.
+
 ### Added
 
 ## v0.6.99-beta.3 — 2027-01-02
