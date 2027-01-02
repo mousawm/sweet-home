@@ -7,11 +7,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
-- Security: on computers and tablets the recordings' time bar keeps its width while the time beside it changes, and so does Replay the day's.
-
 ### Changed
 
 ### Added
+
+## v0.6.99-beta.7 — 2027-01-02
+
+### Fixed
+
+- Security: on computers and tablets the recordings' time bar keeps its width while the time beside it changes, and so does Replay the day's.
 
 ## v0.6.99-beta.6 — 2027-01-02
 
