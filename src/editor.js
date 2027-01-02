@@ -556,7 +556,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-shapes svg{width:100%;height:100%;display:block}
       .sh-ent input[type=number]{width:90px;padding:6px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit}
       .sh-steps button.on,.sh-modes button.on{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
-      .sh-ed.simple:not(.finding) .sh-adv{display:none!important}.sh-simple{margin-bottom:10px;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--secondary-text-color)}.sh-simple span{flex:1}
+      .sh-ed.simple:not(.finding) .sh-adv{display:none!important}.sh-simple{margin-bottom:12px;padding:6px 10px 10px;border:1px solid var(--primary-color);border-radius:14px;background:rgba(var(--rgb-primary-color,3,169,244),.1);display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.sh-simple .sh-tgh{flex:1 1 220px;min-width:0}.sh-simple .sh-modes{flex:1 1 240px}
       .sh-steps ha-icon,.sh-modes ha-icon{--mdc-icon-size:18px}
       .sh-hint{font-size:13px;color:var(--secondary-text-color);line-height:1.45}
       .sh-int{display:flex;flex-direction:column;gap:2px;margin:0 0 10px;padding:6px 10px;border-radius:10px;background:rgba(127,127,127,.08)}
@@ -703,8 +703,9 @@ class SweetHomeCardEditor extends HTMLElement {
     ({ rooms: () => this._rRooms(body), panels: () => this._rPanels(body), look: () => this._rLook(body) })[this._step]();
     if (this._step !== 'rooms') { // Simple view or every setting
       const bar = document.createElement('div'); bar.className = 'sh-simple';
-      bar.innerHTML = `<span>${t(this._simple ? 'Simple view: the main settings. The search finds the others.' : 'Every setting is shown.')}</span><button class="sh-btn" data-simple>${t(this._simple ? 'Show all settings' : 'Simple view')}</button>`;
-      bar.querySelector('button').addEventListener('click', () => { this._simpleOn = !this._simple; store.set('sweet-home-editor-simple', this._simpleOn ? '1' : '0'); this._render(); });
+      const S = this._simple, b = (v, icon, n) => `<button data-simple="${v ? 1 : 0}" class="${S === v ? 'on' : ''}" aria-pressed="${S === v}"><ha-icon icon="${icon}"></ha-icon>${t(n)}</button>`;
+      bar.innerHTML = `<div class="sh-tgh"><ha-icon icon="${S ? 'mdi:format-list-bulleted' : 'mdi:tune-variant'}"></ha-icon><span><b>${t(S ? 'Simple view' : 'All settings')}</b><small>${t(S ? 'Only the main settings. The search finds the others.' : 'Every setting is shown.')}</small></span></div><div class="sh-modes" role="group" aria-label="${t('Settings shown')}">${b(true, 'mdi:format-list-bulleted', 'Simple view')}${b(false, 'mdi:tune-variant', 'All settings')}</div>`;
+      bar.querySelectorAll('button').forEach(x => x.addEventListener('click', () => { const v = x.dataset.simple === '1'; if (v === this._simple) return; this._simpleOn = v; store.set('sweet-home-editor-simple', v ? '1' : '0'); this._render(); }));
       body.prepend(bar);
     }
   }

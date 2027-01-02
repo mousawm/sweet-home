@@ -11,6 +11,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Added
 
+## v0.6.99-beta.1 — 2027-01-02
+
+### Changed
+
+- Card editor: the choice between **Simple view** and **All settings** is now a clear switch in its own box at the top, which says what is shown.
+
+### Added
+
 - **Security: play back your Frigate recordings.** The Cameras card has a Live / Playback switch (icons only on a phone): every camera shows the same moment, with one time bar for all of them, marks for people, cars and animals, and a day and time to jump to.
 - **Security: see who opened the door.** Each opening in the Doors list has its clip from the camera that sees the door, found by its name or picked in the card editor (Tabs & panels → Security → *Camera recordings* and *Door cameras*).
 - **View only** can lock the camera recordings on their own, behind the PIN: Look & access → View only → *Lock whole cards* → *Camera recordings*.

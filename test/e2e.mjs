@@ -4794,14 +4794,14 @@ try {
       const on = editor._simpleOn; editor._simpleOn = null; localStorage.removeItem('sweet-home-editor-simple'); out.mine = editor._simple === false; // a card set up already: every setting
       (editor._lookOpen ||= new Set()).add('house').add('access').add('tabs'); editor._step = 'look'; editor._render(); await wait(50);
       const f = n => q(`details.sh-sec ha-form [name=${n}]`), seg = (n, v) => [...editor.querySelectorAll(`[data-seg=${n}] button`)].find(b => b.textContent.trim() === v);
-      delete C().house.wall_height; q('[data-simple]').click(); await wait(50);
+      out.switch = q('.sh-simple b').textContent === 'All settings' && q('.sh-simple .on').dataset.simple === '0'; delete C().house.wall_height; q('[data-simple="1"]').click(); await wait(50);
       out.simple = localStorage.getItem('sweet-home-editor-simple') === '1' && !seen(f('wall_height')) && !seen(q('details[data-sec=advanced]')) && seen(q('[data-seg=graphics]')) && seen(q('[data-seg=view_only]'));
       const s = q('.sh-search input'); s.value = 'wall height'; s.dispatchEvent(new Event('input')); await wait(20); out.found = seen(f('wall_height')); s.value = ''; s.dispatchEvent(new Event('input')); await wait(20); out.again = !seen(f('wall_height'));
       C().house.wall_height = 2; editor._render(); await wait(20); out.set = seen(f('wall_height')); // set: it shows
       editor._step = 'panels'; editor._render(); await wait(50);
       const badge = d => d.querySelector('.sh-badge')?.textContent, ds = [...editor.querySelectorAll('.sh-tgb > details.sh-panel')];
       out.panels = ds.some(d => badge(d) === 'Found' && seen(d)) && ds.filter(d => badge(d) === 'Nothing found' && !/Calendar|To-do/.test(d.textContent)).every(d => !seen(d) || C().panels) && !seen(q('details.sh-cobox'));
-      q('[data-simple]').click(); await wait(50); out.all = !q('.sh-ed').classList.contains('simple') && seen(q('details.sh-cobox'));
+      out.named = q('.sh-simple b').textContent === 'Simple view'; q('[data-simple="0"]').click(); await wait(50); out.all = !q('.sh-ed').classList.contains('simple') && seen(q('details.sh-cobox'));
       editor._step = 'look'; editor._render(); await wait(50);
       seg('graphics', 'Battery saver').click(); await wait(50); out.saver = JSON.stringify(C().graphics) === '{"phone":"saver","tablet":"saver"}' && !!q('[data-seg=graphics_devices], [data-chips=graphics_devices]');
       seg('graphics', 'Auto').click(); await wait(50); out.auto = C().graphics === undefined;
