@@ -18,7 +18,7 @@ import { CAR_MODELS, CAR_BODIES, carModel, carKind, guessModel, carFind, seatLev
 import { carSide } from '../src/carart.js';
 import { faceName, faceSensors, lastFace } from '../src/faces.js';
 import { isPeopleCount, peopleSensors, peopleIn } from '../src/people.js';
-import { appOf, appKey, isNoise, appTimes, appList, historyRows } from '../src/appuse.js';
+import { appOf, appKey, isNoise, appTimes, appList, appNaming, setAppName, historyRows } from '../src/appuse.js';
 import { recordOf, rowsOf, kindOf as seenKind, eventsOf, seenAt, marks, nextEvent, snap, pieces, toVideo, toTime, windowOf, saveRange, unseenOf, nextPiece, hourOf, hourKey, hoursOf, nextHour, vodPath, mp4Path, picPath, previewDir, previewPath, previewsOf, previewAt, clipOf, doorCamera, playbackMode, LEAD } from '../src/playback.js';
 import { camBase, cameraSensors, plateText } from '../src/cameras.js';
 import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
@@ -2217,6 +2217,20 @@ test('Apps used today: the time of each app, and the share of its own limit, of 
   assert.deepEqual([L([{ ...trk, limit: null }]).lim, L([{ ...trk, limit: null }], () => 60).total], [null, 60], 'no limit picker');
   assert.equal(L([day, trk], () => 60).total, 60, 'next to a sensor of one\'s own: the tracker');
   assert.equal(L([{ ...trk, limit: null }, day], () => 60).total, 3600, 'the screen time with a limit is the day\'s');
+});
+
+test('Apps used today: names given to apps on this dashboard; limits and trackers go on using the TV\'s', () => {
+  const N = appNaming({ Nextapp: ' FX File Explorer ', Empty: '', Smarttube: 'YouTube' });
+  assert.deepEqual(N.names, { Nextapp: 'FX File Explorer', Smarttube: 'YouTube' });
+  assert.deepEqual([N.show('nextapp'), N.show('Netflix'), N.show(''), N.said('fx file explorer'), N.said('Nextapp'), N.said('Netflix')], ['FX File Explorer', 'Netflix', '', 'Nextapp', 'Nextapp', 'Netflix']);
+  for (const bad of [null, undefined, 'x', ['a']]) assert.deepEqual(appNaming(bad).names, {});
+  assert.deepEqual([setAppName(null, 'Nextapp', 'FX'), setAppName({ nextapp: 'FX', A: 'B' }, 'Nextapp', 'FX 2'), setAppName({ Nextapp: 'FX' }, 'Nextapp', ' '), setAppName({ Nextapp: 'FX' }, 'Nextapp', 'Nextapp')], [{ Nextapp: 'FX' }, { A: 'B', Nextapp: 'FX 2' }, {}, {}]);
+  const media = { app_names: { Nextapp: 'FX File Explorer' }, screen_time: [{ app: 'Nextapp', watch_timer: 'sensor.a', tracker: 'binary_sensor.a' }, { app: 'Nextapp', name: 'Files', watch_timer: 'sensor.b' }] };
+  const m = buildModel({ panels: { media } }, { states: {}, entities: {}, devices: {}, areas: {} }).E.media;
+  assert.deepEqual([m.appNames, m.screens.map(x => x.name), m.limits[0].app, m.limits[0].count.keys], [media.app_names, ['FX File Explorer', 'Files'], 'Nextapp', ['nextapp']]);
+  // a screen time named like the app's given name is the app's, not the TV's, also on a day it is not used
+  const own = { app: null, name: 'FX File Explorer', timer: null, limit: 'l', tvs: [] }, G = appNaming(media.app_names), go = T => appList('tv', { tv: T }, [own], { used: () => null, lim: () => 600, known: Object.keys(G.names), said: G.said });
+  const r = go(new Map([['nextapp', { name: 'Nextapp', sec: 300, now: false }]])); assert.deepEqual([r.lim, r.rows[0].own, r.rows[0].pct], [null, true, 50]); assert.equal(go(new Map()).lim, null);
 });
 
 test('Apps used today: system screens and broken names that do not count are left out; those that count stay', () => {

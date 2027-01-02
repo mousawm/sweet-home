@@ -14,7 +14,7 @@ import { TV_APPS, tvApp } from './tvapp.js';
 import { CAR_MODELS } from './car.js';
 import { faceSensors } from './faces.js';
 import { isPeopleCount } from './people.js';
-import { appKey, appOf, appTimes, historyRows, COMMON_APPS } from './appuse.js';
+import { appKey, appNaming, appOf, appTimes, historyRows, setAppName, COMMON_APPS } from './appuse.js';
 import { countOf, trackAnswers, trackMark, trackTemplate } from './sttrack.js';
 import { cameraSensors } from './cameras.js';
 import { recordOf, doorCamera, playbackMode } from './playback.js';
@@ -668,6 +668,7 @@ class SweetHomeCardEditor extends HTMLElement {
       .sh-namebox:focus-within{border-color:var(--primary-color);box-shadow:0 0 0 1px var(--primary-color) inset}.sh-namebox ha-icon{--mdc-icon-size:16px;color:var(--secondary-text-color);flex:none}
       .sh-rename{font:inherit;font-size:13px;color:var(--primary-text-color);background:transparent;border:0;padding:7px 0;width:100%;min-width:0;outline:none}
       .sh-ent .nm{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis}.sh-ent .nm small{display:block;color:var(--secondary-text-color);font-size:11px}
+      .sh-appn .nm small{overflow-wrap:anywhere}
       .sh-ent.bad .nm small{color:var(--error-color)}
       .sh-ent select{font:inherit;font-size:12px;padding:4px;border-radius:6px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
       .sh-ent label{font-size:12px;display:flex;align-items:center;gap:3px;color:var(--secondary-text-color)}
@@ -2294,27 +2295,57 @@ class SweetHomeCardEditor extends HTMLElement {
   // time) and Buttons (one fold per button). Which ones are open is kept while the editor is.
   // the app a limit is for: the apps the card's TVs know (their list, the one on now), then the common ones; any other can be typed
   _appField(tvs, cur) { return { name: 'app', selector: { select: { mode: 'dropdown', custom_value: true, options: [{ value: '', label: t('No: the whole TV') }, ...this._appNames(tvs, [cur])] } } }; }
-  // the apps to choose from: those picked, those the TVs showed these last days (_appsSeen), know or show now, the common ones
+  _appNaming() { const M = this._config?.panels?.media; return appNaming(typeof M === 'object' && M ? M.app_names : null); }
+  // the apps to choose from: those picked, those the TVs showed these last days (_appsSeen) or renamed here, know or show now, the
+  // common ones. The TV's name is what is saved, the one given here what is shown
   _appNames(tvs, cur) {
     const L = new Map(), add = n => { if (n && !L.has(appKey(n))) L.set(appKey(n), n); };
-    cur.forEach(add); arr(this._appSeen?.names).forEach(add); for (const x of tvs) { const a = this._hass.states[x.id]?.attributes || {}; add(appOf(a)); arr(a.source_list).forEach(s => add(appOf({ source: s }))); } COMMON_APPS.forEach(add);
-    return [...L.values()].map(n => ({ value: n, label: n }));
+    cur.forEach(add); arr(this._appSeen?.names).forEach(add); Object.keys(this._appNaming().names).forEach(add); for (const x of tvs) { const a = this._hass.states[x.id]?.attributes || {}; add(appOf(a)); arr(a.source_list).forEach(s => add(appOf({ source: s }))); } COMMON_APPS.forEach(add);
+    const show = this._appNaming().show; return [...L.values()].map(n => ({ value: n, label: show(n) }));
   }
-  // the apps the TVs showed in the last 3 days, the longest first: read once from their history, then the lists are redrawn
+  // the apps the TVs showed in the last 3 days, the longest first (from half a minute, as in the popup), and their ids: read once from
+  // their history, then the lists that offer them are filled in where they are (_appFills), also while one of their fields is in use
   async _appsSeen(tvs) {
     const ids = tvs.map(x => x.id), key = ids.join(); if (!ids.length || !this._hass?.callWS || this._appSeen?.key === key) return;
-    this._appSeen = { key, names: [] };
+    this._appSeen = { key, names: [], ids: new Map() };
     try {
       const now = Date.now(), from = now - 3 * 864e5, r = await this._hass.callWS({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(now).toISOString(), entity_ids: ids, minimal_response: false, no_attributes: false, significant_changes_only: false });
-      const sum = new Map(); for (const id of ids) for (const [k, o] of appTimes(historyRows(r?.[id]), from, now)) if (k) sum.set(k, { name: o.name, sec: (sum.get(k)?.sec || 0) + o.sec });
-      const names = [...sum.values()].filter(o => o.sec >= 60).sort((a, b) => b.sec - a.sec).map(o => o.name);
-      if (names.length && this._appSeen.key === key) { this._appSeen.names = names; if (this.isConnected && !this.contains(this.getRootNode().activeElement)) this._render(); }
+      const sum = new Map(), pk = new Map();
+      for (const id of ids) { const rows = historyRows(r?.[id]); for (const [k, o] of appTimes(rows, from, now)) if (k) sum.set(k, { name: o.name, sec: (sum.get(k)?.sec || 0) + o.sec }); for (const { a } of rows) if (a?.app_id) pk.set(appKey(appOf(a)), String(a.app_id)); }
+      const names = [...sum.values()].filter(o => o.sec >= 30).sort((a, b) => b.sec - a.sec).map(o => o.name);
+      if (this._appSeen.key === key) { Object.assign(this._appSeen, { names, ids: pk, done: true }); arr(this._appFills).forEach(f => f()); }
     } catch (e) { /* no history: the other names are offered */ }
+  }
+  // Media → Apps used today: a name of one's own for an app the TV names badly, shown in the popup and wherever an app is picked
+  _appNameRows(box, tvs, P) {
+    box.insertAdjacentHTML('beforeend', `<div class="sh-esec"><small>${esc(t('App names'))}</small></div><div class="sh-hint">${esc(t('Some TVs give only an app’s package name, so it can show as its maker’s name. Type the name you want: it shows in the popup and where you pick apps. Clear it to go back.'))}</div>`);
+    const list = box.appendChild(Object.assign(document.createElement('div'), { className: 'sh-appn' })), none = Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: t('No app seen on your TVs in the last 3 days.') }), have = new Map();
+    const set = (app, v) => {
+      const m = { ...(typeof P.media === 'object' && P.media ? P.media : {}) }, L = setAppName(m.app_names, app, v); if (Object.keys(L).length) m.app_names = L; else delete m.app_names;
+      if (Object.keys(m).length) P.media = m; else delete P.media; this._config.panels = P; this._emit(); this._render();
+    };
+    const fill = () => { // only adds what is not listed yet: a name being typed is left alone
+      const now = tvs.map(x => this._hass.states[x.id]?.attributes || {}), given = this._appNaming(), ids = new Map(this._appSeen?.ids); for (const a of now) if (a.app_id && appOf(a)) ids.set(appKey(appOf(a)), String(a.app_id));
+      for (const n of [...Object.keys(given.names), ...now.map(appOf), ...arr(this._appSeen?.names)]) {
+        const k = n && appKey(n); if (!k) continue;
+        const id = ids.get(k), sub = id && id !== n ? `<bdi dir="ltr">${esc(id)}</bdi>` : '', v = given.show(n), old = have.get(k);
+        if (old) { if (sub && !old.querySelector('.nm small')) old.querySelector('.nm').insertAdjacentHTML('beforeend', `<small>${sub}</small>`); continue; }
+        list.insertAdjacentHTML('beforeend', this._nameRow(n, n, sub, v === n ? '' : v));
+        const r = list.lastElementChild; have.set(k, r); if (v === n) r.querySelector('button').style.visibility = 'hidden'; // nothing to clear; its place is kept
+        r.querySelector('input').addEventListener('change', e => set(n, e.target.value)); r.querySelector('button').addEventListener('click', e => { e.preventDefault(); set(n, ''); });
+      }
+      if (!have.size && this._appSeen?.done) box.appendChild(none); else none.remove();
+    };
+    fill(); (this._appFills ||= []).push(fill);
+  }
+  // one name to give: the thing's own name (and what it is, as HTML), a field, a button back to its own name
+  _nameRow(id, own, sub, v) {
+    return `<div class="sh-ent"><span class="nm">${esc(own)}${sub ? `<small>${sub}</small>` : ''}</span><input data-nm="${esc(id)}" value="${esc(v)}" placeholder="${esc(own)}" aria-label="${esc(own)}" style="flex:1;min-width:140px;padding:6px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit"><button data-nmdel="${esc(id)}" class="del" title="${t('Default name')}" aria-label="${t('Default name')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
   }
   _mediaForms(det, P, schema, data, onForm, labels) {
     const form = names => { const sc = schema.filter(f => names.includes(f.name)); return this._form(sc, Object.fromEntries(sc.map(f => [f.name, data[f.name]])), onForm, labels); };
     const M = typeof P.media === 'object' && P.media ? P.media : {}, tvs = buildModel(this._config, this._hass).E.media.tvs || [];
-    this._medOpen ||= new Set(['tvs', 'screen']);
+    this._medOpen ||= new Set(['tvs', 'screen']); this._appFills = [];
     const n = arr(M.buttons).length, st = arr(M.screen_time).length + (this._stFirst(M) ? 1 : 0);
     this._medFold(det, 'tvs', 'mdi:television', t('TVs'), [tvs.length ? tvs.map(x => x.name).join(', ') : t('No TV found')], { media: 'tvs' }).appendChild(form(['player']));
     this._screenTimeOptions(this._medFold(det, 'screen', 'mdi:timer-sand', t('Screen time'), [st ? t('{0} set', st) : t('None yet')], { media: 'screen' }), P);
@@ -2324,6 +2355,9 @@ class SweetHomeCardEditor extends HTMLElement {
       if (Object.keys(m).length) P.media = m; else delete P.media; this._config.panels = P; this._emit(); this._render();
     }, { apps: 'Show the Apps used today button' }));
     ap.insertAdjacentHTML('beforeend', `<div class="sh-hint">${esc(t('Each app’s time today on the TV and how much of the daily limit it is, read from Home Assistant’s history: no sensor needed. For an app with a limit of its own, add a screen time and pick the app in it.'))}</div>`);
+    if (tvs.length) { // their names: the history is read once this part is open
+      this._appNameRows(ap, tvs, P); const d = ap.parentNode, see = () => { if (d.open) this._appsSeen(tvs); }; see(); d.addEventListener('toggle', see);
+    }
     const b = this._medFold(det, 'buttons', 'mdi:gesture-tap-button', t('Buttons'), [n ? t('{0} set', n) : t('None yet')], { media: 'buttons' });
     b.appendChild(form(['buttons'])); this._mediaButtonOptions(b, P);
   }
@@ -2357,26 +2391,30 @@ class SweetHomeCardEditor extends HTMLElement {
     const labels = { name: 'Name (e.g. Living room TV, Sara)', icon: 'Icon (empty: YouTube)', app: 'Limit for one app only', tv: 'TV it belongs to', watch_timer: 'Watched today', limit_select: 'Daily limit picker', block_switch: 'Block switch', unblock_switch: 'Force Unblock switch', count: 'What counts as watched', count_apps: 'Which apps' };
     const keys = [...(this._stFirst(cur()) ? ['first'] : []), ...arr(cur().screen_time).map((x, i) => i)], used = new Set();
     if (keys.length) this._appsSeen(tvs);
+    // an app typed by the name given to it here is saved by the TV's (shown(): the name to show)
+    const naming = this._appNaming(), shown = n => (n ? naming.show(n) : n), said = (x, was) => { const k = appKey(x); return !x || this._appNames(tvs, was).some(o => appKey(o.value) === k) ? x : naming.said(x); };
     keys.forEach((key, n) => {
       const o = read(key); arr(o.tv).forEach(x => used.add(x)); if (!o.tv && tvs.length === 1) used.add(tvs[0].id);
       const tvName = arr(o.tv).map(x => tvs.find(v => v.id === x)?.name || this._reg.name(x)).join(', ');
       const secs = durSec(S[o.watch_timer]), lim = textSec(S[o.limit_select]?.state), auto = o.watch_timer && autoEntity(this._hass, o.watch_timer);
-      const b = this._medFold(box, `st:${key}`, o.icon || 'mdi:timer-outline', o.name || o.app || tvName || t('Screen time {0}', n + 1), [o.name || o.app ? tvName : '',
+      const b = this._medFold(box, `st:${key}`, o.icon || 'mdi:timer-outline', o.name || shown(o.app) || tvName || t('Screen time {0}', n + 1), [o.name || o.app ? tvName : '',
         ...(o.app && !o.watch_timer ? [t('one app'), lim ? t('limit {0}', fmtDur(lim, t)) : t('no limit')] : o.watch_timer ? [secs == null ? '' : t('{0} today', fmtDur(secs, t)), lim ? t('limit {0}', fmtDur(lim, t)) : t('no limit'), auto ? t('automation on') : ''] : [t('Not set up yet')])], { screen: key });
       const LISTS = ['tv', 'count_apps'], fields = (names, into = b, more = {}) => into.appendChild(this._form(names.map(name => (FIELD[name] ? { name, selector: { entity: { domain: FIELD[name] } } } : name)),
         Object.assign(Object.fromEntries(['name', 'icon', 'app', 'tv', 'count', 'count_apps', ...Object.keys(FIELD)].map(k => [k, LISTS.includes(k) ? arr(o[k]) : typeof o[k] === 'string' ? o[k] : ''])), more), (v, typing) => {
           const was = read(key), add = {};
-          for (const k of LISTS) { const l = (Array.isArray(v[k]) ? v[k] : String(v[k] || '').split(',')).map(x => String(x).trim()).filter(Boolean); if (l.join() !== arr(was[k]).join()) add[k] = k === 'tv' && l.length === 1 ? l[0] : l; } // a comma list in plain forms
-          for (const k of names.flatMap(x => (typeof x === 'string' ? x : x.schema ? x.schema.map(y => y.name) : x.name))) { if (LISTS.includes(k)) continue; const x = String(v[k] || '').trim(); if (x !== (typeof was[k] === 'string' ? was[k] : '')) add[k] = x; }
+          for (const k of LISTS) { const l = (Array.isArray(v[k]) ? v[k] : String(v[k] || '').split(',')).map(x => String(x).trim()).filter(Boolean).map(x => (k === 'count_apps' ? said(x, arr(was[k])) : x)); if (l.join() !== arr(was[k]).join()) add[k] = k === 'tv' && l.length === 1 ? l[0] : l; } // a comma list in plain forms
+          for (const k of names.flatMap(x => (typeof x === 'string' ? x : x.schema ? x.schema.map(y => y.name) : x.name))) { if (LISTS.includes(k)) continue; let x = String(v[k] || '').trim(); if (k === 'app') x = said(x, [was.app]); if (x !== (typeof was[k] === 'string' ? was[k] : '')) add[k] = x; }
           if (add.count === 'all') add.count = '';
           if ('watch_timer' in add) add.tracker = this._trKept(add.watch_timer).tracker || ''; // another sensor: no longer the tracker's; its own picked again: it is
           if (Object.keys(add).length) write(key, add, Object.keys(add).some(k => k !== 'name' && k !== 'icon')); // the lines and buttons follow what is picked
         }, labels, true));
       const ents = this._stEnts(o), head = txt => b.insertAdjacentHTML('beforeend', `<div class="sh-esec"><small>${esc(t(txt))}</small></div>`);
       const put = (add, redraw) => write(key, add, redraw);
-      fields([{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }, this._appField(tvs, o.app), ...[this._tvField(o.tv, true)].filter(Boolean)]);
+      // a form that offers apps: filled in again once the apps seen are read
+      const appForm = (make, ...a) => { const f = fields(make(), ...a); this._appFills.push(() => { f.schema = trOpts(defOpts(make())); }); };
+      appForm(() => [{ type: 'grid', name: '', schema: [{ name: 'name', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }] }, this._appField(tvs, o.app), ...[this._tvField(o.tv, true)].filter(Boolean)]);
       head('Time and limit');
-      if (!o.app) fields([{ name: 'count', selector: sel([['all', 'Every app'], ['except', 'Every app except…'], ['only', 'Only these apps…']]) },
+      if (!o.app) appForm(() => [{ name: 'count', selector: sel([['all', 'Every app'], ['except', 'Every app except…'], ['only', 'Only these apps…']]) },
         ...(['except', 'only'].includes(o.count) ? [{ name: 'count_apps', selector: { select: { multiple: true, mode: 'dropdown', custom_value: true, options: this._appNames(tvs, arr(o.count_apps)) } }, help: 'Pick apps, or type a name as the Apps used today popup writes it.' }] : [])], b, { count: o.count || 'all' });
       this._stSetup(b, 'make', o, put); this._madeNote(b, ents.filter(x => [o.watch_timer, o.tracker, o.limit_select].includes(x.id))); fields(['watch_timer', 'limit_select']);
       const appOnly = o.app && !o.watch_timer; // its limit is for the Apps used today popup; nothing counts it for a block or an automation
@@ -2459,7 +2497,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const h = this._hass; if (!h?.user?.is_admin || !h.callWS || !h.callApi) return;
     const found = buildModel(this._config, h).E.media.tvs || [], tvs = arr(o.tv).filter(id => typeof id === 'string');
     if (!tvs.length && found.length === 1) tvs.push(found[0].id);
-    const tvName = tvs.map(id => found.find(x => x.id === id)?.name || this._reg.name(id)).join(', '), name = String(o.name || o.app || '').trim() || tvName;
+    const tvName = tvs.map(id => found.find(x => x.id === id)?.name || this._reg.name(id)).join(', '), name = String(o.name || (o.app && this._appNaming().show(o.app)) || '').trim() || tvName;
     const sub = document.createElement('div'); sub.className = 'sh-medset'; sub.dataset.stSetup = part;
     const hint = text => sub.appendChild(Object.assign(document.createElement('div'), { className: 'sh-hint', textContent: text }));
     const needT = !o.watch_timer, needL = !o.limit_select, needB = !o.block_switch, needF = !o.unblock_switch;
@@ -2475,7 +2513,7 @@ class SweetHomeCardEditor extends HTMLElement {
     const btns = document.createElement('div'); btns.className = 'sh-row'; const say = [];
     const made = (id, nm) => { (this._made ||= new Map()).set(id, nm); return id; }; // told to the user (_madeNote)
     const limit = async () => { const nm = t('{0} daily limit', name); return made(`input_select.${(await h.callWS({ type: 'input_select/create', name: nm, options: LIMIT_OPTIONS, icon: 'mdi:timer-sand' })).id}`, nm); };
-    const what = o.app || tvName, count = countOf(o), mark = trackMark(trackTemplate(tvs, count));
+    const what = (o.app && this._appNaming().show(o.app)) || tvName, count = countOf(o), mark = trackMark(trackTemplate(tvs, count));
     const track = async () => { // checked first: a list left empty would count nothing, or everything
       if (['except', 'only'].includes(o.count) && !o.app && count.how === 'all') throw { say: t('Pick the apps first.') };
       const r = await this._stTrack(name, tvs, count); devSet(`sttrk:${r.watch_timer}`, JSON.stringify({ tracker: r.tracker, mark })); made(r.tracker, t('{0} screen time counting', name)); made(r.watch_timer, t('{0} screen time today', name)); return r;
@@ -4226,7 +4264,7 @@ class SweetHomeCardEditor extends HTMLElement {
     if (this._newName && !list.some(x => x[0] === this._newName)) list.push([this._newName, '', '']);
     const box = document.createElement('div'); box.className = 'sh-ed';
     box.innerHTML = `<div class="sh-hint">${t('Renamed in a room popup, on a panel (pencil while editing) or here. They replace the entity name everywhere on this dashboard; Home Assistant keeps its own names. Clear a name to go back to the default.')}</div>
-      ${list.map(([id, v, room]) => `<div class="sh-ent"><span class="nm">${esc(ownName(id))}<small>${esc(what(id))}${room ? ' · ' + esc(room) : ''}</small></span><input data-nm="${esc(id)}" value="${esc(v)}" placeholder="${esc(ownName(id))}" style="flex:1;min-width:140px;padding:6px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit"><button data-nmdel="${esc(id)}" class="del" title="${t('Default name')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`).join('') || `<div class="sh-hint">${t('No names yet.')}</div>`}`;
+      ${list.map(([id, v, room]) => this._nameRow(id, ownName(id), esc(what(id)) + (room ? ' · ' + esc(room) : ''), v)).join('') || `<div class="sh-hint">${t('No names yet.')}</div>`}`;
     body.appendChild(box);
     const add = this._form([{ name: 'entity', selector: { entity: {} } }], {}, v => { if (v.entity) { this._newName = v.entity; this._render(); } }, { entity: 'Rename another entity' });
     box.appendChild(add);

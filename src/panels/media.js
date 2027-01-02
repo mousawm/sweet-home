@@ -3,7 +3,7 @@
 import { t as tr, uiLang } from '../i18n.js';
 import { TV_APPS, LINK_MS, tvApp, isApp, isMoonfin, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../tvapp.js';
 import { durSec, textSec, fmtDur, stStatus } from '../screentime.js';
-import { appIcon, appList, appTimes, historyRows } from '../appuse.js';
+import { appIcon, appList, appNaming, appTimes, historyRows } from '../appuse.js';
 import { E, tc, esc, ic, clamp, BAD, skl, skPill, pretty, bidi, ago, domIcon, devGet, devSet, lightCss } from '../core.js';
 
 export class MediaPanels {
@@ -607,16 +607,17 @@ export class MediaPanels {
     // the history, then what the TV does now (the recorder writes a few seconds late)
     const T = Object.fromEntries(tvs.map(id => { const L = A.rows[id] || [], st = this.s(id), t = Date.parse(st?.last_updated || st?.last_changed) || 0;
       return [id, appTimes(st && t > (L[L.length - 1]?.t ?? 0) + 500 ? [...L, { s: st.state, a: st.attributes, t }] : L, from, now)]; }));
-    const D = appList(tv, T, E.media.limits, { used: id => durSec(this.s(id)), lim: id => textSec(this.v(id)), known: this.s(tv)?.attributes.source_list || [] });
+    const names = appNaming(E.media.appNames); // the apps' names given on this dashboard
+    const D = appList(tv, T, E.media.limits, { used: id => durSec(this.s(id)), lim: id => textSec(this.v(id)), known: [...(this.s(tv)?.attributes.source_list || []), ...Object.keys(names.names)], said: names.said });
     name = D.tvs.map(nameOf).join(', ');
     if (!D.rows.length) return H(name) + `<div class="mempty">${ic(A.err ? 'mdi:alert-circle-outline' : 'mdi:television-off')}${tr(A.err ? 'Couldn’t read the TV’s history.' : 'No apps used on this TV today.')}</div>`;
     const col = (pct, limited) => (!limited ? '#f472b6' : pct >= 100 ? '#f43f5e' : pct >= 80 ? '#fbbf24' : '#f472b6'), all = D.lim ? D.total / D.lim * 100 : 0;
     // a tracker made today has counted since then only: the apps, read from the history, show more
     const born = D.day?.tracker ? A.rows[D.day.tracker]?.[0]?.t : null, since = born > from + 60e3 ? new Date(born).toLocaleTimeString(uiLang(), { hour: 'numeric', minute: '2-digit' }) : null;
     const row = x => {
-      const icon = appIcon(x.name), nm = x.name || tr('Other');
+      const nm = names.show(x.name) || tr('Other'), icon = appIcon(x.name) || appIcon(nm);
       const of = x.own ? tr('of its own limit: {0} of {1}', fmtDur(x.used, tr), fmtDur(x.lim, tr)) + (x.counted ? '' : ` · ${tr('Not in the total')}`) : !x.counted ? tr('Not counted') : x.lim != null ? tr('of the daily limit') : tr('of today’s time');
-      return `<div class="yrow apu${x.pct == null ? ' off' : ''}" style="--c:${col(x.pct, x.lim != null)}"><span class="yav">${icon ? ic(icon) : x.name ? esc(Array.from(x.name)[0].toUpperCase()) : ic('mdi:application-outline')}</span>
+      return `<div class="yrow apu${x.pct == null ? ' off' : ''}" style="--c:${col(x.pct, x.lim != null)}"><span class="yav">${icon ? ic(icon) : x.name ? esc(Array.from(nm)[0].toUpperCase()) : ic('mdi:application-outline')}</span>
         <span class="ymid"><span class="ytop"><b><bdi>${esc(nm)}</bdi></b><em>${esc(fmtDur(x.sec, tr))}</em></span>${x.pct == null ? '' : `<span class="bar"><i style="width:${Math.min(100, x.pct).toFixed(1)}%"></i></span>`}<small>${x.now ? `<u>${tr('On now')}</u> · ` : ''}${esc(of)}</small></span>
         ${x.pct == null ? '' : `<b class="apct">${Math.round(x.pct)}%</b>`}</div>`;
     };

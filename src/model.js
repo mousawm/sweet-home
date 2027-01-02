@@ -11,7 +11,7 @@ import { CAL_MODES, CAL_VIEWS, CAL_BADGE, CAL_DAYS, CAL_PALETTE } from './calend
 import { carFind, carModel, guessModel, carKind } from './car.js';
 import { chargeMeter } from './carcost.js';
 import { isPeopleCount, peopleSensors } from './people.js';
-import { appIcon } from './appuse.js';
+import { appIcon, appNaming } from './appuse.js';
 import { countOf } from './sttrack.js';
 import { cameraSensors } from './cameras.js';
 import { playbackMode } from './playback.js';
@@ -1548,13 +1548,14 @@ export function buildModel(cfg = {}, hass) {
       // as "Daily limit" when it has no name of its own)
       screens: [{ name: media.watch_name, app: media.watch_app, icon: media.watch_icon, watch_timer: media.watch_timer, limit_select: media.limit_select, limit_selects: media.limit_selects, block_switch: media.block_switch, unblock_switch: media.unblock_switch, tv: media.watch_tv },
         ...arr(media.screen_time)].filter(x => x && typeof x === 'object' && x.watch_timer)
-        .map(x => ({ name: String(x.name || x.app || '').trim() || null, icon: x.icon || appIcon(x.app), tvs: arr(x.tv).filter(id => typeof id === 'string'), timer: x.watch_timer, block: x.block_switch || null, force: x.unblock_switch || null,
+        .map(x => ({ name: String(x.name || (x.app && appNaming(media.app_names).show(x.app)) || '').trim() || null, icon: x.icon || appIcon(x.app) || (x.app ? appIcon(appNaming(media.app_names).show(x.app)) : null), tvs: arr(x.tv).filter(id => typeof id === 'string'), timer: x.watch_timer, block: x.block_switch || null, force: x.unblock_switch || null,
           selects: [...(x.limit_select ? [{ id: x.limit_select, name: ownNames[x.limit_select] || null, icon: null, def: true }] : []),
             ...arr(x.limit_selects).map(o => (typeof o === 'string' ? { id: o } : { id: o?.entity || o?.id, name: String(o?.name || '').trim() || null, icon: o?.icon || null })).filter(o => o.id).map(o => ({ icon: null, ...o, name: o.name || ownNames[o.id] || null, def: false }))] })),
       // `tv` (watch_tv for the first): the TV it belongs to; shown on that TV's tab only (none: on every tab)
       // the Apps used today button and its popup (appuse.js); `apps: false` hides it. limits: the daily limits it reads, of an app
       // (`app`, watch_app for the first one; it needs no watch_timer: its time comes from the TV's history) or of a TV
       apps: media.apps !== false,
+      appNames: appNaming(media.app_names).names, // names given to apps: { the TV's name: yours }
       // tracker: the on / off helper behind its watch_timer (sttrack.js); count, count_apps: which apps count
       limits: [{ name: media.watch_name, app: media.watch_app, watch_timer: media.watch_timer, limit_select: media.limit_select, tv: media.watch_tv, tracker: media.watch_tracker, count: media.watch_count, count_apps: media.watch_count_apps }, ...arr(media.screen_time)]
         .filter(x => x && typeof x === 'object' && (x.limit_select || x.tracker || x.count))

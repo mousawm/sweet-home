@@ -338,6 +338,17 @@ names the TV reports broken are left out, unless they count toward the limit; a 
 "Other".
 
 - `apps`: `false` hides the button. Card editor: Tabs & panels → Media → Apps used today.
+- `app_names`: names of your own for apps. Some TVs give only an app's package name, so *FX File Explorer* (`nextapp.fx`) shows as
+  "Nextapp". In the card editor, **App names** (same place) lists the apps seen on your TVs in the last 3 days with their package
+  names: type a name, and it shows in the popup, in a screen time's **Which apps** and in **Limit for one app only**. Limits and the
+  tracker are not touched by a new name: in YAML, `app` and `count_apps` go on using the name the TV gives.
+
+  ```yaml
+  panels:
+    media:
+      app_names:
+        Nextapp: FX File Explorer
+  ```
 - A limit for one app: add a screen time, choose the app in "Limit for one app only" and its daily limit picker. It needs no
   `watch_timer`; with one, it also gets its own row on the card, and its own sensor is what counts. A limit without a
   `watch_timer` is shown, not enforced: nothing is blocked when it is reached.

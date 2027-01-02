@@ -7,9 +7,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Screen time, **Which apps** and **Limit for one app only**: an app used for less than a minute, or read from the TV's history while you were already tapping in the card editor, was missing from the list.
+
 ### Changed
 
 ### Added
+
+- Apps used today: give an app a name of your own (e.g. "FX File Explorer" instead of "Nextapp"), in the card editor under Tabs & panels → Media → Apps used today → **App names**. It shows in the popup and wherever you pick apps.
 
 ## v0.6.99 — 2027-01-02
 

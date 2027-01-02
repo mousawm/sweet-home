@@ -746,6 +746,8 @@ try {
     const f = [st()]; more().click(); f.push(st()); card._renderInfo(); f.push(st()); more().click(); f.push(st()); more().click(); card._closeSheet(); btn().click(); await settle(); f.push(st()); more().click();
     ok.fold = !long || f.join(' ') === '1,Not counted (1),false 2,Show less,true 2,Show less,true 1,Not counted (1),false 1,Not counted (1),false'; if (!ok.fold) ok.foldGot = f.join(' ');
     ok.trk = !long || (sh.querySelector('.ysum b').textContent === '30 min' && [...sh.querySelectorAll('.apu')].map(x => [x.querySelector('b').textContent, x.classList.contains('off'), /Not counted/.test(x.textContent), !!x.querySelector('.apct')].join()).join(' ') === 'YouTube,false,false,true Netflix,true,true,false' && /counted since/.test(sh.textContent) && asked[asked.length - 1].entity_ids.includes('binary_sensor.w_trk'));
+    card._closeSheet(); await go({ ...media, app_names: { Netflix: 'Films <b>' } }); btn().click(); await new Promise(r => setTimeout(r, 150)); await settle();
+    ok.named = !long || [...card.shadowRoot.querySelectorAll('#sheet .apu .ytop b')].map(x => x.textContent).join() === 'YouTube,Films <b>';
     card._closeSheet(); await go({ ...media, apps: false }); ok.off = !btn();
     for (const id of [TV, 'input_select.w_day', 'input_select.w_yt', 'sensor.w_trk']) delete h.states[id];
     card.setConfig(cfg0); card._setTab(tab0); card.hass = { ...h, states: { ...h.states } }; await settle();
@@ -3139,6 +3141,26 @@ try {
       saved: JSON.stringify({ b: [{ entity: 'script.movie', tv: 'media_player.e_two' }], s: [{ tv: 'media_player.e_one' }] }) });
     return got === want || got;
   }); check('editor, Media: the TV of a button or a screen time is picked from the card\'s own TVs only, and the lists follow the TVs picked', r === true, r); }
+  { const r = await p.evaluate(async () => {
+    // Media → Apps used today → App names: an app the TV names badly (on screen for 40 s) is offered with the name given to it, and saved by the TV's
+    const wait = async (f, n = 100) => { for (let i = 0; i < n; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } return null; };
+    const h0 = editor._hass, TV = 'media_player.e_names', now = Date.now() / 1000, keep = JSON.stringify(editor._config.panels?.media ?? null), M = () => editor._config.panels.media; let asked = 0, answer;
+    const hist = new Promise(r => { answer = () => r({ [TV]: [{ s: 'playing', a: { app_id: 'nextapp.fx' }, lu: now - 500 }, { s: 'playing', a: { app_id: 'com.netflix.ninja' }, lu: now - 460 }, { s: 'off', a: {}, lu: now - 100 }] }); });
+    editor.hass = { ...h0, states: { ...h0.states, [TV]: { entity_id: TV, state: 'off', attributes: { friendly_name: 'Names TV', device_class: 'tv' } } }, callWS: m => (m.type === 'history/history_during_period' ? (asked++, hist) : h0.callWS(m)) };
+    editor._medOpen = new Set(['screen', 'st:0', 'apps']); editor._appSeen = null;
+    (editor._config.panels ||= {}).media = { player: [TV], screen_time: [{ name: 'Kids', tv: TV, count: 'except', count_apps: [] }] }; editor._render();
+    const apps = () => editor.querySelector('[data-media=apps]'), nm = () => apps()?.querySelector('input[data-nm=Nextapp]'), pick = () => editor.querySelector('[data-screen="0"] select[name=count_apps]'), opt = () => [...pick().options].find(o => o.value === 'Nextapp')?.textContent;
+    await wait(pick); const f = editor.querySelector('[data-screen="0"] summary'); f.focus(); const before = opt() ?? null, held = pick().closest('ha-form');
+    answer(); await wait(nm); const seen = { before, opt: opt(), same: pick().closest('ha-form') === held, focus: document.activeElement === f, id: /nextapp\.fx/.test(nm().closest('.sh-ent').textContent), asked };
+    const type = v => { nm().value = v; nm().dispatchEvent(new Event('change')); }; type('FX File Explorer'); const named = [opt(), JSON.stringify(M().app_names), nm().value];
+    // typed by its given name in Which apps: saved by the TV's
+    const form = pick().closest('ha-form'); form.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...form.data, count_apps: ['fx file explorer', 'Netflix'] } } })); const saved = M().screen_time[0].count_apps.join();
+    apps().querySelector('button[data-nmdel=Nextapp]').click(); const back = [opt(), 'app_names' in M(), nm().value];
+    if (keep === 'null') delete editor._config.panels.media; else editor._config.panels.media = JSON.parse(keep);
+    editor._medOpen = null; editor._appSeen = null; editor.hass = h0; editor._emit(); editor._render(); await new Promise(r => setTimeout(r, 50));
+    const got = JSON.stringify({ seen, named, saved, back });
+    return got === JSON.stringify({ seen: { before: null, opt: 'Nextapp', same: true, focus: true, id: true, asked: 1 }, named: ['FX File Explorer', '{"Nextapp":"FX File Explorer"}', 'FX File Explorer'], saved: 'Nextapp,Netflix', back: ['Nextapp', false, ''] }) || got;
+  }); check('editor, Media: an app the TV names badly can be given a name; it is offered by that name and saved by the TV\'s', r === true, r); }
   { const r = await p.evaluate(async () => {
     // Media → Screen time set-up: Create for this TV (History stats sensor + limit picker), Block / Force Unblock, the automation
     const wait = async (f, n = 100) => { for (let i = 0; i < n; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } return null; };

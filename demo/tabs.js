@@ -73,7 +73,7 @@ export const SERIES = { 'sensor.driveway_last_recognized_face': t => (t > NOW - 
 // when a device was offline: [hours ago, minutes]
 export const OFFLINE = { zb_garage: [[3.1, 1e4]], zb_garden: [[20.5, 26], [9.2, 14]], zb_bath: [[15.4, 41]], lr_speaker: [[12.7, 8], [5.6, 19]] };
 // what the TVs played today, as parts of the day so far: [from, to, app]
-const TV = { 'media_player.living_room_tv': [[0.34, 0.37, 'YouTube'], [0.5, 0.53, 'Spotify'], [0.7, 0.76, 'Netflix'], [0.96, 1, 'YouTube']], 'media_player.bedroom_tv': [[0.34, 0.36, 'YouTube Kids'], [0.66, 0.705, 'Disney+']] };
+const TV = { 'media_player.living_room_tv': [[0.34, 0.37, 'YouTube'], [0.5, 0.53, 'Spotify'], [0.7, 0.76, 'Netflix'], [0.96, 1, 'YouTube']], 'media_player.bedroom_tv': [[0.34, 0.36, 'YouTube Kids'], [0.66, 0.705, 'Disney+'], [0.72, 0.735, 'Vectorunit']] };
 const span = NOW - day0, watched = id => String(Math.round(TV[id].reduce((a, [x, y]) => a + (y - x) * span / HOUR, 0) * 100) / 100);
 export const tvHistory = id => TV[id] && [{ s: 'idle', a: {}, lu: day0 / 1000 }, ...TV[id].flatMap(([a, b, app_name]) => [{ s: 'playing', a: { app_name }, lu: (day0 + a * span) / 1000 }, ...(b < 1 ? [{ s: 'idle', a: {}, lu: (day0 + b * span) / 1000 }] : [])])];
 
@@ -164,6 +164,7 @@ export function demoTabs(config, hass, st) {
     water: { tank: 'sensor.water_tank', temperature: 'sensor.water_temperature', pumps: ['switch.well_pump', { entity: 'switch.garden_pump', show: 'both' }], entities: ['sensor.water_flow', 'valve.garden'] },
     irrigation: { zones: [['valve.garden', 'Front lawn', 'lawn'], ['valve.flower_beds', 'Flower beds', 'beds'], ['valve.hedge', 'Hedge', 'hedge'], ['switch.drip_zone', 'Drip line', 'drip']].map(([entity, name, k]) => ({ entity, name, duration: `number.${k}_duration` })), interval: 'input_select.irrigate_every', next: 'sensor.next_irrigation', tomorrow: 'input_boolean.water_tomorrow', time: 'input_datetime.watering_time' },
     media: { player: ['media_player.living_room_tv', 'media_player.bedroom_tv'], buttons: [{ entity: 'script.movie_night', name: 'Movie Night', icon: 'mdi:movie-open' }, { entity: 'light.tv_backlight', name: 'Backlight', icon: 'mdi:television-ambient-light' }],
+      app_names: { Vectorunit: 'Buggy Racing' },
       screen_time: [{ name: 'Everyone', tv: 'media_player.living_room_tv', watch_timer: 'sensor.living_room_tv_today', limit_select: 'input_select.tv_limit' }, { name: 'Kids', icon: 'mdi:teddy-bear', tv: 'media_player.bedroom_tv', watch_timer: 'sensor.kids_tv_today', limit_select: 'input_select.kids_limit', block_switch: 'input_boolean.kids_block', unblock_switch: 'input_boolean.kids_force_unblock' }] },
     media_server: { integration: 'jellyfin', jellyfin_tv: { name: 'Living Room TV' } }, tv_light: { light: 'light.tv_backlight', selects: ['select.tv_backlight_effect'], speakers: ['media_player.soundbar', 'media_player.kitchen_speaker'] } } };
 }
