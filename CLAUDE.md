@@ -66,7 +66,7 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/minigraph.js`: the rooms' 24-hour graphs (`room_graphs`): readings → a line (pure, unit-tested); loaded and drawn by `_rg…` in `src/panels/home.js`.
 - `src/vacmap.js`: where a robot vacuum is: its map lined up with the house by room names, or only its room; `src/vacroom.js`: which vacuums can
   Clean this room (both pure, unit-tested).
-- `src/usertabs.js`: tabs hidden from some people (`hide_tabs`; pure, unit-tested), asked by the card's `_tabHidden`.
+- `src/usertabs.js`: tabs and cards hidden from some people (`hide_tabs`, `hide_cards`; pure, unit-tested), asked by the card's `_tabHidden` and `_cardHidden` (what draws a card's numbers elsewhere, such as a badge, asks it too).
 - `src/planphoto.js`: the floor plan photo traced in the editor (kept in the browser only); `_photo…` in `src/editor.js` draws it.
 - The editor's Simple view: `SIMPLE` in `src/editor.js` lists the settings it shows (the class `sh-adv` hides the others): a new main setting goes there.
 - `demo/`: the online demo (`npm run demo` → `site/`, not committed): the test page with a house of its own (`demo/house.js`), a pretend Home Assistant

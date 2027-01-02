@@ -34,15 +34,23 @@ view_pin: "2468"
 **Which rule wins**, the most specific first: `view_allow_entities`, then `view_lock_entities`, then `view_lock_cards`, then
 `view_lock_tabs`. Anything no rule names can be controlled.
 
-## Hidden tabs
+## Hidden tabs and cards
 
 `hide_tabs` leaves tabs out for everyone who is not an admin, or for named people (user name or id). Their own list replaces the
-one for everyone. Home always shows. Card editor: Look & access → Access → Hide tabs from.
+one for everyone. Home always shows. Card editor: Look & access → Access → Hide tabs and cards from.
 
 ```yaml
 hide_tabs:
   non_admins: [energy, system]
   Kids: [energy, system, car, security]
+```
+
+`hide_cards` hides single cards the same way, by the names of [`card_order`](README.md#header-and-tab-bar), or `playback` for the cameras'
+recordings. A tab with no card left is hidden too. The 3D house always shows.
+
+```yaml
+hide_cards:
+  non_admins: [cams, ehist, lab]
 ```
 
 A plain list (`hide_tabs: [energy, system]`) is for everyone who is not an admin. This tidies the dashboard; it locks nothing. To

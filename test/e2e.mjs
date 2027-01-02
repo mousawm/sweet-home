@@ -1364,6 +1364,7 @@ try {
     { // the player: everything its buttons do
       const X = card._pp, E0 = now - 2 * 36e5, K = (k, v) => $(`#sheet [data-act=pp][data-k=${k}]${v != null ? `[data-v="${v}"]` : ''}`), vid = () => $('#sheet ha-hls-player')?.videoElement, near = (t, d = 2500) => Math.abs(X.at - t) < d;
       out.at = near(E0 - 3000, 5000) || X.at - E0; await till(() => X.ready); out.plays1 = !vid().paused;
+      { const rev = () => JSON.parse(F.answer({ type: 'frigate/reviews/get', cameras: ['driveway'], after: 0, before: 1e11 })); out.watched = await till(() => !X.unseen.size) && rev().every(r => r.has_been_reviewed) || [...X.unseen].join(); } // what was played is seen, in Frigate too
       K('play').click(); await wait(300); const a = X.at; out.pp = vid().paused; K('fwd').click(); out.fwd = Math.abs(X.at - a - 1e4) < 5; K('back').click(); K('back').click(); out.back10 = Math.abs(X.at - a + 1e4) < 5;
       K('speed').click(); K('speed').click(); await wait(300); out.speed = vid().playbackRate === 4 && K('speed').textContent === '4×'; K('play').click(); await till(() => X.ready && !vid().paused); const t1 = X.at; await wait(1000); out.fast = X.at - t1 > 2500 || X.at - t1; K('play').click();
       card._pbGo(E0 - 6e4, X); card._ppDo('next'); out.next = near(E0 - 3000, 2500) || X.at - E0; X.at = E0 + 5000; card._pbSync(X); card._ppDraw(); out.tag = !!$('#sheet .pbvid .tag.c');
@@ -1383,12 +1384,15 @@ try {
       { const noon = X.from; await card._ppDay(noon - 1500); const d0 = X.from; X.play = true; out.midnight = d0 < noon && await till(() => X.from === noon && X.ev && X.ready && X.at > noon, 9000) && X.play && !vid().paused && X.at < noon + 9000 || `${X.from - noon} ${X.at - noon} ${X.play}`;
         X.play = false; X.at = noon + 4000; card._ppDo('back'); await till(() => X.ev); out.backOver = X.from === d0 && Math.abs(X.at - noon + 6000) < 50; card._ppDo('fwd'); await till(() => X.ev); out.fwdOver = X.from === noon && Math.abs(X.at - noon - 4000) < 50;
         await card._ppDay(noon - 500); X.at = noon - 1000; X.play = false; card._ppDo('play'); out.playOver = X.from === noon && X.play; await till(() => X.ev); X.play = false; }
+      { const st = () => $('#sheet .ppstage').classList.contains('turn'), k = Object.keys(localStorage).filter(x => /ppturn/.test(x)); const was = st(); card._ppDo('turn'); out.turned = st() !== was; card._ppDo('turn'); out.turnedBack = st() === was; if (!k.length) for (const x of Object.keys(localStorage)) if (/ppturn/.test(x)) localStorage.removeItem(x); } // full screen on its side, and upright
       // the events: kind, zone, kept, seen
       await card._ppDay(E0); await till(() => X.ev); K('tab', 'ev').click(); const rows = () => R.querySelectorAll('#sheet .ppe').length, n = rows(); out.rows = n === X.ev.length && /Parking/.test($('#sheet .ppe').textContent) && /%/.test($('#sheet .ppe').textContent) || n;
       const num = () => [...R.querySelectorAll('#sheet :is(.pptabs, .ppevh) em')].map(e => e.textContent).join(), both = x => `${x},${x}`;
       out.numAll = num() === both(n) || num(); K('kind', 'p').click(); out.none = rows() === 0 && !!$('#sheet .ppev .mempty') && num() === '0,0' || num(); K('kind', 'c').click(); out.cars = rows() >= 1 && num() === both(rows()) || num();
       { const z = $('#sheet select[data-ppsel=zone]'); z.value = 'parking'; z.dispatchEvent(new Event('change', { bubbles: true, composed: true })); out.numZone = num() === both(X.ev.filter(e => e.kind === 'c' && e.zones.includes('parking')).length) || num(); z.value = ''; z.dispatchEvent(new Event('change', { bubbles: true, composed: true })); } K('kind', '').click();
       const id = X.ev.at(-1).id; K('star', id).click(); await wait(50); out.kept = F.events.find(e => e.id === id).retain_indefinitely === true; K('kept').click(); out.keptOnly = rows() === 1 && num() === '1,1' || num(); K('kept').click(); K('star', id).click(); await wait(50); out.unkept = F.events.find(e => e.id === id).retain_indefinitely === false;
+      // not seen while paused; several events of one review item go together when it plays
+      { X.play = false; X.unseen = new Map([[id, `rev-${id}`], ['x', `rev-${id}`], ['y', 'rev-y']]); X.key = null; card._ppDraw(); X.at = E0 + 2000; await wait(600); out.pausedUnseen = X.unseen.size === 3 || X.unseen.size; }
       out.unseen = !!$('#sheet .ppe-t u') && !!K('seen'); K('seen').click(); await wait(50); out.seen = !$('#sheet .ppe-t u') && !K('seen');
       // many events: the list scrolls and goes on, on a phone (the whole sheet) and beside the picture on a wide screen (its own column)
       { const ev0 = X.ev; X.ev = Array.from({ length: 90 }, (_, i) => ({ ...ev0.at(-1), id: `m${i}`, s: E0 - (90 - i) * 6e4, e: E0 - (90 - i) * 6e4 + 9000 })); card._ppDraw();
@@ -1398,7 +1402,7 @@ try {
       { const rowsOfDay = Array.from({ length: 2300 }, (_, i) => ({ id: `b${i}`, camera: 'driveway', label: 'car', start_time: 1000 + i, end_time: 1000.5 + i })), ask = card._pbWs; card._pbWs = async (t, r, m) => rowsOfDay.filter(e => e.start_time < m.before).reverse().slice(0, m.limit);
         out.busy = (await card._pbAllEvents('frigate', ['driveway'], 0, 1e7)).length; out.busy = out.busy === 2300 || out.busy; delete card._pbWs; if (card._pbWs !== ask) card._pbWs = ask; }
       { const go = $('#sheet .pptrans .ibtn.go'), was = card.getAttribute('theme'); out.playSeen = ['carbon', 'winter', 'terracotta', 'frieren'].filter(t => { card.setAttribute('theme', t); const c = getComputedStyle(go); return c.backgroundColor === getComputedStyle($('#sheet .pbp')).getPropertyValue('--teal') || /rgba\(.*, 0(\.\d+)?\)|transparent/.test(c.backgroundColor) || c.backgroundColor === getComputedStyle($('#sheet [data-act=sheetclose]')).backgroundColor; }).join() === ''; if (was) card.setAttribute('theme', was); else card.removeAttribute('theme'); }
-      K('ev', id).click(); out.evPlays = X.tab === 'rec' && X.play && near(E0 - 3000, 2500);
+      X.unseen = new Map([[id, `rev-${id}`], ['x', `rev-${id}`], ['y', 'rev-y']]); card._ppDraw(); K('ev', id).click(); out.evPlays = X.tab === 'rec' && X.play && near(E0 - 3000, 2500); out.evSeen = await till(() => X.unseen.size === 1 && !$('#sheet .ppe-t u'), 5000) && X.unseen.has('y') || [...X.unseen.keys()].join();
       // saved: the clip and the photo; another camera at the same moment
       const got = [], link = card._ppLink; card._ppLink = (h, f) => got.push([h, f]); await till(() => X.ready); card._ppDo('save'); await till(() => got.length); out.save = /\/recording\/driveway\/start\/\d+\/end\/\d+/.test(got[0][0]) && /\.mp4$/.test(got[0][1]) || got.join();
       card._ppDo('photo'); await till(() => got.length > 1); out.photo = /^blob:/.test(got[1]?.[0]) && /\.jpg$/.test(got[1][1]); delete card._ppLink; out.link = card._ppLink === link;
@@ -1413,7 +1417,7 @@ try {
     // the option
     await set({ playback: 'doors' }); out.onlyDoors = !seg('past'); card._doorLog(24); await till(() => $('#sheet button.dclip'), 2000); out.doorsToo = !!$('#sheet button.dclip'); card._closeSheet();
     await set({ playback: 'switch', door_cameras: {} }); out.onlySwitch = !!seg('past'); card._doorLog(24); await wait(200); out.noClips = !$('#sheet .dclip'); card._closeSheet();
-    await set({ playback: false }); out.off = !seg('past');
+    await set({ playback: false }); out.off = !seg('past'); await set({}, { hide_cards: { non_admins: ['playback'] } }, { user: { id: 'u1', name: 'Kids', is_admin: false } }); out.hiddenCard = !seg('past') && !!$('#cams .cam'); card._doorLog(24); await wait(200); out.hiddenClips = !$('#sheet .dclip'); card._closeSheet();
     await set({ door_cameras: { 'binary_sensor.front_door': false } }); card._doorLog(24); await wait(200); out.noneForDoor = !$('#sheet button.dclip'); card._closeSheet();
     // View only: locked without a PIN, they are not offered; with one, the PIN opens them
     const kid = { user: { id: 'u1', name: 'Kids', is_admin: false } };
@@ -4858,7 +4862,8 @@ try {
       seg('graphics', 'Auto').click(); await wait(50); out.auto = C().graphics === undefined;
       seg('hide_for', 'Everyone but admins').click(); await wait(50); out.hide = JSON.stringify(C().hide_tabs) === '{"non_admins":[]}';
       const chip = [...editor.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Energy' && b.closest('[data-chips=hide_tabs],[data-seg=hide_tabs]'))[0]; chip?.click(); await wait(50); out.tab = JSON.stringify(C().hide_tabs) === '{"non_admins":["energy"]}';
-      seg('hide_for', 'Nobody').click(); await wait(50); out.nobody = C().hide_tabs === undefined;
+      { const q = v => editor.querySelector(`[data-chips=hide_cards] [data-v=${v}], [data-seg=hide_cards] [data-v=${v}]`); out.cardList = !!q('cams') && !!q('playback') && !q('stage') && !q('climate'); q('cams')?.click(); await wait(50); out.card = JSON.stringify([C().hide_tabs, C().hide_cards]) === '[{"non_admins":["energy"]},{"non_admins":["cams"]}]' || JSON.stringify(C().hide_cards); }
+      seg('hide_for', 'Nobody').click(); await wait(50); out.nobody = C().hide_tabs === undefined && C().hide_cards === undefined;
       const g = f('room_graphs'); g.checked = false; g.dispatchEvent(new Event('change')); out.graphs = C().room_graphs === false;
       editor._config = JSON.parse(j0); editor._simpleOn = on; localStorage.removeItem('sweet-home-editor-simple'); editor._emit(); editor._render(); await wait(50);
       return Object.values(out).every(Boolean) || JSON.stringify(out);
@@ -5133,6 +5138,12 @@ try {
       await as(kid, { hide_tabs: { non_admins: ['climate', 'media'] }, start_tab: 'climate' });
       out.kid = all.includes('climate') && tabs() === all.split(',').filter(x => !['climate', 'media'].includes(x)).join() && card._tab === 'home' && !R.querySelector('#glance [data-tab=climate]');
       await as(kid, { hide_tabs: { non_admins: ['climate'], Kids: ['car'] } }); out.own = tabs() === all.split(',').filter(x => x !== 'car').join();
+      // hidden cards: gone with their tile and badge, a tab with none left too; an admin keeps them
+      const sees = id => { const e = R.querySelector(`#${id}`); return !!e && e.style.display !== 'none'; }, had = ['glance', 'modes', 'security', 'cams', 'energy', 'ehist', 'alerts', 'water', 'irrigation'].filter(sees);
+      await as(kid, { hide_cards: { non_admins: ['modes', 'security', 'water', 'irrigation', 'alerts', 'ehist'] } }); card.setConfig({ ...c0, hide_cards: { non_admins: ['modes', 'security', 'water', 'irrigation', 'alerts', 'ehist'] } }); await settle();
+      out.cards = had.length > 5 && had.filter(sees).join() === had.filter(x => !['modes', 'security', 'water', 'irrigation', 'alerts', 'ehist'].includes(x)).join() || `${had} > ${had.filter(sees)}`;
+      out.noTab = !tabs().split(',').includes('water') && tabs().split(',').includes('security'); out.noBadge = !R.querySelector('#tabs [data-tab=security] .bd');
+      await as(admin, {}); card.setConfig({ ...c0, hide_cards: { non_admins: ['modes', 'security'] } }); await settle(); out.adminCards = had.filter(sees).join() === had.join() || had.filter(sees).join();
       card.setConfig(c0); card.hass = h0; await settle(); out.back = tabs() === all;
       return Object.values(out).every(Boolean) || JSON.stringify(out);
     }); check('rooms: 24-hour graphs, Clean this room, tabs hidden from some people', r === true, r); }

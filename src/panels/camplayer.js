@@ -4,7 +4,7 @@
 // The engine that loads and plays is panels/playback.js's (_pbLoad, _pbTick, _pbSync…), which takes this player's state: this._pp.
 // Methods of the card (installed on SweetHomeCard.prototype in card.js): `this` is the card.
 import { t as tr, isRTL } from '../i18n.js';
-import { esc, ic, morph, pretty, tc, COARSE } from '../core.js';
+import { esc, ic, morph, pretty, tc, COARSE, devGet, devSet } from '../core.js';
 import { ymd } from '../calendar.js';
 import { dayRange } from '../replay.js';
 import { seenAt, marks, nextEvent, snap, hourKey, windowOf, saveRange, unseenOf, mp4Path, picPath, LEAD } from '../playback.js';
@@ -48,7 +48,7 @@ export class CamPlayerPanels {
     const X = this._pp, box = this._ppBox(); if (!X) return; const t = performance.now(), dt = Math.min(1000, t - X.t0); X.t0 = t;
     if (!box || !this.isConnected) return this._ppStop(); // the pop-up was closed
     X.hold = document.hidden || !box.querySelector('.ppbox')?.offsetParent || (!!this._dragging?.matches?.('[data-pp]') && Date.now() - X.last < 2000); // on the Events tab too
-    this._pbTick(X, dt);
+    this._pbTick(X, dt); if (X.play && !X.hold && X.unseen?.size) this._ppWatched();
   }
   _ppEvent() { const X = this._pp; return X.ev ? seenAt(X.ev, X.cams[0].r.cam, X.at).sort((a, b) => (b.kind === 'p') - (a.kind === 'p') || b.s - a.s)[0] || null : null; }
   _ppClock(t) { return new Date(t).toLocaleTimeString(this._loc(), { hour: 'numeric', minute: '2-digit', second: '2-digit' }); }
@@ -80,11 +80,11 @@ export class CamPlayerPanels {
         <button class="ibtn" data-act="sheetclose" aria-label="${tr('Close')}">${ic('mdi:close')}</button></div>
       <div class="seg pptabs">${[['rec', 'mdi:filmstrip', 'Recordings'], ['ev', 'mdi:motion-sensor', 'Events']].map(([v, icon, l]) => `<button class="${X.tab === v ? 'on' : ''}" aria-pressed="${X.tab === v}" data-act="pp" data-k="tab" data-v="${v}">${ic(icon)}${tr(l)}${v === 'ev' && n != null ? ` <em>${n}</em>` : ''}</button>`).join('')}</div>
       <div class="ppgrid"><div class="ppmain">
-        <div class="ppstage"><div class="pbvid" data-act="pp" data-k="play"><div class="ppbox" data-live="pp:${c.id}"></div><div class="pbscr" data-live="pps:${c.id}"></div>
+        <div class="ppstage${X.turn ? ' turn' : ''}"><div class="ppturn"><div class="pbvid" data-act="pp" data-k="play"><div class="ppbox" data-live="pp:${c.id}"></div><div class="pbscr" data-live="pps:${c.id}"></div>
             <div class="cam-top"><span class="live ppclock">${ic('mdi:history')}<b>${esc(this._ppClock(X.at))}</b></span><span class="tags">${no ? '' : this._pbTags(seenAt(X.ev || [], c.r.cam, X.at))}</span></div>
             <div class="camno${no ? ' none' : ''}">${no ? `${ic('mdi:video-off-outline')}<span>${esc(no)}</span>` : st === 'wait' ? ic('mdi:loading', 'spin') : ''}</div>
-            ${K('mute', X.mute ? 'mdi:volume-off' : 'mdi:volume-high', X.mute ? 'Unmute' : 'Mute', '', false, 'ppmute')}</div>
-          <div class="pptrans"><button class="ibtn bare ppsp" data-act="pp" data-k="speed" title="${tr('Speed')}" aria-label="${tr('Speed')}: ${X.sp}×">${X.sp}×</button>${K('prev', 'mdi:skip-previous', 'The event before', '', !can(-1))}${K('back', isRTL() ? 'mdi:fast-forward-10' : 'mdi:rewind-10', 'Back 10 seconds')}${K('play', X.play ? 'mdi:pause' : 'mdi:play', X.play ? 'Pause' : 'Play', '', false, 'ibtn go')}${K('fwd', isRTL() ? 'mdi:rewind-10' : 'mdi:fast-forward-10', 'Forward 10 seconds')}${K('next', 'mdi:skip-next', 'The next event', '', !can(1))}${K('full', X.full ? 'mdi:fullscreen-exit' : 'mdi:fullscreen', 'Full screen')}</div></div>
+            ${K('mute', X.mute ? 'mdi:volume-off' : 'mdi:volume-high', X.mute ? 'Unmute' : 'Mute', '', false, 'ppmute')}${K('turn', X.turn ? 'mdi:phone-rotate-portrait' : 'mdi:phone-rotate-landscape', X.turn ? 'Upright view' : 'Horizontal view', '', false, 'ppmute ppturnb')}</div>
+          <div class="pptrans"><button class="ibtn bare ppsp" data-act="pp" data-k="speed" title="${tr('Speed')}" aria-label="${tr('Speed')}: ${X.sp}×">${X.sp}×</button>${K('prev', 'mdi:skip-previous', 'The event before', '', !can(-1))}${K('back', isRTL() ? 'mdi:fast-forward-10' : 'mdi:rewind-10', 'Back 10 seconds')}${K('play', X.play ? 'mdi:pause' : 'mdi:play', X.play ? 'Pause' : 'Play', '', false, 'ibtn go')}${K('fwd', isRTL() ? 'mdi:rewind-10' : 'mdi:fast-forward-10', 'Forward 10 seconds')}${K('next', 'mdi:skip-next', 'The next event', '', !can(1))}${K('full', X.full ? 'mdi:fullscreen-exit' : 'mdi:fullscreen', 'Full screen')}</div></div></div>
         <div class="ppacts"><button class="${ev?.keep ? 'on' : ''}" aria-pressed="${!!ev?.keep}" data-act="pp" data-k="keep"${ev ? '' : ' disabled'} title="${tr('Frigate keeps this event for good')}">${ic(ev?.keep ? 'mdi:star' : 'mdi:star-outline')}${tr(ev?.keep ? 'Kept' : 'Keep')}</button><button data-act="pp" data-k="save"${no ? ' disabled' : ''}>${ic('mdi:download')}${tr('Save clip')}</button><button data-act="pp" data-k="photo"${st === 'ok' ? '' : ' disabled'}>${ic('mdi:camera-outline')}${tr('Photo')}</button></div>
         ${this._ppLanes(now)}
         ${X.door && this._pbOffer() ? `<button class="almore" data-act="pball">${ic('mdi:history')} ${tr('All cameras at this time')}</button>` : '<button class="almore" hidden></button>'}
@@ -133,6 +133,7 @@ export class CamPlayerPanels {
     else if (k === 'prev' || k === 'next') { const t = X.ev && nextEvent(X.ev, X.at, k === 'next' ? 1 : -1); if (t != null) go(t); }
     else if (k === 'mute') { X.mute = !X.mute; this._pbMute(this._ppBox()?.querySelector('.ppbox')?.firstChild, X.mute); redraw(); }
     else if (k === 'full') this._ppFull();
+    else if (k === 'turn') { X.turn = !X.turn; devSet('ppturn', X.turn ? 'on' : 'off'); redraw(); }
     else if (k === 'tab') { X.tab = v; redraw(); }
     else if (k === 'zoom') { X.zoom = Number(v); redraw(); this._ppShow(); }
     else if (k === 'kind') { X.kind = X.kind === v ? '' : v; X.n = PAGE; redraw(); }
@@ -159,6 +160,7 @@ export class CamPlayerPanels {
     const X = this._pp, el = this._ppBox()?.querySelector('.ppstage'), v = this._pbVideo(el?.querySelector('.ppbox')?.firstChild); if (!el) return;
     if (document.fullscreenElement) { document.exitFullscreen(); return; }
     el.onfullscreenchange ||= () => { X.full = !!document.fullscreenElement; X.key = null; if (this._pp === X) this._ppDraw(); };
+    X.turn = COARSE && devGet('ppturn') !== 'off' && (v?.videoWidth ?? 16) >= (v?.videoHeight ?? 9); this._ppDraw(); // a phone held upright: the picture lies on its side and fills the screen (styles.js)
     if (el.requestFullscreen) el.requestFullscreen().catch(() => v?.webkitEnterFullscreen?.()); else v?.webkitEnterFullscreen?.(); // an iPhone: its own player
   }
   // View only, locked again meanwhile: the PIN, then the player again where it was
@@ -171,6 +173,13 @@ export class CamPlayerPanels {
   async _ppSeen() {
     const X = this._pp, was = X.unseen; if (!was?.size || this._ppGate()) return; const D = X.days[X.dayKey]; X.unseen = new Map(); if (D) D.unseen = X.unseen; this._ppDraw();
     try { await this._hass.callWS({ type: 'frigate/reviews/viewed', instance_id: X.cams[0].r.inst, ids: [...new Set(was.values())], viewed: true }); } catch (err) { console.warn('sweet-home recordings', err); if (D) D.unseen = was; if (this._pp === X) { X.unseen = was; this._ppDraw(); } this._toast(tr('Frigate did not accept it'), true); }
+  }
+  // an event that plays (from a little before it) has been looked at: its dot goes, and Frigate's review item, which may hold several events, is marked there too
+  async _ppWatched() {
+    const X = this._pp, c = X.cams[0], now = Date.now(); if (!X.ev || this._pbStateOf(c.id, X) !== 'ok' || this._pbLocked([c.id], X.door ? 'security' : 'cams')) return;
+    const ids = new Set(X.ev.filter(e => X.unseen.has(e.id) && X.at >= e.s - LEAD - 500 && X.at <= (e.e ?? now) + 1000).map(e => X.unseen.get(e.id))); if (!ids.size) return;
+    for (const [k, v] of [...X.unseen]) if (ids.has(v)) X.unseen.delete(k);
+    this._ppDraw(); try { await this._hass.callWS({ type: 'frigate/reviews/viewed', instance_id: c.r.inst, ids: [...ids], viewed: true }); } catch (err) { console.warn('sweet-home recordings', err); }
   }
   _ppFile(t, ext) { const d = new Date(t); return `${this._pp.cams[0].name.replace(/[\\/:*?"<>|]+/g, ' ')} ${ymd(d)} ${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}.${ext}`; }
   _ppLink(href, name) { const a = document.createElement('a'); a.href = href; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }

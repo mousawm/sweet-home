@@ -21,7 +21,7 @@ export class PlaybackPanels {
   // locked for this person with no PIN to open it: not offered at all
   _pbHidden(ids, card) { return !this._mayAct('playback', ids, { tab: 'security', card }) && !this._viewPin(); }
   _pbLocked(ids, card) { return !this._mayAct('playback', ids, { tab: 'security', card }); }
-  _pbOffer() { const L = E.playback?.grid ? this._pbCams() : []; return L.length > 0 && !this._pbHidden(L.map(c => c.id), 'cams'); }
+  _pbOffer() { const L = E.playback?.grid && !this._cardHidden('playback') ? this._pbCams() : []; return L.length > 0 && !this._pbHidden(L.map(c => c.id), 'cams'); }
   _pbWs(type, r, more = {}) { return this._hass.callWS({ type: `frigate/${type}`, instance_id: r.inst, ...more }).then(rowsOf); }
   // an address of Home Assistant's that a picture or a video can open by itself
   async _pbSign(path) {
@@ -240,7 +240,7 @@ export class PlaybackPanels {
   /* ---------- the door openings' clips (the Openings list, panels/security.js) ---------- */
   // the camera of each door, for the doors that have one this person may see: Map(door id → { id, name, r, lock })
   _pbDoors(doors) {
-    const out = new Map(); if (!E.playback?.doors) return out;
+    const out = new Map(); if (!E.playback?.doors || this._cardHidden('playback')) return out;
     const L = this._pbCams(), H = this._hass, area = id => H.entities?.[id]?.area_id || H.devices?.[H.entities?.[id]?.device_id]?.area_id || null;
     for (const d of doors) { const c = L.length && doorCamera(d, L, E.doorCams, area); if (c && !this._pbHidden([c.id], 'security')) out.set(d.id, { ...c, lock: this._pbLocked([c.id], 'security') }); }
     return out;

@@ -2620,8 +2620,11 @@ test('recordings: events, what was seen at a moment, the marks on the bar, the e
 });
 test('recordings: a moment’s place in the video, which leaves out what was not recorded', () => {
   const P = pieces([{ start_time: 110, end_time: 120 }, { start_time: 95, end_time: 110 }, { start_time: 119, end_time: 130 }, { start_time: 200, end_time: 210 }], 1e5, 2.05e5);
-  assert.deepEqual(P, [{ s: 1e5, e: 1.1e5, o: 0 }, { s: 1.1e5, e: 1.2e5, o: 1e4 }, { s: 1.2e5, e: 1.3e5, o: 2e4 }, { s: 2e5, e: 2.05e5, o: 3e4 }]);
-  assert.equal(toVideo(P, 1.05e5), 5e3); assert.equal(toVideo(P, 2.02e5), 3.2e4, 'after the gap'); assert.equal(toVideo(P, 1.6e5), null, 'in the gap'); assert.equal(toVideo(P, 1.99e5), 3e4, 'a seam'); assert.equal(toVideo(P, 9e5), null); assert.equal(toVideo([], 5), null);
+  assert.deepEqual(P, [{ s: 1e5, e: 1.1e5, o: 0 }, { s: 1.1e5, e: 1.2e5, o: 1e4 }, { s: 1.2e5, e: 1.3e5, o: 2.1e4 }, { s: 2e5, e: 2.05e5, o: 3.1e4 }], 'the second that overlaps is in the video twice');
+  assert.equal(toVideo(P, 1.05e5), 5e3); assert.equal(toVideo(P, 2.02e5), 3.3e4, 'after the gap'); assert.equal(toVideo(P, 1.6e5), null, 'in the gap'); assert.equal(toVideo(P, 1.99e5), 3.1e4, 'a seam'); assert.equal(toVideo(P, 9e5), null); assert.equal(toVideo([], 5), null);
+  { // as Frigate records: pieces of 10.02 s that start on whole seconds. The end of the hour is the end of the video, not 8 seconds before it
+    const R = []; for (let t = 0; t < 3600; t += 10.02) R.push({ start_time: Math.floor(t), end_time: Math.floor(t) + 10.02 }); const sum = R.reduce((n, r) => n + Math.min(r.end_time, 3600) - r.start_time, 0) * 1000, Q = pieces(R, 0, 36e5);
+    assert.ok(Math.abs(toVideo(Q, 3599e3) - (sum - 1000)) < 1100); assert.ok(Math.abs(toTime(Q, toVideo(Q, 1234567)) - 1234567) < 50); }
   assert.equal(nextPiece(P, 1.6e5), 2e5); assert.equal(nextPiece(P, 2.01e5), null);
 });
 test('recordings: the hours recorded, the hour asked for, and Frigate’s addresses', () => {

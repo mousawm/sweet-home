@@ -7,9 +7,15 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Security: an event's green dot (not seen yet) goes once its recording has played, in Frigate too.
+- Security: a recording's clock no longer runs ahead of its picture, by up to some seconds late in each hour.
+
 ### Changed
 
 ### Added
+
+- Access: hide whole cards from some people, not only tabs (`hide_cards`; Look & access → Access → Hidden cards).
+- Security: a recording in full screen on a phone held upright shows on its side and fills the screen; a button turns it back.
 
 ## v0.6.99-beta.5 — 2027-01-02
 

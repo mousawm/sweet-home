@@ -189,8 +189,9 @@ export class SweetHomeCard extends HTMLElement {
     if (this._hass) this.hass = this._hass;
   }
   // which tabs have at least one card to show
-  _secOff(id) { if (this._config?.hide_tabs && this._tabHidden(Object.keys(TAB_SECS).find(k => TAB_SECS[k].includes(id)))) return true; const sec = this._sections?.find(x => x.el.id === id); return !sec || !!sec.off; }
+  _secOff(id) { if (this._config?.hide_tabs && this._tabHidden(Object.keys(TAB_SECS).find(k => TAB_SECS[k].includes(id)))) return true; if (this._cardHidden(id)) return true; const sec = this._sections?.find(x => x.el.id === id); return !sec || !!sec.off; }
   _tabHidden(k) { return k !== 'home' && !!this._config?.hide_tabs && tabsHiddenFor(this._config.hide_tabs, this._hass?.user).includes(k); } // for the person signed in
+  _cardHidden(id) { return !!this._config?.hide_cards && tabsHiddenFor(this._config.hide_cards, this._hass?.user).includes(id); } // one card; 'playback': the cameras' recordings
   _tabOn(k) { return k === 'home' || (!this._tabHidden(k) && (TAB_SECS[k] || []).some(id => !this._secOff(id)) || (!this._solo && this._config?.panels?.cards !== false && ownCardIds(this._config, k).length > 0)); } // a tab with only your own cards shows too
   // in the order picked (`tab_order`: the tabs it names first, then the rest as usual). The Water tab is named after what
   // it holds: "Water & Garden" (both cards), "Water" (no irrigation) or "Garden" (irrigation only); the Calendar tab too:
@@ -631,7 +632,7 @@ export class SweetHomeCard extends HTMLElement {
     ];
     const off = cardsOff(this._config, MODEL, { kioskTile: !!this._kioskTile(), energy: this._eOnSoon(), zigbee: !!this._zb()?.source });
     if (this._solo) for (const sec of this._sections) if (!['drawer', 'safety'].includes(sec.el.id)) off[sec.el.id] = true; // Sweet Home 3D: the room pop-up and safety alerts only
-    for (const sec of this._sections) if (off[sec.el.id]) { sec.off = true; sec.el.style.display = 'none'; }
+    for (const sec of this._sections) if (off[sec.el.id] || this._cardHidden(sec.el.id)) { sec.off = true; sec.el.style.display = 'none'; }
     // the cards' order on each tab (card_order): the named ones first, in that order, then the rest as they were
     // your own cards on another tab than Home: their boxes move into that tab's grid (the tab itself when it has none)
     for (const tab of ALL_TABS.map(x => x[0])) {

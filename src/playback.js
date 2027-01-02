@@ -60,11 +60,12 @@ export function snap(events, t, slack) {
 }
 
 // Frigate's recordings (pieces of some 10 s) in a range → [{ s, e, o }]: o is where the piece starts in the video Frigate makes of the
-// range, which leaves out the time nothing was recorded
+// range, which leaves out the time nothing was recorded. Pieces can overlap by a few hundredths of a second (their starts are whole seconds): the
+// video plays each in full, so o counts the overlaps too, or the clock would run ahead of the picture by some seconds within an hour
 export function pieces(rows, a, b) {
   const L = rowsOf(rows).map(r => ({ s: Math.max(a, r.start_time * 1000), e: Math.min(b, r.end_time * 1000) })).filter(p => p.e > p.s).sort((x, y) => x.s - y.s), out = [];
   let o = 0;
-  for (const p of L) { const s = Math.max(p.s, out.at(-1)?.e ?? 0); if (p.e <= s) continue; out.push({ s, e: p.e, o }); o += p.e - s; }
+  for (const p of L) { const s = Math.max(p.s, out.at(-1)?.e ?? 0); if (p.e > s) out.push({ s, e: p.e, o: o + s - p.s }); o += p.e - p.s; }
   return out;
 }
 const SEAM = 1500; // pieces this close follow on from each other
