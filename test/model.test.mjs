@@ -2643,6 +2643,9 @@ test('recordings: the camera that sees a door', () => {
   assert.equal(on(d('binary_sensor.x', 'باب المطبخ'), [{ id: 'camera.cam1', name: 'كاميرا المطبخ' }, { id: 'camera.cam2', name: 'باب الحديقة' }]), 'camera.cam1');
 });
 test('recordings: the option, and the model carries it', () => {
+  // one that goes on ends now, not at the end of the day; what stays for long is faint and under the rest
+  assert.deepEqual(marks([{ kind: 'p', s: 1e6, e: null }], 0, 1e7, 0.35, 1.5e6), [{ kind: 'p', x: 10, w: 5 }]);
+  assert.deepEqual(marks([{ kind: 'c', s: 0, e: 6e6 }, { kind: 'c', s: 2e6, e: 2.1e6 }], 0, 1e7, 0.35, 9e6), [{ kind: 'c', x: 0, w: 60, st: true }, { kind: 'c', x: 20, w: 1 }]);
   // the player: a place in the video back to its moment, the part of the day shown, what Save clip saves, what nobody has looked at
   { const P = [{ s: 1000, e: 5000, o: 0 }, { s: 9000, e: 12000, o: 4000 }];
     assert.deepEqual([0, 3999, 4000, 6500, 9999].map(o => toTime(P, o)), [1000, 4999, 9000, 11500, 12000]); assert.equal(toTime([], 5), null);

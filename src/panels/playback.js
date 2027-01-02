@@ -11,6 +11,7 @@ import { pickMonth } from '../daterange.js';
 import { recordOf, rowsOf, eventsOf, seenAt, marks, nextEvent, snap, pieces, toVideo, toTime, nextPiece, hourOf, hoursOf, hourKey, nextHour, vodPath, mp4Path, picPath, clipOf, doorCamera } from '../playback.js';
 
 const DAY = 864e5, STEP = 250, IDLE = 180e3, FRESH = 5 * 60e3; // left paused for 3 minutes: back to live; what was read is good for 5 minutes
+const PAGE = 1000;
 const TAG = { p: ['p', 'mdi:walk', 'Person'], c: ['c', 'mdi:car', 'Car'], a: ['a', 'mdi:paw', 'Animal'] };
 
 export class PlaybackPanels {
@@ -31,8 +32,17 @@ export class PlaybackPanels {
   // the events of these cameras between two moments, oldest first (each Frigate asked once)
   async _pbEvents(cams, a, b) {
     const by = {}; for (const c of cams) (by[c.r.inst] ||= new Set()).add(c.r.cam);
-    const L = await Promise.all(Object.entries(by).map(([inst, S]) => this._pbWs('events/get', { inst }, { cameras: [...S], after: Math.floor(a / 1000), before: Math.ceil(b / 1000), limit: 1000 }).then(x => eventsOf(x).map(e => ({ ...e, inst })))));
+    const L = await Promise.all(Object.entries(by).map(([inst, S]) => this._pbAllEvents(inst, [...S], a, b)));
     return L.flat().sort((x, y) => x.s - y.s);
+  }
+  // Frigate gives the newest 1000 at a time: a busy street has more in a day, so the older ones are asked for until there are none left
+  async _pbAllEvents(inst, cameras, a, b) {
+    const out = new Map();
+    for (let i = 0, before = Math.ceil(b / 1000); i < 10; i++) {
+      const rows = await this._pbWs('events/get', { inst }, { cameras, after: Math.floor(a / 1000), before, limit: PAGE }), n = out.size; for (const e of eventsOf(rows)) out.set(e.id, { ...e, inst });
+      if (rows.length < PAGE || out.size === n) break; before = Math.ceil(Math.min(...rows.map(r => r.start_time)));
+    }
+    return [...out.values()];
   }
   // the hours each camera has recordings of: { <camera entity>: Set, or null when not known }
   async _pbHours(cams) {
@@ -188,11 +198,11 @@ export class PlaybackPanels {
         </div></div>`;
   }
   _pbBarHTML() {
-    const P = this._pb, span = P.to - P.from, off = P.ev ? '' : ' disabled', b = (act, icon, n, extra = '', dis = off) => `<button class="ibtn" data-act="${act}"${extra}${dis} title="${tr(n)}" aria-label="${tr(n)}">${ic(icon)}</button>`;
+    const P = this._pb, span = P.to - P.from, off = P.ev ? '' : ' disabled', b = (act, icon, n, extra = '', dis = off) => `<button class="ibtn${act === 'pbplay' ? ' go' : ''}" data-act="${act}"${extra}${dis} title="${tr(n)}" aria-label="${tr(n)}">${ic(icon)}</button>`;
     const M = P.ev ? marks(P.ev, P.from, P.to) : [], can = d => (P.ev && nextEvent(P.ev, P.at, d) != null ? '' : ' disabled');
     return `<div class="pbbar">${b('pbplay', P.play ? 'mdi:pause' : 'mdi:play', P.play ? 'Pause' : 'Play')}
       <button class="rpt" data-act="pbpick" aria-haspopup="dialog" title="${tr('Choose day and time')}"${off}><b>${esc(P.at == null ? tr('Loading the recordings…') : this._pbTime(P.at))}</b>${ic('mdi:calendar-clock')}</button>
-      <div class="pbtrk"><div class="dtrack">${M.map(m => `<i class="${m.kind || ''}" style="inset-inline-start:${m.x.toFixed(2)}%;width:${m.w.toFixed(2)}%"></i>`).join('')}</div><input type="range" data-pb min="0" max="${Math.floor(span / 1000)}" step="10" value="${P.at == null ? 0 : Math.round((P.at - P.from) / 1000)}"${off} aria-label="${tr('Time of day')}"></div>
+      <div class="pbtrk"><div class="dtrack">${M.map(m => `<i class="${m.kind || ''}${m.st ? ' st' : ''}" style="inset-inline-start:${m.x.toFixed(2)}%;width:${m.w.toFixed(2)}%"></i>`).join('')}</div><input type="range" data-pb min="0" max="${Math.floor(span / 1000)}" step="10" value="${P.at == null ? 0 : Math.round((P.at - P.from) / 1000)}"${off} aria-label="${tr('Time of day')}"></div>
       ${b('pbstep', 'mdi:skip-previous', 'The event before', ' data-d="-1"', can(-1))}${b('pbstep', 'mdi:skip-next', 'The next event', ' data-d="1"', can(1))}</div>`;
   }
 

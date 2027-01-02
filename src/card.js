@@ -986,6 +986,9 @@ export class SweetHomeCard extends HTMLElement {
       const sh = e.target.closest?.('.sheet');
       if (!sh) return e.cancelable && e.preventDefault();
       if (Math.abs(dx) > Math.abs(dy)) return; // sideways rows inside the sheet (colour swatches …) still scroll
+      for (let el = e.target; el && el !== sh; el = el.parentElement) { // a list inside the sheet that scrolls by itself (the player's events on a wide screen)
+        if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY) && (dy < 0 ? el.scrollTop > 0 : el.scrollTop < el.scrollHeight - el.clientHeight - 1)) return;
+      }
       const max = sh.scrollHeight - sh.clientHeight;
       if (max <= 1 || (dy < 0 && sh.scrollTop <= 0) || (dy > 0 && sh.scrollTop >= max - 1)) { if (e.cancelable) e.preventDefault(); }
     };

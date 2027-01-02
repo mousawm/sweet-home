@@ -1332,7 +1332,8 @@ try {
     card._sn = null; card._snLive = {}; card.hass = H; card.setConfig(c0); card.hass = H; card._setTab('home'); await settle(); return out;
   }); check('Cameras: another brand’s person, car and motion show, and the last number plate stays with how long ago', r === 'MOTION | Person | Car | 12-34567·20 min | 0', r); }
   // the cameras' recordings (Frigate): Live / Playback on the Cameras card, and the clip of each door opening; locked with View only
-  { const r = await p.evaluate(async () => {
+  { const vp0 = p.viewportSize(); await p.exposeFunction('pbView', async (w, h) => { await p.setViewportSize(w ? { width: w, height: h } : vp0); await p.waitForTimeout(150); });
+    await p.exposeFunction('pbWheel', async (x, y, dy) => { await p.mouse.move(x, y); await p.mouse.wheel(0, dy); await p.waitForTimeout(350); }); const r = await p.evaluate(async () => {
     const R = card.shadowRoot, wait = ms => new Promise(r => setTimeout(r, ms)), till = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(50)) if (f()) return true; return false; }, $ = s => R.querySelector(s), out = {};
     const c0 = card._config, H = card._hass._raw || card._hass, now = Date.now(), { frigate } = await import('/demo/frigate.js'), open = now - 5 * 36e5;
     const F = frigate({ cams: { driveway: 'data:,', front_door: 'data:,' }, walks: [['front_door', open - 5000, 40, 'person', 'Alex'], ['driveway', now - 2 * 36e5, 30, 'car']] });
@@ -1367,6 +1368,14 @@ try {
       K('kind', 'p').click(); out.none = rows() === 0 && !!$('#sheet .ppev .mempty'); K('kind', 'c').click(); out.cars = rows() >= 1; K('kind', '').click();
       const id = X.ev.at(-1).id; K('star', id).click(); await wait(50); out.kept = F.events.find(e => e.id === id).retain_indefinitely === true; K('kept').click(); out.keptOnly = rows() === 1; K('kept').click(); K('star', id).click(); await wait(50); out.unkept = F.events.find(e => e.id === id).retain_indefinitely === false;
       out.unseen = !!$('#sheet .ppe-t u') && !!K('seen'); K('seen').click(); await wait(50); out.seen = !$('#sheet .ppe-t u') && !K('seen');
+      // many events: the list scrolls and goes on, on a phone (the whole sheet) and beside the picture on a wide screen (its own column)
+      { const ev0 = X.ev; X.ev = Array.from({ length: 90 }, (_, i) => ({ ...ev0.at(-1), id: `m${i}`, s: E0 - (90 - i) * 6e4, e: E0 - (90 - i) * 6e4 + 9000 })); card._ppDraw();
+        const roll = async () => { const b = $('#sheet .ppe').getBoundingClientRect(), y0 = b.top; await window.pbWheel(b.left + 60, b.top + 20, 300); return y0 - $('#sheet .ppe').getBoundingClientRect().top; };
+        await window.pbView(390, 640); out.scrollPhone = await roll() > 200; $('#sheet .pbp').scrollTop = 1e6; await wait(200); out.goesOn = rows() > 30 || rows(); $('#sheet .pbp').scrollTop = 0;
+        await window.pbView(1280, 1000); const col = $('#sheet .ppev'); col.scrollTop = 0; await wait(100); out.scrollWide = await roll() > 200 && col.scrollTop > 200; X.ev = ev0; X.n = 30; card._ppDraw(); await window.pbView(0); }
+      { const rowsOfDay = Array.from({ length: 2300 }, (_, i) => ({ id: `b${i}`, camera: 'driveway', label: 'car', start_time: 1000 + i, end_time: 1000.5 + i })), ask = card._pbWs; card._pbWs = async (t, r, m) => rowsOfDay.filter(e => e.start_time < m.before).reverse().slice(0, m.limit);
+        out.busy = (await card._pbAllEvents('frigate', ['driveway'], 0, 1e7)).length; out.busy = out.busy === 2300 || out.busy; delete card._pbWs; if (card._pbWs !== ask) card._pbWs = ask; }
+      { const go = $('#sheet .pptrans .ibtn.go'), was = card.getAttribute('theme'); out.playSeen = ['carbon', 'winter', 'terracotta', 'frieren'].filter(t => { card.setAttribute('theme', t); const c = getComputedStyle(go); return c.backgroundColor === getComputedStyle($('#sheet .pbp')).getPropertyValue('--teal') || /rgba\(.*, 0(\.\d+)?\)|transparent/.test(c.backgroundColor) || c.backgroundColor === getComputedStyle($('#sheet [data-act=sheetclose]')).backgroundColor; }).join() === ''; if (was) card.setAttribute('theme', was); else card.removeAttribute('theme'); }
       K('ev', id).click(); out.evPlays = X.tab === 'rec' && X.play && near(E0 - 3000, 2500);
       // saved: the clip and the photo; another camera at the same moment
       const got = [], link = card._ppLink; card._ppLink = (h, f) => got.push([h, f]); await till(() => X.ready); card._ppDo('save'); await till(() => got.length); out.save = /\/recording\/driveway\/start\/\d+\/end\/\d+/.test(got[0][0]) && /\.mp4$/.test(got[0][1]) || got.join();

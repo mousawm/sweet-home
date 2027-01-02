@@ -31,15 +31,17 @@ export function eventsOf(rows) {
 // what a camera saw at a moment
 export const seenAt = (events, cam, t, now = Date.now()) => events.filter(x => x.cam === cam && x.s - 1000 <= t && (x.e ?? now) + 1000 >= t);
 
-// the events on the bar: [{ kind, x, w }] in % of the range; ones of a kind that touch on the bar are one mark
-export function marks(events, from, to, min = 0.35) {
+// the events on the bar: [{ kind, x, w }] in % of the range; ones of a kind that touch on the bar are one mark. One that goes on ends now, and what
+// stays for long (a parked car) is under the rest, marked `st`: drawn faint, or it would hide everything else that day
+export const STAYS = 10 * 60e3;
+export function marks(events, from, to, min = 0.35, now = Date.now()) {
   const span = to - from, out = []; if (!(span > 0)) return out;
-  for (const k of [null, 'a', 'c', 'p']) { // people last: drawn over the rest
+  for (const st of [true, false]) for (const k of [null, 'a', 'c', 'p']) { // people last: drawn over the rest
     let cur = null;
     for (const e of events) {
-      if (e.kind !== k || e.s > to || (e.e ?? to) < from) continue;
-      const a = Math.max(0, (e.s - from) / span * 100), b = Math.min(100, ((e.e ?? to) - from) / span * 100);
-      if (cur && a <= cur.x + cur.w + min) cur.w = Math.max(cur.w, b - cur.x); else out.push(cur = { kind: k, x: a, w: Math.max(min, b - a) });
+      const end = e.e ?? Math.max(e.s, now); if (e.kind !== k || (end - e.s >= STAYS) !== st || e.s > to || end < from) continue;
+      const a = Math.max(0, (e.s - from) / span * 100), b = Math.min(100, (end - from) / span * 100);
+      if (cur && a <= cur.x + cur.w + min) cur.w = Math.max(cur.w, b - cur.x); else out.push(cur = { kind: k, x: a, w: Math.max(min, b - a), ...(st ? { st } : {}) });
     }
   }
   return out.map(m => ({ ...m, x: Math.min(m.x, 100 - m.w) }));

@@ -21,6 +21,7 @@ export class CamPlayerPanels {
     const X = this._pp = { pre: 'pp', cams: [c], all: this._pbCams().filter(x => x.id === c.id || !this._pbLocked([x.id], 'cams')), ev: null, hours: {}, got: {}, sk: {}, lag: 0, days: {}, pics: {},
       play: true, sp: 1, mute: true, zoom: 1, tab: 'rec', kind: '', zone: '', kept: false, n: PAGE, last: Date.now(), t0: performance.now(), ...o };
     sh.innerHTML = `<div class="sheet pbp" role="dialog" aria-label="${tr('Playback')}"></div>`; sh.classList.add('open');
+    sh.firstElementChild.addEventListener('scroll', e => this._ppMore(e.currentTarget), { capture: true, passive: true });
     X.timer = setInterval(() => this._ppStep(), 250);
     await this._ppDay(X.at);
   }
@@ -38,6 +39,8 @@ export class CamPlayerPanels {
       X.ev = ev; X.unseen = unseen; X.hours = hours; X.key = null; this._ppDraw();
     }
   }
+  // the list goes on by itself as its end comes near
+  _ppMore(box) { const X = this._pp, b = box.querySelector('.ppmore'); if (X && b?.offsetParent && b.getBoundingClientRect().top < box.getBoundingClientRect().bottom + 500) { X.n += PAGE; this._ppDraw(); } }
   _ppStop() { const X = this._pp; if (!X) return; clearInterval(X.timer); this._pp = null; }
   _ppStep() {
     const X = this._pp, box = this._ppBox(); if (!X) return; const t = performance.now(), dt = Math.min(1000, t - X.t0); X.t0 = t;
@@ -86,7 +89,7 @@ export class CamPlayerPanels {
       </div><div class="ppside"><div class="ppev">${this._ppList()}</div></div></div>`;
   }
   _ppLanes(now) {
-    const X = this._pp, [a, b] = windowOf(X.at, X.from, X.zoom), ev = X.ev || [], bar = L => L.map(m => `<i class="${m.kind || ''}" style="inset-inline-start:${m.x.toFixed(2)}%;width:${m.w.toFixed(2)}%"></i>`).join(''), at = (t, f, e) => ((t - f) / (e - f) * 100).toFixed(2);
+    const X = this._pp, [a, b] = windowOf(X.at, X.from, X.zoom), ev = X.ev || [], bar = L => L.map(m => `<i class="${m.kind || ''}${m.st ? ' st' : ''}" style="inset-inline-start:${m.x.toFixed(2)}%;width:${m.w.toFixed(2)}%"></i>`).join(''), at = (t, f, e) => ((t - f) / (e - f) * 100).toFixed(2);
     const lane = ([k, icon, n]) => `<span class="ln ${k || ''}">${ic(icon)}${tr(n)}</span><div class="lane">${bar(marks(ev.filter(e => e.kind === k), a, b, 0.8))}</div>`, range = (k, f, e) => `<input type="range" data-pp="${k}" min="0" max="${Math.round((e - f) / 1000)}" step="1" value="${Math.round((X.at - f) / 1000)}" aria-label="${tr('Time of day')}">`;
     const d = new Date(X.from), next = +new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), prev = +new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1), H = X.hours[X.cams[0].id], first = H?.size ? [...H].sort()[0].slice(0, 10) : null;
     const go = (k, icon, n, off) => `<button class="ibtn bare" data-act="pp" data-k="day" data-v="${k}"${off ? ' disabled' : ''} title="${tr(n)}" aria-label="${tr(n)}">${ic(icon)}</button>`;
@@ -113,7 +116,7 @@ export class CamPlayerPanels {
       ${L.slice(0, X.n).map(e => { const pic = this._ppPic(e), z = [e.zones.map(zn).join(', '), e.score ? `${Math.round(e.score * 100)}%` : ''].filter(Boolean).join(' · '), n = this._ppLabel(e), tm = this._rpHour(new Date(e.s));
         return `<div class="ppe${e.id === cur ? ' on' : ''}"><button class="ppe-go" data-act="pp" data-k="ev" data-v="${esc(e.id)}" aria-label="${esc(`${tr('Play the clip')}: ${n}, ${tm}`)}"><span class="ppth">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : ''}<i>${ic('mdi:play')}</i></span><span class="ppe-t"><b class="${e.kind || ''}">${ic(ICON[e.kind] || 'mdi:motion-sensor')}<bdi>${esc(n)}</bdi>${X.unseen?.has(e.id) ? `<u title="${tr('Not seen yet')}"></u>` : ''}</b><span>${esc(tm)}${e.e ? ` · ${this._ppDur(e.e - e.s)}` : ''}</span><span>${esc(z)}</span></span></button>
           <button class="ibtn bare${e.keep ? ' on' : ''}" data-act="pp" data-k="star" data-v="${esc(e.id)}" aria-pressed="${e.keep}" title="${tr(e.keep ? 'Kept' : 'Keep')}" aria-label="${tr(e.keep ? 'Kept' : 'Keep')}">${ic(e.keep ? 'mdi:star' : 'mdi:star-outline')}</button></div>`; }).join('') || `<div class="mempty">${tr('No events')}</div>`}
-      ${L.length > X.n ? `<button class="almore" data-act="pp" data-k="more">${tr('Show more')}</button>` : ''}`;
+      ${L.length > X.n ? `<button class="almore ppmore" data-act="pp" data-k="more">${tr('Show more')}</button>` : ''}`;
   }
   _ppDur(ms) { return ms < 6e4 ? new Intl.NumberFormat(this._loc(), { style: 'unit', unit: 'second', unitDisplay: 'narrow' }).format(Math.max(1, Math.round(ms / 1000))) : this._dmDur(ms); }
 
