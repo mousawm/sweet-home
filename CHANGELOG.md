@@ -7,10 +7,16 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.99-beta.6 — 2027-01-02
+
+### Fixed
+
 - Security: an event's green dot (not seen yet) goes once its recording has played, in Frigate too.
 - Security: a recording's clock no longer runs ahead of its picture, by up to some seconds late in each hour.
-
-### Changed
 
 ### Added
 
