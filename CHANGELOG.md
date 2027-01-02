@@ -9,9 +9,13 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Changed
 
-- Security: drag a recordings' time bar and the picture follows your finger at once, with Frigate's small previews, on every camera; the full recording takes over when you let go.
-
 ### Added
+
+## v0.6.99-beta.5 — 2027-01-02
+
+### Changed
+
+- Security: drag a recordings' time bar and the picture follows your finger at once, with Frigate's small previews, on every camera; the full recording takes over when you let go.
 
 ## v0.6.99-beta.4 — 2027-01-02
 
