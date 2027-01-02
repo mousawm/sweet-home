@@ -7,6 +7,14 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+### Changed
+
+### Added
+
+## v0.6.99-beta.3 — 2027-01-02
+
+### Fixed
+
 - Security: the recordings' events list scrolls on phones and wall tablets.
 - Security: the recordings' play button is a clear colored circle in every theme (it was almost invisible in Carbon).
 - Security: the day's timeline stops at the current time, and on busy cameras shows all of the day's events instead of the newest 1,000.
@@ -14,8 +22,6 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 ### Changed
 
 - Security: a car that stays parked is drawn faint on the timeline, so the other cars that day stand out.
-
-### Added
 
 ## v0.6.99-beta.2 — 2027-01-02
 
