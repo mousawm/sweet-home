@@ -206,7 +206,7 @@ export class PlaybackPanels {
     const P = this._pb, span = P.to - P.from, off = P.ev ? '' : ' disabled', b = (act, icon, n, extra = '', dis = off) => `<button class="ibtn${act === 'pbplay' ? ' go' : ''}" data-act="${act}"${extra}${dis} title="${tr(n)}" aria-label="${tr(n)}">${ic(icon)}</button>`;
     const M = P.ev ? marks(P.ev, P.from, P.to) : [], can = d => (P.ev && nextEvent(P.ev, P.at, d) != null ? '' : ' disabled');
     return `<div class="pbbar">${b('pbplay', P.play ? 'mdi:pause' : 'mdi:play', P.play ? 'Pause' : 'Play')}
-      <button class="rpt" data-act="pbpick" aria-haspopup="dialog" title="${tr('Choose day and time')}"${off}><b>${esc(P.at == null ? tr('Loading the recordings…') : this._pbTime(P.at))}</b>${ic('mdi:calendar-clock')}</button>
+      <button class="rpt" data-act="pbpick" aria-haspopup="dialog" title="${tr('Choose day and time')}"${off}><b data-w="${esc(this._rpFit(P.from, P.to))}">${esc(P.at == null ? tr('Loading the recordings…') : this._pbTime(P.at))}</b>${ic('mdi:calendar-clock')}</button>
       <div class="pbtrk"><div class="dtrack">${M.map(m => `<i class="${m.kind || ''}${m.st ? ' st' : ''}" style="inset-inline-start:${m.x.toFixed(2)}%;width:${m.w.toFixed(2)}%"></i>`).join('')}</div><input type="range" data-pb min="0" max="${Math.floor(span / 1000)}" step="10" value="${P.at == null ? 0 : Math.round((P.at - P.from) / 1000)}"${off} aria-label="${tr('Time of day')}"></div>
       ${b('pbstep', 'mdi:skip-previous', 'The event before', ' data-d="-1"', can(-1))}${b('pbstep', 'mdi:skip-next', 'The next event', ' data-d="1"', can(1))}</div>`;
   }

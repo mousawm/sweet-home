@@ -51,6 +51,8 @@ export class ReplayPanels {
   _rpState(id) { const R = this._rp, st = this._hass?.states[id], t = R.start + R.at; return pastState(st, stateAt(R.trails.get(id), t), t, this._hass.config); }
   _rpDay(d) { const n = new Date(), k = d.toDateString(); return k === n.toDateString() ? tr('Today') : k === new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1).toDateString() ? tr('Yesterday') : d.toLocaleDateString(this._loc(), { weekday: 'short', day: 'numeric', month: 'short' }); }
   _rpHour(d) { return d.toLocaleTimeString(this._loc(), { hour: 'numeric', minute: '2-digit' }); }
+  // every day of a range with a long time in the morning and the evening, a line each: the time beside a bar keeps the room of the longest (.rpt b::after), so the bar never changes its width
+  _rpFit(from, to) { const L = new Set(); for (let d = new Date(from); ; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) { if (d >= to || L.size > 90) break; for (const h of [10, 22]) L.add(`${this._rpDay(d)} ${this._rpHour(new Date(2024, 0, 1, h, 0))}`); } return [...L].join('\n'); }
   _rpTime() { const d = new Date(this._rp.start + this._rp.at); return `${this._rpDay(d)} ${this._rpHour(d)}`; }
   // the moment shown: the 3D view, the time and the slider
   _rpShow() {
@@ -103,7 +105,7 @@ export class ReplayPanels {
     const x = `<button class="ibtn" data-act="replay" title="${tr('Back to now')}" aria-label="${tr('Back to now')}">${ic('mdi:close')}</button>`;
     const step = R.span > 216e5 ? 5 : 1, max = Math.ceil(R.span / 6e4 / step) * step; // minutes; the end stays reachable
     el.innerHTML = !R.trails ? `<span class="rpw">${esc(tr('Loading the history…'))}</span>${x}`
-      : `<button class="ibtn" data-act="rpplay"></button><button class="rpt" data-act="rprange" aria-haspopup="dialog" title="${tr('Choose day and time')}"><b>${esc(this._rpTime())}</b>${ic('mdi:calendar-clock')}</button><input type="range" min="0" max="${max}" step="${step}" value="${Math.round(R.at / 6e4)}" data-replay aria-label="${tr('Time of day')}">${x}`;
+      : `<button class="ibtn" data-act="rpplay"></button><button class="rpt" data-act="rprange" aria-haspopup="dialog" title="${tr('Choose day and time')}"><b data-w="${esc(this._rpFit(R.start, R.start + R.span))}">${esc(this._rpTime())}</b>${ic('mdi:calendar-clock')}</button><input type="range" min="0" max="${max}" step="${step}" value="${Math.round(R.at / 6e4)}" data-replay aria-label="${tr('Time of day')}">${x}`;
     this._rpBtn();
   }
 }

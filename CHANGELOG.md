@@ -7,6 +7,8 @@ A release is cut once or twice a week (or on request): the Unreleased notes move
 
 ### Fixed
 
+- Security: on computers and tablets the recordings' time bar keeps its width while the time beside it changes, and so does Replay the day's.
+
 ### Changed
 
 ### Added

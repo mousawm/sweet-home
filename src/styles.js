@@ -753,10 +753,10 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 /* Replay the day: play, the time, the slider, back to now */
 /* Replay the day: the picture of the house is drawn above its bar (scene.js _lens); --rp: the room the bar takes */
 .rpbar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:14px;background:rgba(var(--s1),.85);border:1px solid rgba(var(--ink),.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:2}
-.rpbar[hidden]{display:none}.rpt{display:inline-flex;align-items:center;gap:6px;min-width:134px;padding:6px 8px;margin:-2px 0;border:0;border-radius:999px;background:none;color:inherit;font:inherit;cursor:pointer}.rpt b{font-size:12.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.rpt ha-icon{--mdc-icon-size:16px;color:var(--mu)}@media (hover:hover){.rpt:hover{background:rgba(var(--ink),.07)}}.rpbar input{flex:1;min-width:0;accent-color:var(--teal)}.rpbar .rpw{flex:1;font-size:12.5px;color:var(--mu);padding-inline-start:6px}.rpbar .ibtn{flex:none}
+.rpbar[hidden]{display:none}.rpt{display:inline-flex;align-items:center;gap:6px;min-width:134px;padding:6px 8px;margin:-2px 0;border:0;border-radius:999px;background:none;color:inherit;font:inherit;cursor:pointer}.rpt b{font-size:12.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.rpt b::after{content:attr(data-w);display:block;height:0;overflow:hidden;visibility:hidden;white-space:pre}.rpt ha-icon{--mdc-icon-size:16px;color:var(--mu)}@media (hover:hover){.rpt:hover{background:rgba(var(--ink),.07)}}.rpbar input{flex:1;min-width:0;accent-color:var(--teal)}.rpbar .rpw{flex:1;font-size:12.5px;color:var(--mu);padding-inline-start:6px}.rpbar .ibtn{flex:none}
 @media (pointer:coarse){.rpbar .ibtn,.pbbar .ibtn{width:44px;height:44px}.pbbar .rpt{min-height:44px}button.dclip::after{content:'';position:absolute;inset:-6px -4px}.seg.camseg button{position:relative;min-height:34px}.seg.camseg button::after{content:'';position:absolute;inset:-7px 0}}
 .viewport.replaying .legend{display:none}.viewport.replaying .lvls{bottom:calc(var(--rp,60px) + 8px)}.viewport:has(.drawer.open) .rpbar{display:none}
-@media (max-width:560px){.rpbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px}.rpbar[hidden]{display:none}.rpt{grid-area:1/2;justify-self:start;min-width:0;margin:-4px -8px -2px}.rpbar input{grid-area:2/2;width:100%;margin:2px 0 4px;box-sizing:border-box}.rpbar .ibtn{grid-area:1/1/3/2;align-self:center}.rpbar .ibtn:last-child{grid-area:1/3/3/4}.rpbar .rpw{grid-area:1/1/3/3}}
+@media (max-width:560px){.rpbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px}.rpbar[hidden]{display:none}.rpt{grid-area:1/2;justify-self:start;min-width:0;margin:-4px -8px -2px}.rpbar input{grid-area:2/2;width:100%;margin:2px 0 4px;box-sizing:border-box}.rpbar .ibtn{grid-area:1/1/3/2;align-self:center}.rpbar .ibtn:last-child{grid-area:1/3/3/4}.rpbar .rpw{grid-area:1/1/3/3}.rpbar .rpt b::after{content:none}}
 .lvls button{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;font-size:12px;font-weight:600;color:var(--mu);min-height:36px}
 .lvls button.on{background:rgba(45,212,191,.2);color:var(--teal)}.lvls ha-icon{--mdc-icon-size:16px}
 .viewport:has(.drawer.open) .lvls{display:none}
@@ -1175,7 +1175,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
   .lbl.nodata:not(.keep):not(.sel){display:none!important}
   .seg button span{display:none}
   .camgrid{grid-template-columns:1fr;gap:10px}
-  .pbbar{grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 6px}.pbbar .rpt{justify-self:start;max-width:100%}.pbtrk{grid-area:2/1/3/-1;margin:0 4px 2px}
+  .pbbar{grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 6px}.pbbar .rpt{justify-self:start;max-width:100%}.pbbar .rpt b::after{content:none}.pbtrk{grid-area:2/1/3/-1;margin:0 4px 2px}
 }
 /* phones and tablets: small controls get a finger-sized touch area (about 44 px) around them, and look the same */
 @media (pointer:coarse){
