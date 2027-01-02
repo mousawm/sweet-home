@@ -754,7 +754,7 @@ small{font-size:max(.62em,9px);font-weight:500;opacity:.7;margin-left:2px} /* un
 /* Replay the day: the picture of the house is drawn above its bar (scene.js _lens); --rp: the room the bar takes */
 .rpbar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:14px;background:rgba(var(--s1),.85);border:1px solid rgba(var(--ink),.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:2}
 .rpbar[hidden]{display:none}.rpt{display:inline-flex;align-items:center;gap:6px;min-width:134px;padding:6px 8px;margin:-2px 0;border:0;border-radius:999px;background:none;color:inherit;font:inherit;cursor:pointer}.rpt b{font-size:12.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.rpt ha-icon{--mdc-icon-size:16px;color:var(--mu)}@media (hover:hover){.rpt:hover{background:rgba(var(--ink),.07)}}.rpbar input{flex:1;min-width:0;accent-color:var(--teal)}.rpbar .rpw{flex:1;font-size:12.5px;color:var(--mu);padding-inline-start:6px}.rpbar .ibtn{flex:none}
-@media (pointer:coarse){.rpbar .ibtn{width:44px;height:44px}}
+@media (pointer:coarse){.rpbar .ibtn,.pbbar .ibtn{width:44px;height:44px}.pbbar .rpt{min-height:44px}button.dclip::after{content:'';position:absolute;inset:-6px -4px}.seg.camseg button{position:relative;min-height:34px}.seg.camseg button::after{content:'';position:absolute;inset:-7px 0}}
 .viewport.replaying .legend{display:none}.viewport.replaying .lvls{bottom:calc(var(--rp,60px) + 8px)}.viewport:has(.drawer.open) .rpbar{display:none}
 @media (max-width:560px){.rpbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px}.rpbar[hidden]{display:none}.rpt{grid-area:1/2;justify-self:start;min-width:0;margin:-4px -8px -2px}.rpbar input{grid-area:2/2;width:100%;margin:2px 0 4px;box-sizing:border-box}.rpbar .ibtn{grid-area:1/1/3/2;align-self:center}.rpbar .ibtn:last-child{grid-area:1/3/3/4}.rpbar .rpw{grid-area:1/1/3/3}}
 .lvls button{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;font-size:12px;font-weight:600;color:var(--mu);min-height:36px}
@@ -1024,6 +1024,23 @@ ha-icon.pulse{animation:none;color:var(--teal)}
 .live i{width:7px;height:7px;border-radius:50%;background:var(--green)}.live.mo{background:rgba(244,63,94,.85)}.live.mo i{background:#fff;animation:blink .8s infinite}
 .tags{display:flex;gap:4px}.tag{display:flex;align-items:center;gap:3px;font-style:normal;font-size:10px;font-weight:600;padding:3px 7px;border-radius:6px}
 .tag ha-icon{--mdc-icon-size:12px}.tag.p{background:rgba(251,191,36,.9);color:#111}.tag.c{background:rgba(96,165,250,.9);color:#0b1222}.tag.d{background:rgba(244,63,94,.92);color:#fff}
+@container app (max-width:359px){.pbbar .rpt ha-icon{display:none}}
+/* Playback (panels/playback.js): the Live / Playback switch beside the face badge, a moment of the past on every camera, its time bar */
+.camh h3{flex:1 0 auto}.camh .tankpill{flex:0 1 auto;min-width:0}.camh .tankpill ha-icon{flex:none}.camh .tankpill>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.seg.camseg{flex:none}.seg.camseg button{padding:6px 10px}.seg.camseg button ha-icon{--mdc-icon-size:16px}
+.cam.past>img{display:none}.cam.past .live{letter-spacing:.3px;font-size:11px;color:var(--amber);background:rgba(0,0,0,.62);font-variant-numeric:tabular-nums}.cam.past .live ha-icon{--mdc-icon-size:13px}.tag.a{background:rgba(52,211,153,.92);color:#06281c}.tag bdi{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.camlive ha-hls-player,.camlive video{--video-max-height:none;display:block;width:100%;height:100%;object-fit:cover}.cam-ov.none{background:#0b1222}
+.camno{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:0 14px;text-align:center;font-size:12px;color:#cbd5e1;pointer-events:none}.camno ha-icon{--mdc-icon-size:24px;opacity:.8}
+.cam.past:not([data-act]){cursor:default}
+.pbbar{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:3;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;align-items:center;gap:8px;margin-top:10px;padding:6px 8px;border-radius:16px;background:var(--sheet);border:1px solid var(--line);box-shadow:0 12px 30px -18px rgba(0,0,0,.7)}
+.pbbar .rpt{margin:0;min-width:0;min-height:36px}.pbbar .rpt b{min-width:0;overflow:hidden;text-overflow:ellipsis}.pbbar .rpt ha-icon{flex:none}[dir=rtl] .pbbar [data-act=pbstep] ha-icon{transform:scaleX(-1)}.pbbar button:disabled{opacity:.4;cursor:default}
+.pbtrk{position:relative;height:36px;display:grid;align-items:center}.pbtrk .dtrack{height:18px;width:100%}.pbtrk .dtrack i{background:var(--mu)}.pbtrk .dtrack i.p{background:var(--amber)}.pbtrk .dtrack i.c{background:var(--blue)}.pbtrk .dtrack i.a{background:var(--green)}
+.pbtrk input{position:absolute;inset:0;width:100%;height:100%;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}.pbtrk input::-webkit-slider-runnable-track{height:100%;background:none}.pbtrk input::-moz-range-track{height:100%;background:none}
+.pbtrk input::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:30px;margin-top:3px;border:0;border-radius:3px;background:var(--hi);box-shadow:0 0 0 2px var(--sheet),0 2px 6px rgba(0,0,0,.5)}.pbtrk input::-moz-range-thumb{width:6px;height:30px;border:0;border-radius:3px;background:var(--hi);box-shadow:0 0 0 2px var(--sheet),0 2px 6px rgba(0,0,0,.5)}
+.pbtrk input:focus-visible{outline:2px solid var(--teal);outline-offset:1px;border-radius:8px}
+.sheet.pbsheet{width:min(760px,calc(100% - 32px));max-height:92vh}.pbvid{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000}.pbvid>:is(video,ha-hls-player){display:block;width:100%;height:100%}.pbsheet .almore{margin-top:12px}.rptimes.one{grid-template-columns:1fr}
+.dclip{position:relative;flex:none;width:58px;aspect-ratio:16/9;border-radius:8px}button.dclip{padding:0;background:var(--panel2);border:1px solid var(--line);cursor:pointer}.dclip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:7px}
+.dclip i{position:absolute;inset-inline-end:3px;bottom:3px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(6,10,20,.78)}.dclip i ha-icon{--mdc-icon-size:12px}button.dclip:not(:has(img)) i{inset:0;margin:auto;width:22px;height:22px}button.dclip:not(:has(img)) i ha-icon{--mdc-icon-size:15px}
+.dclip.no{display:grid;place-items:center;color:var(--mu);opacity:.6}.dclip.no ha-icon{--mdc-icon-size:16px}.clips .dlog{padding:6px 2px}.clips .dlog-d{min-width:52px}
 .cam-bot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cam-bot b{font-size:13px;margin-right:auto}
 .cam-bot span{display:flex;align-items:center;gap:3px;font-size:10.5px;color:#e2e8f0;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px}.cam-bot span ha-icon{--mdc-icon-size:12px}.cam-bot small{font-size:inherit;opacity:.85}.cam-bot span[data-act]{cursor:pointer}
 .relay{position:relative;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:5px 10px;border-radius:8px;background:rgba(45,212,191,.85);color:#0b1222}.relay ha-icon{--mdc-icon-size:14px}
@@ -1127,6 +1144,7 @@ ha-icon.pulse{animation:none;color:var(--teal)}
   .lbl.nodata:not(.keep):not(.sel){display:none!important}
   .seg button span{display:none}
   .camgrid{grid-template-columns:1fr;gap:10px}
+  .pbbar{grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 6px}.pbbar .rpt{justify-self:start;max-width:100%}.pbtrk{grid-area:2/1/3/-1;margin:0 4px 2px}
 }
 /* phones and tablets: small controls get a finger-sized touch area (about 44 px) around them, and look the same */
 @media (pointer:coarse){

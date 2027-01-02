@@ -370,7 +370,7 @@ Everything here is optional. The dashboard uses what your Home Assistant already
 |---|---|
 | Energy | Home Assistant Energy settings, Forecast.Solar, Electricity Maps (CO2 Signal) |
 | Calendars and lists | Local Calendar, Google, CalDAV (iCloud, Nextcloud) and any `calendar` or `todo` entity |
-| Cameras | Any Home Assistant camera, with extra detail from Frigate |
+| Cameras | Any Home Assistant camera, with extra detail and recordings (Playback, door clips) from Frigate |
 | Zigbee | Zigbee2MQTT, ZHA |
 | Music | Music Assistant, Spotify, Sonos, Cast, HomePod, Squeezebox, Bluesound, Linkplay, Yamaha, Denon / HEOS |
 | Media server | Jellyfin, JellyHA, Plex, Sonarr, Radarr, qBittorrent |

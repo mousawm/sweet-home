@@ -14,6 +14,7 @@ import { isPeopleCount, peopleSensors } from './people.js';
 import { appIcon } from './appuse.js';
 import { countOf } from './sttrack.js';
 import { cameraSensors } from './cameras.js';
+import { playbackMode } from './playback.js';
 import { energyMode, energyShow } from './energysrc.js';
 import { dashNames, oneName } from './names.js';
 import { placeAppliances } from './appliances.js';
@@ -1534,6 +1535,8 @@ export function buildModel(cfg = {}, hass) {
     },
     car: carEntities(),
     cameras: camList,
+    playback: playbackMode(sec.playback), // the cameras' recordings (Frigate): the Live / Playback switch, the doors' clips
+    doorCams: sec.door_cameras && typeof sec.door_cameras === 'object' ? sec.door_cameras : {}, // the camera that sees each door (false: none)
     media: {
       tv: tvPlayer, tvs, shield: null, echoes: speakers,
       ytTimer: media.watch_timer || null, ytSelect: media.limit_select || null,

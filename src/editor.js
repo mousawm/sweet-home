@@ -17,6 +17,7 @@ import { isPeopleCount } from './people.js';
 import { appKey, appOf, appTimes, historyRows, COMMON_APPS } from './appuse.js';
 import { countOf, trackAnswers, trackMark, trackTemplate } from './sttrack.js';
 import { cameraSensors } from './cameras.js';
+import { recordOf, doorCamera, playbackMode } from './playback.js';
 import { energyMode, energyOwnPicked, energyShow, energySources, findBatteryLevel, OWN_KEYS } from './energysrc.js';
 import { xmasMode } from './christmas.js';
 import { myViewOk, angleOk, devType, devGet, devSet, ownView, forgetOwn, saveUserView } from './myview.js';
@@ -111,8 +112,9 @@ const TAB_KEYS = [['home', 'Home', 'mdi:home-modern'], ['calendar', 'Calendar & 
 const CARD_NAMES = { glance: 'At a glance', agenda: 'Today & tomorrow', calendar: 'Calendar', todo: 'To-do', modes: 'Modes', security: 'Security', cams: 'Cameras', climate: 'Climate', energy: 'Energy', car: 'Charging', vehicle: 'Car', cartrip: 'Since last charge', music: 'Music', ehist: 'Energy history', water: 'Water',
   irrigation: 'Irrigation', media: 'Media', mserver: 'Media Server', tvlight: 'TV light & speakers', alerts: 'Needs Attention', devlog: 'Online / offline timeline', zigbee: 'Zigbee', zblist: 'Zigbee Devices', zbmap: 'Zigbee Network', lab: 'Home Lab', devices: 'Devices' };
 // View only → Lock whole cards: each tab's cards, the Home tab's 3D view first ('stage': the 3D house and the rooms' pop-ups)
-const LOCK_CARDS = () => TAB_KEYS.flatMap(([tab, tabName]) => (tab === 'home' ? ['stage', ...CARD_ORDER.home] : CARD_ORDER[tab] || [tab]).map(c => {
-  const n = c === 'stage' ? '3D house and rooms' : CARD_NAMES[c] || c; return [c, n === tabName ? n : `${t(tabName)} · ${t(n)}`];
+// and the Security tab's recordings ('playback': the Cameras card's Playback and the doors' clips), locked on their own
+const LOCK_CARDS = () => TAB_KEYS.flatMap(([tab, tabName]) => (tab === 'home' ? ['stage', ...CARD_ORDER.home] : [...(CARD_ORDER[tab] || [tab]), ...(tab === 'security' ? ['playback'] : [])]).map(c => {
+  const n = c === 'stage' ? '3D house and rooms' : c === 'playback' ? 'Camera recordings' : CARD_NAMES[c] || c; return [c, n === tabName ? n : `${t(tabName)} · ${t(n)}`];
 }));
 // room settings that hold entities, as the Entities mode shows them: [YAML key, title, key in the discovered set, icon]
 const ROLES = [
@@ -2717,6 +2719,22 @@ class SweetHomeCardEditor extends HTMLElement {
       box.appendChild(row);
     });
   }
+  // Security → Camera recordings: the cameras that have some (Frigate's), and the camera whose clip shows each door being opened: found by
+  // the door's name, or picked here. Kept in `door_cameras` ({ door: camera, or false for none })
+  _pbFound() { return buildModel(this._config, this._hass).E.cameras.filter(c => recordOf(c.id, this._hass.states)); }
+  _doorCams(det, cur, set) {
+    const cams = playbackMode(cur.playback).doors ? this._pbFound() : []; if (!cams.length) return;
+    const E2 = buildModel(this._config, this._hass).E, R = this._reg, doors = [...E2.doors, ...E2.entrances.filter(g => g.sensors?.length).map(g => ({ id: g.sensors[0], name: g.name }))].filter((d, i, L) => L.findIndex(x => x.id === d.id) === i); if (!doors.length) return;
+    const box = document.createElement('div'); box.className = 'sh-ed'; box.style.marginTop = '10px';
+    box.innerHTML = `<div style="font-weight:600;margin-bottom:4px">${t('Door cameras')}</div><div class="sh-hint">${t('The camera whose recording shows each door being opened (tap the openings on the Doors card).')}</div>`;
+    const now = cur.door_cameras || {}, key = i => `door_cam_${i}`, found = d => doorCamera(d, cams, {}, R.areaOf)?.name || t('No camera');
+    box.appendChild(this._form([{ type: 'grid', name: '', schema: doors.map((d, i) => ({ name: key(i), selector: sel([['', t('Automatic ({0})', found(d))], ...cams.map(c => [c.id, c.name]), ['none', t('No camera')]]) })) }],
+      Object.fromEntries(doors.map((d, i) => [key(i), now[d.id] === false ? 'none' : now[d.id] || ''])), v => {
+        const map = { ...now }; doors.forEach((d, i) => { const x = v[key(i)]; if (x === undefined) return; if (!x) delete map[d.id]; else map[d.id] = x === 'none' ? false : x; });
+        const next = { ...cur }; if (Object.keys(map).length) next.door_cameras = map; else delete next.door_cameras; set('security', next); this._render();
+      }, Object.fromEntries(doors.map((d, i) => [key(i), d.name]))));
+    det.appendChild(box);
+  }
   // Security: face recognition sensors Home Assistant has that the Cameras card does not use yet, one tap to add
   _faceSuggest(det, cur, set) {
     const S = this._hass.states, own = arr(cur.face).map(entityId).filter(Boolean);
@@ -3214,7 +3232,9 @@ class SweetHomeCardEditor extends HTMLElement {
     const set = (k, v) => { if (v === undefined || (typeof v === 'object' && !Object.keys(v).length)) delete P[k]; else P[k] = v; if (!Object.keys(P).length) delete this._config.panels; this._emit(); };
     const schemas = {
       security: [{ name: 'alarm', selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'locks', selector: { entity: { domain: 'lock', multiple: true } } }, { name: 'entrances', selector: { entity: { domain: ['cover', 'switch', 'button', 'input_button', 'input_boolean', 'script'], multiple: true } } }, { name: 'doors', selector: { entity: { domain: 'binary_sensor', device_class: ['door', 'garage_door'], multiple: true } } }, { name: 'doors_view', selector: { select: { mode: 'dropdown', options: [['both', 'Timeline, Show details opens more'], ['timeline', 'Timeline only (last 24 h)'], ['list', 'List only (last opened)']].map(([value, label]) => ({ value, label: t(label) })) } } }, { name: 'doors_timeline', selector: { select: { mode: 'dropdown', options: [['fill', 'Fill each row'], ['aligned', 'Aligned, with hour labels']].map(([value, label]) => ({ value, label: t(label) })) } } },
-        { name: 'doors_hours', selector: { select: { mode: 'dropdown', options: [6, 12, 18, 24].map(h => ({ value: String(h), label: t('Last {0} hours', h) })) } } }, { name: 'cameras', help: 'Their person, car, motion and number plate sensors are found by themselves. Pick a camera to choose its sensors yourself.', selector: { entity: { domain: 'camera', multiple: true } } }, { name: 'face', help: 'The sensors with the recognised name, from Frigate or any other NVR. Pick as many as you have, e.g. one per camera: the newest face shows. Empty: the cameras’ own are used.', selector: { entity: { domain: ['sensor', 'image_processing', 'input_text', 'text'], multiple: true } } }],
+        { name: 'doors_hours', selector: { select: { mode: 'dropdown', options: [6, 12, 18, 24].map(h => ({ value: String(h), label: t('Last {0} hours', h) })) } } }, { name: 'cameras', help: 'Their person, car, motion and number plate sensors are found by themselves. Pick a camera to choose its sensors yourself.', selector: { entity: { domain: 'camera', multiple: true } } }, { name: 'face', help: 'The sensors with the recognised name, from Frigate or any other NVR. Pick as many as you have, e.g. one per camera: the newest face shows. Empty: the cameras’ own are used.', selector: { entity: { domain: ['sensor', 'image_processing', 'input_text', 'text'], multiple: true } } },
+        // the cameras' recordings, offered once one of them is Frigate's (_pbFound)
+        { name: 'playback', help: 'From Frigate: every camera shows the same moment, and each door opening its clip. Who may watch: Look & access → View only.', selector: sel([['both', 'Live / Playback switch and door clips'], ['switch', 'Only the Live / Playback switch'], ['doors', 'Only the door clips'], ['off', 'Off']]) }],
       climate: [{ name: 'entities', selector: { entity: { domain: 'climate', multiple: true } } }],
       energy: [{ name: 'grid_power', selector: { entity: { domain: 'sensor', device_class: 'power' } } }, { name: 'solar_power', selector: { entity: { domain: 'sensor', device_class: 'power', multiple: true } } }, { name: 'solar_energy', selector: { entity: { domain: 'sensor', device_class: 'energy', multiple: true } } }, { name: 'current', label: 'Current (shown next to Home)', selector: { entity: { domain: 'sensor', device_class: 'current' } } },
         { name: 'stored_sensor', selector: { entity: { domain: 'sensor' } } },
@@ -3427,7 +3447,8 @@ class SweetHomeCardEditor extends HTMLElement {
           let schema = enStats ? schemas[k].filter(f => !['month_sensor', 'year_sensor'].includes(f.name)) : schemas[k];
           if (k === 'calendar') { const m = data.mode; schema = schema.filter(f => !(m === 'todo' && ['entities', 'view', 'badge', 'days'].includes(f.name)) && !(m === 'calendar' && f.name === 'todo')); } // only what the tab holds
           if (k === 'security' && cur.doors_view === 'list') schema = schema.filter(f => !['doors_timeline', 'doors_hours'].includes(f.name)); // the bars' layout and span are for the timeline
-          if (k === 'security') Object.assign(data, { doors_hours: String(cur.doors_hours || 24), doors_view: cur.doors_view || 'both', doors_timeline: cur.doors_timeline || 'fill' }); // shown as the defaults when not set
+          if (k === 'security' && cur.playback == null && !this._pbFound().length) schema = schema.filter(f => f.name !== 'playback');
+          if (k === 'security') Object.assign(data, { playback: (m => (m.grid && m.doors ? 'both' : m.grid ? 'switch' : m.doors ? 'doors' : 'off'))(playbackMode(cur.playback)), doors_hours: String(cur.doors_hours || 24), doors_view: cur.doors_view || 'both', doors_timeline: cur.doors_timeline || 'fill' }); // shown as the defaults when not set
           if (k === 'water') data.trend_hours = String(cur.trend_hours || 6); // shown as the default (6 h) when not set
           if (k === 'attention') { // shown as the default list when none are picked; the integrations to pick from: the ones Home Assistant has
             data.unavailable_domains = arr(cur.unavailable_domains ?? UNAVAIL_DEFAULT);
@@ -3532,6 +3553,11 @@ class SweetHomeCardEditor extends HTMLElement {
                 const d = Math.round(Number(vv)), def = Math.round(Number(P.energy?.month_start_day)) || 1; if (d >= 1 && d <= 31 && d !== def) next[kk] = d; else delete next[kk]; continue;
               }
               if (k === 'water' && kk === 'trend_hours') { const h = Number(vv); val = [2, 12, 24].includes(h) ? h : null; } // 6 h is the default: not stored
+              if (k === 'security' && kk === 'playback') { // both is the default: not stored; the doors' cameras below come and go with it
+                const was = playbackMode(next.playback).doors; if (!vv || vv === 'both') delete next[kk]; else next[kk] = vv === 'off' ? false : vv;
+                if (was !== playbackMode(next.playback).doors) { set(k, next); this._render(); return; }
+                continue;
+              }
               if (k === 'security' && kk === 'doors_hours') { const h = Number(vv); val = [6, 12, 18].includes(h) ? h : null; } // 24 h is the default: not stored
               if (k === 'security' && ((kk === 'doors_view' && vv === 'both') || (kk === 'doors_timeline' && vv === 'fill'))) { delete next[kk]; continue; } // …the other two defaults neither
               if (k === 'zigbee') { // the defaults are not stored: every view, both alert kinds, LQI 60, topic zigbee2mqtt
@@ -3574,7 +3600,7 @@ class SweetHomeCardEditor extends HTMLElement {
           };
           const formLabels = { exclude_devices: 'Hidden devices', exclude_entities: 'Hidden entities', battery_exclude_devices: 'Hidden from low batteries only', battery_threshold: 'Battery alert below', wifi_threshold: 'Weak Wi-Fi below', tunnels: k === 'timeline' ? 'Include Cloudflare tunnels (down while not healthy)' : 'Cloudflare tunnels', device_pulse: 'Include Device Pulse devices (offline while their pings fail)',
             name: k === 'car' ? 'Name' : undefined, color: 'Color', charging: 'Charging (on while it charges)', power: 'Charging power', battery: 'Battery level', range: 'Range',
-            status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_meter: 'Charger’s energy meter', price: 'Price per kWh', month_start_day: 'Month starts on day', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
+            status: 'Status (parked, driving…)', time: k === 'car' ? 'Charging time / time left' : 'Watering time', zones: 'Valves (one per zone)', entrances: 'Gates, garage doors, barriers, shutters', doors_view: 'Doors view', doors_timeline: 'Timeline bars', playback: 'Camera recordings', doors_hours: 'Timeline span', trend_hours: 'Tank trend from the last', locks: 'Locks', notification: 'Reminder notification', interval: 'Water every', weekday: 'Day of the week', tomorrow: 'Water tomorrow (switch)', next: 'Next watering', energy_meter: 'Charger’s energy meter', price: 'Price per kWh', month_start_day: 'Month starts on day', energy_per_charge: 'This charge: energy', cost_per_charge: 'This charge: cost', energy_month: 'This month: energy',
             cost_month: 'This month: cost', energy_year: 'This year: energy', cost_year: 'This year: cost',
             model: 'Car model (draws its picture)', device: 'The car’s device (empty: found from the entities below)', image: 'Your own picture of the car from above (URL, e.g. /local/car.png; empty: drawn)',
             cabin_image: 'Your own picture of the cabin (URL; empty: drawn)', drive: 'Steering wheel side', capacity: 'Battery capacity (for kWh used since the last charge)',
@@ -3614,7 +3640,7 @@ class SweetHomeCardEditor extends HTMLElement {
             det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${C.device ? t('Found on {0}: {1} entities. Pick one only to use another.', esc(this._hass.devices?.[C.device]?.name_by_user || this._hass.devices?.[C.device]?.name || C.device), found) : t('Pick the car’s device (or its battery sensor) and the rest is found on it.')}${C.model ? ' ' + t('Picture: {0}.', esc(C.model.name)) : ''}</div>`);
           }
           if (['security', 'irrigation', 'energy', 'music'].includes(k)) det.insertAdjacentHTML('beforeend', `<div class="sh-hint" style="margin-top:6px">${t('Leave every field empty and they are found on their own. Once you pick one, only what you pick shows.')}</div>`);
-          if (k === 'security') { this._lockOptions(det, P); this._entranceSensors(det, P); this._cameraOptions(det, P); }
+          if (k === 'security') { this._lockOptions(det, P); this._entranceSensors(det, P); this._cameraOptions(det, P); this._doorCams(det, cur, set); }
           if (k === 'irrigation') this._zoneOptions(det, P);
           if (k === 'water') this._pumpOptions(det, P);
           if (k === 'devices') this._deviceOptions(det, P);

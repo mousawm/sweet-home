@@ -18,6 +18,7 @@ const CAMS = {
     + P('M196 236H500L574 332H108Z', '#d9d2c4') + P('M214 244H484L548 322H138Z', '#3fb0cf') + P('M236 262h70M340 276h84M220 296h96M390 304h70', 'none', 'stroke="#bfeaf5" stroke-width="3" stroke-linecap="round"'),
 };
 const cam = k => svg(640, 360, CAMS[k]) + '#';
+export const CAM_PICS = Object.fromEntries(Object.keys(CAMS).map(k => [k, cam(k)]));
 
 /* ---------- films, shows and music: made-up titles with drawn covers ---------- */
 const ART = [
@@ -68,7 +69,7 @@ const charges = t => phase(t) < FULL, level = t => (phase(t) < FULL ? LOW + phas
 export const CHARGER = KW * 1000;
 export const chargedKwh = (a, b) => { let k = 0; for (let s = BEGAN, e = Date.now(); e > a && s > a - DAY; s -= CYCLE, e = s + FULL) k += Math.max(0, Math.min(b, e) - Math.max(a, s)) / HOUR * KW; return k; };
 const tank = t => { const h = ((NOW - t) / HOUR % 24 + 24) % 24; return h < 10 ? 68 + 1.1 * h : h < 14 ? 79 - (h - 10) * 5.5 : 57 + (h - 14) * 1.1; }; // filled every night, used by day
-export const SERIES = { 'sensor.ev_battery': t => String(Math.round(level(t))), 'switch.ev_charger': t => (charges(t) ? 'on' : 'off'), 'sensor.model_y_odometer': t => String(Math.round(25175 - (NOW - t) / DAY * 38)), 'sensor.water_tank': t => tank(t).toFixed(1) };
+export const SERIES = { 'sensor.driveway_last_recognized_face': t => (t > NOW - 20 * 6e4 ? 'Alex' : 'None'), 'sensor.ev_battery': t => String(Math.round(level(t))), 'switch.ev_charger': t => (charges(t) ? 'on' : 'off'), 'sensor.model_y_odometer': t => String(Math.round(25175 - (NOW - t) / DAY * 38)), 'sensor.water_tank': t => tank(t).toFixed(1) };
 // when a device was offline: [hours ago, minutes]
 export const OFFLINE = { zb_garage: [[3.1, 1e4]], zb_garden: [[20.5, 26], [9.2, 14]], zb_bath: [[15.4, 41]], lr_speaker: [[12.7, 8], [5.6, 19]] };
 // what the TVs played today, as parts of the day so far: [from, to, app]
@@ -93,7 +94,8 @@ export function demoTabs(config, hass, st) {
   // home and climate
   put('person.sam', 'not_home', 'Sam'); put('climate.living_room_ac', 'heat', 'Living Room AC', AC(23.4, 23), { area_id: 'living_room' }); put('climate.office_ac', 'off', 'Office AC', AC(22.1, 21), { area_id: 'office' });
   // security
-  for (const [k, name] of [['driveway', 'Driveway'], ['front_door', 'Front Door'], ['garden', 'Garden']]) { put(`camera.${k}`, 'idle', name, { entity_picture: cam(k) }); put(`binary_sensor.${k}_person_occupancy`, 'off', `${name} Person`, { device_class: 'occupancy' }); }
+  for (const [k, name] of [['driveway', 'Driveway'], ['front_door', 'Front Door'], ['garden', 'Garden']]) { put(`camera.${k}`, 'idle', name, { entity_picture: cam(k), client_id: 'frigate', camera_name: k }); put(`binary_sensor.${k}_person_occupancy`, 'off', `${name} Person`, { device_class: 'occupancy' }); }
+  put('sensor.driveway_last_recognized_face', 'Alex', 'Driveway Last Recognized Face', {}); hass.states['sensor.driveway_last_recognized_face'].last_changed = new Date(NOW - 12 * 6e4).toISOString(); // face recognition
   // energy and the car
   put('sensor.ev_battery', String(Math.round(level(NOW))), 'Model Y Battery'); put('sensor.ev_range', '308', 'Model Y Range'); put('sensor.ev_power', String(CHARGER), 'EV Power', WATT); put('number.model_y_charge_current', '20', 'Model Y Charge current'); put('select.model_y_seat_heater_front_left', 'low', 'Model Y Seat heater front left');
   put('climate.model_y_climate', 'heat_cool', 'Model Y Climate', { current_temperature: 19 }); for (const c of ['front_left', 'front_right', 'rear_left', 'rear_right']) put(`sensor.model_y_tire_pressure_${c}`, c === 'rear_left' ? '2.2' : '2.9', `Model Y Tire pressure ${c.replace('_', ' ')}`); put('sensor.model_y_inside_temperature', '19', 'Model Y Inside temperature');

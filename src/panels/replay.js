@@ -85,7 +85,7 @@ export class ReplayPanels {
       + `<div class="rphint">${tr('Tap the first day, then the last')}</div><div class="rptimes">${field('from', 'Starts')}${field('to', 'Ends')}</div>
       <div class="drpfoot"><button class="drpcancel" data-act="sheetclose">${tr('Cancel')}</button><button class="drpok" data-act="rpok"${r && !long ? '' : ' disabled'}>${ic('mdi:play')}${tr('Play')}</button></div>`;
   }
-  _rpPickTime(k, v) { const P = this._ehPick; if (!P || this._info !== 'rprange') return; P[k] = v; P.last = false; this._renderInfo(); }
+  _rpPickTime(k, v) { const P = this._ehPick; if (!P || !['rprange', 'pbpick'].includes(this._info)) return; P[k] = v; P.last = false; this._renderInfo(); }
   _rpPickOk() {
     const { s, e, from, to, last } = this._ehPick || {}, r = last ? { pick: { last } } : dayRange(s, e, from, to); if (!r) return;
     this._closeSheet(); this._rpStart(last ? r : { ...r, pick: { s, e, from, to } }, !last);

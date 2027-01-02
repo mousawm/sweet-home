@@ -130,6 +130,9 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
   Charging card's three numbers and the charging history popup (sheet `carhist:charge` / `month` / `year`).
 - `src/cameras.js`: a camera's person, car, motion, face and number plate sensors, found by its name or on its device for any brand (pure, unit-tested);
   used by the model and the editor's `_cameraOptions`. Their last 7 days are read by `_loadSeen` / `_lastSeen` in `src/panels/security.js`.
+- `src/playback.js`: the cameras' recordings (Frigate): which cameras have some, its events and recordings → marks, a moment's place in a video, the addresses, and which camera
+  sees a door (pure, unit-tested); `src/panels/playback.js`: the Cameras card's Live / Playback switch and bar (`this._pb` while it is on: the live views stay unmounted), and the
+  clips in the Openings list (`_pbClipCell`). Every way in goes through `_gate('playback')`. `demo/frigate.js` is a pretend Frigate and player, for the demo and the browser test.
 - `src/faces.js`: face recognition sensors (Frigate, any NVR): the name in a state, the sensors to suggest, and the last face recognised from their history
   (pure, unit-tested); `_faceBadge` in `src/panels/security.js` shows it, `_faceSuggest` in `src/editor.js` suggests them.
 - `src/screentime.js`: screen time's numbers: a timer, a duration sensor (History Stats) or a number helper → seconds, a limit

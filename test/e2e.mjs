@@ -1331,6 +1331,47 @@ try {
     const c = card.shadowRoot.querySelector('#cams .cam'), out = [c.querySelector('.live').textContent, ...[...c.querySelectorAll('.tag')].map(x => x.textContent), c.querySelector('.cam-bot span')?.textContent, card.shadowRoot.querySelectorAll('#cams .ch .pill').length].join(' | ');
     card._sn = null; card._snLive = {}; card.hass = H; card.setConfig(c0); card.hass = H; card._setTab('home'); await settle(); return out;
   }); check('Cameras: another brand’s person, car and motion show, and the last number plate stays with how long ago', r === 'MOTION | Person | Car | 12-34567·20 min | 0', r); }
+  // the cameras' recordings (Frigate): Live / Playback on the Cameras card, and the clip of each door opening; locked with View only
+  { const r = await p.evaluate(async () => {
+    const R = card.shadowRoot, wait = ms => new Promise(r => setTimeout(r, ms)), till = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(50)) if (f()) return true; return false; }, $ = s => R.querySelector(s), out = {};
+    const c0 = card._config, H = card._hass._raw || card._hass, now = Date.now(), { frigate } = await import('/demo/frigate.js'), open = now - 5 * 36e5;
+    const F = frigate({ cams: { driveway: 'data:,', front_door: 'data:,' }, walks: [['front_door', open - 5000, 40, 'person', 'Alex'], ['driveway', now - 2 * 36e5, 30, 'car']] });
+    const cam = (k, a) => ({ entity_id: `camera.${k}`, state: 'idle', attributes: { friendly_name: k.replace('_', ' '), ...a }, last_changed: new Date(now).toISOString() });
+    const hass = extra => ({ ...H, states: { ...H.states, 'camera.driveway': cam('driveway', { client_id: 'frigate', camera_name: 'driveway' }), 'camera.front_door': cam('front_door', { client_id: 'frigate', camera_name: 'front_door' }), 'camera.attic': cam('attic') }, ...extra,
+      callWS: async m => F.answer(m) ?? (m.type === 'history/history_during_period' ? Object.fromEntries(m.entity_ids.map(id => [id, id === 'binary_sensor.front_door' ? [{ s: 'off', lu: now / 1000 - 9e4 }, { s: 'on', lu: open / 1000 }, { s: 'off', lu: open / 1000 + 60 }] : []])) : H.callWS(m)) });
+    const security = { cameras: ['camera.driveway', 'camera.front_door', 'camera.attic'], doors: ['binary_sensor.front_door', 'binary_sensor.balcony_door'] };
+    const set = async (sec = {}, cfg = {}, extra = {}) => { card._dh = card._dhT = null; card.setConfig({ ...c0, ...cfg, panels: { ...(c0.panels || {}), security: { ...security, ...sec } } }); card.hass = hass(extra); await settle(); card.hass = hass(extra); card._setTab('security'); await settle(); };
+    const seg = v => $(`.camseg [data-v=${v}]`);
+    await set(); await till(() => seg('past')); out.live = seg('live')?.classList.contains('on') && !$('.pbbar');
+    seg('past').click(); out.started = await till(() => card._pb?.ready === 2);
+    out.newest = Math.abs(card._pb.at - (now - 2 * 36e5 - 3000)) < 15e3; // starts at the last thing seen
+    out.tiles = [...R.querySelectorAll('#cams .cam')].map(x => x.querySelector('.camno span')?.textContent || 'video').join() === 'video,video,No recordings' || [...R.querySelectorAll('#cams .cam')].map(x => x.textContent.trim()).join('|');
+    out.together = new Set([...R.querySelectorAll('#cams ha-hls-player')].map(v => Math.round(v.videoElement.currentTime))).size <= 2 && R.querySelectorAll('#cams ha-hls-player').length === 2;
+    out.car = await till(() => $('#cams .tag.c')); out.noLive = !$('#cams .camlive hui-picture-entity-card');
+    const prev = async () => { $('[data-act=pbstep][data-d="-1"]').click(); await wait(200); }; card._pbGo(now - 2 * 36e5); await wait(100); await prev(); out.again = Math.abs(card._pb.at - (now - 2 * 36e5 - 3000)) < 1500; await prev(); await wait(400); out.before = Math.abs(card._pb.at - (open - 8000)) < 4000; out.name = await till(() => /Alex/.test($('#cams .tag.p')?.textContent));
+    $('[data-act=pbplay]').click(); await wait(300); const at = card._pb.at; await wait(600); out.paused = card._pb.at === at && [...R.querySelectorAll('#cams ha-hls-player')].every(v => v.videoElement.paused);
+    const x = $('.pbbar input'); x.value = String(Math.round((now - 2 * 36e5 - card._pb.from) / 1000) - 60); x.dispatchEvent(new Event('change', { bubbles: true, composed: true })); await wait(400); out.snapped = Math.abs(card._pb.at - (now - 2 * 36e5 - 3000)) < 1500 || card._pb.at - now;
+    $('[data-act=pbpick]').click(); await wait(200); out.pick = !!$('#sheet .drpcal, #sheet .rpq') && !!$('#sheet input[type=time]'); card._closeSheet();
+    $('.cam[data-act=pbcam]').click(); out.tile = await till(() => $('#sheet .pbvid ha-hls-player')); card._closeSheet();
+    seg('live').click(); await wait(200); out.back = !card._pb && !$('.pbbar') && !$('#cams ha-hls-player');
+    // the doors: the front door's opening has a clip, from the camera with its name
+    await till(() => card._dD?.some(d => d.evs?.length)); card._doorLog(24); out.clip = await till(() => $('#sheet button.dclip')); out.thumb = await till(() => $('#sheet .dclip img'));
+    $('#sheet button.dclip')?.click(); out.plays = await till(() => $('#sheet .pbvid ha-hls-player')) && Math.abs(Number(/start\/(\d+)/.exec($('#sheet .pbvid ha-hls-player').url)[1]) * 1000 - (open - 8000)) < 2000;
+    $('#sheet [data-act=pbback]')?.click(); out.list = !!$('#sheet .dlogs .dlog');
+    card._doorLog(24); $('#sheet button.dclip')?.click(); await wait(200); $('#sheet [data-act=pball]').click(); out.all = await till(() => card._pb?.at && Math.abs(card._pb.at - open) < 15e3 && !$('#sheet').classList.contains('open')); card._setTab('home'); await wait(100); out.leave = !card._pb;
+    // the option
+    await set({ playback: 'doors' }); out.onlyDoors = !seg('past'); card._doorLog(24); await till(() => $('#sheet button.dclip'), 2000); out.doorsToo = !!$('#sheet button.dclip'); card._closeSheet();
+    await set({ playback: 'switch', door_cameras: {} }); out.onlySwitch = !!seg('past'); card._doorLog(24); await wait(200); out.noClips = !$('#sheet .dclip'); card._closeSheet();
+    await set({ playback: false }); out.off = !seg('past');
+    await set({ door_cameras: { 'binary_sensor.front_door': false } }); card._doorLog(24); await wait(200); out.noneForDoor = !$('#sheet button.dclip'); card._closeSheet();
+    // View only: locked without a PIN, they are not offered; with one, the PIN opens them
+    const kid = { user: { id: 'u1', name: 'Kids', is_admin: false } };
+    await set({}, { view_only: 'non_admins', view_lock_cards: ['playback'] }, kid); out.hidden = !seg('past'); card._doorLog(24); await wait(200); out.hiddenClip = !$('#sheet .dclip'); card._closeSheet();
+    await set({}, { view_only: 'non_admins', view_pin: '1234', view_lock_cards: ['playback'] }, kid); seg('past')?.click(); await wait(150); out.pin = !card._pb && !!$('#sheet .keypad');
+    for (const k of '1234') card._pinKey ? $(`#sheet [data-act=pin][data-k="${k}"], #sheet [data-k="${k}"]`)?.click() : 0; await wait(100); $('#sheet [data-k=ok]')?.click(); out.unlocked = await till(() => card._pb?.ready === 2);
+    card._pbStop(); card._dh = card._dhT = null; card._pbDe = card._pbHrs = null; card.setConfig(c0); card.hass = H; card._setTab('home'); await settle();
+    return Object.entries(out).filter(([, v]) => v !== true).map(([k, v]) => `${k}: ${v}`).join('; ') || true;
+  }); check('Cameras: Live / Playback shows every camera at the same moment, door openings have their clip, and View only can lock both', r === true, r); }
   // Doors: a 24-hour timeline from Home Assistant's history; Show details opens more in the same rows (doors_view: both /
   // timeline / list; doors_timeline: fill / aligned)
   {
@@ -3578,6 +3619,20 @@ try {
   await openPanels();
   await p.evaluate(() => { const i = editor.querySelector('ha-form input[name=cameras]'); i.value = 'camera.driveway,camera.yard'; i.dispatchEvent(new Event('change')); });
   check('…and stays when another camera is added', await p.evaluate(() => { const c = JSON.stringify(editor._config.panels.security.cameras); return c === '[{"entity":"camera.driveway","relay":"switch.gate_relay","plate":"sensor.gate_plate"},"camera.yard"]' || c; }));
+  // the cameras' recordings in the editor: offered once a camera is Frigate's; the defaults are not stored, a door's camera is
+  { const r = await p.evaluate(async () => {
+    const out = {}, H = editor._hass, c0 = editor._config, wait = () => new Promise(r => setTimeout(r, 350)), $ = n => editor.querySelector(`ha-form [name=${n}]`), put = async (n, v) => { const i = $(n); i.value = v; i.dispatchEvent(new Event('change')); await wait(); };
+    const sec = () => JSON.stringify(editor._config.panels.security), S = { cameras: ['camera.driveway'], doors: ['binary_sensor.front_door'] };
+    const show = async () => { editor._config = { ...c0, panels: { ...c0.panels, security: { ...S } } }; editor._step = 'panels'; editor._render(); await wait(); };
+    await show(); out.notFrigate = !$('playback') && !$('door_cam_0');
+    const cam = H.states['camera.driveway']; editor._hass = { ...H, states: { ...H.states, 'camera.driveway': { ...cam, attributes: { ...cam.attributes, client_id: 'frigate', camera_name: 'driveway' } } } };
+    await show(); out.offered = $('playback')?.value === 'both' && !!$('door_cam_0');
+    await put('door_cam_0', 'camera.driveway'); out.picked = sec().includes('"door_cameras":{"binary_sensor.front_door":"camera.driveway"}') || sec();
+    await put('door_cam_0', 'none'); out.none = sec().includes('"door_cameras":{"binary_sensor.front_door":false}') || sec(); await put('door_cam_0', ''); out.auto = !sec().includes('door_cameras');
+    await put('playback', 'switch'); out.only = sec().includes('"playback":"switch"') && !$('door_cam_0'); await put('playback', 'off'); out.off = sec().includes('"playback":false'); await put('playback', 'both'); out.both = !sec().includes('playback') && !!$('door_cam_0');
+    editor._hass = H; editor._config = c0; editor._render(); await wait();
+    return Object.entries(out).filter(([, v]) => v !== true).map(([k, v]) => `${k}: ${v}`).join('; ') || true;
+  }); check('Security: the recordings option and each door’s camera, offered with Frigate’s cameras; defaults are not stored', r === true, r); }
   // gate sensors in the editor: a picker per gate, with the Frigate sensor suggested by name
   await p.evaluate(() => { editor._config.panels = { ...editor._config.panels, security: { entrances: ['switch.gate_relay'] } }; editor._step = 'panels'; editor._render(); });
   await openPanels();

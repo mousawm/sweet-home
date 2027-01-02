@@ -1,6 +1,7 @@
 // The online demo's pretend Home Assistant: a tap changes the made-up home's states, and history and energy are made up too.
 // Loaded after the test page (window.card, window.hassObj). Nothing leaves this page. The home: house.js; what its tabs show: tabs.js.
-import { browse, chargedKwh, CHARGER, OFFLINE, respond, SERIES, tvHistory } from './tabs.js';
+import { browse, CAM_PICS, chargedKwh, CHARGER, OFFLINE, respond, SERIES, tvHistory } from './tabs.js';
+import { frigate } from './frigate.js';
 while (!window.card?._built) await new Promise(r => setTimeout(r, 50));
 const card = window.card, base = window.hassObj, HOUR = 36e5, states = { ...base.states };
 const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), wave = (t, k) => Math.sin(t / 864e5 * 2 * Math.PI - 2.1 + (k % 7) / 5);
@@ -62,7 +63,13 @@ function history(m) {
   }
   return out;
 }
+// the cameras' recordings (Frigate): somebody walks past the front door whenever it is opened, a car comes and goes, a cat at night
+let FRIG; const frig = () => (FRIG ||= (() => {
+  const now = Date.now(), id = 'binary_sensor.front_door', rows = history({ entity_ids: [id], start_time: new Date(now - 864e5).toISOString() })[id] || [], opens = rows.filter((r, i) => i && r.s === 'on').map(r => r.lu * 1000);
+  return frigate({ cams: CAM_PICS, gaps: { garden: [2, 5] }, walks: [...opens.map((t, i) => ['front_door', t - 9000, 42, 'person', i % 2 ? 'Sam' : 'Alex']), ...[2.2, 7.4, 13.1, 19.6].map(h => ['driveway', now - h * HOUR, 55, 'car']), ...[1.1, 9.2].map(h => ['driveway', now - h * HOUR, 30, 'person']), ...[4.3, 16.8].map(h => ['garden', now - h * HOUR, 48, 'cat']), ['garden', now - 6.5 * HOUR, 300, 'person']] });
+})());
 const hassNow = () => ({ ...base, entities, user: { ...base.user, id: 'guest' }, states: { ...states }, config: { ...base.config, latitude: 48.2, longitude: 16.4, currency: 'EUR' }, callWS: async m => {
+  const rec = /^(frigate\/|auth\/sign_path)/.test(m.type) ? frig().answer(m) : undefined; if (rec !== undefined) return rec;
   if (m.type === 'energy/get_prefs') return { energy_sources: [{ type: 'grid', stat_rate: 'sensor.grid_power', flow_from: [{ stat_energy_from: 'sensor.demo_grid_in', number_energy_price: 0.28 }], flow_to: [{ stat_energy_to: 'sensor.demo_grid_out' }] }, { type: 'solar', stat_energy_from: 'sensor.demo_solar', stat_rate: 'sensor.solar_power' }], device_consumption: Object.keys(NAMES).map(stat_consumption => ({ stat_consumption, name: NAMES[stat_consumption] })) };
   if (m.type === 'energy/info') return { cost_sensors: { 'sensor.demo_grid_in': 'sensor.demo_grid_cost' }, solar_forecast_domains: [] };
   if (m.type === 'recorder/statistics_during_period') return statistics(m);

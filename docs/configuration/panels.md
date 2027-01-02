@@ -104,6 +104,34 @@ Show details), `timeline` or `list`; the bars with `doors_timeline` (*Timeline b
 `aligned`; and how far back the timeline goes with `doors_hours` (*Timeline span*): `6`, `12`, `18` or `24` (default)
 hours. The counts and the list of openings follow the same span.
 
+### Camera recordings (Frigate)
+
+With [Frigate](https://docs.frigate.video/integrations/home-assistant/) and its Home Assistant integration, the cameras'
+recordings play inside the card. Nothing to set up: it shows once one of your cameras is Frigate's (or another
+integration's picture of a camera with the same name in Frigate) and records.
+
+- **Live / Playback** on the Cameras card (icons only on a phone, beside the last recognised face). In Playback every
+  camera shows the same moment, and one bar under them moves them all: play and pause, the event before or after, the day
+  and time to jump to, and the last 24 hours with marks for people (amber), vehicles (blue) and animals (green). A tap near
+  a mark starts 3 seconds before it. Time that no camera recorded is skipped. Tap a camera to see it larger. Left paused
+  for 3 minutes, or when you leave the tab, the card goes back to Live.
+- **Door clips**: each row in the list of openings (tap the openings in the Doors block) has the clip of that opening,
+  from 8 seconds before it until the door closed (2 minutes at most). *All cameras at this time* shows the same moment on
+  every camera.
+
+```yaml
+panels:
+  security:
+    playback: both                       # both (default), switch (only Live / Playback), doors (only the door clips) or false
+    door_cameras:                        # only for a door whose camera isn't found by itself
+      binary_sensor.terrace_door: camera.garden
+      binary_sensor.shed_door: false     # no clip for this one
+```
+
+A door's camera is the one that names it as its `door`, else the one whose name shares a word with the door's, else the only
+camera in its area. In the card editor: Tabs & panels → Security → *Camera recordings* and *Door cameras*. Who may
+watch them: [View only](access.md#view-only) can lock the recordings with `view_lock_cards: [playback]`.
+
 ## Climate
 
 `panels.climate`
