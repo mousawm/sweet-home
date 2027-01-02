@@ -19,7 +19,7 @@ import { carSide } from '../src/carart.js';
 import { faceName, faceSensors, lastFace } from '../src/faces.js';
 import { isPeopleCount, peopleSensors, peopleIn } from '../src/people.js';
 import { appOf, appKey, isNoise, appTimes, appList, historyRows } from '../src/appuse.js';
-import { recordOf, rowsOf, kindOf as seenKind, eventsOf, seenAt, marks, nextEvent, snap, pieces, toVideo, toTime, windowOf, saveRange, unseenOf, nextPiece, hourOf, hourKey, hoursOf, nextHour, vodPath, mp4Path, picPath, clipOf, doorCamera, playbackMode, LEAD } from '../src/playback.js';
+import { recordOf, rowsOf, kindOf as seenKind, eventsOf, seenAt, marks, nextEvent, snap, pieces, toVideo, toTime, windowOf, saveRange, unseenOf, nextPiece, hourOf, hourKey, hoursOf, nextHour, vodPath, mp4Path, picPath, previewDir, previewPath, previewsOf, previewAt, clipOf, doorCamera, playbackMode, LEAD } from '../src/playback.js';
 import { camBase, cameraSensors, plateText } from '../src/cameras.js';
 import { tvApp, isApp, appSource, appPackage, moonfinLink, moonfinAdb, linkRefused, sameItem } from '../src/tvapp.js';
 import { brands, moreBrands } from './brands.mjs';
@@ -2627,6 +2627,12 @@ test('recordings: a moment’s place in the video, which leaves out what was not
 test('recordings: the hours recorded, the hour asked for, and Frigate’s addresses', () => {
   const t = +new Date(2026, 4, 3, 14, 20), h = hourOf(t, t + 6e5); assert.equal(new Date(h.a).getMinutes(), 0); assert.equal(h.b, t + 6e5, 'not past now');
   const H = hoursOf([{ day: '2026-05-03', hours: [{ hour: '14', duration: 3600 }, { hour: '17', duration: 20 }, { hour: '18', duration: 0 }] }]); assert.equal(hourKey(t), '2026-05-03 14'); assert.ok(H.has(hourKey(t)) && !H.has('2026-05-03 18'));
+  { // Frigate's previews: the page that lists a camera's folder
+    const L = previewsOf('<a href="../">../</a>\n<a href="1767343200.2-1767346800.1.mp4">1767343200.2-1767346800.1.mp4</a> 02-Jan\n<a href="1767339600.123-1767343200.2.mp4">1767339600.123-1767343200..&gt;</a>\n<a href="old.mp4">');
+    assert.deepEqual(L.map(f => f.n), ['1767339600.123-1767343200.2.mp4', '1767343200.2-1767346800.1.mp4']); assert.equal(L[0].a, 1767339600123);
+    assert.equal(previewAt(L, 1767340000e3), L[0]); assert.equal(previewAt(L, 1767343201e3), L[1]); assert.equal(previewAt(L, 1767339597e3), L[0], 'a few seconds before its first picture'); assert.equal(previewAt(L, 1767350000e3), null); assert.equal(previewAt([{ ...L[0], bad: true }], 1767340000e3), null); assert.equal(previewAt(null, 1), null); assert.deepEqual(previewsOf(''), []);
+    assert.equal(previewPath({ inst: 'fri gate', cam: 'front' }, L[0]), '/api/frigate/fri%20gate/clips/previews/front/1767339600.123-1767343200.2.mp4'); assert.equal(previewDir({ inst: 'f', cam: 'front' }), '/api/frigate/f/clips/previews/front/');
+  }
   assert.equal(nextHour([H], t, t + 864e5), +new Date(2026, 4, 3, 17)); assert.equal(nextHour([H], t, t + 36e5), null); assert.equal(nextHour([H, null], t, t + 864e5), +new Date(2026, 4, 3, 15), 'a camera whose hours are not known');
   const r = { inst: 'frigate', cam: 'front door' };
   assert.equal(vodPath(r, 1000, 9000), '/api/frigate/frigate/vod/front%20door/start/1/end/9/index.m3u8'); assert.equal(mp4Path(r, 1000, 9000), '/api/frigate/frigate/recording/front%20door/start/1/end/9'); assert.equal(picPath(r, { id: '1.2-a' }), '/api/frigate/frigate/thumbnail/1.2-a');

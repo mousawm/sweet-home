@@ -90,9 +90,9 @@ export class PlaybackPanels {
   // range: { from, to } picked in the sheet, else the last 24 hours; at: the moment, else the last thing the cameras saw
   async _pbStart(at = null, range = null) {
     const cams = this._pbCams(); if (!cams.length || !this._hass?.callWS) return;
-    clearInterval(this._pb?.timer);
+    clearInterval(this._pb?.timer); this._psStop(this._pb);
     const now = Date.now(), P = this._pb = { from: now - DAY, to: now, ...range, picked: !!range, at, cams, ev: null, hours: {}, part: null, got: {}, sk: {}, lag: 0, play: true, last: now, t0: performance.now() };
-    this._unmountCams(); this._rerender('cams');
+    this._unmountCams(); this._rerender('cams'); this._psList(P);
     const [ev, hours] = await Promise.all([this._pbEvents(cams, P.from, P.to).catch(e => { console.warn('sweet-home recordings', e); P.noEv = true; return []; }), this._pbHours(cams)]);
     if (this._pb !== P) return; // closed meanwhile
     P.ev = ev; P.hours = hours;
@@ -102,7 +102,7 @@ export class PlaybackPanels {
     this._pbLoad(); this._rerender('cams');
   }
   _pbStop() {
-    const P = this._pb; if (!P) return; clearInterval(P.timer); this._pb = null;
+    const P = this._pb; if (!P) return; clearInterval(P.timer); this._psStop(P); this._pb = null;
     if (!this.isConnected || !this._sections?.length) return;
     this._rerender('cams'); if (this._tab === 'security') this._refreshCams(true);
   }
@@ -119,8 +119,8 @@ export class PlaybackPanels {
   }
   // each camera's video at the moment shown: 'wait' (on its way), 'ok', 'none' (not recorded then), 'error'
   _pbStateOf(id, P = this._pb) {
-    const g = P.got[id]; if (!P.cams.some(c => c.id === id)) return 'never'; if (!g || P.at < P.part?.a || P.at >= P.part?.b) return 'wait'; if (g.error) return 'error';
-    return toVideo(g.P, P.at) == null ? 'none' : P.ok?.[id] ? 'ok' : 'wait';
+    const g = P.got[id]; if (!P.cams.some(c => c.id === id)) return 'never'; if (P.scrub === 1 && P.sv?.[id]?.f) return 'ok'; if (!g || P.at < P.part?.a || P.at >= P.part?.b) return 'wait'; if (g.error) return 'error';
+    return toVideo(g.P, P.at) == null ? 'none' : P.ok?.[id] || P.scrub === 1 ? 'ok' : 'wait';
   }
   _pbSync(P = this._pb) {
     if (!P?.part) return; const sp = P.sp || 1, play = P.play && !P.hold, ok = {}, was = P.ok || {}; let need = 0, ready = 0;
@@ -128,7 +128,7 @@ export class PlaybackPanels {
       const g = P.got[c.id], box = this.shadowRoot.querySelector(`[data-live="${P.pre || 'pb'}:${CSS.escape(c.id)}"]`), at = g && toVideo(g.P, P.at);
       if (box && box._src !== g?.src) { box._src = g?.src; box.replaceChildren(...(g?.src ? [this._pbPlayer(g.src, P)] : [])); }
       const v = this._pbVideo(box?.firstChild); if (!g || at == null) { if (v && !v.paused) v.pause(); if (!g) need++; continue; }
-      need++; if (!v) continue;
+      need++; if (!v) continue; if (P.scrub === 1 && P.sv?.[c.id]?.f) { if (!v.paused) v.pause(); continue; } // its preview shows the moment (panels/scrub.js)
       if (v.webkitDisplayingFullscreen) { P.at = toTime(g.P, v.currentTime * 1000) ?? P.at; P.play = !v.paused; ready++; ok[c.id] = true; continue; } // an iPhone's own full screen player leads
       if (v.playbackRate !== sp) v.playbackRate = sp;
       // one clock for all of them: a video that is off by more than a little is put right (while it plays not again at once: it may be loading still)
@@ -136,7 +136,7 @@ export class PlaybackPanels {
       if (play && v.paused) v.play()?.catch?.(e => { if (e?.name === 'NotAllowedError' && P.mute === false) { P.mute = true; this._pbMute(box.firstChild, true); } }); else if (!play && !v.paused) v.pause(); // an iPhone loads a video only once it plays
       if (v.readyState >= (play ? 3 : 2) && !v.seeking) { ready++; ok[c.id] = true; } else if (was[c.id] && v.readyState >= 2) ok[c.id] = true; // a short jump keeps the picture
     }
-    P.ok = ok; P.need = need; P.ready = ready;
+    P.ok = ok; P.need = need; P.ready = ready; this._psSee(P);
     if (P === this._pp) this._ppShow(); else this._pbShow();
   }
   // four times a second: the clock moves while a camera plays, over what nobody recorded to the next moment somebody did
@@ -148,6 +148,8 @@ export class PlaybackPanels {
     this._pbTick(P, dt);
   }
   _pbTick(P, dt) {
+    if (P.scrub === 1 && !P.hold) { P.scrub = 2; P.rel = Date.now(); } // the finger rests: the recording itself
+    if (P.scrub === 1) this._psMove(P); // a preview that hung, or a list that came meanwhile
     if (P.part && P.play && !P.hold) {
       P.lag = P.ready < P.need ? P.lag + dt : 0; // wait for a slow camera, 4 seconds at most
       if (P.ready && (!P.lag || P.lag > 4000)) P.at += dt * (P.sp || 1);
@@ -170,11 +172,14 @@ export class PlaybackPanels {
     const key = [Math.floor(P.at / 6e4), P.play, ...P.cams.map(c => this._pbStateOf(c.id) + seenAt(P.ev || [], c.r.cam, P.at).map(e => e.id).join())].join('|');
     if (key !== P.key) { P.key = key; this._rerender('cams'); }
   }
-  // a moment chosen: on the bar (while it is dragged only the time follows), by an event button or in the sheet
-  _pbGo(t, P = this._pb) { if (!P?.ev) return; P.at = Math.min(Math.max(t, P.from), P.to - 1000); P.last = Date.now(); if (!P.part || P.at < P.part.a || P.at >= P.part.b) this._pbLoad(P); P.ok = {}; P.sk = {}; P.lag = 0; this._pbSync(P); }
+  // a moment chosen: on the bar (while it is dragged the previews follow: panels/scrub.js; scrub: 2 when it is let go), by an event button or in the sheet
+  _pbGo(t, P = this._pb, scrub = 0) {
+    if (!P?.ev) return; P.at = Math.min(Math.max(t, P.from), P.to - 1000); P.last = P.rel = Date.now(); P.scrub = scrub; if (!P.part || P.at < P.part.a || P.at >= P.part.b) this._pbLoad(P); P.ok = {}; P.sk = {}; P.lag = 0; if (scrub) this._psMove(P); this._pbSync(P);
+  }
   _pbSlide(v, commit) {
     const P = this._pb; if (!P?.ev) return; const t = P.from + v * 1000; P.last = Date.now();
-    if (commit) { this._dragging = null; const r = this.shadowRoot.querySelector('.pbbar input'); this._pbGo(r?.matches(':focus-visible') ? t : snap(P.ev, t, (P.to - P.from) / Math.max(80, r?.offsetWidth || 300) * 5)); return; }
+    if (commit) { this._dragging = null; const r = this.shadowRoot.querySelector('.pbbar input'); this._pbGo(r?.matches(':focus-visible') ? t : snap(P.ev, t, (P.to - P.from) / Math.max(80, r?.offsetWidth || 300) * 5), P, P.scrub && 2); return; }
+    P.at = Math.min(Math.max(t, P.from), P.to - 1000); this._psDrag(P);
     const b = this.shadowRoot.querySelector('.pbbar .rpt b'); if (b) b.textContent = this._pbTime(t);
   }
   _pbPlay() { const P = this._pb; if (!P?.ev) return; if (!P.play && P.at >= P.to - 1500) { P.play = true; return this._pbGo(P.from); } P.play = !P.play; P.last = Date.now(); this._pbSync(); }
@@ -189,7 +194,7 @@ export class PlaybackPanels {
     const no = { none: tr('No recording at {0}', tm), never: tr('No recordings'), error: tr('The recordings could not be loaded') }[st];
     return `<div class="cam past"${no ? '' : ` data-act="pbcam" data-id="${c.id}"`}>
         <img data-cam="${c.id}" alt="">
-        <div class="camlive" data-live="pb:${c.id}"></div>
+        <div class="camlive" data-live="pb:${c.id}"></div><div class="pbscr" data-live="pbs:${c.id}"></div>
         <div class="cam-ov${no ? ' none' : ''}">
           <div class="cam-top"><span class="live">${ic('mdi:history')}${esc(tm) || '…'}</span>
             <span class="tags">${tags}</span></div>

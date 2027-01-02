@@ -108,6 +108,14 @@ export const vodPath = (r, a, b) => `/api/frigate/${E(r.inst)}/vod/${E(r.cam)}/s
 export const mp4Path = (r, a, b) => `/api/frigate/${E(r.inst)}/recording/${E(r.cam)}/start/${sec(a)}/end/${sec(b)}`;
 export const picPath = (r, ev) => `/api/frigate/${E(r.inst)}/thumbnail/${E(ev.id)}`;
 
+// Frigate's previews: a small video of each hour that is over, named by its first and last moment ("1767339600.1-1767343200.2.mp4"), in a folder
+// for each camera. What the folder's page lists → [{ n: its name, a, b }], oldest first
+export const previewDir = r => `/api/frigate/${E(r.inst)}/clips/previews/${E(r.cam)}/`;
+export const previewPath = (r, f) => previewDir(r) + f.n;
+export const previewsOf = text => [...new Map([...String(text || '').matchAll(/(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\.mp4/g)].map(m => [m[0], { n: m[0], a: m[1] * 1000, b: m[2] * 1000 }])).values()].filter(f => f.b > f.a).sort((x, y) => x.a - y.a);
+// the preview a moment is in, or null; `bad`: it could not be played
+export const previewAt = (L, t) => { const S = (L || []).filter(f => !f.bad && t >= f.a - 5000 && t <= f.b + 5000); return S.find(f => t >= f.a && t < f.b) || S[0] || null; };
+
 // the part of a recording that shows a door being opened: a little before it, and until it closed (two minutes at most)
 export const clipOf = (s, e, now = Date.now()) => ({ a: s - 8000, b: Math.min(now, Math.min(e ?? s + 6e4, s + 12e4) + 8000) });
 

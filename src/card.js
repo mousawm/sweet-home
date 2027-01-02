@@ -36,6 +36,7 @@ import { SafetyPanels } from './panels/safety.js';
 import { ReplayPanels } from './panels/replay.js';
 import { PlaybackPanels } from './panels/playback.js';
 import { CamPlayerPanels } from './panels/camplayer.js';
+import { ScrubPanels } from './panels/scrub.js';
 import { calTab } from './calendar.js';
 import { kioskTile } from './kiosk.js';
 import { asked, toCome, soonState, WAIT } from './soon.js';
@@ -1692,7 +1693,7 @@ export class SweetHomeCard extends HTMLElement {
 }
 
 // the panels and tools, kept in src/panels/: their methods become the card's own
-for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, StatusBarPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, GadgetPanels, SafetyPanels, ReplayPanels, PlaybackPanels, CamPlayerPanels])
+for (const P of [MediaPanels, EnergyPanels, SecurityPanels, SystemPanels, WaterPanels, RenameTools, HomePanels, ZigbeePanels, AccessPanels, TimelinePanels, KioskPanels, StatusBarPanels, CalendarPanels, CarPanels, StartViewPanels, DevicePanels, FirePanels, GadgetPanels, SafetyPanels, ReplayPanels, PlaybackPanels, CamPlayerPanels, ScrubPanels])
   for (const k of Object.getOwnPropertyNames(P.prototype)) if (k !== 'constructor') Object.defineProperty(SweetHomeCard.prototype, k, Object.getOwnPropertyDescriptor(P.prototype, k));
 
 // every method of the card and the scene works on its own instance's model, and in its language (several cards / the editor preview:

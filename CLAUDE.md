@@ -133,7 +133,8 @@ A merged pull request can't be reopened, so **a contributor's PR stays open unti
 - `src/playback.js`: the cameras' recordings (Frigate): which cameras have some, its events and recordings → marks, a moment's place in a video, the addresses, and which camera
   sees a door (pure, unit-tested); `src/panels/playback.js`: the Cameras card's Live / Playback switch and bar (`this._pb` while it is on: the live views stay unmounted), and the
   clips in the Openings list (`_pbClipCell`). `src/panels/camplayer.js`: the player both open (sheet `.pbp`, state `this._pp`, taps `data-act="pp"` → `_ppDo`): its timeline, days,
-  events, Keep, Save clip and Photo; it plays with the same engine (`_pbLoad`, `_pbTick`, `_pbSync`… take the state as an argument). Every way in goes through `_gate('playback')`. `demo/frigate.js` is a pretend Frigate and player, for the demo and the browser test.
+  events, Keep, Save clip and Photo; it plays with the same engine (`_pbLoad`, `_pbTick`, `_pbSync`… take the state as an argument). Every way in goes through `_gate('playback')`. `src/panels/scrub.js`: the picture while a
+  time bar is dragged: Frigate's hourly preview videos (`.pbscr` over the recording; `P.scrub`), or the recording itself for an hour without one. `demo/frigate.js` is a pretend Frigate and player, for the demo and the browser test.
 - `src/faces.js`: face recognition sensors (Frigate, any NVR): the name in a state, the sensors to suggest, and the last face recognised from their history
   (pure, unit-tested); `_faceBadge` in `src/panels/security.js` shows it, `_faceSuggest` in `src/editor.js` suggests them.
 - `src/screentime.js`: screen time's numbers: a timer, a duration sensor (History Stats) or a number helper → seconds, a limit

@@ -17,7 +17,7 @@ const pad = n => String(n).padStart(2, '0');
 export class CamPlayerPanels {
   // o: { at, clip: { a, b }, door: its name (opened from the Openings list) }
   async _ppOpen(c, o) {
-    this._closeSheet(); const sh = this.$('sheet'); if (!sh) return; clearInterval(this._pp?.timer);
+    this._closeSheet(); const sh = this.$('sheet'); if (!sh) return; clearInterval(this._pp?.timer); this._psStop(this._pp);
     const X = this._pp = { pre: 'pp', cams: [c], all: this._pbCams().filter(x => x.id === c.id || !this._pbLocked([x.id], 'cams')), ev: null, hours: {}, got: {}, sk: {}, lag: 0, days: {}, pics: {},
       play: true, sp: 1, mute: true, zoom: 1, tab: 'rec', kind: '', zone: '', kept: false, n: PAGE, last: Date.now(), t0: performance.now(), ...o };
     sh.innerHTML = `<div class="sheet pbp" role="dialog" aria-label="${tr('Playback')}"></div>`; sh.classList.add('open');
@@ -29,9 +29,9 @@ export class CamPlayerPanels {
   // the day of a moment: what the camera saw then and, with it, what nobody has looked at yet
   async _ppDay(at) {
     const X = this._pp, c = X?.cams[0]; if (!X) return; const r = dayRange(ymd(new Date(at))), now = Date.now();
-    X.from = r ? r.start : at - HOUR; X.to = Math.min(r ? r.end : now, now); X.at = Math.min(Math.max(at, X.from), X.to - 1000); X.part = null; X.got = {}; X.ok = {}; X.n = PAGE;
+    X.from = r ? r.start : at - HOUR; X.to = Math.min(r ? r.end : now, now); X.at = Math.min(Math.max(at, X.from), X.to - 1000); X.part = null; X.got = {}; X.ok = {}; X.n = PAGE; X.scrub = 0;
     const k = `${c.id} ${X.from}`, D = X.days[k]; X.dayKey = k; X.ev = D && now - D.at < 6e4 ? D.ev : null; X.unseen = X.ev ? D.unseen : null; this._ppDraw();
-    this._pbLoad(X);
+    this._pbLoad(X); this._psList(X);
     if (!X.ev) {
       const [ev, unseen, hours] = await Promise.all([this._pbEvents([c], X.from, X.to).catch(e => { console.warn('sweet-home recordings', e); return []; }),
         this._pbWs('reviews/get', c.r, { cameras: [c.r.cam], after: X.from / 1000, before: X.to / 1000, limit: 1000 }).then(unseenOf, () => new Map()), this._pbHours([c])]);
@@ -43,7 +43,7 @@ export class CamPlayerPanels {
   _ppMore(box) { const X = this._pp, b = box.querySelector('.ppmore'); if (X && b?.offsetParent && b.getBoundingClientRect().top < box.getBoundingClientRect().bottom + 500) { X.n += PAGE; this._ppDraw(); } }
   // the end of what is loaded: on into the next day, or what was recorded meanwhile today; false: there is nothing later yet
   _ppOn() { const X = this._pp; if (Date.now() - X.to < 6e4) return false; this._ppDay(X.to); return true; }
-  _ppStop() { const X = this._pp; if (!X) return; clearInterval(X.timer); this._pp = null; }
+  _ppStop() { const X = this._pp; if (!X) return; clearInterval(X.timer); this._psStop(X); this._pp = null; }
   _ppStep() {
     const X = this._pp, box = this._ppBox(); if (!X) return; const t = performance.now(), dt = Math.min(1000, t - X.t0); X.t0 = t;
     if (!box || !this.isConnected) return this._ppStop(); // the pop-up was closed
@@ -53,12 +53,12 @@ export class CamPlayerPanels {
   _ppEvent() { const X = this._pp; return X.ev ? seenAt(X.ev, X.cams[0].r.cam, X.at).sort((a, b) => (b.kind === 'p') - (a.kind === 'p') || b.s - a.s)[0] || null : null; }
   _ppClock(t) { return new Date(t).toLocaleTimeString(this._loc(), { hour: 'numeric', minute: '2-digit', second: '2-digit' }); }
   // what moves with the time at every step; the rest only when it changed
-  _ppShow() {
+  _ppShow(draw = true) {
     const X = this._pp, box = this._ppBox(); if (!X || !box) return; const w = windowOf(X.at, X.from, X.zoom), ck = box.querySelector('.ppclock b'); if (ck) ck.textContent = this._ppClock(X.at);
     const put = (k, a, b) => { const r = box.querySelector(`input[data-pp=${k}]`), h = box.querySelector(`.pph[data-h=${k}]`); if (h) h.style.insetInlineStart = `${((X.at - a) / (b - a) * 100).toFixed(3)}%`; if (r && this._dragging !== r) { r.value = String(Math.round((X.at - a) / 1000)); r.setAttribute('aria-valuetext', this._ppClock(X.at)); } };
     put('win', ...w); put('day', X.from, X.from + 24 * HOUR);
     const key = [Math.floor(X.at / 6e4), X.play, w[0], X.mute, this._pbStateOf(X.cams[0].id, X), this._ppEvent()?.id].join('|');
-    if (key !== X.key) { X.key = key; this._ppDraw(); }
+    if (draw && key !== X.key) { X.key = key; this._ppDraw(); }
   }
 
   /* ---------- drawing ---------- */
@@ -80,7 +80,7 @@ export class CamPlayerPanels {
         <button class="ibtn" data-act="sheetclose" aria-label="${tr('Close')}">${ic('mdi:close')}</button></div>
       <div class="seg pptabs">${[['rec', 'mdi:filmstrip', 'Recordings'], ['ev', 'mdi:motion-sensor', 'Events']].map(([v, icon, l]) => `<button class="${X.tab === v ? 'on' : ''}" aria-pressed="${X.tab === v}" data-act="pp" data-k="tab" data-v="${v}">${ic(icon)}${tr(l)}${v === 'ev' && n != null ? ` <em>${n}</em>` : ''}</button>`).join('')}</div>
       <div class="ppgrid"><div class="ppmain">
-        <div class="ppstage"><div class="pbvid" data-act="pp" data-k="play"><div class="ppbox" data-live="pp:${c.id}"></div>
+        <div class="ppstage"><div class="pbvid" data-act="pp" data-k="play"><div class="ppbox" data-live="pp:${c.id}"></div><div class="pbscr" data-live="pps:${c.id}"></div>
             <div class="cam-top"><span class="live ppclock">${ic('mdi:history')}<b>${esc(this._ppClock(X.at))}</b></span><span class="tags">${no ? '' : this._pbTags(seenAt(X.ev || [], c.r.cam, X.at))}</span></div>
             <div class="camno${no ? ' none' : ''}">${no ? `${ic('mdi:video-off-outline')}<span>${esc(no)}</span>` : st === 'wait' ? ic('mdi:loading', 'spin') : ''}</div>
             ${K('mute', X.mute ? 'mdi:volume-off' : 'mdi:volume-high', X.mute ? 'Unmute' : 'Mute', '', false, 'ppmute')}</div>
@@ -148,12 +148,12 @@ export class CamPlayerPanels {
   }
   // a list or the calendar: another camera at the same moment, a zone, another day
   _ppPick(k, v) { const X = this._pp; if (!X) return; if (k === 'cam') this._ppCam(v); else if (k === 'zone') { X.zone = v; X.n = PAGE; this._ppDraw(); } else if (k === 'date' && v) this._ppDo('day', +new Date(`${v}T00:00`)); }
-  _ppCam(id) { const X = this._pp, c = X.all.find(x => x.id === id); if (!c || c.id === X.cams[0].id) return; X.cams = [c]; X.zone = ''; X.key = null; this._ppDay(X.at); }
+  _ppCam(id) { const X = this._pp, c = X.all.find(x => x.id === id); if (!c || c.id === X.cams[0].id) return; this._psStop(X); X.cams = [c]; X.zone = ''; X.key = null; this._ppDay(X.at); }
   // the timeline: the picture follows while it is dragged, a tap near an event goes to it
   _ppSlide(k, v, commit) {
     const X = this._pp; if (!X) return; const a = k === 'win' ? windowOf(X.at, X.from, X.zoom)[0] : X.from, len = (k === 'win' ? X.zoom : 24) * HOUR, t = Math.min(a + v * 1000, X.to - 1000); X.last = Date.now();
-    if (!commit) { X.at = Math.min(t, a + len - 1000); X.ok = {}; const ck = this._ppBox()?.querySelector('.ppclock b'); if (ck) ck.textContent = this._ppClock(t); this._ppShow(); return; }
-    this._dragging = null; const r = this._ppBox()?.querySelector(`input[data-pp=${k}]`); this._pbGo(r?.matches(':focus-visible') ? t : snap(X.ev || [], t, len / Math.max(80, r?.offsetWidth || 300) * 5), X); // with the keyboard: that second
+    if (!commit) { X.at = Math.min(t, a + len - 1000); this._psDrag(X); this._ppShow(false); return; } // the rest is drawn at the next step: the picture must keep up with the finger
+    this._dragging = null; const r = this._ppBox()?.querySelector(`input[data-pp=${k}]`); this._pbGo(r?.matches(':focus-visible') ? t : snap(X.ev || [], t, len / Math.max(80, r?.offsetWidth || 300) * 5), X, X.scrub && 2); // with the keyboard: that second
   }
   _ppFull() {
     const X = this._pp, el = this._ppBox()?.querySelector('.ppstage'), v = this._pbVideo(el?.querySelector('.ppbox')?.firstChild); if (!el) return;

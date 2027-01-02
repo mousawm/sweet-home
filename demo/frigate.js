@@ -1,8 +1,9 @@
 // A pretend Frigate: recordings and events of the made-up cameras, and the player that shows them (also used by the browser tests).
 // answer(m): what its Home Assistant integration says to the card (undefined: not a question for it).
 const DAY = 864e5, HOUR = 36e5, pad = n => String(n).padStart(2, '0');
-// cams: { <Frigate's camera name>: its picture }; walks: [[camera, when, seconds, label, name]]; gaps: { <camera>: [from hour, to hour] } (nothing recorded)
-export function frigate({ cams, walks, gaps = {} }) {
+// cams: { <Frigate's camera name>: its picture }; walks: [[camera, when, seconds, label, name]]; gaps: { <camera>: [from hour, to hour] } (nothing recorded);
+// preview: the address of an hour-long video, for every preview of an hour that is over (none: Frigate has no previews, the recording follows the bar)
+export function frigate({ cams, walks, gaps = {}, preview = null }) {
   const events = walks.map(([camera, t, sec, label, name, zone], i) => ({ id: `${Math.round(t / 1000)}.${i}-demo`, camera, label, sub_label: name || null, start_time: t / 1000, end_time: t / 1000 + sec, has_clip: true, has_snapshot: true, zones: [zone || { driveway: 'parking', front_door: 'porch' }[camera] || 'lawn'], data: { top_score: (71 + i * 17 % 26) / 100 }, retain_indefinitely: false })).filter(e => e.end_time * 1000 < Date.now());
   const off = (c, t) => { const g = gaps[c], h = new Date(t).getHours(); return !!g && h >= g[0] && h < g[1]; };
   const seen = new Set(events.filter(e => e.start_time * 1000 < Date.now() - 6 * HOUR).map(e => e.id)); // looked at in Frigate already
@@ -18,6 +19,8 @@ export function frigate({ cams, walks, gaps = {} }) {
       const days = {}; for (let t = Date.now() - 7 * DAY; t <= Date.now() + 1; t += HOUR) { const d = new Date(t); if (off(m.camera, t)) continue; const k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; (days[k] ||= []).push({ hour: pad(d.getHours()), duration: 3600, events: 1 }); }
       return JSON.stringify(Object.entries(days).reverse().map(([day, hours]) => ({ day, events: hours.length, hours })));
     }
+    const pv = m.type === 'auth/sign_path' && /\/clips\/previews\/[^/]+\/(.*)$/.exec(m.path);
+    if (pv) { const H = Math.floor(Date.now() / HOUR) * HOUR, n = h => `${(h + 100) / 1000}-${(h + HOUR) / 1000}.mp4`; return { path: pv[1] ? preview : `data:text/html,${encodeURIComponent(preview ? Array.from({ length: 168 }, (_, i) => `<a href="${n(H - (i + 1) * HOUR)}">${n(H - (i + 1) * HOUR)}</a>`).join('\n') : '')}` }; }
     if (m.type === 'auth/sign_path' && m.path.startsWith('/api/frigate/')) {
       const ev = /\/(?:thumbnail|snapshot)\/(.+)$/.exec(m.path)?.[1], e = ev && events.find(x => x.id === decodeURIComponent(ev));
       return { path: e ? cams[e.camera].replace(/#.*$/, '') : `${m.path}?authSig=demo` };

@@ -122,6 +122,10 @@ integration's picture of a camera with the same name in Frigate) and records.
   forward, play, and full screen; the sound is off until you turn it on. Its timeline has a line each for people, cars and
   animals: drag over it, or show 1, 6 or 24 hours at a time; the bar below is the whole day. The arrows and the date go to
   another day (at midnight it plays on into the next one by itself), and the camera's name (buttons on a wide screen) to another camera at the same moment.
+  - **Dragging a time bar** (this one, the whole day's, or the one under all the cameras) moves the picture with your finger,
+    as in Frigate: its small previews show until you let go, then the full recording plays. Frigate makes a preview when an
+    hour is over, so in the current hour the recording itself follows, a little slower. It needs Frigate's Home Assistant
+    integration 5.14 or newer; with an older one, every hour works like the current one.
   - *Keep* asks Frigate never to delete the event shown, *Save clip* downloads it as a video (with no event there: 30
     seconds around that moment), and *Photo* saves the picture shown.
   - **Events** (beside the picture on a wide screen, in a tab on a phone): what the camera saw that day, with its picture,
